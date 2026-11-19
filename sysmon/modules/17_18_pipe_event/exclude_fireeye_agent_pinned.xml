@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.60">
+  <!-- sysmon-modular 17_18_pipe_event/exclude_fireeye_agent.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <PipeEvent onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Program Files\</Image>
+          <Image condition="end with">\FireEye\xagt\xagt.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Program Files (x86)\</Image>
+          <Image condition="end with">\FireEye\xagt\xagt.exe</Image>
+        </Rule>
+      </PipeEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
