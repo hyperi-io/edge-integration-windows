@@ -6,19 +6,19 @@ module,source,low,medium,high,reviewed,reason
 10_process_access/exclude_chrome_sw_reporter.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_chrome_sw_reporter_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_cisco_amp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/exclude_citrix.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_citrix.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 10_process_access/exclude_couchbase_sigar.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_elastic.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_fireeye_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_ivanti.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_lsass_noise.xml,sysmon-modular,n,n,n,y,Replaced by 10_process_access/exclude_lsass_noise_full_paths.xml: its name-only exclusions let a renamed tool read LSASS unlogged
 10_process_access/exclude_mcafee_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/exclude_microsoft_defender_for_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/exclude_microsoft_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_defender_for_endpoint.xml,sysmon-modular,y,y,y,y,"Kept: excludes Defender for Endpoint under ProgramData, which only the system can write"
+10_process_access/exclude_microsoft_onedrive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 10_process_access/exclude_microsoft_outlook.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_microsoft_powertoys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/exclude_microsoft_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/exclude_microsoft_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_teams.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
+10_process_access/exclude_microsoft_windows_defender.xml,sysmon-modular,y,y,y,y,"Kept: excludes Defender under ProgramData, which only the system can write"
 10_process_access/exclude_mobaxterm.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_palo_alto_cortex_xdr.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_qualys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -218,7 +218,7 @@ module,source,low,medium,high,reviewed,reason
 17_18_pipe_event/exclude_adobe.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_azure_sentinel_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_call_manager.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-17_18_pipe_event/exclude_citrix.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_citrix.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 17_18_pipe_event/exclude_fireeye_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_ibm_watson_explorer.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -263,7 +263,7 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_microsoft_office_click2run.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_microsoft_office_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_mozilla_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-1_process_creation/exclude_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_onedrive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 1_process_creation/exclude_sophos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_splunk.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_splunk_universal_forwarder.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -324,7 +324,7 @@ module,source,low,medium,high,reviewed,reason
 22_dns_query/exclude_sentinelone.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 22_dns_query/exclude_spotify.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 22_dns_query/exclude_windows_search.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-23_file_delete/exclude_google_chrome.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 23_file_delete/exclude_sophos_journal_temp.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 23_file_delete/exclude_windows_services.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 23_file_delete/include_interesting_files.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
@@ -342,7 +342,7 @@ module,source,low,medium,high,reviewed,reason
 25_process_tampering/exclude_wmiadap.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 25_process_tampering/include_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 26_file_delete_detected/exclude_azure_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-26_file_delete_detected/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+26_file_delete_detected/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 26_file_delete_detected/exclude_microsoft_prefetch.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 26_file_delete_detected/exclude_windows_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 26_file_delete_detected/include_event_log_file_deletion.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -362,17 +362,17 @@ module,source,low,medium,high,reviewed,reason
 29_file_executable_detected/include_vscode_extension_executables.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 29_file_executable_detected/include_windows_remote_management.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 29_file_executable_detected/include_writable_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-2_file_create_time/exclude_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_chrome.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 2_file_create_time/exclude_nvidia.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 2_file_create_time/exclude_onedrive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes OneDrive.exe by name, and a binary given that name anywhere on disk skips logging"
 2_file_create_time/exclude_setups.xml,sysmon-modular,n,n,n,y,"Dropped: excludes any image whose path contains 'setup', which hides timestomping by a binary named to match"
 2_file_create_time/exclude_slack.xml,sysmon-modular,n,n,n,y,"Dropped: excludes slack.exe by name, and a binary given that name anywhere on disk skips logging"
-2_file_create_time/exclude_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_teams.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 2_file_create_time/include_executables.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 2_file_create_time/include_temp_folder.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 2_file_create_time/include_users_folder.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 2_file_create_time/include_volume_shadow_copy.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-3_network_connection_initiated/exclude_dropbox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_dropbox.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 3_network_connection_initiated/exclude_elastic.xml,sysmon-modular,n,n,n,y,"Dropped: excludes winlogbeat.exe and packetbeat.exe by name, and a binary given that name anywhere on disk skips logging"
 3_network_connection_initiated/exclude_eset.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 3_network_connection_initiated/exclude_lsass_kerberos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -381,8 +381,8 @@ module,source,low,medium,high,reviewed,reason
 3_network_connection_initiated/exclude_palo_alto_cortex.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 3_network_connection_initiated/exclude_rdp_over_udp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 3_network_connection_initiated/exclude_sophos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-3_network_connection_initiated/exclude_spotify.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-3_network_connection_initiated/exclude_synology_drive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_spotify.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
+3_network_connection_initiated/exclude_synology_drive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 3_network_connection_initiated/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 3_network_connection_initiated/exclude_windows_update.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 3_network_connection_initiated/include_3rd_party_remote_management.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"

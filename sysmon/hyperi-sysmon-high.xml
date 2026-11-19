@@ -44,8 +44,6 @@
         </Rule>
         <SourceImage condition="contains all">C:\Program Files\Cisco\AMP\;sfc.exe</SourceImage>
         <!--Cisco AMP-->
-        <SourceImage condition="contains all">C:\Users\;\AppData\Local\Citrix\ICA Client\receiver\Receiver.exe</SourceImage>
-        <SourceImage condition="is">C:\Program Files (x86)\Citrix\ICA Client\Receiver\Receiver.exe</SourceImage>
         <SourceImage condition="is">c:\Program Files\Couchbase\Server\bin\sigar_port.exe</SourceImage>
         <SourceImage condition="contains all">C:\Program Files\Elastic\Agent\data\;\metricbeat.exe</SourceImage>
         <!--Very Noisy-->
@@ -75,13 +73,8 @@
         <!--McAfee:Agent-->
         <SourceImage condition="is">C:\Program Files\Windows Defender Advanced Threat Protection\MsSense.exe</SourceImage>
         <SourceImage condition="contains all">C:\ProgramData\Microsoft\Windows Defender Advanced Threat Protection\DataCollection\;\OpenHandleCollector.exe</SourceImage>
-        <SourceImage condition="contains all">C:\Users\;\AppData\Local\Microsoft\OneDrive\StandaloneUpdater\OneDriveSetup.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE</SourceImage>
         <SourceImage condition="is">C:\Program Files\PowerToys\modules\KeyboardManager\KeyboardManagerEngine\PowerToys.KeyboardManagerEngine.exe</SourceImage>
-        <Rule groupRelation="and">
-          <SourceImage condition="contains all">C:\Users\;\AppData\Local\Microsoft\Teams\current\Teams.exe</SourceImage>
-          <TargetImage condition="contains all">C:\Users\;\AppData\Local\Microsoft\Teams\current\Teams.exe</TargetImage>
-        </Rule>
         <SourceImage condition="is">C:\Program Files\Microsoft Security Client\MsMpEng.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\Windows Defender\MsMpEng.exe</SourceImage>
         <SourceImage condition="contains all">C:\ProgramData\Microsoft\Windows Defender\Platform\;\MsMpEng.exe</SourceImage>
@@ -1626,12 +1619,6 @@
           <Image condition="contains all"> C:\Users\;\AppData\Local\Programs\Call Manager\Call Manager.exe</Image>
           <PipeName condition="begin with">\uv\</PipeName>
         </Rule>
-        <Image condition="contains all">C:\Program Files;\Citrix\ICA Client\SelfServicePlugin\SelfService.exe</Image>
-        <Image condition="contains all">C:\Program Files;\Citrix\ICA Client\Receiver\Receiver.exe</Image>
-        <Image condition="contains all">C:\Program Files;\Citrix\ICA Client\wfcrun32.exe</Image>
-        <Image condition="contains all">C:\Program Files;\Citrix\ICA Client\concentr.exe</Image>
-        <Image condition="contains all">C:\Users\;\AppData\Local\Citrix\ICA Client\receiver\Receiver.exe</Image>
-        <Image condition="contains all">C:\Users\;\AppData\Local\Citrix\ICA Client\SelfServicePlugin\SelfService.exe</Image>
         <Image condition="contains all">C:\Program Files;\FireEye\xagt\xagt.exe</Image>
         <Rule groupRelation="and">
           <Image condition="contains all">C:\Program Files;\Google\Update\Install\;setup.exe</Image>
@@ -1835,7 +1822,6 @@
         <!-- Mozilla:Firefox: Large command-line arguments | Credit @Darkbat91 -->
         <CommandLine condition="begin with">&#34;C:\Program Files (x86)\Mozilla Firefox\plugin-container.exe&#34; --channel</CommandLine>
         <!-- Mozilla:Firefox: Large command-line arguments | Credit @Darkbat91 -->
-        <Image condition="contains all"> C:\Users\;\AppData\Local\Microsoft\OneDrive;\FileCoAuth.exe</Image>
         <Image condition="is">C:\Program Files (x86)\Sophos\Sophos Anti-Virus\Web Intelligence\swi_service.exe</Image>
         <!--Credit d4ph1l -->
         <Image condition="is">C:\Program Files (x86)\Sophos\Sophos Anti-Virus\Web Control\swc_service.exe</Image>
@@ -2413,8 +2399,6 @@
         <Image condition="contains all">C:\WindowsAzure\GuestAgent;\WindowsAzureGuestAgent.exe</Image>
         <Image condition="contains all">C:\Packages\Plugins\Microsoft.Azure.Monitor.AzureMonitorWindowsAgent\;\AMAExtHealthMonitor.exe</Image>
         <TargetFilename condition="begin with">C:\WindowsAzure\Logs\AggregateStatus\aggregatestatus</TargetFilename>
-        <Image condition="contains all">\appdata\local\google\chrome\user data\swreporter\;software_reporter_tool.exe</Image>
-        <Image condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
         <TargetFilename condition="contains all">C:\Windows\Prefetch;.pf</TargetFilename>
         <User condition="contains any">NETWORK SERVICE; LOCAL SERVICE</User>
       </FileDeleteDetected>
@@ -2728,14 +2712,8 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <FileCreateTime onmatch="exclude">
-        <Image condition="end with">AppData\Local\Google\Chrome\Application\chrome.exe</Image>
-        <!--chrome constantly changes files-->
-        <Image condition="end with">Root\VFS\ProgramFilesX86\Google\Chrome\Application\chrome.exe</Image>
-        <!--chrome constantly changes files-->
         <TargetFilename condition="contains">\NVIDIA\NvBackend\ApplicationOntology\</TargetFilename>
         <!--NVIDIA GeForce Experience Application Ontology, 1000's of events in user profile-->
-        <Image condition="end with">AppData\Local\Microsoft\Teams\current\Teams.exe</Image>
-        <!--Teams constantly changes files-->
       </FileCreateTime>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -2754,8 +2732,6 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <NetworkConnect onmatch="exclude">
-        <Image condition="end with">AppData\Roaming\Dropbox\bin\Dropbox.exe</Image>
-        <!--Dropbox-->
         <Image condition="is">C:\Program Files\ESET\ESET Nod32 Antivirus\ekrn.exe</Image>
         <!--Credit d4ph1l -->
         <Rule groupRelation="and">
@@ -2783,12 +2759,6 @@
         <!--Credit d4ph1l -->
         <Image condition="is">C:\Program Files\Sophos\Sophos Network Threat Protection\bin\SntpService.exe</Image>
         <!--Credit d4ph1l -->
-        <Image condition="end with">AppData\Roaming\Spotify\Spotify.exe</Image>
-        <!--Spotify-->
-        <Image condition="end with">AppData\Local\SynologyDrive\SynologyDrive.app\bin\cloud-drive-ui.exe</Image>
-        <!--SynologyDrive-->
-        <Image condition="end with">AppData\Local\SynologyDrive\SynologyDrive.app\bin\cloud-drive-daemon.exe</Image>
-        <!--SynologyDrive-->
         <Image condition="is">C:\Program files (x86)\Trend Micro\OfficeScan Client\tmlisten.exe</Image>
         <!--Credit d4ph1l -->
         <Image condition="is">C:\Program Files (x86)\Trend Micro\BM\TMBMSRV.exe</Image>
