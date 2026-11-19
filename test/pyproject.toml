@@ -1,0 +1,40 @@
+[project]
+name = "edge-integration-windows-harness"
+version = "0.0.0"
+description = "Checks for the edge-integration-windows event selections, audit policy and workflows"
+requires-python = ">=3.14"
+dependencies = [
+    "pytest>=9.2",
+]
+
+[dependency-groups]
+lint = [
+    "actionlint-py>=1.7.12.25",
+    "ruff>=0.17.4",
+    "shellcheck-py>=0.11.0.1",
+    "ty>=0.0.100",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "D", "PT", "SIM", "RUF"]
+ignore = [
+    "D100",  # test modules carry a module docstring where one adds something
+    "D103",  # test names state the scenario
+    "S101",  # assert is the pytest mechanism
+    "S314",  # the XML parsed is this repo's own tracked files
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pytest.ini_options]
+addopts = "-ra -v"
+testpaths = ["."]
+python_files = ["test_*.py"]
+norecursedirs = ["collections", ".venv"]

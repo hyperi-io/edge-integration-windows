@@ -1,0 +1,41 @@
+name: ci
+
+# GitHub-hosted unless GH_RUNNER_MODE=self-hosted (hyperi-ci's variable).
+# A fork PR runs its own copy of this file, so the fork PR approval policy,
+# not the fork test below, keeps forks off the self-hosted runners.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ${{ (vars.GH_RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && (vars.GH_RUNNER_PYTHON || vars.GH_RUNNER_DEFAULT) || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - name: Install the lint toolchain
+        working-directory: test
+        run: uv sync --locked --group lint
+      - name: ruff and ty
+        working-directory: test
+        run: |
+          .venv/bin/ruff format --check .
+          .venv/bin/ruff check .
+          .venv/bin/ty check .
+      - name: Event selections and audit policy are well-formed
+        working-directory: test
+        run: uv run --locked --group lint pytest test_wef.py --tb=short
+      - name: shellcheck
+        run: test/.venv/bin/shellcheck build-zip.sh
+      - name: actionlint
+        run: test/.venv/bin/actionlint

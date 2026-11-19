@@ -1,0 +1,17 @@
+# LF in the repo and in every checkout, Windows included, so a file tests and
+# archives the same on every platform. cmd.exe misreads labels in a batch file
+# with LF endings, so those stay CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# export-ignore paths are left out of `git archive`, which build-zip.sh uses
+# for the deploy artefact. Untracked files never ship, so only tracked
+# development files need listing here.
+/build-zip.sh    export-ignore
+/.github         export-ignore
+/.gitattributes  export-ignore
+/.gitignore      export-ignore
+/renovate.json   export-ignore
+/.releaserc.json export-ignore
+/test            export-ignore

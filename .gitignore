@@ -1,0 +1,87 @@
+# Build artefacts
+*.zip
+*.intunewin
+
+# Downloaded binaries. Sysmon and every other installer is fetched at install
+# or test time: the Sysinternals licence does not allow redistributing it.
+*.exe
+*.msi
+*.msu
+*.cab
+*.dll
+*.sys
+
+# Event log exports and traces hold hostnames, account names and command lines.
+*.evtx
+*.etl
+*.log
+
+# Credentials and key material: Kerberos keytabs, and the certificates and
+# private keys of WEF over TLS.
+*.keytab
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+*.csr
+
+# Inventories name real hosts and can hold WinRM credentials.
+/environments/*
+!/environments/example
+
+# PowerShell: Pester and PSScriptAnalyzer output
+testResults.xml
+coverage.xml
+TestResults/
+
+# Ansible
+*.retry
+.ansible/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Lab: installer media, disk images, Packer and OpenTofu state
+*.iso
+*.qcow2
+*.vhd
+*.vhdx
+*.vmdk
+packer_cache/
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Windows and macOS file manager droppings
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local working files (not committed)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.cursorrules
+.claude/
+.codex/
+.cursor/
+.gemini/
+.superpowers/
+docs/superpowers/
+.playwright-mcp/
+.mcp.json
+.worktrees/
+.tmp/
+.kube/
+.secrets/
+.env
+.env.*
+!.env*.example
