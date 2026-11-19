@@ -54,6 +54,7 @@ BeforeDiscovery {
             Trigger = {
                 param($t)
                 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+                if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
                 Set-ItemProperty -LiteralPath $key -Name $t.Marker -Value 'probe'
                 Remove-ItemProperty -LiteralPath $key -Name $t.Marker
             }
