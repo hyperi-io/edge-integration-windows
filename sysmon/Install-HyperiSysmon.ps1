@@ -117,6 +117,7 @@ function Copy-SysmonSource {
 }
 
 function Set-DnsTier {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
     param([string]$ConfigFile, [string]$Tier)
 
