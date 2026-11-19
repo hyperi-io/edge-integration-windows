@@ -81,6 +81,13 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'any other network connection: curl.exe to port 443'
+            EventId = 3
+            Fires   = @('high')
+            Trigger = { & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 10 https://1.1.1.1/ }
+            Match   = { param($t) $t.Event.Image -like '*\curl.exe' -and $t.Event.DestinationIp -eq '1.1.1.1' }
+        }
+        @{
             Name    = 'named pipe with a Cobalt Strike default name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'
