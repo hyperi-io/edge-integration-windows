@@ -32,9 +32,12 @@ jobs:
           .venv/bin/ruff format --check .
           .venv/bin/ruff check .
           .venv/bin/ty check .
-      - name: Event selections and audit policy are well-formed
+      - name: Sysmon configs current, each level holding the one below
         working-directory: test
-        run: uv run --locked --group lint pytest test_wef.py --tb=short
+        run: uv run --locked --group lint pytest test_sysmon.py --tb=short
+      - name: Event selections and audit policy well-formed, no binary tracked
+        working-directory: test
+        run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
       - name: shellcheck
         run: test/.venv/bin/shellcheck build-zip.sh
       - name: actionlint

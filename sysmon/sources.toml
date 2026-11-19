@@ -1,0 +1,18 @@
+# The upstream the Sysmon configs are merged from, pinned. A new pin is a
+# deliberate bump: sysmon/selection.csv must then account for every module
+# the new commit adds or drops.
+
+[sysmon-modular]
+repo = "https://github.com/olafhartong/sysmon-modular"
+commit = "a45dedb13a43c0d8ea1fc6b580a0ac396fa74457"
+# The release that holds the merge tool built from that commit.
+release = "configs-a45dedb13a43"
+# The Sysmon version the configs target. It sets the schema version.
+sysmon_version = "15.21"
+
+# sha256 of each merge tool binary in the release, from its SHA256SUMS.
+[sysmon-modular.tool_sha256]
+linux-amd64 = "491ab45c16523ee4293dd2bd178b46800dfe8b292c5f177dfec75823eabb19bf"
+linux-arm64 = "1fda071fe684a134893f1bb5f850fa9fa6f83d1366d5de81c3328ff440aa9ce7"
+darwin-amd64 = "8c4caadb2976d4e9ec975aab71fae51a1ae12793753db26fe6a456ce72a47af5"
+darwin-arm64 = "48a59fc520421f7a7cad80a85c925cf46b1286e6c914d4530259650785186982"

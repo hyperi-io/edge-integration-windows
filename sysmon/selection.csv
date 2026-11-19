@@ -1,0 +1,442 @@
+module,source,low,medium,high,reviewed,reason
+10_process_access/exclude_adobe.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_autodesk_app.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_azure_monitor.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_carbon_black_response.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_chrome_sw_reporter.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_chrome_sw_reporter_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_cisco_amp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_citrix.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_couchbase_sigar.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_elastic.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_fireeye_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_ivanti.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_lsass_noise.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_mcafee_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_defender_for_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_outlook.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_powertoys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_mobaxterm.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_palo_alto_cortex_xdr.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_qualys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_razr_sdk.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_sccm.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_splunk.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_visual_studio_code.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_vmware_player.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_vmware_workstation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_winzip.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/include_debugging.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_desktop.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_dumphashes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_hook_check.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_lsass_access.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_office_process_injection.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_possible_dll_injection.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_process_discovery.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_process_suspend_resume.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_suspicious_locations.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_suspicious_powershell.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+10_process_access/include_syscalls.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/exclude_dell_process.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_elastic_logs.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_intel_gfx_service.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_ivanti_res.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_click2run.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_prefetch.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_windows_recent_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_windows_update.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_msdatp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_outlook_profile.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_provtool.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_psscriptpolicytest.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_sccm.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_scheduled_task_noise.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_windows_heartbeat.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_ai_agent_configuration.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_ai_agent_hooks.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_ai_agent_instructions.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_ai_skill_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_appc_shim.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_batch_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_chm_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_chrome_edge_extension_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_cloud_credendials.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_credendtials.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_credential_dump_artifacts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_cve_2021_40444.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_dangerous_attachment_extensions.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_default_profile_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_desktop.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_dotnet.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_downloaded_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_drivers_added.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_electron_app_injection.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_executables.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_group_policy_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_hta_scripts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_iso.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_javascript.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_kirbi.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_links.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_lsass_dump_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_mde_sensor_file_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_microsoft_clickonce.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_microsoft_msbuild_scripts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_microsoft_settingcontent-ms.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_ms_office_documents_with_macros.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_ms_office_excel_iqy_slk.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_outlook_attachments.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_outlook_persistence.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_overlooked_extensions.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_powershell_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_powershell_scripts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_python_scripts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_remote_access_credentials.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_remote_desktop_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_rundll32.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_scheduled_task_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_security_configuration_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_start_menu_items.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_startup_items.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_system_drive.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_system_driver_files.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_taskmanager_lsass.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_url.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_visual_basic_scripts.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_vscode_extension_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_wdac.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_windows_credential_store_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_wmi_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+11_file_create/include_writable_folders.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/exclude_cisco_anyconnect.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_cylance.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_hklm_ccs_tcpip.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_internet_explorer_settings.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_ivanti.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_kaspersky_lab_internet_security.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_mcafee_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_microsoft_defender_for_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_microsoft_monitoring_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_noise.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_owncloud.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_scheduled_task_cache.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_sentinelone_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_system_process.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_vmware_tools.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_webroot.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_widcomm_bt_driver.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_windows_bootup_control.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_windows_file_exts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_windows_generic_binaries.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_windows_misc.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/exclude_windows_service_autostart.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/include_aedebug_debugger_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_amsi_provider_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_appc_shim.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_authentication_package.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_autoruns_and_startup_keys.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_bcd_store_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_bypass_uac.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_code_integrity_policy_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_com_hijack.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_credential_dumping_via_vss.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_disable_password_change.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_dll_injection_at_process_launch.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_dns_serverdll_injection.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_dotnet_ETW_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_environment_mod.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_eventlog.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_eventlog_service_registry_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_explorer_extension_persistence.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_group_policy_integrity.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_image_file_exec_options.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_internet_explorer_extentions_helpers_or_toolbars.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_local_port_monitor.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_lsa_package_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_mde_autologger_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_mounted_devices.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_netsh.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_office.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_office_dde.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_office_security_features.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_process_command_line_auditing_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_proxy_configuration_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_rdp_logon_execution.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_rdp_terminal_service_sensitive_settings.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_scheduled_tasks_path.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_security_support_provider.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_sensitive_hive_registry_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_services.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_sip_trust_provider_hijacking.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_sysinternals.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_sysmon.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_terminal_service_execution.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_w32time_provider.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_address_book.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_app_path_hijack.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_com_objects.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_consent.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_credential_providers.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_defender_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_disabling_security_services.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_firewall_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_integrity_monitoring.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_networking.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_port_changes.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_powershell_logging_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_root_certs.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_security_center_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_shell_hijack.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_spooler_connections.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_store_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_telemetry_controller_persistence.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_thumbnail_autostart.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windows_uac_tampering.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_windowsupdate_autostart.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_winsock.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+12_13_14_registry_event/include_wmi_implant.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+15_file_create_stream_hash/include_7zip_extractions.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_batch_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_bin_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_dll_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_exe_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_hta_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_html_smuggling.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_lnk_shortcuts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_outlook_attachments.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_powershell_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_registry_file.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_suspicious_locations.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_visual_basic_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_MSSQL.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_adobe.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_azure_sentinel_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_call_manager.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_citrix.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_fireeye_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_ibm_watson_explorer.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_microsoft_edge.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_microsoft_outlook.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_microsoft_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_mozilla_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_postgres.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_qlik_sense.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_qualys_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_splunk.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_windows_generic.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/include_Havoc_C2.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_atsvc.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_cobaltstrike.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_covenant.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_crackmapexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_metasploit.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_powershell.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_psexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_srvsvc.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_tsvcpipe.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+17_18_pipe_event/include_winreg.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+19_20_21_wmi_event/exclude_wmi_none.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+19_20_21_wmi_event/include_wmi_create.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+1_process_creation/exclude_adobe_acrobat.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_adobe_creative_cloud.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_adobe_flash.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_adobe_supporting_processes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_azure_sentinel_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_cisco_anyconnect.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_desktop_central.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_dotnet-3-or-4.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_dropbox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_eset.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_ivanti_res.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_malwarebytes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_microsoft_office_click2run.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_microsoft_office_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_mozilla_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_sophos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_splunk.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_splunk_universal_forwarder.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_svchost.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_windows_generic_processes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/include_accessibility_features.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_ai_agent_execution.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_all.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_appc_shim.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_bitsadmin.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_bypass_uac.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_chrome_edge_extension_sideloading.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_clear_windows_event_logs.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_dcom_lateral_movement.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_disable_windows_auditing.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_disabling_windows_defender.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_dosfuscation.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_explorer.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_firewall_disable_commands.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_fltmc.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_group_membership_changes.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_installutil.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_living_off_the_land.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_local_account_creation.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_lsass_comsvcs_dump.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_mavinject.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_microsoft_cmstp.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_msbuild.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_msoffice.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_registry_hive_dump.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_regsvcs_regasm.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_scheduled_task_creation.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_service_installation.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_shells.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_suspicious_atbroker.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_suspicious_powershell.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_syncappvpublishingserver.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_sysinternals.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_sysmon_configuration_changes.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_system_recovery.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_uncommon_locations.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_vscode_extension_management.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_windows_control_panel.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_windows_defender_tampering.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_windows_remote_management.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+1_process_creation/include_wsl.xml,sysmon-modular,y,n,n,n,Low only: medium and high log every process creation bar exclusions
+22_dns_query/exclude_ads.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_browser_updates.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_cdn_networks.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_local_machine.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_logitech.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_microsoft_domains.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_o365_azure.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_sentinelone.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_spotify.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_windows_search.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+23_file_delete/exclude_google_chrome.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/exclude_sophos_journal_temp.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/exclude_windows_services.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/include_interesting_files.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/include_microsoft_sql_server.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/include_qualys.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/include_user_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+23_file_delete/include_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
+24_clipboard_change/exclude_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_git.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_symantec.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_unknown_process.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_vscode.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_wmiadap.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/exclude_azure_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+26_file_delete_detected/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+26_file_delete_detected/exclude_microsoft_prefetch.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+26_file_delete_detected/exclude_windows_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+26_file_delete_detected/include_event_log_file_deletion.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_mde_sensor_file_deletion.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_microsoft_sql_server.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_powershell_transcript_folders.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_qualys.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_user_writable_folders.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+26_file_delete_detected/include_writable_folders.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+29_file_executable_detected/include_browser_executable_drops.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_living_off_the_land.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_msbuild.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_msoffice.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_qualys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_shells.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_user_writable_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_vscode_extension_executables.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_windows_remote_management.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+29_file_executable_detected/include_writable_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_nvidia.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_setups.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_slack.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/exclude_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+2_file_create_time/include_executables.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+2_file_create_time/include_temp_folder.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+2_file_create_time/include_users_folder.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+2_file_create_time/include_volume_shadow_copy.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/exclude_dropbox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_elastic.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_eset.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_lsass_kerberos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_microsoft_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_owncloud.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_palo_alto_cortex.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_rdp_over_udp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_sophos.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_spotify.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_synology_drive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_windows_update.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/include_3rd_party_remote_management.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_bitsadmin.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_common_callback_ports.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_hp_critical_services.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_hybrid_connection_manager.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_living_off_the_land.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_mavinject.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_native_windows_tools.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_outbound_smb_connections.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_ports_proxies.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_ports_suspicious.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_psexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_relaying.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_suspicious_sources.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_syncappvpublishingserver.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_tor.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+3_network_connection_initiated/include_windows_remote_management.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+5_process_ended/include_security_process_termination.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+5_process_ended/include_users_and_temp_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+6_driver_loaded_into_kernel/exclude_intel_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+6_driver_loaded_into_kernel/exclude_microsoft_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_cscript_scrobj.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_dotnet_load_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_office_vsto_plugins.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_very_verbose.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_amsi_loaded_not_powershell.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_bginfo_abuse.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_bitsproxy.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_dotnet_load.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_general_warning.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_living_off_the_land.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_macros.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_minidumpwritedump.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_mshta_amsi_bypass.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_addins.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_com_load.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_dotnet_load.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_vb_load.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_vsto_plugins.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_office_wmi_load.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_powershell.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_printer_drivers.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_regsvc.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_rundll32_minidump.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_scheduledtask.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_squiblydoo.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_suspicious_location.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_urlmonitor.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+7_image_load/include_wmi.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+8_create_remote_thread/exclude_generic_windows_processes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+8_create_remote_thread/exclude_google_chrome.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+8_create_remote_thread/exclude_wmi.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+8_create_remote_thread/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs this event in full bar exclusions"
+9_raw_access_read/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
