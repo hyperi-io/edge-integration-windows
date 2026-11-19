@@ -120,7 +120,9 @@ function Get-LoadedConfigHash {
 function Invoke-Sysmon {
     param([string]$Path, [string[]]$Arguments)
 
-    $output = & $Path @Arguments 2>&1
+    # Sysmon prints its banner on stderr, which 'Stop' would turn into a failure.
+    $ErrorActionPreference = 'Continue'
+    $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
     if ($LASTEXITCODE -ne 0) {
         throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
     }
