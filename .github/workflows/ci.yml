@@ -69,6 +69,7 @@ jobs:
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
       - name: Install Sysmon and fire the detections
+        if: ${{ !cancelled() }}
         run: |
           Import-Module Pester -MinimumVersion 5.5.0
           $config = New-PesterConfiguration

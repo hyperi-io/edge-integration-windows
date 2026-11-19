@@ -12,60 +12,62 @@ and the levels it must stay silent at.
 #>
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Pester reads Levels and Detections at discovery.')]
+param()
 
 BeforeDiscovery {
     $Levels = 'low', 'medium', 'high'
 
-    # Trigger runs with a marker unique to the test. Match gets the event's
-    # fields, the marker and the id of the process that ran the trigger.
+    # Trigger and Match get one argument: Marker, unique to the test, and
+    # ProcessId, the process that ran the trigger. Match gets the Event fields too.
     $Detections = @(
         @{
             Name    = 'account discovery: whoami'
             EventId = 1
             Fires   = 'low', 'medium', 'high'
             Trigger = { & "$env:SystemRoot\System32\whoami.exe" | Out-Null }
-            Match   = { param($e, $marker, $id) $e.Image -like '*\whoami.exe' -and $e.ParentProcessId -eq $id }
+            Match   = { param($t) $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
             Name    = 'any other process start: label.exe'
             EventId = 1
             Fires   = 'medium', 'high'
             Trigger = { & "$env:SystemRoot\System32\label.exe" /? | Out-Null }
-            Match   = { param($e, $marker, $id) $e.Image -like '*\label.exe' -and $e.ParentProcessId -eq $id }
+            Match   = { param($t) $t.Event.Image -like '*\label.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
             Name    = 'persistence: file in the Startup folder'
             EventId = 11
             Fires   = 'low', 'medium', 'high'
             Trigger = {
-                param($marker)
-                $path = Join-Path ([Environment]::GetFolderPath('Startup')) "$marker.bat"
+                param($t)
+                $path = Join-Path ([Environment]::GetFolderPath('Startup')) "$($t.Marker).bat"
                 Set-Content -LiteralPath $path -Value 'rem probe'
                 Remove-Item -LiteralPath $path
             }
-            Match   = { param($e, $marker) $e.TargetFilename -like "*$marker*" }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker)*" }
         }
         @{
             Name    = 'persistence: Run key value'
             EventId = 13
             Fires   = 'low', 'medium', 'high'
             Trigger = {
-                param($marker)
+                param($t)
                 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-                Set-ItemProperty -LiteralPath $key -Name $marker -Value 'probe'
-                Remove-ItemProperty -LiteralPath $key -Name $marker
+                Set-ItemProperty -LiteralPath $key -Name $t.Marker -Value 'probe'
+                Remove-ItemProperty -LiteralPath $key -Name $t.Marker
             }
-            Match   = { param($e, $marker) $e.TargetObject -like "*$marker*" }
+            Match   = { param($t) $t.Event.TargetObject -like "*$($t.Marker)*" }
         }
         @{
             Name    = 'DNS query'
             EventId = 22
             Fires   = 'low', 'medium', 'high'
             Trigger = {
-                param($marker)
-                Resolve-DnsName -Name "$marker.example.com" -ErrorAction SilentlyContinue | Out-Null
+                param($t)
+                Resolve-DnsName -Name "$($t.Marker).example.com" -ErrorAction SilentlyContinue | Out-Null
             }
-            Match   = { param($e, $marker) $e.QueryName -like "$marker*" }
+            Match   = { param($t) $t.Event.QueryName -like "$($t.Marker)*" }
         }
         @{
             Name    = 'network connection from PowerShell'
@@ -75,18 +77,18 @@ BeforeDiscovery {
                 $client = New-Object Net.Sockets.TcpClient
                 try { $client.Connect('1.1.1.1', 443) } finally { $client.Close() }
             }
-            Match   = { param($e, $marker, $id) $e.DestinationIp -eq '1.1.1.1' -and $e.ProcessId -eq $id }
+            Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.ProcessId }
         }
         @{
             Name    = 'named pipe with a Cobalt Strike default name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'
             Trigger = {
-                param($marker)
-                $pipe = New-Object IO.Pipes.NamedPipeServerStream("msagent_$marker")
+                param($t)
+                $pipe = New-Object IO.Pipes.NamedPipeServerStream("msagent_$($t.Marker)")
                 $pipe.Dispose()
             }
-            Match   = { param($e, $marker) $e.PipeName -like "*msagent_$marker*" }
+            Match   = { param($t) $t.Event.PipeName -like "*msagent_$($t.Marker)*" }
         }
     )
 }
@@ -98,7 +100,7 @@ BeforeAll {
 
     function Get-SysmonEvent {
         # Returns the fields of the first matching event logged since a time, or $null.
-        param([int]$Id, [datetime]$Since, [scriptblock]$Match, [string]$Marker, [int]$ProcessId, [int]$WaitSeconds)
+        param([int]$Id, [datetime]$Since, [scriptblock]$Match, [hashtable]$Test, [int]$WaitSeconds)
 
         $deadline = (Get-Date).AddSeconds($WaitSeconds)
         do {
@@ -108,7 +110,7 @@ BeforeAll {
                 foreach ($data in ([xml]$record.ToXml()).Event.EventData.Data) {
                     $fields[$data.Name] = $data.'#text'
                 }
-                if (& $Match $fields $Marker $ProcessId) { return $fields }
+                if (& $Match (@{ Event = $fields } + $Test)) { return $fields }
             }
             Start-Sleep -Milliseconds 500
         } while ((Get-Date) -lt $deadline)
@@ -140,16 +142,16 @@ Describe 'level <_>' -ForEach $Levels {
     }
 
     It '<Name>' -ForEach $Detections {
-        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $test = @{ Marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12); ProcessId = $PID }
         $since = (Get-Date).AddSeconds(-1)
-        & $Trigger $marker
+        & $Trigger $test
 
         if ($script:Level -in $Fires) {
-            $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Marker $marker -ProcessId $PID -WaitSeconds 20
+            $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Test $test -WaitSeconds 20
             $found | Should -Not -BeNullOrEmpty -Because "level $($script:Level) should log event $EventId"
         }
         else {
-            $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Marker $marker -ProcessId $PID -WaitSeconds 6
+            $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Test $test -WaitSeconds 6
             $found | Should -BeNullOrEmpty -Because "level $($script:Level) should not log event $EventId"
         }
     }
