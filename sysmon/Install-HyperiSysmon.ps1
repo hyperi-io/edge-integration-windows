@@ -63,6 +63,8 @@ function Get-SysmonExecutableName {
 }
 
 function New-StagingDirectory {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Staging runs under -WhatIf too, which previews only the install.')]
+    param()
     # Only SYSTEM and Administrators can write here, so nothing unelevated can swap a file in.
     $security = New-Object Security.AccessControl.DirectorySecurity
     $security.SetAccessRuleProtection($true, $false)
