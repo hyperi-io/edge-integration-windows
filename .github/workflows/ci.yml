@@ -42,3 +42,42 @@ jobs:
         run: test/.venv/bin/shellcheck build-zip.sh
       - name: actionlint
         run: test/.venv/bin/actionlint
+
+  # Installs Sysmon on the runner (a disposable VM) with each level's config
+  # and fires the detections. Windows runners are free for public repos only,
+  # so a private repo runs one Windows version.
+  sysmon:
+    name: sysmon (${{ matrix.runner }})
+    needs: lint
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event.repository.private && '["windows-2025"]' || '["windows-2025", "windows-2022"]') }}
+    defaults:
+      run:
+        # Windows PowerShell 5.1, the version every supported host has.
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PSScriptAnalyzer
+        run: |
+          $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
+          $found | Format-Table -AutoSize -Wrap
+          if ($found) { exit 1 }
+      - name: Install Sysmon and fire the detections
+        run: |
+          Import-Module Pester -MinimumVersion 5.5.0
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'test/Sysmon.Tests.ps1'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+      - name: Show what Sysmon recorded about its config
+        if: always()
+        run: |
+          Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters' | Format-List *
+          Get-Service Sysmon* | Format-Table -AutoSize

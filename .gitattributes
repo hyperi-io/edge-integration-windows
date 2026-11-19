@@ -15,3 +15,4 @@
 /renovate.json   export-ignore
 /.releaserc.json export-ignore
 /test            export-ignore
+/PSScriptAnalyzerSettings.psd1 export-ignore
