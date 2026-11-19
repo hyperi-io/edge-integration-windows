@@ -271,47 +271,47 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_windows_generic_processes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-1_process_creation/include_accessibility_features.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_ai_agent_execution.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_all.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_appc_shim.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_bitsadmin.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_bypass_uac.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_chrome_edge_extension_sideloading.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_clear_windows_event_logs.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_dcom_lateral_movement.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_disable_windows_auditing.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_disabling_windows_defender.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_dosfuscation.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_explorer.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_firewall_disable_commands.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_fltmc.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_group_membership_changes.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_installutil.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_living_off_the_land.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_local_account_creation.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_lsass_comsvcs_dump.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_mavinject.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_microsoft_cmstp.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_msbuild.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_msoffice.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_registry_hive_dump.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_regsvcs_regasm.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_scheduled_task_creation.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_service_installation.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_shells.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_suspicious_atbroker.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_suspicious_powershell.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_syncappvpublishingserver.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_sysinternals.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_sysmon_configuration_changes.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_system_recovery.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_uncommon_locations.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_vscode_extension_management.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_windows_control_panel.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_windows_defender_tampering.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_windows_remote_management.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
-1_process_creation/include_wsl.xml,sysmon-modular,y,n,n,n,"Off at medium and high, which log every process creation bar exclusions"
+1_process_creation/include_accessibility_features.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_ai_agent_execution.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_all.xml,sysmon-modular,n,n,n,y,"Dropped: tests OriginalFileName for a backslash, which a bare file name never has, so it matches nothing"
+1_process_creation/include_appc_shim.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_bitsadmin.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_bypass_uac.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_chrome_edge_extension_sideloading.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_clear_windows_event_logs.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_dcom_lateral_movement.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_disable_windows_auditing.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_disabling_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_dosfuscation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_explorer.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_firewall_disable_commands.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_fltmc.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_group_membership_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_installutil.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_living_off_the_land.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_local_account_creation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_lsass_comsvcs_dump.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_mavinject.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_microsoft_cmstp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_msbuild.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_msoffice.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_registry_hive_dump.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_regsvcs_regasm.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_scheduled_task_creation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_service_installation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_shells.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_suspicious_atbroker.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_suspicious_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_syncappvpublishingserver.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_sysinternals.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_sysmon_configuration_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_system_recovery.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_uncommon_locations.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_vscode_extension_management.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_windows_control_panel.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_windows_defender_tampering.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_windows_remote_management.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_wsl.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 22_dns_query/exclude_ads.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 22_dns_query/exclude_browser_updates.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 22_dns_query/exclude_cdn_networks.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -441,3 +441,4 @@ module,source,low,medium,high,reviewed,reason
 8_create_remote_thread/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every remote thread bar exclusions"
 9_raw_access_read/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_lsass_noise_full_paths.xml,hyperi,y,y,y,y,sysmon-modular's LSASS noise exclusions with each tool pinned to its install path. Azure AD Connect Health dropped: install path unconfirmed
+1_process_creation/include_every_process.xml,hyperi,n,y,y,y,"Medium and high log every process creation. As an include beside the tagged ones, a matching event keeps its ATT&CK RuleName"

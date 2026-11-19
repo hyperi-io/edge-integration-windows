@@ -29,6 +29,17 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'whoami keeps its ATT&CK tag'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = { & "$env:SystemRoot\System32\whoami.exe" /groups | Out-Null }
+            Match   = {
+                param($t)
+                $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId -and
+                $t.Event.CommandLine -like '*/groups*' -and $t.Event.RuleName -like '*T1033*'
+            }
+        }
+        @{
             Name    = 'any other process start: label.exe'
             EventId = 1
             Fires   = 'medium', 'high'

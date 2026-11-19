@@ -2139,8 +2139,6 @@
           <Image condition="image">docker.exe</Image>
           <CommandLine condition="contains any">ghcr.io/openclaw/openclaw;openclaw/openclaw;docker.openhands.dev/openhands/openhands;ghcr.io/openhands/agent-server</CommandLine>
         </Rule>
-        <!-- Include All -->
-        <OriginalFileName condition="contains">\</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1546.011,technique_name=Application Shimming">sdbinst.exe</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1197,technique_name=BITS Jobs">bitsadmin.exe</OriginalFileName>
         <Rule groupRelation="and" name="Eventviewer Bypass UAC">
