@@ -17,10 +17,11 @@ import subprocess
 import tempfile
 import tomllib
 import urllib.request
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 HERE = Path(__file__).parent
 SYSMON = HERE.parent / "sysmon"
@@ -52,6 +53,33 @@ class Module:
     source: str
     levels: frozenset[str]
     reviewed: bool
+    reason: str
+
+
+class Rule(NamedTuple):
+    """One filter condition, normalised so the same rule matches across sources."""
+
+    event: str
+    onmatch: str
+    field: str
+    condition: str
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    """One row of sysmon/ledger.csv.
+
+    Attributes:
+        source: The pinned source the rule comes from.
+        rule: The rule.
+        decision: `pending`, `keep` or `drop`.
+        reason: Why, for `keep` and `drop`.
+    """
+
+    source: str
+    rule: Rule
+    decision: str
     reason: str
 
 
@@ -138,6 +166,95 @@ def selection() -> list[Module]:
                 source=row["source"],
                 levels=frozenset(level for level in LEVELS if row[level] == "y"),
                 reviewed=row["reviewed"] == "y",
+                reason=row["reason"],
+            )
+            for row in csv.DictReader(handle)
+        ]
+
+
+def source_config(name: str) -> Path:
+    """Return a pinned rule source's config, checked against its sha256.
+
+    Raises:
+        RuntimeError: If the sha256 of the file differs from the pin.
+    """
+    with (SYSMON / "sources.toml").open("rb") as handle:
+        source = tomllib.load(handle)[name]
+    path = CACHE / f"{name}-{source['commit'][:12]}.xml"
+    if not path.exists():
+        CACHE.mkdir(exist_ok=True)
+        raw = source["repo"].replace(
+            "https://github.com/", "https://raw.githubusercontent.com/"
+        )
+        url = f"{raw}/{source['commit']}/{source['path']}"
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
+            data = response.read()
+        staging = path.with_suffix(".part")
+        staging.write_bytes(data)
+        staging.rename(path)
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != source["sha256"]:
+        raise RuntimeError(
+            f"{path} has sha256 {found}, and the pin is {source['sha256']}"
+        )
+    return path
+
+
+def _text(element: ET.Element) -> str:
+    return " ".join((element.text or "").split()).lower()
+
+
+def rule_keys(path: Path) -> set[Rule]:
+    """Return every filter condition in a config or module as a ledger key.
+
+    A compound rule (`<Rule groupRelation="and">`) is one key, its conditions
+    joined, because its conditions only mean something together.
+    """
+    keys = set()
+    for node in ET.parse(path).getroot().iter():
+        onmatch = node.get("onmatch")
+        if onmatch is None:
+            continue
+        for child in node:
+            if child.tag == "Rule":
+                parts = sorted(
+                    f"{c.tag}[{c.get('condition', 'is')}]{_text(c)}" for c in child
+                )
+                relation = child.get("groupRelation", "or")
+                keys.add(Rule(node.tag, onmatch, "Rule", relation, " && ".join(parts)))
+            else:
+                condition = child.get("condition", "is")
+                keys.add(Rule(node.tag, onmatch, child.tag, condition, _text(child)))
+    return keys
+
+
+def upstream_rule_keys() -> set[Rule]:
+    """Return the rule keys of every sysmon-modular module at the pin."""
+    keys: set[Rule] = set()
+    for module in upstream().glob("[0-9]*_*/*.xml"):
+        keys |= rule_keys(module)
+    return keys
+
+
+def candidates(name: str) -> set[Rule]:
+    """Return a source's rules that sysmon-modular does not already have."""
+    return rule_keys(source_config(name)) - upstream_rule_keys()
+
+
+def ledger() -> list[Decision]:
+    """Return every row of sysmon/ledger.csv."""
+    with (SYSMON / "ledger.csv").open(encoding="utf-8", newline="") as handle:
+        return [
+            Decision(
+                source=row["source"],
+                rule=Rule(
+                    row["event"],
+                    row["onmatch"],
+                    row["field"],
+                    row["condition"],
+                    row["value"],
+                ),
+                decision=row["decision"],
                 reason=row["reason"],
             )
             for row in csv.DictReader(handle)

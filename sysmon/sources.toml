@@ -16,3 +16,20 @@ linux-amd64 = "491ab45c16523ee4293dd2bd178b46800dfe8b292c5f177dfec75823eabb19bf"
 linux-arm64 = "1fda071fe684a134893f1bb5f850fa9fa6f83d1366d5de81c3328ff440aa9ce7"
 darwin-amd64 = "8c4caadb2976d4e9ec975aab71fae51a1ae12793753db26fe6a456ce72a47af5"
 darwin-arm64 = "48a59fc520421f7a7cad80a85c925cf46b1286e6c914d4530259650785186982"
+
+# Configs whose rules are weighed one by one into sysmon/ledger.csv. Each file
+# is fetched at its pinned commit and checked against its sha256.
+
+[nextron]
+repo = "https://github.com/NextronSystems/sysmon-config"
+commit = "cfe23bfa6197adfb0c76a4a644fab2f82a5f562f"
+path = "sysmonconfig-export.xml"
+sha256 = "4e93c0667a95f696700c9ff266cb7dd1310861c82133e1056737b9d1ca8d3f1c"
+licence = "CC-BY-4.0, stated in the file header"
+
+[acsc]
+repo = "https://github.com/AustralianCyberSecurityCentre/windows_event_logging"
+commit = "59041b5d4586789a751171fb752be1624ad5e3b4"
+path = "events/sysmon/sysmon_config.xml"
+sha256 = "e25ede9b293c7134fe46a3aa769186f318ac2a836ace7a1c6ace3aa7142fb135"
+licence = "BSD-3-Clause"

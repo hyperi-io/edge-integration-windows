@@ -1,9 +1,10 @@
 """The committed Sysmon configs match their sources, and the levels stack.
 
-sysmon/selection.csv decides which modules each level merges. These checks fail
-when a committed config has drifted from it, when the pinned upstream has a
-module the selection does not account for, and when a heavier level would log
-less than a lighter one.
+sysmon/selection.csv decides which modules each level merges, and
+sysmon/ledger.csv records a decision on every rule the other pinned sources
+have that sysmon-modular lacks. These checks fail when a committed config has
+drifted, when a pinned source has a module or rule with no row, and when a
+heavier level would log less than a lighter one.
 """
 
 import filecmp
@@ -99,3 +100,20 @@ def test_heavier_level_logs_what_the_lighter_does(
         assert heavy.get(excluded, set()) <= light.get(excluded, set()), (
             f"{heavier} excludes {event} events that {lighter} logs"
         )
+
+
+@pytest.mark.parametrize("source", sorted({d.source for d in sysmon_build.ledger()}))
+def test_ledger_accounts_for_every_source_rule(source: str) -> None:
+    rows = [d.rule for d in sysmon_build.ledger() if d.source == source]
+    assert len(rows) == len(set(rows)), f"{source}: a rule is listed twice"
+    wanted = sysmon_build.candidates(source)
+    assert wanted - set(rows) == set(), f"{source} rules with no ledger row"
+    assert set(rows) - wanted == set(), f"ledger rows for rules {source} no longer has"
+
+
+def test_ledger_decisions_are_complete() -> None:
+    for row in sysmon_build.ledger():
+        where = f"{row.source} {row.rule}"
+        assert row.decision in ("pending", "keep", "drop"), f"{where}: {row.decision}"
+        if row.decision != "pending":
+            assert row.reason, f"{where}: a decision with no reason"
