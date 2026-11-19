@@ -14,7 +14,7 @@ The 2.x lineage and version trail are in [docs/history.md](docs/history.md).
 |---|---|---|
 | WEF event selections, default and basic | `wef/hyperi-wef-subscription.xml` and `wef/hyperi-wef-subscription-basic.xml` | Migrated |
 | Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
-| Sysmon config `hs-sysmon.xml` | A [sysmon-modular](https://github.com/olafhartong/sysmon-modular) configuration with the ACSC and Australian additions | To do |
+| Sysmon config `hs-sysmon.xml` | A [sysmon-modular](https://github.com/olafhartong/sysmon-modular) configuration that keeps the 2.x exclusions still worth having | To do |
 | Sysmon deploy script and bundled `Sysmon64.exe` | A PowerShell installer that downloads Sysmon from Microsoft, then installs, upgrades or changes the config in place. Deployment by Ansible, Configuration Manager, Intune and group policy | To do |
 | WEF procedure (PDF): the audit and WEF client group policies | A PowerShell tool that creates both group policies, and docs that replace the PDF | To do |
 | WEF procedure (PDF): building a Windows WEC server | EdgeStream Hub is the WEF collector | Replaced |

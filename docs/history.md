@@ -28,7 +28,7 @@ Each Windows part as 2.x left it:
 
 | Part and last version | Date | Built on |
 |---|---|---|
-| Sysmon config, `hs-sysmon.xml` v1.5 | 2023-04-20 | [SwiftOnSecurity/sysmon-config](https://github.com/SwiftOnSecurity/sysmon-config) and the [ACSC Sysmon config](https://github.com/AustralianCyberSecurityCentre/windows_event_logging), with Australian domain additions. Sysmon schema 4.50. |
+| Sysmon config, `hs-sysmon.xml` v1.5 | 2023-04-20 | [SwiftOnSecurity/sysmon-config](https://github.com/SwiftOnSecurity/sysmon-config) with 13 exclusion rules added. Its header credits the [ACSC Sysmon config](https://github.com/AustralianCyberSecurityCentre/windows_event_logging) as well. Sysmon schema 4.50. |
 | WEF event selections v1.6 | 2023-09-04 | Microsoft's WEF best-practice subscription queries. |
 | WEF procedure, PDF 1.7.1 | 2024-01-22 | Versions 1.6 and 1.6.1 came before it. |
 | NXLog configs 2.7.1 | 2023-11-09 | NXLog CE 3.2.2329. |
