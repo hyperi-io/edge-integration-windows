@@ -52,6 +52,9 @@ $ProgressPreference = 'SilentlyContinue'
 
 $LicenceUrl = 'https://learn.microsoft.com/sysinternals/license-terms'
 $DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
+$StateKey = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+# Microsoft Root Certificate Authority 2010 and 2011, which Sysinternals binaries chain to.
+$MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
 
 function Get-SysmonExecutableName {
     if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { return 'Sysmon64a.exe' }
@@ -59,12 +62,27 @@ function Get-SysmonExecutableName {
     return 'Sysmon.exe'
 }
 
-function Get-SysmonSourceExecutable {
-    # Returns the path of the Sysmon executable from a URL, a zip, a folder or the file itself.
-    param([string]$Source, [string]$Name, [string]$WorkDirectory)
+function New-StagingDirectory {
+    # Only SYSTEM and Administrators can write here, so nothing unelevated can swap a file in.
+    $security = New-Object Security.AccessControl.DirectorySecurity
+    $security.SetAccessRuleProtection($true, $false)
+    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
+        $rule = New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier($sid)), 'FullControl',
+            'ContainerInherit, ObjectInherit', 'None', 'Allow')
+        $security.AddAccessRule($rule)
+    }
+    $path = Join-Path (Join-Path $env:SystemRoot 'Temp') ('hyperi-sysmon-' + [IO.Path]::GetRandomFileName())
+    [void][IO.Directory]::CreateDirectory($path, $security)
+    return $path
+}
+
+function Copy-SysmonSource {
+    # Copies the Sysmon executable from a URL, a zip, a folder or the file itself into the staging folder.
+    param([string]$Source, [string]$Name, [string]$Staging)
 
     if ($Source -match '^https?://') {
-        $archive = Join-Path $WorkDirectory 'Sysmon.zip'
+        $archive = Join-Path $Staging 'Sysmon.zip'
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing
         $Source = $archive
@@ -72,14 +90,25 @@ function Get-SysmonSourceExecutable {
     if (-not (Test-Path -LiteralPath $Source)) {
         throw "Sysmon source not found: $Source"
     }
+    $target = Join-Path $Staging $Name
     if ((Get-Item -LiteralPath $Source).PSIsContainer) {
-        return Join-Path $Source $Name
+        Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $target
     }
-    if ([IO.Path]::GetExtension($Source) -eq '.zip') {
-        Expand-Archive -LiteralPath $Source -DestinationPath $WorkDirectory -Force
-        return Join-Path $WorkDirectory $Name
+    elseif ([IO.Path]::GetExtension($Source) -eq '.zip') {
+        $unpacked = Join-Path $Staging 'unpacked'
+        Expand-Archive -LiteralPath $Source -DestinationPath $unpacked -Force
+        Copy-Item -LiteralPath (Join-Path $unpacked $Name) -Destination $target
     }
-    return $Source
+    else {
+        Copy-Item -LiteralPath $Source -Destination $target
+    }
+    return $target
+}
+
+function Lock-File {
+    # Other processes may read the file but not change, replace or delete it while the handle is open.
+    param([string]$Path)
+    return [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
 }
 
 function Assert-MicrosoftSigned {
@@ -91,6 +120,12 @@ function Assert-MicrosoftSigned {
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
         throw "$Path is not validly signed by Microsoft (status $($signature.Status))."
+    }
+    $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
+    [void]$chain.Build($signature.SignerCertificate)
+    $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Thumbprint
+    if ($MicrosoftRoots -notcontains $root) {
+        throw "$Path is signed under root $root, which is not a Microsoft code signing root."
     }
 }
 
@@ -117,6 +152,26 @@ function Get-LoadedConfigHash {
     return ''
 }
 
+function Get-RulesHash {
+    # A direct edit of the Rules value logs no Sysmon event and leaves ConfigHash as it was.
+    $value = Get-ItemProperty -LiteralPath $DriverParameters -Name Rules -ErrorAction SilentlyContinue
+    if (-not $value) { return '' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash([byte[]]$value.Rules)) -replace '-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Get-RecordedRulesHash {
+    $value = Get-ItemProperty -LiteralPath $StateKey -Name RulesHash -ErrorAction SilentlyContinue
+    if ($value) { return $value.RulesHash }
+    return ''
+}
+
+function Save-RulesHash {
+    if (-not (Test-Path -LiteralPath $StateKey)) { New-Item -Path $StateKey -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $StateKey -Name RulesHash -Value (Get-RulesHash)
+}
+
 function Invoke-Sysmon {
     param([string]$Path, [string[]]$Arguments)
 
@@ -136,13 +191,16 @@ if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
 
-$config = (Resolve-Path -LiteralPath $ConfigPath).Path
-$wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
-$work = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
-New-Item -ItemType Directory -Path $work | Out-Null
-
+$staging = New-StagingDirectory
+$locks = @()
 try {
-    $source = Get-SysmonSourceExecutable -Source $SysmonSource -Name (Get-SysmonExecutableName) -WorkDirectory $work
+    $config = Join-Path $staging 'sysmon-config.xml'
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
+    $locks += Lock-File -Path $config
+    $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+
+    $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
+    $locks += Lock-File -Path $source
     Assert-MicrosoftSigned -Path $source
     $sourceVersion = [version](Get-Item -LiteralPath $source).VersionInfo.FileVersion
     $installed = Get-InstalledSysmon
@@ -156,19 +214,28 @@ try {
     }
     elseif ($sourceVersion -gt $installed.Version) {
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", 'Upgrade')) {
+            Assert-MicrosoftSigned -Path $installed.Path
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
             Invoke-Sysmon -Path $source -Arguments '-accepteula', '-i', $config
             $action = 'Upgraded'
         }
     }
-    elseif ((Get-LoadedConfigHash) -ne $wanted) {
-        if ($PSCmdlet.ShouldProcess($config, 'Load config')) {
+    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-RecordedRulesHash)) {
+        if ($PSCmdlet.ShouldProcess($ConfigPath, 'Load config')) {
+            Assert-MicrosoftSigned -Path $installed.Path
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-c', $config
             $action = 'ConfigUpdated'
         }
     }
 
     $now = Get-InstalledSysmon
+    if ($action -ne 'Unchanged') {
+        Assert-MicrosoftSigned -Path $now.Path
+        if ((Get-LoadedConfigHash) -ne $wanted) {
+            throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
+        }
+        Save-RulesHash
+    }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
@@ -176,5 +243,6 @@ try {
     }
 }
 finally {
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($lock in $locks) { $lock.Dispose() }
+    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -192,3 +192,27 @@ Describe 'level <_>' -ForEach $Levels {
         }
     }
 }
+
+Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
+    BeforeAll {
+        $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
+        $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
+        & $script:Installer -ConfigPath $low -AcceptEula | Out-Null
+        $script:LowRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
+        & $script:Installer -ConfigPath $script:High -AcceptEula | Out-Null
+        $script:HighRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
+        Set-ItemProperty -LiteralPath $script:Parameters -Name Rules -Value ([byte[]]$script:LowRules) -Type Binary
+    }
+
+    It 'leaves ConfigHash unchanged when Rules is edited' {
+        (Get-ItemProperty -LiteralPath $script:Parameters -Name ConfigHash).ConfigHash |
+            Should -Be ('SHA256=' + (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash)
+    }
+
+    It 'reloads the config on the next run' {
+        (& $script:Installer -ConfigPath $script:High -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        $now = [byte[]](Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
+        [Convert]::ToBase64String($now) | Should -Be ([Convert]::ToBase64String([byte[]]$script:HighRules))
+    }
+}
