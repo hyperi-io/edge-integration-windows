@@ -29,6 +29,8 @@ CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
+# Include modules that match every event. They merge last, after the tagged rules.
+CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
 ARCHITECTURES = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -266,18 +268,26 @@ def render(level: str, output: Path) -> None:
     roots = {UPSTREAM: upstream(), OURS: SYSMON / "modules"}
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
-        for module in selection():
-            if level not in module.levels:
-                continue
-            target = tree / module.path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(roots[module.source] / module.path, target)
+        order = tree / "order.csv"
+        with order.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle, lineterminator="\n")
+            writer.writerow(["filepath", "priority"])
+            for module in selection():
+                if level not in module.levels:
+                    continue
+                target = tree / module.path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(roots[module.source] / module.path, target)
+                # Sysmon tags an event with the first rule that matches it.
+                writer.writerow([module.path, 0 if module.path in CATCH_ALL else 1])
         run(
             [
                 str(tool()),
                 "merge",
                 "--base-path",
                 str(tree),
+                "--file-list",
+                str(order),
                 "--template",
                 str(SYSMON / "template.xml"),
                 "--sysmon-version",
