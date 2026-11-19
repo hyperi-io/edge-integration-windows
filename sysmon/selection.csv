@@ -312,17 +312,17 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/include_windows_defender_tampering.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_windows_remote_management.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_wsl.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
-22_dns_query/exclude_ads.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-22_dns_query/exclude_browser_updates.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-22_dns_query/exclude_cdn_networks.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-22_dns_query/exclude_local_machine.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_ads.xml,sysmon-modular,n,n,n,y,"Dropped: ad network names, excluded by query alone. Lookups by an unexpected process are worth seeing, and volume is the bench's call"
+22_dns_query/exclude_browser_updates.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
+22_dns_query/exclude_cdn_networks.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
+22_dns_query/exclude_local_machine.xml,sysmon-modular,y,y,y,y,"Kept: reverse lookups, localhost and the Windows connectivity check, which cannot carry attacker traffic"
 22_dns_query/exclude_logitech.xml,sysmon-modular,n,n,n,y,"Dropped: trusts a binary under ProgramData, which users can write"
 22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
-22_dns_query/exclude_microsoft_domains.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-22_dns_query/exclude_o365_azure.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_microsoft_domains.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
+22_dns_query/exclude_o365_azure.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
+22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,y,y,y,y,"Kept: certificate status hosts of the public CAs. Their zones belong to the CA, so they cannot carry attacker traffic"
 22_dns_query/exclude_sentinelone.xml,sysmon-modular,n,n,n,y,"Replaced by 22_dns_query/exclude_sentinelone_pinned.xml: its images are unanchored (contains all, end with) so a copy under a folder a user can create matches, or it trusts a command line, parent or pipe name the attacker chooses. The copy anchors each image to an administrator-only folder, pairs command lines with their image, and drops attacker-chosen parents and pipe names (bar .NET ngen)"
-22_dns_query/exclude_spotify.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+22_dns_query/exclude_spotify.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_windows_search.xml,sysmon-modular,n,n,n,y,"Replaced by 22_dns_query/exclude_windows_search_pinned.xml: its images are unanchored (contains all, end with) so a copy under a folder a user can create matches, or it trusts a command line, parent or pipe name the attacker chooses. The copy anchors each image to an administrator-only folder, pairs command lines with their image, and drops attacker-chosen parents and pipe names (bar .NET ngen)"
 23_file_delete/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 23_file_delete/exclude_sophos_journal_temp.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
@@ -384,7 +384,7 @@ module,source,low,medium,high,reviewed,reason
 3_network_connection_initiated/exclude_spotify.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 3_network_connection_initiated/exclude_synology_drive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 3_network_connection_initiated/exclude_trend_micro.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
-3_network_connection_initiated/exclude_windows_update.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+3_network_connection_initiated/exclude_windows_update.xml,sysmon-modular,n,n,n,y,"Dropped: matches DestinationHostname, which Sysmon leaves unresolved with DnsLookup off, so the rules never match"
 3_network_connection_initiated/include_3rd_party_remote_management.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_bitsadmin.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_common_callback_ports.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
@@ -408,7 +408,7 @@ module,source,low,medium,high,reviewed,reason
 6_driver_loaded_into_kernel/exclude_microsoft_drivers.xml,sysmon-modular,n,n,n,y,"Dropped: excludes every validly signed Microsoft driver, which hides a vulnerable signed driver brought in to attack the kernel"
 7_image_load/exclude_cscript_scrobj.xml,sysmon-modular,n,n,n,y,"Dropped: excludes cscript.exe loading scrobj.dll, which is how scriptlets run"
 7_image_load/exclude_dotnet_load_powershell.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
-7_image_load/exclude_office_vsto_plugins.xml,sysmon-modular,y,y,y,y,Kept: the name-only VSTOInstaller.exe is paired with a DLL loaded from C:\Windows\
+7_image_load/exclude_office_vsto_plugins.xml,sysmon-modular,n,n,n,y,"Dropped: VSTOInstaller.exe matched by name with any DLL under C:\Windows\, so a tool renamed VSTOInstaller.exe gets the exclusion"
 7_image_load/exclude_onedrive.xml,sysmon-modular,n,n,n,y,Dropped: trusts a per-user OneDrive install in a user-writable folder
 7_image_load/exclude_very_verbose.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
 7_image_load/include_amsi_loaded_not_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default

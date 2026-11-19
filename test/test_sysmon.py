@@ -8,6 +8,7 @@ heavier level would log less than a lighter one.
 """
 
 import filecmp
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -119,13 +120,24 @@ def test_ledger_decisions_are_complete() -> None:
             assert row.reason, f"{where}: a decision with no reason"
 
 
-IMAGE_FIELDS = frozenset({"Image", "SourceImage", "ParentImage", "TargetImage"})
+IMAGE_FIELDS = frozenset(
+    {"Image", "SourceImage", "ParentImage", "TargetImage", "ImageLoaded"}
+)
 
 
 def condition_matches(condition: str, value: str, path: str) -> bool:
     """Return whether a Sysmon filter condition matches a path, case-insensitively."""
     value, path = value.strip().lower(), path.lower()
     parts = [part.strip() for part in value.split(";") if part.strip()]
+    if "<" in path:
+        # LOLBAS writes a variable folder as <version>, <username> and the like.
+        pattern = r"[^\\]*".join(
+            re.escape(piece) for piece in re.split(r"<[^>]*>", path)
+        )
+        if condition in ("is", "image"):
+            return re.fullmatch(pattern, value) is not None
+        if condition == "is any":
+            return any(re.fullmatch(pattern, part) for part in parts)
     checks = {
         "is": lambda: path == value,
         "is not": lambda: path != value,

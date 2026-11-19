@@ -89,6 +89,16 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.QueryName -like "$($t.Marker)*" }
         }
         @{
+            Name    = 'DNS query to a cloud service an attacker can use'
+            EventId = 22
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                Resolve-DnsName -Name "$($t.Marker).live.com" -ErrorAction SilentlyContinue | Out-Null
+            }
+            Match   = { param($t) $t.Event.QueryName -like "$($t.Marker).live.com" }
+        }
+        @{
             Name    = 'network connection from PowerShell'
             EventId = 3
             Fires   = 'low', 'medium', 'high'
