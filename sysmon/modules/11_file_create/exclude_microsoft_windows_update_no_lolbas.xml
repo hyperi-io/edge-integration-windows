@@ -1,0 +1,14 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 11_file_create/exclude_microsoft_windows_update.xml (MIT), minus Runscripthelper.exe, which LOLBAS lists. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <TargetFilename condition="begin with">C:\$WINDOWS.~BT\Sources\SafeOS\SafeOS.Mount\</TargetFilename>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows</Image>
+          <Image condition="excludes any">runscripthelper.exe</Image>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -47,6 +47,13 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\label.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'conhost.exe --headless running a command'
+            EventId = 1
+            Fires   = 'medium', 'high'
+            Trigger = { & "$env:SystemRoot\System32\conhost.exe" --headless "$env:SystemRoot\System32\cmd.exe" /c exit }
+            Match   = { param($t) $t.Event.Image -like '*\conhost.exe' -and $t.Event.CommandLine -like '*--headless*' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+        }
+        @{
             Name    = 'persistence: file in the Startup folder'
             EventId = 11
             Fires   = 'low', 'medium', 'high'

@@ -117,3 +117,56 @@ def test_ledger_decisions_are_complete() -> None:
         assert row.decision in ("pending", "keep", "drop"), f"{where}: {row.decision}"
         if row.decision != "pending":
             assert row.reason, f"{where}: a decision with no reason"
+
+
+IMAGE_FIELDS = frozenset({"Image", "SourceImage", "ParentImage", "TargetImage"})
+
+
+def condition_matches(condition: str, value: str, path: str) -> bool:
+    """Return whether a Sysmon filter condition matches a path, case-insensitively."""
+    value, path = value.strip().lower(), path.lower()
+    parts = [part.strip() for part in value.split(";") if part.strip()]
+    checks = {
+        "is": lambda: path == value,
+        "is not": lambda: path != value,
+        "is any": lambda: path in parts,
+        "image": lambda: path == value or path.rsplit("\\", 1)[-1] == value,
+        "begin with": lambda: path.startswith(value),
+        "not begin with": lambda: not path.startswith(value),
+        "end with": lambda: path.endswith(value),
+        "not end with": lambda: not path.endswith(value),
+        "contains": lambda: value in path,
+        "contains any": lambda: any(part in path for part in parts),
+        "contains all": lambda: all(part in path for part in parts),
+        "excludes": lambda: value not in path,
+        "excludes any": lambda: not any(part in path for part in parts),
+        "excludes all": lambda: not all(part in path for part in parts),
+    }
+    return checks[condition]()
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_no_exclusion_trusts_a_lolbas_binary(
+    rendered: dict[str, Path], level: str
+) -> None:
+    # Exclusions made only of image conditions. One with another field, such as a
+    # command line or a target, is judged in sysmon/selection.csv instead.
+    lolbas = sysmon_build.lolbas_paths()
+    found = []
+    for node in ET.parse(rendered[level]).getroot().iter():
+        if node.get("onmatch") != "exclude":
+            continue
+        for child in node:
+            and_rule = child.tag == "Rule" and child.get("groupRelation") == "and"
+            group = list(child) if child.tag == "Rule" else [child]
+            if and_rule and any(c.tag not in IMAGE_FIELDS for c in group):
+                continue
+            images = [c for c in group if c.tag in IMAGE_FIELDS]
+            for name, path in lolbas:
+                hits = [
+                    condition_matches(c.get("condition", "is"), c.text or "", path)
+                    for c in images
+                ]
+                if images and (all(hits) if and_rule else any(hits)):
+                    found.append(f"{node.tag}: {name} at {path}")
+    assert found == []

@@ -15,7 +15,7 @@ module,source,low,medium,high,reviewed,reason
 10_process_access/exclude_mcafee_endpoint.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_microsoft_defender_for_endpoint.xml,sysmon-modular,y,y,y,y,"Kept: excludes Defender for Endpoint under ProgramData, which only the system can write"
 10_process_access/exclude_microsoft_onedrive.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
-10_process_access/exclude_microsoft_outlook.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/exclude_microsoft_outlook.xml,sysmon-modular,n,n,n,y,"Dropped: excludes all process access by Outlook, so a malicious add-in in Outlook could read any process unlogged"
 10_process_access/exclude_microsoft_powertoys.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_microsoft_teams.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"
 10_process_access/exclude_microsoft_windows_defender.xml,sysmon-modular,y,y,y,y,"Kept: excludes Defender under ProgramData, which only the system can write"
@@ -49,7 +49,7 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/exclude_microsoft_prefetch.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/exclude_microsoft_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/exclude_microsoft_windows_recent_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/exclude_microsoft_windows_update.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/exclude_microsoft_windows_update.xml,sysmon-modular,n,n,n,y,Replaced by 11_file_create/exclude_microsoft_windows_update_no_lolbas.xml: its WinSxS image prefix covers Runscripthelper.exe
 11_file_create/exclude_msdatp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/exclude_outlook_profile.xml,sysmon-modular,y,y,y,y,Kept: the name-only Image is paired with a write to Outlook's own Outlook.xml
 11_file_create/exclude_provtool.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -224,7 +224,7 @@ module,source,low,medium,high,reviewed,reason
 17_18_pipe_event/exclude_ibm_watson_explorer.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_microsoft_edge.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_microsoft_outlook.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-17_18_pipe_event/exclude_microsoft_teams.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+17_18_pipe_event/exclude_microsoft_teams.xml,sysmon-modular,n,n,n,y,"Dropped: excludes pipes from a per-user Teams install, a user-writable folder"
 17_18_pipe_event/exclude_mozilla_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_postgres.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 17_18_pipe_event/exclude_qlik_sense.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -269,8 +269,8 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_splunk_universal_forwarder.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_svchost.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 1_process_creation/exclude_trend_micro.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-1_process_creation/exclude_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-1_process_creation/exclude_windows_generic_processes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+1_process_creation/exclude_windows_defender.xml,sysmon-modular,n,n,n,y,"Replaced by 1_process_creation/exclude_windows_defender_no_lolbas.xml: it excludes every process under C:\Program Files\Windows Defender\, which covers MpCmdRun.exe, ConfigSecurityPolicy.exe and OfflineScannerShell.exe"
+1_process_creation/exclude_windows_generic_processes.xml,sysmon-modular,n,n,n,y,"Replaced by 1_process_creation/exclude_windows_generic_processes_no_lolbas.xml: it excludes every conhost.exe start, including conhost.exe --headless running a command"
 1_process_creation/include_accessibility_features.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_ai_agent_execution.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_all.xml,sysmon-modular,n,n,n,y,"Dropped: tests OriginalFileName for a backslash, which a bare file name never has, so it matches nothing"
@@ -335,10 +335,10 @@ module,source,low,medium,high,reviewed,reason
 24_clipboard_change/exclude_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 25_process_tampering/exclude_firefox.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 25_process_tampering/exclude_git.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,n,n,n,y,"Replaced by 25_process_tampering/exclude_microsoft_edge_helpers.xml: it excludes tampering of msedge.exe itself, which hides hollowing into the browser"
 25_process_tampering/exclude_symantec.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 25_process_tampering/exclude_unknown_process.xml,sysmon-modular,y,y,y,y,"Kept: Sysmon reports an exited process as <unknown process>, a name no file on disk can take"
-25_process_tampering/exclude_vscode.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+25_process_tampering/exclude_vscode.xml,sysmon-modular,n,n,n,y,"Dropped: excludes tampering of VS Code, which LOLBAS lists as a binary attackers use"
 25_process_tampering/exclude_wmiadap.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 25_process_tampering/include_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 26_file_delete_detected/exclude_azure_agent.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -406,7 +406,7 @@ module,source,low,medium,high,reviewed,reason
 5_process_ended/include_users_and_temp_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 6_driver_loaded_into_kernel/exclude_intel_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 6_driver_loaded_into_kernel/exclude_microsoft_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/exclude_cscript_scrobj.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/exclude_cscript_scrobj.xml,sysmon-modular,n,n,n,y,"Dropped: excludes cscript.exe loading scrobj.dll, which is how scriptlets run"
 7_image_load/exclude_dotnet_load_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/exclude_office_vsto_plugins.xml,sysmon-modular,y,y,y,y,Kept: the name-only VSTOInstaller.exe is paired with a DLL loaded from C:\Windows\
 7_image_load/exclude_onedrive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -442,3 +442,7 @@ module,source,low,medium,high,reviewed,reason
 9_raw_access_read/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/exclude_lsass_noise_full_paths.xml,hyperi,y,y,y,y,sysmon-modular's LSASS noise exclusions with each tool pinned to its install path. Azure AD Connect Health dropped: install path unconfirmed
 1_process_creation/include_every_process.xml,hyperi,n,y,y,y,"Medium and high log every process creation. As an include beside the tagged ones, a matching event keeps its ATT&CK RuleName"
+11_file_create/exclude_microsoft_windows_update_no_lolbas.xml,hyperi,y,y,y,y,"sysmon-modular exclude_microsoft_windows_update.xml with Runscripthelper.exe carved out of the WinSxS image prefix, because LOLBAS lists it as a binary attackers use"
+1_process_creation/exclude_windows_defender_no_lolbas.xml,hyperi,y,y,y,y,"sysmon-modular exclude_windows_defender.xml without MpCmdRun.exe, ConfigSecurityPolicy.exe and OfflineScannerShell.exe, which LOLBAS lists it as a binary attackers use"
+1_process_creation/exclude_windows_generic_processes_no_lolbas.xml,hyperi,y,y,y,y,sysmon-modular exclude_windows_generic_processes.xml with conhost.exe excluded only in its normal launch (exactly \??\C:\Windows\system32\conhost.exe 0xffffffff -ForceV1)
+25_process_tampering/exclude_microsoft_edge_helpers.xml,hyperi,y,y,y,y,"sysmon-modular exclude_microsoft_edge.xml without msedge.exe itself, so tampering of the browser is logged"

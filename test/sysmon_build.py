@@ -12,6 +12,7 @@ import argparse
 import csv
 import hashlib
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
@@ -106,19 +107,38 @@ def run(argv: Sequence[str], cwd: Path | None = None) -> str:
 
 
 def upstream() -> Path:
-    """Return a checkout of sysmon-modular at the pinned commit.
+    """Return a checkout of sysmon-modular at the pinned commit."""
+    return checkout(UPSTREAM)
+
+
+def lolbas_paths() -> list[tuple[str, str]]:
+    """Return (name, documented path) for every binary the pinned LOLBAS lists."""
+    found = []
+    for entry in sorted(checkout("lolbas").glob("yml/**/*.yml")):
+        text = entry.read_text(encoding="utf-8", errors="replace")
+        name = re.search(r"^Name:\s*(.+?)\s*$", text, re.MULTILINE)
+        pattern = r"^\s*-\s*Path:\s*['\"]?(.+?)['\"]?\s*$"
+        for path in re.findall(pattern, text, re.MULTILINE):
+            found.append((name.group(1) if name else entry.stem, path))
+    return found
+
+
+def checkout(name: str) -> Path:
+    """Return a checkout of a pinned source repository at its commit.
 
     Raises:
         RuntimeError: If the checkout is not at the pinned commit.
     """
-    commit = pin()["commit"]
-    path = CACHE / f"sysmon-modular-{commit[:12]}"
+    with (SYSMON / "sources.toml").open("rb") as handle:
+        source = tomllib.load(handle)[name]
+    commit = source["commit"]
+    path = CACHE / f"{name}-{commit[:12]}"
     if not path.exists():
         CACHE.mkdir(exist_ok=True)
         staging = Path(tempfile.mkdtemp(dir=CACHE))
         run(["git", "init", "--quiet"], cwd=staging)
         run(
-            ["git", "fetch", "--quiet", "--depth", "1", pin()["repo"], commit],
+            ["git", "fetch", "--quiet", "--depth", "1", source["repo"], commit],
             cwd=staging,
         )
         run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=staging)

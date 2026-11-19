@@ -33,3 +33,11 @@ commit = "59041b5d4586789a751171fb752be1624ad5e3b4"
 path = "events/sysmon/sysmon_config.xml"
 sha256 = "e25ede9b293c7134fe46a3aa769186f318ac2a836ace7a1c6ace3aa7142fb135"
 licence = "BSD-3-Clause"
+
+# Binaries attackers are known to use. No exclusion may trust one: see
+# test_no_exclusion_trusts_a_lolbas_binary. GPL-3.0, so it is read at test time,
+# never copied in.
+[lolbas]
+repo = "https://github.com/LOLBAS-Project/LOLBAS"
+commit = "98a39d57b0a3873d635cd5594f2dbffa83891bc3"
+licence = "GPL-3.0"
