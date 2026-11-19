@@ -1,0 +1,11 @@
+<Sysmon schemaversion="4.50">
+  <!-- Lookups by Chrome and Firefox at their install paths. Edge stays logged: LOLBAS lists msedge.exe. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
+        <Image condition="is any">C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

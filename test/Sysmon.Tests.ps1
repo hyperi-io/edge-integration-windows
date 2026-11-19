@@ -193,6 +193,36 @@ Describe 'level <_>' -ForEach $Levels {
     }
 }
 
+Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
+    BeforeAll {
+        $script:Tier = $_
+        $applied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml') -DnsTier $_ -AcceptEula
+        $script:TierApplied = $applied
+    }
+
+    It 'loads the composed config' {
+        $script:TierApplied.DnsTier | Should -Be $script:Tier
+        $script:TierApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
+    }
+
+    It 'logs or skips a lookup by curl.exe' {
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $since = (Get-Date).AddSeconds(-1)
+        & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 5 "https://$marker.example.com/"
+        $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" -and $t.Event.Image -like '*\curl.exe' }
+        $found = Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 15
+        if ($script:Tier -eq 'targeted') { $found | Should -BeNullOrEmpty } else { $found | Should -Not -BeNullOrEmpty }
+    }
+
+    It 'logs a lookup by PowerShell' {
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $since = (Get-Date).AddSeconds(-1)
+        Resolve-DnsName -Name "$marker.example.com" -ErrorAction SilentlyContinue | Out-Null
+        $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" }
+        Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
     BeforeAll {
         $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'

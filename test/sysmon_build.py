@@ -30,6 +30,8 @@ CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
+# Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
+DNS_DIR = "22_dns_query/"
 # Include modules that match every event. They merge last, after the tagged rules.
 CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
 ARCHITECTURES = {
@@ -283,23 +285,56 @@ def ledger() -> list[Decision]:
         ]
 
 
-def render(level: str, output: Path) -> None:
-    """Merge the modules selected for a level into one Sysmon config."""
+def dns_tiers() -> dict[str, Any]:
+    """Return sysmon/dns_tiers.toml: each tier's modules and each level's default."""
+    with (SYSMON / "dns_tiers.toml").open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def dns_modules(tier: str) -> list[tuple[str, Path]]:
+    """Return (path, file) for a DNS tier's modules, ours first, then upstream's."""
+    found = []
+    for path in dns_tiers()["tiers"][tier]:
+        ours = SYSMON / "modules" / path
+        found.append((path, ours if ours.is_file() else upstream() / path))
+    return found
+
+
+def level_modules(level: str, dns: str | None = None) -> list[tuple[str, Path]]:
+    """Return (path, file) for every module a level merges, with its DNS tier."""
     roots = {UPSTREAM: upstream(), OURS: SYSMON / "modules"}
+    found = [
+        (module.path, roots[module.source] / module.path)
+        for module in selection()
+        if level in module.levels and not module.path.startswith(DNS_DIR)
+    ]
+    return found + dns_modules(dns or dns_tiers()["defaults"][level])
+
+
+def render(level: str, output: Path, dns: str | None = None) -> None:
+    """Merge the modules selected for a level into one Sysmon config."""
+    merge(level_modules(level, dns), output)
+
+
+def render_dns(tier: str, output: Path) -> None:
+    """Merge a DNS tier's modules into a config holding only DNS filters."""
+    merge(dns_modules(tier), output)
+
+
+def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
+    """Merge module files, each at its path under one tree, into a Sysmon config."""
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
         order = tree / "order.csv"
         with order.open("w", encoding="utf-8", newline="") as handle:
             writer = csv.writer(handle, lineterminator="\n")
             writer.writerow(["filepath", "priority"])
-            for module in selection():
-                if level not in module.levels:
-                    continue
-                target = tree / module.path
+            for path, source in modules:
+                target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(roots[module.source] / module.path, target)
+                shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
-                writer.writerow([module.path, 0 if module.path in CATCH_ALL else 1])
+                writer.writerow([path, 0 if path in CATCH_ALL else 1])
         run(
             [
                 str(tool()),
@@ -328,6 +363,11 @@ def reference(level: str) -> Path:
     return SYSMON / f"hyperi-sysmon-{level}.xml"
 
 
+def dns_reference(tier: str) -> Path:
+    """Return the committed DNS filters of a tier."""
+    return SYSMON / "dns" / f"hyperi-dns-{tier}.xml"
+
+
 def main() -> None:
     """Rewrite the committed config of every level."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -336,6 +376,10 @@ def main() -> None:
     for level in LEVELS:
         render(level, reference(level))
         print(f"wrote {reference(level).relative_to(HERE.parent)}")
+    for tier in dns_tiers()["tiers"]:
+        dns_reference(tier).parent.mkdir(exist_ok=True)
+        render_dns(tier, dns_reference(tier))
+        print(f"wrote {dns_reference(tier).relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":

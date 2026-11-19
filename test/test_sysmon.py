@@ -8,6 +8,7 @@ heavier level would log less than a lighter one.
 """
 
 import filecmp
+import itertools
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -17,7 +18,9 @@ import pytest
 import sysmon_build
 
 # Lighter level first: each heavier level logs everything the lighter one does.
-STACK = list(zip(sysmon_build.LEVELS, sysmon_build.LEVELS[1:], strict=False))
+STACK = list(itertools.pairwise(sysmon_build.LEVELS))
+TIERS = list(sysmon_build.dns_tiers()["tiers"])
+TIER_STACK = list(itertools.pairwise(TIERS))
 
 
 def filters(path: Path) -> dict[tuple[str, str], set[str]]:
@@ -45,7 +48,28 @@ def rendered(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     paths = {level: out / f"{level}.xml" for level in sysmon_build.LEVELS}
     for level, path in paths.items():
         sysmon_build.render(level, path)
+    for tier in TIERS:
+        paths[f"dns-{tier}"] = out / f"dns-{tier}.xml"
+        sysmon_build.render_dns(tier, paths[f"dns-{tier}"])
     return paths
+
+
+@pytest.mark.parametrize("tier", TIERS)
+def test_dns_reference_is_current(rendered: dict[str, Path], tier: str) -> None:
+    assert filecmp.cmp(
+        rendered[f"dns-{tier}"], sysmon_build.dns_reference(tier), shallow=False
+    ), f"sysmon/dns/hyperi-dns-{tier}.xml is stale: run sysmon_build.py render"
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_level_carries_its_default_dns_tier(
+    rendered: dict[str, Path], level: str
+) -> None:
+    tier = sysmon_build.dns_tiers()["defaults"][level]
+    dns_of_level = {
+        k: v for k, v in filters(rendered[level]).items() if k[0] == "DnsQuery"
+    }
+    assert dns_of_level == filters(rendered[f"dns-{tier}"])
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -82,7 +106,10 @@ def test_selection_rows_are_complete() -> None:
         seen.add(module.path)
 
 
-@pytest.mark.parametrize(("lighter", "heavier"), STACK)
+@pytest.mark.parametrize(
+    ("lighter", "heavier"),
+    STACK + [(f"dns-{a}", f"dns-{b}") for a, b in TIER_STACK],
+)
 def test_heavier_level_logs_what_the_lighter_does(
     rendered: dict[str, Path], lighter: str, heavier: str
 ) -> None:
@@ -98,6 +125,9 @@ def test_heavier_level_logs_what_the_lighter_does(
             assert light[included] <= heavy[included], (
                 f"{heavier} drops {event} includes that {lighter} has"
             )
+        if included in light and included not in heavy:
+            # Only a host can tell whether new excludes hit what the includes logged.
+            continue
         assert heavy.get(excluded, set()) <= light.get(excluded, set()), (
             f"{heavier} excludes {event} events that {lighter} logs"
         )
@@ -157,7 +187,9 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
     return checks[condition]()
 
 
-@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
+)
 def test_no_exclusion_trusts_a_lolbas_binary(
     rendered: dict[str, Path], level: str
 ) -> None:

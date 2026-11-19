@@ -1,0 +1,108 @@
+<Sysmon schemaversion="4.50">
+  <!-- DNS lookups by the processes whose network use sysmon-modular (MIT) flags: include_living_off_the_land.xml, include_native_windows_tools.xml, include_suspicious_sources.xml, include_mavinject.xml, include_bitsadmin.xml, include_syncappvpublishingserver.xml, include_psexec.xml, include_3rd_party_remote_management.xml. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="include">
+        <Image condition="image">dllhost.exe</Image>
+        <Image condition="image">hh.exe</Image>
+        <Image condition="image">klist.exe</Image>
+        <Image condition="image">schtasks.exe</Image>
+        <Image condition="image">taskkill.exe</Image>
+        <Image condition="image" name="technique_id=T1218.005,technique_name=Mshta">mshta.exe</Image>
+        <Image condition="image" name="technique_id=T1218.010,technique_name=Regsvr32">regsvr32.exe</Image>
+        <Image condition="image" name="technique_id=T1518.001,technique_name=Security Software Discovery">netsh.exe</Image>
+        <Image condition="image" name="technique_id=T1548.002,technique_name=Bypass User Account Control">xwizard.exe</Image>
+        <Image condition="image" name="technique_id=T1564.004,technique_name=NTFS File Attributes">esentutl.exe</Image>
+        <Image condition="image" name="technique_id=T1112,technique_name=Modify Registry">reg.exe</Image>
+        <Image condition="image" name="technique_id=T1134,technique_name=Access Token Manipulation">runas.exe</Image>
+        <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">net1.exe</Image>
+        <Image condition="image" name="technique_id=T1070,technique_name=Indicator Removal">wevtutil.exe</Image>
+        <Image condition="image" name="technique_id=T1003,technique_name=OS Credential Dumping">RpcPing.exe</Image>
+        <Image condition="image" name="technique_id=T1016,technique_name=System Network Configuration Discovery">ipconfig.exe</Image>
+        <Image condition="image" name="technique_id=T1016,technique_name=System Network Configuration Discovery">nbtstat.exe</Image>
+        <Image condition="image" name="technique_id=T1016,technique_name=System Network Configuration Discovery">nslookup.exe</Image>
+        <Image condition="image" name="technique_id=T1018,technique_name=Remote System Discovery">net.exe</Image>
+        <Image condition="image" name="technique_id=T1033,technique_name=System Owner/User Discovery">nltest.exe</Image>
+        <Image condition="image" name="technique_id=T1033,technique_name=System Owner/User Discovery">quser.exe</Image>
+        <Image condition="image" name="technique_id=T1049,technique_name=System Network Connections Discovery">netstat.exe</Image>
+        <Image condition="image" name="technique_id=T1057,technique_name=Process Discovery">qprocess.exe</Image>
+        <Image condition="image" name="technique_id=T1057,technique_name=Process Discovery">query.exe</Image>
+        <Image condition="image" name="technique_id=T1057,technique_name=Process Discovery">qwinsta.exe</Image>
+        <Image condition="image" name="technique_id=T1057,technique_name=Process Discovery">rwinsta.exe</Image>
+        <Image condition="image" name="technique_id=T1057,technique_name=Process Discovery">tasklist.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">expand.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">extrac32.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">IEExec.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">Print.Exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">cscript.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">desktopimgdownldr.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">pcalua.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">winrs.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">wscript.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">Msdt.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">msiexec.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">RegisterCimProvider.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">ScriptRunner.exe</Image>
+        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution">dfsvc.exe</Image>
+        <Image condition="image" name="technique_id=T1569.002,technique_name=Service Execution">dnscmd.exe</Image>
+        <Image condition="image" name="technique_id=T1543.003,technique_name=Windows Service">sc.exe</Image>
+        <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job">taskeng.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">OpenConsole.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">powershell.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">WindowsTerminal.exe</Image>
+        <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell">cmd.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">bash.exe</Image>
+        <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job">at.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">certutil.exe</Image>
+        <Image condition="image">java.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">notepad.exe</Image>
+        <Image condition="image" name="technique_id=T1218.011,technique_name=Rundll32">rundll32.exe</Image>
+        <Image condition="image" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmic.exe</Image>
+        <Image condition="image">driverquery.exe</Image>
+        <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">dsquery.exe</Image>
+        <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">AdFind.exe</Image>
+        <Image condition="image">infDefaultInstall.exe</Image>
+        <Image condition="image">javaw.exe</Image>
+        <Image condition="image">javaws.exe</Image>
+        <Image condition="image" name="technique_id=T1543.003,technique_name=Windows Service">mmc.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">msbuild.exe</Image>
+        <Image condition="image" name="technique_id=T1218.009,technique_name=Regsvcs/Regasm">regsvcs.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">replace.exe</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\ProgramData</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Temp</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Temp</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\PerfLogs\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\$Recycle.bin\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Intel\Logs\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Default\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Public\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\NetworkService\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Fonts\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Debug\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Media\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Help\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\addins\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\repair\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\security\</Image>
+        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\system32\config\systemprofile\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\htdocs\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\wwwroot\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\Local\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\Local\Temp\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\Roaming\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\LocalLow\</Image>
+        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\SysWOW64</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">Mavinject.exe</Image>
+        <Image condition="image" name="technique_id=T1197,technique_name=BITS Jobs">bitsadmin.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">SyncAppvPublishingServer.exe</Image>
+        <Image condition="image" name="technique_id=T1569.002,technique_name=Service Execution">psexec.exe</Image>
+        <Image condition="image" name="technique_id=T1569.002,technique_name=Service Execution">psexesvc.exe</Image>
+        <Image condition="image" name="technique_id=T1021,technique_name=Remote Services">vnc.exe</Image>
+        <Image condition="image" name="technique_id=T1021,technique_name=Remote Services">vncviewer.exe</Image>
+        <Image condition="image" name="technique_id=T1021,technique_name=Remote Services">vncservice.exe</Image>
+        <Image condition="image" name="technique_id=T1569.002,technique_name=Service Execution">winexesvc.exe</Image>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

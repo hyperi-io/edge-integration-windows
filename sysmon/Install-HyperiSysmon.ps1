@@ -21,6 +21,12 @@ Where Sysmon comes from: the URL of Sysmon.zip, or a path to Sysmon.zip, to the
 Sysmon executable, or to a folder that holds it. The default is Microsoft's
 download URL.
 
+.PARAMETER DnsTier
+DNS query logging to use in place of the level's own: targeted (lookups by
+suspicious processes and of tunnelling and paste services), standard (every
+lookup bar safe names and pinned Chrome and Firefox) or full (every lookup bar
+safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
+
 .PARAMETER AcceptEula
 Accept the Sysinternals licence terms on behalf of the organisation that runs
 this host.
@@ -42,6 +48,9 @@ param(
     [string]$ConfigPath,
 
     [string]$SysmonSource = 'https://download.sysinternals.com/files/Sysmon.zip',
+
+    [ValidateSet('targeted', 'standard', 'full')]
+    [string]$DnsTier,
 
     [switch]$AcceptEula
 )
@@ -105,6 +114,29 @@ function Copy-SysmonSource {
         Copy-Item -LiteralPath $Source -Destination $target
     }
     return $target
+}
+
+function Set-DnsTier {
+    # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
+    param([string]$ConfigFile, [string]$Tier)
+
+    $fragmentPath = Join-Path $PSScriptRoot "dns\hyperi-dns-$Tier.xml"
+    if (-not (Test-Path -LiteralPath $fragmentPath)) {
+        throw "DNS tier file not found: $fragmentPath"
+    }
+    $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $document.Load($ConfigFile)
+    $fragment = New-Object Xml.XmlDocument
+    $fragment.Load($fragmentPath)
+    $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
+    foreach ($group in @($filtering.SelectNodes('RuleGroup[DnsQuery]'))) {
+        [void]$filtering.RemoveChild($group)
+    }
+    foreach ($group in @($fragment.SelectNodes('/Sysmon/EventFiltering/RuleGroup[DnsQuery]'))) {
+        [void]$filtering.AppendChild($document.ImportNode($group, $true))
+    }
+    $document.Save($ConfigFile)
 }
 
 function Lock-File {
@@ -198,6 +230,7 @@ $locks = @()
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
+    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -242,6 +275,7 @@ try {
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
         ConfigHash = Get-LoadedConfigHash
+        DnsTier    = $DnsTier
     }
 }
 finally {
