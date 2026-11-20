@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.2](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.1...v2.7.2) (2026-11-20)
+
+### Bug Fixes
+
+* **wef:** renumber the query Ids and drop the repeated 5632 select ([#7](https://github.com/hyperi-io/edge-integration-windows/issues/7)) ([4e0746c](https://github.com/hyperi-io/edge-integration-windows/commit/4e0746cc2e5ae2507389e8820f451716bd33ebf7))
+
 ## HyperCollector 2.x
 
 This repo continues the Windows integration of HyperCollector 2.x, so its releases carry on from 2.7.1. The 2.x releases below are from the HyperCollector Integration Repository. [History](docs/history.md) says where each part went.
