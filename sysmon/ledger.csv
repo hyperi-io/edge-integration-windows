@@ -1812,9 +1812,9 @@ nextron,FileExecutableDetected,include,TargetFilename,end with,\sharpevtmute.exe
 nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmoneop.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
 nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmonquiet.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
 nextron,ImageLoad,include,ImageLoaded,begin with,c:\users\public\,drop,Covered: a broader include already in the base config matches it
-nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsmsisrv.dll,pending,
-nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsvipsrv.dll,pending,
-nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\wlbsctrl.dll,pending,
+nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsmsisrv.dll,keep,Kept in 7_image_load/include_nextron_dll_hijack.xml
+nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsvipsrv.dll,keep,Kept in 7_image_load/include_nextron_dll_hijack.xml
+nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\wlbsctrl.dll,keep,Kept in 7_image_load/include_nextron_dll_hijack.xml
 nextron,NetworkConnect,exclude,DestinationHostname,end with,.microsoft.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,NetworkConnect,exclude,DestinationHostname,is,microsoft.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,NetworkConnect,exclude,DestinationIp,begin with,fe80:0:0:0,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -1877,12 +1877,12 @@ nextron,PipeEvent,exclude,PipeName,is,\ntsvcs,drop,"No exclusion is merged witho
 nextron,PipeEvent,exclude,PipeName,is,\pgmessagepipe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,PipeEvent,exclude,PipeName,is,\scerpc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,PipeEvent,exclude,PipeName,is,\searchtextharvester,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,PipeEvent,include,Image,contains,:\perflogs\,pending,
-nextron,PipeEvent,include,Image,contains,:\users\public\,pending,
-nextron,PipeEvent,include,Image,contains,:\windows\system32\tasks\,pending,
-nextron,PipeEvent,include,Image,contains,:\windows\tasks\,pending,
-nextron,PipeEvent,include,Image,contains,\microsoft\windows\start menu\programs\startup\,pending,
-nextron,PipeEvent,include,Image,end with,\scrcons.exe,pending,
+nextron,PipeEvent,include,Image,contains,:\perflogs\,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
+nextron,PipeEvent,include,Image,contains,:\users\public\,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
+nextron,PipeEvent,include,Image,contains,:\windows\system32\tasks\,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
+nextron,PipeEvent,include,Image,contains,:\windows\tasks\,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
+nextron,PipeEvent,include,Image,contains,\microsoft\windows\start menu\programs\startup\,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
+nextron,PipeEvent,include,Image,end with,\scrcons.exe,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
 nextron,PipeEvent,include,PipeName,begin with,\adschemerpc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
 nextron,PipeEvent,include,PipeName,begin with,\anonymouspipe,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
 nextron,PipeEvent,include,PipeName,begin with,\bc31a7,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
@@ -1931,14 +1931,14 @@ nextron,PipeEvent,include,PipeName,contains any,\isapi_http;\isapi_dg;\isapi_dg2
 nextron,PipeEvent,include,PipeName,contains any,\lsadump;\cachedump;\wceservicepipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
 nextron,PipeEvent,include,PipeName,contains any,paexec;remcom;csexec,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
 nextron,PipeEvent,include,PipeName,is,\adprinterpipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
-nextron,PipeEvent,include,Rule,and,EventType[is]connectpipe && PipeName[is]\microsoft##wid\tsql\query,pending,
+nextron,PipeEvent,include,Rule,and,EventType[is]connectpipe && PipeName[is]\microsoft##wid\tsql\query,keep,Kept in 17_18_pipe_event/include_nextron_pipe_sources.xml
 nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent-64.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,ProcessAccess,include,CallTrace,begin with,unknown,pending,
-nextron,ProcessAccess,include,Rule,and,CallTrace[contains]:\windows\microsoft.net\framework64\v2. && CallTrace[contains]unknown && SourceImage[contains]winword.exe,pending,
-nextron,ProcessAccess,include,Rule,and,CallTrace[contains]unknown && GrantedAccess[contains any]0x1028;0x1fffff,pending,
-nextron,ProcessAccess,include,Rule,and,GrantedAccess[contains any]0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff && TargetImage[end with]\lsass.exe,pending,
-nextron,ProcessAccess,include,Rule,and,SourceImage[end with]\werfaultsecure.exe && TargetImage[end with]\msmpeng.exe,pending,
+nextron,ProcessAccess,include,CallTrace,begin with,unknown,drop,"Every JIT-compiled .NET process has unknown call-trace frames, so alone it logs constantly. The compound versions are kept"
+nextron,ProcessAccess,include,Rule,and,CallTrace[contains]:\windows\microsoft.net\framework64\v2. && CallTrace[contains]unknown && SourceImage[contains]winword.exe,keep,Kept in 10_process_access/include_nextron_access_patterns.xml
+nextron,ProcessAccess,include,Rule,and,CallTrace[contains]unknown && GrantedAccess[contains any]0x1028;0x1fffff,keep,Kept in 10_process_access/include_nextron_access_patterns.xml
+nextron,ProcessAccess,include,Rule,and,GrantedAccess[contains any]0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff && TargetImage[end with]\lsass.exe,keep,Kept in 10_process_access/include_nextron_access_patterns.xml
+nextron,ProcessAccess,include,Rule,and,SourceImage[end with]\werfaultsecure.exe && TargetImage[end with]\msmpeng.exe,keep,Kept in 10_process_access/include_nextron_access_patterns.xml
 nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\program files (x86)\microsoft\edge dev\application\msedge.exe"" --type=",drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\windows\system32\wermgr.exe"" ""-queuereporting_svc""",drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -1997,7 +1997,7 @@ nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunkunivers
 nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\common files\microsoft shared\clicktorun\officeclicktorun.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\agent\healthservice.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\monitoringhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,ProcessTerminate,include,Image,begin with,\,pending,
+nextron,ProcessTerminate,include,Image,begin with,\,drop,Matches no useful image path
 nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\itunes.,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\vlc.,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,RegistryEvent,exclude,TargetObject,begin with,hklm\software\microsoft\office\clicktorun\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"

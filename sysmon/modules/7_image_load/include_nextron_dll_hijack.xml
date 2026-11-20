@@ -1,0 +1,12 @@
+<Sysmon schemaversion="4.50">
+  <!-- Loads of DLLs known from search-order hijacking, from Nextron's sysmon-config (Florian Roth, CC BY 4.0). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <ImageLoaded condition="is">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
+        <ImageLoaded condition="is">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
+        <ImageLoaded condition="is">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
+      </ImageLoad>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

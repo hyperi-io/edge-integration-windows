@@ -235,6 +235,23 @@
           <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
           <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
         </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
+          <CallTrace condition="contains">unknown</CallTrace>
+          <SourceImage condition="contains">winword.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains">unknown</CallTrace>
+          <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
+          <TargetImage condition="end with">\lsass.exe</TargetImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
+          <TargetImage condition="end with">\msmpeng.exe</TargetImage>
+        </Rule>
       </ProcessAccess>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3612,6 +3629,9 @@
           <OriginalFileName condition="is">urlmon.dll</OriginalFileName>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiutils.dll</ImageLoaded>
+        <ImageLoaded condition="is">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
+        <ImageLoaded condition="is">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
+        <ImageLoaded condition="is">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
       </ImageLoad>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
