@@ -44,3 +44,13 @@ The Sysmon config's changelog, from the header of `hs-sysmon.xml`:
 | v1.2 | 2022-03-23 | Merge fixes. |
 | v1.1 | 2021-08-02 | Merged the ACSC and SwiftOnSecurity configs. |
 | v1.0 | 2021-02-01 | Initial fork. |
+
+The agent has a trail of its own. Where an agentless or platform-native route can't reach, hyperi-agent does, and it's the third generation of our Windows agent, each sharper than the last.
+
+| Generation | Repo | Years | What it brought |
+|---|---|---|---|
+| Go agent | hyperi-io/hypersec-agent-windows | 2024 to 2026, last release v1.0.10 on 2026-08-05 | Built for the HyperSec private cloud, much of it by JK Gunnink. It read Event Log channels and tailed files, filtered with a YAML rules engine, and shipped gzip JSON batches over HTTPS with client certificates, a failover endpoint and its own self-updater. |
+| Rust, first build | catinspace-au/hypersec-agent | 2026-01-13 | Moved the agent to Rust, HyperI's language for anything on the hot path, and laid out the design that stuck: a shared core with one crate per operating system. |
+| Rust rebuild | https://github.com/hyperi-io/hyperi-agent | 2026-11-20 on | The agent as it ships now, Apache-2.0 and built on scalo-rs. Delivery is at-least-once, and a test proves it: it kills the pipeline seven times mid-stream and checks no line is lost. Windows comes first, then Linux and macOS. |
+
+The rebuild fixed what the Go agent couldn't. Go was the only Go code in a Python and Rust shop, the agent ran as a console app with no Windows service or installer, and a crash could drop events in flight. The Rust agent delivers every event at least once and shares its runtime with the rest of the HyperI stack, and a Windows service and installer are next on its list.
