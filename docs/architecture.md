@@ -1,0 +1,82 @@
+# edge-integration-windows architecture
+
+Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us, and Windows Event Forwarding (WEF) set up by domain group policy, so the host forwards its own logs without an agent.
+
+```mermaid
+flowchart LR
+    accTitle: L3 Components -- edge-integration-windows
+    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at EdgeStream Hub, which receives its Sysmon and Security events.
+
+    modules[("Sysmon modules")]
+    configs[("Level configs")]
+    installer["Installer"]
+    gpo["GPO and identity scripts"]
+    winhost["Windows host"]
+    hub["EdgeStream Hub"]
+
+    modules --> configs
+    configs --> installer
+    installer --> winhost
+    gpo --> winhost
+    winhost --> hub
+
+    classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
+    classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
+    classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
+    class modules,configs store
+    class hub ext
+```
+
+*Figure 1. L3 Components -- edge-integration-windows.* Up: top of edge-integration-windows.
+
+## How data flows
+
+1. `test/sysmon_build.py` merges the Sysmon modules into three level configs, plus DNS tiers and overlays. CI fails a config that is out of date.
+2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
+3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give the hub its Kerberos identity.
+4. Each host connects out to the hub, reads its subscription, and pushes the Sysmon and Security events the subscription selects.
+
+## Components
+
+| Part | Role | Page |
+|---|---|---|
+| Sysmon modules | sysmon-modular modules, HyperI modules and the selection and ledger that decide what each level takes | [Sysmon design notes](sysmon-design-notes.md) |
+| Level configs | The generated low, medium and high configs, DNS tiers and overlays | [Sysmon](sysmon.md) |
+| Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
+| GPO and identity scripts | The audit and WEF client GPOs, the hub's Kerberos identity, and the checks before and after | [WEF](wef.md) |
+| Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
+
+## External dependencies
+
+- Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
+- Active Directory and Group Policy, for WEF and Kerberos.
+- EdgeStream Hub as the WEF collector. Any WEF collector would do, but the GPO scripts point at the hub.
+- The pinned sources in `sysmon/sources.toml`, read at build time only.
+
+## Deployment variants
+
+- Domain hosts forward over WEF with Kerberos. Hosts outside a domain need WEF over TLS with client certificates, or hyperi-agent.
+- Sysmon goes on by any of Configuration Manager, Intune, Ansible or by hand. All of them run the same installer.
+- Windows 11 and Server 2025 may run Windows' built-in Sysmon, which takes our config in place.
+
+## Design considerations
+
+- Security: no Sysmon exclusion trusts a name, folder or command line an attacker can set, and none trusts a LOLBAS binary. The installer checks Microsoft's signature to the root and holds its files locked from check to load.
+- Reliability: the installer changes nothing on a host that is already right, so it can run on a schedule and repair drift.
+- Operations: nothing listens on a host. The client connects out, so no inbound port opens.
+
+## Why it's built this way
+
+- Agentless first. Nobody running IT infrastructure wants another agent, so Windows' own logging and forwarding carry everything they can.
+- Sysmon is downloaded, never bundled, because the Sysinternals licence does not allow redistribution.
+- The configs are a ledgered merge, not a copy of one public config, so every kept and dropped rule has a recorded reason.
+- The setup is PowerShell 5.1, which every supported host has, with a window over the same scripts rather than a separate GUI codebase.
+
+## Diagram map
+
+- Figure 1, L3 Components -- edge-integration-windows (this page)
+  - L4 Detail -- Sysmon config on a host, in [Sysmon](sysmon.md)
+
+## What's next
+
+Settings are in [Sysmon](sysmon.md) and [WEF](wef.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).
