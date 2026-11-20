@@ -225,6 +225,13 @@ function Assert-MicrosoftSigned {
     }
 }
 
+function Get-FileVersion {
+    # The numeric parts, because Windows' own binaries append a build label to the FileVersion string.
+    param([string]$Path)
+    $info = (Get-Item -LiteralPath $Path).VersionInfo
+    return New-Object Version($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
+}
+
 function Get-InstalledSysmon {
     # Returns the installed Sysmon's service name, executable and version, or $null.
     foreach ($name in 'Sysmon64', 'Sysmon64a', 'Sysmon') {
@@ -234,7 +241,7 @@ function Get-InstalledSysmon {
             return [pscustomobject]@{
                 Name    = $name
                 Path    = $path
-                Version = [version](Get-Item -LiteralPath $path).VersionInfo.FileVersion
+                Version = Get-FileVersion -Path $path
                 # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
                 BuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
             }
@@ -348,7 +355,7 @@ try {
         $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
         $locks += Lock-File -Path $source
         Assert-MicrosoftSigned -Path $source
-        $sourceVersion = [version](Get-Item -LiteralPath $source).VersionInfo.FileVersion
+        $sourceVersion = Get-FileVersion -Path $source
     }
 
     if (-not $installed) {
