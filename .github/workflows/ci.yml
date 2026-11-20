@@ -70,7 +70,7 @@ jobs:
           $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
-      - name: Install Sysmon and fire the detections, set up a collector
+      - name: Install Sysmon and fire the detections, build the WEF window
         if: ${{ !cancelled() }}
         run: |
           Import-Module Pester -MinimumVersion 5.5.0

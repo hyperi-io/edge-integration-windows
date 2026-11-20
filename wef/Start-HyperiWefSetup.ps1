@@ -3,8 +3,7 @@
 A window over the WEF setup scripts, for people who would rather not type the parameters.
 
 .DESCRIPTION
-One tab per script: the group policy objects, the hub's Kerberos identity and a
-Windows collector. Each tab collects that script's parameters and runs it, so
+One tab per script: the group policy objects and the hub's Kerberos identity. Each tab collects that script's parameters and runs it, so
 the window can do nothing the scripts cannot do headless. Tick Preview to run
 with -WhatIf.
 
@@ -39,15 +38,6 @@ $Tabs = @(
             @{ Name = 'KeytabPath'; Label = 'Keytab file'; Default = (Join-Path (Get-Location) 'hosts-wec.keytab') }
         )
     }
-    @{
-        Title  = 'Windows collector'
-        Script = 'New-HyperiWecSubscription.ps1'
-        Fields = @(
-            @{ Name = 'Name'; Label = 'Subscription name'; Default = 'hyperi-wef' }
-            @{ Name = 'LogFolder'; Label = 'ForwardedEvents folder (empty to keep)'; Default = '' }
-            @{ Name = 'LogSizeGB'; Label = 'ForwardedEvents size (GB)'; Default = '4' }
-        )
-    }
 )
 
 function Invoke-Tab {
@@ -65,11 +55,58 @@ function Invoke-Tab {
     catch { return "Failed: $($_.Exception.Message)" }
 }
 
+# HyperI brand tokens, from https://graphics.hyperi.io/tokens/tokens.json. Segoe UI is the UI font's Windows fallback.
+$Navy = [Drawing.ColorTranslator]::FromHtml('#000647')
+$Blue = [Drawing.ColorTranslator]::FromHtml('#2EA4F6')
+$Accent = [Drawing.ColorTranslator]::FromHtml('#2DED88')
+$Font = New-Object Drawing.Font('Segoe UI', 9.75)
+$LogoUrl = 'https://graphics.hyperi.io/product-esh-hyperi/navy/product-esh-hyperi_plate_400w.png'
+
+function Get-Logo {
+    # The logo stays on the graphics host, never in this repo. Offline, the banner shows text instead.
+    try {
+        $request = [Net.WebRequest]::Create($LogoUrl)
+        $request.Timeout = 3000
+        $response = $request.GetResponse()
+        try { return [Drawing.Image]::FromStream($response.GetResponseStream()) } finally { $response.Close() }
+    }
+    catch { return $null }
+}
+
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(760, 560)
+$form.Size = New-Object Drawing.Size(760, 600)
 $form.StartPosition = 'CenterScreen'
+$form.Font = $Font
 $form.Tag = $Tabs
+
+$banner = New-Object Windows.Forms.Panel
+$banner.Dock = 'Top'
+$banner.Height = 92
+$banner.BackColor = $Navy
+$logo = Get-Logo
+if ($logo) {
+    $picture = New-Object Windows.Forms.PictureBox
+    $picture.Image = $logo
+    $picture.SizeMode = 'AutoSize'
+    $picture.Location = New-Object Drawing.Point(8, 4)
+    $banner.Controls.Add($picture)
+}
+else {
+    $name = New-Object Windows.Forms.Label
+    $name.Text = 'HyperI'
+    $name.ForeColor = [Drawing.Color]::White
+    $name.Font = New-Object Drawing.Font('Segoe UI Semibold', 20)
+    $name.AutoSize = $true
+    $name.Location = New-Object Drawing.Point(16, 12)
+    $banner.Controls.Add($name)
+}
+$subtitle = New-Object Windows.Forms.Label
+$subtitle.Text = 'Windows Event Forwarding to EdgeStream Hub'
+$subtitle.ForeColor = $Blue
+$subtitle.AutoSize = $true
+$subtitle.Location = New-Object Drawing.Point(18, 66)
+$banner.Controls.Add($subtitle)
 
 $output = New-Object Windows.Forms.TextBox
 $output.Multiline = $true
@@ -115,6 +152,10 @@ foreach ($tab in $Tabs) {
     $run = New-Object Windows.Forms.Button
     $run.Text = 'Run'
     $run.Location = New-Object Drawing.Point(12, ($y + 8))
+    $run.Size = New-Object Drawing.Size(110, 32)
+    $run.FlatStyle = 'Flat'
+    $run.BackColor = $Accent
+    $run.ForeColor = $Navy
     # The button carries all it needs, because the handler can run after this script's scope has ended.
     $run.Tag = @{ Tab = $tab; Controls = $controls; Form = $form; Output = $output; Preview = $preview; Root = $PSScriptRoot; Invoke = ${function:Invoke-Tab} }
     $run.Add_Click({
@@ -128,6 +169,6 @@ foreach ($tab in $Tabs) {
     $tabControl.TabPages.Add($page)
 }
 
-$form.Controls.AddRange(@($tabControl, $preview, $output))
+$form.Controls.AddRange(@($tabControl, $preview, $output, $banner))
 if ($NoShow) { return $form }
 [void]$form.ShowDialog()

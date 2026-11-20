@@ -15,7 +15,7 @@ This is the Windows sibling of [edge-integration-linux](https://github.com/hyper
 | `sysmon/dns/`, `sysmon/overlays/` | DNS logging tiers, and overlays for domain controllers, web servers and SQL Server. |
 | `wef/hyperi-wef-subscription.xml` | The default WEF event selection, 54 queries. |
 | `wef/hyperi-wef-subscription-basic.xml` | A smaller selection for where event volume has to come down, 39 queries. |
-| `wef/*.ps1` | Group policy, hub Kerberos identity and Windows collector setup, headless or through `Start-HyperiWefSetup.ps1`. See [WEF](docs/wef.md). |
+| `wef/*.ps1` | Group policy and the hub's Kerberos identity, headless or through `Start-HyperiWefSetup.ps1`. See [WEF](docs/wef.md). |
 | `wef/hyperi-windows-audit-policy.csv` | The advanced audit policy, 21 subcategories, in the CSV format Group Policy imports. It turns on the Security events the selections forward. |
 
 Both selections forward the whole `Microsoft-Windows-Sysmon/Operational` channel, so a host with Sysmon installed sends its Sysmon events with no change to the subscription.
