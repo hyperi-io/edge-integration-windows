@@ -1827,49 +1827,49 @@ nextron,NetworkConnect,exclude,Image,begin with,c:\programdata\microsoft\windows
 nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\onedrive\onedrive.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\teams\current\teams.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,NetworkConnect,exclude,Image,is,c:\program files (x86)\prtg network monitor\prtg probe.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,NetworkConnect,include,DestinationPort,is,143,pending,
-nextron,NetworkConnect,include,Image,begin with,\,pending,
-nextron,NetworkConnect,include,Image,begin with,c:\intel,pending,
-nextron,NetworkConnect,include,Image,begin with,c:\perflogs,pending,
-nextron,NetworkConnect,include,Image,begin with,c:\recycle,pending,
-nextron,NetworkConnect,include,Image,begin with,c:\windows\fonts,pending,
-nextron,NetworkConnect,include,Image,begin with,c:\windows\system32\config,pending,
-nextron,NetworkConnect,include,Image,image,calc.exe,pending,
-nextron,NetworkConnect,include,Image,image,calculatorapp.exe,pending,
-nextron,NetworkConnect,include,Image,image,cmd.exe,pending,
-nextron,NetworkConnect,include,Image,image,cmstp.exe,pending,
-nextron,NetworkConnect,include,Image,image,esentutl.exe,pending,
-nextron,NetworkConnect,include,Image,image,excel.exe,pending,
-nextron,NetworkConnect,include,Image,image,expand.exe,pending,
-nextron,NetworkConnect,include,Image,image,extrac32.exe,pending,
-nextron,NetworkConnect,include,Image,image,findstr.exe,pending,
-nextron,NetworkConnect,include,Image,image,gfxdownloadwrapper.exe,pending,
-nextron,NetworkConnect,include,Image,image,ieexec.exe,pending,
-nextron,NetworkConnect,include,Image,image,makecab.exe,pending,
-nextron,NetworkConnect,include,Image,image,mstsc.exe,pending,
-nextron,NetworkConnect,include,Image,image,nc.exe,pending,
-nextron,NetworkConnect,include,Image,image,nc64.exe,pending,
-nextron,NetworkConnect,include,Image,image,ncat.exe,pending,
-nextron,NetworkConnect,include,Image,image,net1.exe,pending,
-nextron,NetworkConnect,include,Image,image,netcat.exe,pending,
-nextron,NetworkConnect,include,Image,image,nmap.exe,pending,
-nextron,NetworkConnect,include,Image,image,powerpnt.exe,pending,
-nextron,NetworkConnect,include,Image,image,powershell.exe,pending,
-nextron,NetworkConnect,include,Image,image,powershell_ise.exe,pending,
-nextron,NetworkConnect,include,Image,image,procdump.exe,pending,
-nextron,NetworkConnect,include,Image,image,procdump64.exe,pending,
-nextron,NetworkConnect,include,Image,image,psexec64.exe,pending,
-nextron,NetworkConnect,include,Image,image,psinfo.exe,pending,
-nextron,NetworkConnect,include,Image,image,pwsh.exe,pending,
-nextron,NetworkConnect,include,Image,image,rdcman.exe,pending,
-nextron,NetworkConnect,include,Image,image,squirrel.exe,pending,
-nextron,NetworkConnect,include,Image,image,tasklist.exe,pending,
-nextron,NetworkConnect,include,Image,image,windowsterminal.exe,pending,
-nextron,NetworkConnect,include,Image,image,winget.exe,pending,
-nextron,NetworkConnect,include,Image,image,winlogon.exe,pending,
-nextron,NetworkConnect,include,Image,image,winword.exe,pending,
-nextron,NetworkConnect,include,Image,image,wsl.exe,pending,
-nextron,NetworkConnect,include,Image,image,wt.exe,pending,
+nextron,NetworkConnect,include,DestinationPort,is,143,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,\,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,c:\intel,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,c:\perflogs,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,c:\recycle,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,c:\windows\fonts,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,begin with,c:\windows\system32\config,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,calc.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,calculatorapp.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,cmd.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,cmstp.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,esentutl.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,excel.exe,drop,"Connects out constantly in normal use (Office, updaters), so it buries the signal at low and medium"
+nextron,NetworkConnect,include,Image,image,expand.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,extrac32.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,findstr.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,gfxdownloadwrapper.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,ieexec.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,makecab.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,mstsc.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,nc.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,nc64.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,ncat.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,net1.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,netcat.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,nmap.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,powerpnt.exe,drop,"Connects out constantly in normal use (Office, updaters), so it buries the signal at low and medium"
+nextron,NetworkConnect,include,Image,image,powershell.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,powershell_ise.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,procdump.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,procdump64.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,psexec64.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,psinfo.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,pwsh.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,rdcman.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,squirrel.exe,drop,"Connects out constantly in normal use (Office, updaters), so it buries the signal at low and medium"
+nextron,NetworkConnect,include,Image,image,tasklist.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,windowsterminal.exe,drop,Covered: a broader include already in the base config matches it
+nextron,NetworkConnect,include,Image,image,winget.exe,drop,"Connects out constantly in normal use (Office, updaters), so it buries the signal at low and medium"
+nextron,NetworkConnect,include,Image,image,winlogon.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,winword.exe,drop,"Connects out constantly in normal use (Office, updaters), so it buries the signal at low and medium"
+nextron,NetworkConnect,include,Image,image,wsl.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
+nextron,NetworkConnect,include,Image,image,wt.exe,keep,Kept in 3_network_connection_initiated/include_nextron_tools_and_paths.xml
 nextron,PipeEvent,exclude,Image,end with,\aurora-agent-64.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,PipeEvent,exclude,Image,end with,\aurora-agent.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,PipeEvent,exclude,PipeName,is,\msftewds,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"

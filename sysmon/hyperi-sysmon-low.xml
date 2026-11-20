@@ -3643,6 +3643,35 @@
         <!--Tor protocol [ http://www.computerworlduk.com/tutorial/security/tor-enterprise-2016-blocking-malware-darknet-use-rogue-nodes-3633907/ ] -->
         <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management">5985</DestinationPort>
         <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management">5986</DestinationPort>
+        <DestinationPort condition="is">143</DestinationPort>
+        <Image condition="begin with">\</Image>
+        <Image condition="begin with">c:\intel</Image>
+        <Image condition="begin with">c:\perflogs</Image>
+        <Image condition="begin with">c:\recycle</Image>
+        <Image condition="begin with">c:\windows\fonts</Image>
+        <Image condition="begin with">c:\windows\system32\config</Image>
+        <Image condition="image">calc.exe</Image>
+        <Image condition="image">calculatorapp.exe</Image>
+        <Image condition="image">cmstp.exe</Image>
+        <Image condition="image">findstr.exe</Image>
+        <Image condition="image">gfxdownloadwrapper.exe</Image>
+        <Image condition="image">makecab.exe</Image>
+        <Image condition="image">mstsc.exe</Image>
+        <Image condition="image">nc.exe</Image>
+        <Image condition="image">nc64.exe</Image>
+        <Image condition="image">ncat.exe</Image>
+        <Image condition="image">netcat.exe</Image>
+        <Image condition="image">nmap.exe</Image>
+        <Image condition="image">powershell_ise.exe</Image>
+        <Image condition="image">procdump.exe</Image>
+        <Image condition="image">procdump64.exe</Image>
+        <Image condition="image">psexec64.exe</Image>
+        <Image condition="image">psinfo.exe</Image>
+        <Image condition="image">pwsh.exe</Image>
+        <Image condition="image">rdcman.exe</Image>
+        <Image condition="image">winlogon.exe</Image>
+        <Image condition="image">wsl.exe</Image>
+        <Image condition="image">wt.exe</Image>
       </NetworkConnect>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
