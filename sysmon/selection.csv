@@ -478,3 +478,5 @@ module,source,low,medium,high,reviewed,reason
 22_dns_query/exclude_pinned_browsers.xml,hyperi,n,n,n,y,Standard DNS tier: lookups by Chrome and Firefox at their install paths. Edge is not excluded because LOLBAS lists msedge.exe
 17_18_pipe_event/include_nextron_named_pipes.xml,hyperi,y,y,n,y,"Pipe names of known attack tools and malware families from Nextron (CC BY 4.0), minus names Windows itself creates. Off at high, which logs every named pipe"
 3_network_connection_initiated/include_nextron_tools_and_paths.xml,hyperi,y,y,n,y,"Network use by attack tools, LOLBins and binaries in odd folders from Nextron (CC BY 4.0), minus Office and updaters. Off at high, which logs every connection"
+29_file_executable_detected/include_nextron_executable_drops.xml,hyperi,y,y,y,y,"Executables written by document apps, into odd folders, or with a double extension, from Nextron (CC BY 4.0)"
+15_file_create_stream_hash/include_nextron_streams.xml,hyperi,y,y,y,y,"Alternate data streams on script and document types, from Nextron (CC BY 4.0)"

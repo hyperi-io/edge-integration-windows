@@ -856,16 +856,16 @@ nextron,FileCreate,include,TargetFilename,end with,\vmware\vmware tools\tools.co
 nextron,FileCreate,include,TargetFilename,end with,\windows\system32\kiwissp.log,pending,
 nextron,FileCreate,include,TargetFilename,end with,\windows\system32\mimilsa.log,pending,
 nextron,FileCreate,include,TargetFilename,is,c:\windows\temp\sam,drop,Covered: a broader include already in the base config matches it
-nextron,FileCreateStreamHash,include,TargetFilename,contains,startup,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.chm,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.doc,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.jse,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.ppt,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.sct,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsc,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsf,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,:newads,pending,
-nextron,FileCreateStreamHash,include,TargetFilename,end with,:zone.identifier,pending,
+nextron,FileCreateStreamHash,include,TargetFilename,contains,startup,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.chm,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.doc,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.jse,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.ppt,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.sct,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsc,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsf,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,:newads,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
+nextron,FileCreateStreamHash,include,TargetFilename,end with,:zone.identifier,drop,"Every browser download writes a Zone.Identifier stream, so it logs every download"
 nextron,FileCreateTime,exclude,Image,contains,install,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreateTime,exclude,Image,contains,update\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreateTime,exclude,Image,end with,\redist.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -1756,61 +1756,61 @@ nextron,FileExecutableDetected,include,Hashes,contains,sha256=ff115cefe624b6ca0b
 nextron,FileExecutableDetected,include,Hashes,contains,sha256=ff6729518a380bf57f1bc6f1ec0aa7f3012e1618b8d9b0f31a61d299ee2b4339,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,FileExecutableDetected,include,Hashes,contains,sha256=ff9623317287358440ec67da9ba79994d9b17b99ffdd709ec836478fe1fc22a5,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,FileExecutableDetected,include,Hashes,contains,sha256=ffc72f0bde21ba20aa97bee99d9e96870e5aa40cce9884e44c612757f939494f,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
-nextron,FileExecutableDetected,include,Image,image,acrord32.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,calc.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,certoc.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,certreq.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,eqnedt32.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,esentutl.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,finger.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,msohtmed.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,mspaint.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,notepad.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,onenote.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,onenoteim.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,onenotem.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,rdrcef.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,visio.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,wordpad.exe,pending,
-nextron,FileExecutableDetected,include,Image,image,wordview.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\perflogs\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\users\public\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\debug\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\fonts\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\help\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\logs\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\system32\spool\printers\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\system32\spool\servers\,pending,
+nextron,FileExecutableDetected,include,Image,image,acrord32.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,calc.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,certoc.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,certreq.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,eqnedt32.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,esentutl.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,finger.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,msohtmed.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,mspaint.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,notepad.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,onenote.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,onenoteim.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,onenotem.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,rdrcef.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,visio.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,wordpad.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,Image,image,wordview.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\perflogs\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\users\public\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\debug\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\fonts\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\help\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\logs\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\system32\spool\printers\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\system32\spool\servers\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
 nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\tasks\,drop,Covered: a broader include already in the base config matches it
 nextron,FileExecutableDetected,include,TargetFilename,begin with,c:\windows\tracing\,drop,Covered: a broader include already in the base config matches it
-nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\contacts\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\music\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\pictures\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\videos\,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.7z.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.doc.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.docm.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.docx.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.htm.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.html.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.iso.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.pdf.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.ppt.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.pptx.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.rar.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.rtf.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.txt.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.xls.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.xlsm.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.xlsx.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,.zip.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\bamboozledr.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\createprocessasppl.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\entenloader.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\evtmutehook.dll,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\sharpevtmute.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmoneop.exe,pending,
-nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmonquiet.exe,pending,
+nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\contacts\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\music\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\pictures\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,contains all,c:\users\;\videos\,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.7z.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.doc.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.docm.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.docx.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.htm.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.html.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.iso.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.pdf.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.ppt.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.pptx.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.rar.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.rtf.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.txt.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.xls.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.xlsm.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.xlsx.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,.zip.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\bamboozledr.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\createprocessasppl.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\entenloader.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\evtmutehook.dll,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\sharpevtmute.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmoneop.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
+nextron,FileExecutableDetected,include,TargetFilename,end with,\sysmonquiet.exe,keep,Kept in 29_file_executable_detected/include_nextron_executable_drops.xml
 nextron,ImageLoad,include,ImageLoaded,begin with,c:\users\public\,drop,Covered: a broader include already in the base config matches it
 nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsmsisrv.dll,pending,
 nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsvipsrv.dll,pending,
