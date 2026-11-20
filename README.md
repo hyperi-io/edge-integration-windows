@@ -4,12 +4,15 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, and Windows Even
 
 [![CI](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml) [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat)](LICENSE)
 
-This is the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux). It is early. The WEF event selection and the audit policy are here. The Sysmon deployment and the group policy tooling are not written yet.
+This is the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux). It is early. The Sysmon configs and installer, the WEF event selection and the audit policy are here. The group policy tooling is not written yet.
 
 ## What is here
 
 | Path | Holds |
 |---|---|
+| `sysmon/Install-HyperiSysmon.ps1` | Installs Sysmon from Microsoft with one of the configs below, and keeps it current. See [Sysmon](docs/sysmon.md). |
+| `sysmon/hyperi-sysmon-{low,medium,high}.xml` | The Sysmon configs, one per level. |
+| `sysmon/dns/`, `sysmon/overlays/` | DNS logging tiers, and overlays for domain controllers, web servers and SQL Server. |
 | `wef/hyperi-wef-subscription.xml` | The default WEF event selection, 54 queries. |
 | `wef/hyperi-wef-subscription-basic.xml` | A smaller selection for where event volume has to come down, 39 queries. |
 | `wef/hyperi-windows-audit-policy.csv` | The advanced audit policy, 21 subcategories, in the CSV format Group Policy imports. It turns on the Security events the selections forward. |
