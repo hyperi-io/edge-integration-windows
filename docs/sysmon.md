@@ -1,6 +1,6 @@
 # Sysmon
 
-`sysmon/Install-HyperiSysmon.ps1` installs Microsoft's Sysmon with one of three HyperI configs, then keeps it there. You pick a level for how deep it logs, optionally a DNS tier, and any overlays for what the host does. The installer composes those into one config on the host and loads it:
+`sysmon/Install-HyperiSysmon.ps1` installs Microsoft's Sysmon with a HyperI config, and reloads or upgrades it when the config or the binary changes. You pick a level for how deep it logs, optionally a DNS tier, and any overlays for what the host does. The installer composes those into one config on the host and loads it:
 
 ```mermaid
 flowchart LR
@@ -35,7 +35,7 @@ flowchart LR
 
 Why the configs look the way they do is in [Sysmon design notes](sysmon-design-notes.md).
 
-Run the installer elevated, in Windows PowerShell 5.1, from a copy of the `sysmon` folder:
+Run the installer from an elevated Windows PowerShell session, in a copy of the `sysmon` folder:
 
 ```powershell
 .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -DnsTier standard -Overlay webserver -AcceptEula
@@ -52,30 +52,30 @@ Run the installer elevated, in Windows PowerShell 5.1, from a copy of the `sysmo
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-It is safe on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated` or `Unchanged`), the Sysmon `Version`, the loaded `ConfigHash`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated` or `Unchanged`), the Sysmon `Version`, the loaded `ConfigHash`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## What it logs
 
-Each level logs everything the level below it does, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Medium adds every process start. High adds every network connection, remote thread, named pipe, WMI event and raw disk read. Counts are from `sysmon/hyperi-sysmon-<level>.xml`, with a compound rule counted once.
+Each level logs everything the level below it does, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
 | Event | low | medium | high |
 |---|---|---|---|
-| Process start (1) | 232 include rules | every start, bar 129 exclusions | as medium |
-| Network connection (3) | 132 include rules | as low | every connection, bar 13 exclusions |
+| Process start (1) | include rules | every start, bar exclusions | as medium |
+| Network connection (3) | include rules | as low | every connection, bar exclusions |
 | Driver load (6) | every load | every load | every load |
 | Raw disk read (9) | off | off | every read |
-| File create (11) | 291 include rules | as low | as low |
-| Registry (12, 13, 14) | 458 include rules | as low | as low |
-| Named pipe (17, 18) | 63 include rules | as low | every pipe, bar 51 exclusions |
+| File create (11) | include rules | as low | as low |
+| Registry (12, 13, 14) | include rules | as low | as low |
+| Named pipe (17, 18) | include rules | as low | every pipe, bar exclusions |
 | WMI (19, 20, 21) | subscriptions created | as low | every event |
 | DNS query (22) | `targeted` tier | `standard` tier | `full` tier |
-| Executable written (29) | 171 include rules | as low | as low |
+| Executable written (29) | include rules | as low | as low |
 
 DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only, so a DNS server's query log is a separate source.
 
 | DNS tier | Logs |
 |---|---|
-| `targeted` | Lookups by 99 script hosts and tools attackers use, and of 18 tunnelling, dynamic DNS and paste services. |
+| `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
 | `standard` | Every lookup, bar names an attacker cannot use, and lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
 | `full` | Every lookup, bar names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. |
 
@@ -91,14 +91,14 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. Rules from Nextron Systems' sysmon-config and the ACSC's Windows event logging config were weighed one at a time and merged as HyperI modules. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|
-| `sysmon/selection.csv` | Each of the 499 modules, which levels take it, and why. |
-| `sysmon/ledger.csv` | Each of the 2,581 Nextron and ACSC rules: 471 kept, 2,110 dropped, each with its reason. |
+| `sysmon/selection.csv` | Each module, which levels take it, and why. |
+| `sysmon/ledger.csv` | Each Nextron and ACSC rule, kept or dropped, and why. |
 | `sysmon/modules/` | HyperI modules. Each names the module it adapts. |
 
 The level configs are generated. Edit a module or `selection.csv`, then run `uv run --locked python sysmon_build.py render` in `test/`. A config that is out of date fails the tests.
 
-The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for Sysmon 15.21, and the levels must stack. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a Windows Server 2025 runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.
+The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for the Sysmon version pinned in `sysmon/sources.toml`, and each level must log what the level below it does. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a GitHub Windows runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.
