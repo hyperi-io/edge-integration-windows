@@ -88,6 +88,44 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker)*" }
         }
         @{
+            Name    = 'HTML application written'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).hta"
+                Set-Content -LiteralPath $path -Value '<html></html>'
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).hta" }
+        }
+        @{
+            Name    = 'alternate data stream written'
+            EventId = 15
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).txt"
+                Set-Content -LiteralPath $path -Value 'probe'
+                Set-Content -LiteralPath $path -Stream 'hp' -Value 'probe'
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).txt:hp*" }
+        }
+        @{
+            Name    = 'Image File Execution Options debugger, with its ATT&CK tag'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$($t.Marker).exe"
+                New-Item -Path $key -Force | Out-Null
+                Set-ItemProperty -LiteralPath $key -Name Debugger -Value 'probe'
+                Remove-Item -LiteralPath $key -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe\Debugger" -and $t.Event.RuleName -like '*T1546.012*' }
+        }
+        @{
             Name    = 'persistence: Run key value'
             EventId = 13
             Fires   = 'low', 'medium', 'high'
