@@ -80,3 +80,19 @@ def test_audit_policy_row(row: dict[str, str]) -> None:
 def test_audit_policy_subcategories_are_unique() -> None:
     guids = [row["Subcategory GUID"] for row in audit_rows()]
     assert len(guids) == len(set(guids))
+
+
+@pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)
+def test_selection_ids_and_selects_are_unique(path: Path) -> None:
+    # Readers such as the native agent key on the Id, and a repeated select
+    # forwards the same event twice.
+    root = ET.parse(path).getroot()
+    ids = [query.get("Id") for query in root]
+    assert len(ids) == len(set(ids)), "duplicate Query Id"
+    selects = [
+        (rule.get("Path"), " ".join((rule.text or "").split()))
+        for query in root
+        for rule in query
+        if rule.tag == "Select"
+    ]
+    assert len(selects) == len(set(selects)), "a Select appears twice"

@@ -17,6 +17,7 @@ Windows endpoint audit with Sysmon and Windows Event Forwarding for EdgeStream H
 - Loads its config into Windows' built-in Sysmon where that already runs, rather than replacing it.
 - Sets up Windows Event Forwarding to EdgeStream Hub: an audit policy GPO, a WEF client GPO and the hub's Kerberos identity, checked before and after.
 - Deploys through Configuration Manager, Intune, Ansible or by hand. It's the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux).
+- Carries forward everything worth keeping from HyperCollector 2.x. [History](docs/history.md) shows where each 2.x part went.
 
 ## Quick start
 
