@@ -2024,134 +2024,134 @@ nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\c
 nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\som-id,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,RegistryEvent,exclude,TargetObject,end with,toolbar\webbrowser\{47833539-d0c5-4125-9fa8-0819e2eaac93},drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,RegistryEvent,exclude,TargetObject,is,hklm\software\microsoft\windows\currentversion\winevt\publishers\{945a8954-c147-4acd-923f-40c45405a658},drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,RegistryEvent,include,Image,begin with,\,pending,
-nextron,RegistryEvent,include,Image,end with,\regedit.exe,pending,
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\,pending,
+nextron,RegistryEvent,include,Image,begin with,\,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,Image,end with,\regedit.exe,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\clsid\{ab8902b4-09ca-4bb6-b78d-a8f59079a8d5}\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\wow6432node\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\wow6432node\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\wow6432node\clsid\{ab8902b4-09ca-4bb6-b78d-a8f59079a8d5}\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\netsh,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\tracing\rasapi32,pending,
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows defender\,pending,
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows defender\exclusions,pending,
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\aedebug,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\tracing\rasapi32,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows defender\,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows defender\exclusions,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\aedebug,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\appcompatflags\custom,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\appcompatflags\installedsdb,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\image file execution options\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\windows\appinit_dlls\,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\windows\appinit_dlls\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\app paths\,pending,
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\app paths\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\capabilityaccessmanager\consentstore\,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\explorer\shellserviceobjectdelayload,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\policies\system\,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\policies\system\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\winevt\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\policies\microsoft\windows defender\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\wow6432node\microsoft\windows nt\currentversion\windows\appinit_dlls\,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\wow6432node\microsoft\windows nt\currentversion\windows\appinit_dlls\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\lsa\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\networkprovider\order\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\safeboot\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\securityproviders,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\securityproviders,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\session manager\appcertdlls\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\session manager\bootexecute,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\session manager\bootexecute,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\control\winlogon\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\enum\root\legacy_,pending,
+nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\enum\root\legacy_,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\services\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\services\dns\parameters\,drop,Covered: a broader include already in the base config matches it
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\system\currentcontrolset\services\sharedaccess\parameters\firewallpolicy\domainprofile\authorizedapplications\list,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,contains,\command\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,\ddeexec\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,\keyboard layout\preload,pending,
-nextron,RegistryEvent,include,TargetObject,contains,\keyboard layout\substitutes,pending,
-nextron,RegistryEvent,include,TargetObject,contains,\microsoft\terminal server client\default\mru,pending,
-nextron,RegistryEvent,include,TargetObject,contains,\microsoft\terminal server client\servers\,pending,
+nextron,RegistryEvent,include,TargetObject,contains,\command\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,\ddeexec\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,\keyboard layout\preload,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,\keyboard layout\substitutes,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,\microsoft\terminal server client\default\mru,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,\microsoft\terminal server client\servers\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 nextron,RegistryEvent,include,TargetObject,contains,\software\microsoft\windows\currentversion\explorer\runmru\,drop,Covered: a broader include already in the base config matches it
-nextron,RegistryEvent,include,TargetObject,contains,\software\microsoft\windows\currentversion\explorer\typedpaths\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,browser helper objects\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\*\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\directory\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\drive\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\folder\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,classes\protocols\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,compatibility assistant\store\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,contextmenuhandlers\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,control\print\environments\windows x64\drivers,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\run,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\shell,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\windows\load,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\windows\run,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\winlogon\shell,pending,
-nextron,RegistryEvent,include,TargetObject,contains,currentversion\winlogon\system,pending,
-nextron,RegistryEvent,include,TargetObject,contains,exefile,pending,
-nextron,RegistryEvent,include,TargetObject,contains,group policy\scripts,pending,
-nextron,RegistryEvent,include,TargetObject,contains,internet explorer\extensions\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,internet explorer\toolbar\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,microsoft\cryptography\oid\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,microsoft\cryptography\providers\trust\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,microsoft\office\outlook\addins\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,office test\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,policies\explorer\run,pending,
-nextron,RegistryEvent,include,TargetObject,contains,security\trusted documents\trustrecords,pending,
-nextron,RegistryEvent,include,TargetObject,contains,software\microsoft\windows\currentversion\internet settings\proxyenable,pending,
-nextron,RegistryEvent,include,TargetObject,contains,userinitmprlogonscript,pending,
-nextron,RegistryEvent,include,TargetObject,contains,virtualstore,pending,
-nextron,RegistryEvent,include,TargetObject,contains,windows\system\scripts,pending,
-nextron,RegistryEvent,include,TargetObject,contains,wow6432node\microsoft\cryptography\oid\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,wow6432node\microsoft\cryptography\providers\trust\,pending,
-nextron,RegistryEvent,include,TargetObject,contains,{86c86720-42a0-1069-a2e8-08002b30309d},pending,
-nextron,RegistryEvent,include,TargetObject,contains all,\software\microsoft\office\;\outlook\webview\;url,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\3\1206,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\3\1809,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\3\2500,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\binproductversion,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\control\ci\config\vulnerabledriverblocklistenable,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\control\deviceguard\hypervisorenforcedcodeintegrity,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\control\deviceguard\scenarios\hypervisorenforcedcodeintegrity\enabled,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disableantispyware,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disableantivirus,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disablebehaviormonitoring,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disableioavprotection,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disableonaccessprotection,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disablerealtimemonitoring,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disablescanonrealtimeenable,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\disablesecuritysettingscheck,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\donotallowexceptions,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\driverversion,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\driververversion,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\enablebho,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\enablefirewall,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\eulaaccepted,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\fdenytsconnections,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\hidden,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\hidefileext,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\inprocserver32\(default),pending,
-nextron,RegistryEvent,include,TargetObject,end with,\installsource,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\linkdate,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\localserver32\(default),pending,
-nextron,RegistryEvent,include,TargetObject,end with,\lowercaselongpath,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\microsoft\windows\deviceguard\hypervisorenforcedcodeintegrity,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\minint,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\open\command\delegateexecute,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\publisher,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\reporting\disableenhancednotifications,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\scriptleturl\(default),pending,
-nextron,RegistryEvent,include,TargetObject,end with,\servicemanifest,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\showsuperhidden,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\spynet\disableblockatfirstseen,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\spynetreporting,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\submitsamplesconsent,pending,
-nextron,RegistryEvent,include,TargetObject,end with,\treatas\(default),pending,
-nextron,RegistryEvent,include,TargetObject,end with,control\terminal server\fsinglesessionperuser,pending,
-nextron,RegistryEvent,include,TargetObject,end with,control\terminal server\winstations\rdp-tcp\portnumber,pending,
-nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\security center\,pending,
-nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\windows\currentversion\policies\system\enablelua,pending,
-nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\windows\currentversion\policies\system\localaccounttokenfilterpolicy,pending,
-nextron,RegistryEvent,include,TargetObject,end with,lastloggedonuser,pending,
-nextron,RegistryEvent,include,TargetObject,end with,rdp-tcp\portnumber,pending,
-nextron,RegistryEvent,include,TargetObject,end with,services\portproxy\v4tov4,pending,
-nextron,RegistryEvent,include,TargetObject,end with,software\microsoft\windows\currentversion\policies\explorer\hidescahealth,pending,
-nextron,RegistryEvent,include,TargetObject,end with,user shell folders\startup,pending,
+nextron,RegistryEvent,include,TargetObject,contains,\software\microsoft\windows\currentversion\explorer\typedpaths\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,browser helper objects\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\*\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\directory\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\drive\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\folder\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,classes\protocols\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,compatibility assistant\store\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,contextmenuhandlers\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,control\print\environments\windows x64\drivers,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\run,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\shell,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\windows\load,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\windows\run,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\winlogon\shell,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,currentversion\winlogon\system,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,exefile,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,group policy\scripts,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,internet explorer\extensions\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,internet explorer\toolbar\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,microsoft\cryptography\oid\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,microsoft\cryptography\providers\trust\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,microsoft\office\outlook\addins\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,office test\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,policies\explorer\run,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,security\trusted documents\trustrecords,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,software\microsoft\windows\currentversion\internet settings\proxyenable,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,userinitmprlogonscript,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,virtualstore,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,contains,windows\system\scripts,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,wow6432node\microsoft\cryptography\oid\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,wow6432node\microsoft\cryptography\providers\trust\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains,{86c86720-42a0-1069-a2e8-08002b30309d},keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,contains all,\software\microsoft\office\;\outlook\webview\;url,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\3\1206,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\3\1809,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\3\2500,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\binproductversion,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\control\ci\config\vulnerabledriverblocklistenable,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\control\deviceguard\hypervisorenforcedcodeintegrity,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\control\deviceguard\scenarios\hypervisorenforcedcodeintegrity\enabled,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disableantispyware,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disableantivirus,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disablebehaviormonitoring,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disableioavprotection,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disableonaccessprotection,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disablerealtimemonitoring,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disablescanonrealtimeenable,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\disablesecuritysettingscheck,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\donotallowexceptions,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\driverversion,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\driververversion,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\enablebho,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\enablefirewall,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\eulaaccepted,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\fdenytsconnections,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\hidden,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\hidefileext,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\inprocserver32\(default),keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\installsource,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\linkdate,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\localserver32\(default),keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\lowercaselongpath,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\microsoft\windows\deviceguard\hypervisorenforcedcodeintegrity,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\minint,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\open\command\delegateexecute,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\publisher,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\reporting\disableenhancednotifications,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\scriptleturl\(default),keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\servicemanifest,drop,"Broad prefix, per-app usage record or inventory value written for every program, so the volume buries the signal"
+nextron,RegistryEvent,include,TargetObject,end with,\showsuperhidden,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\spynet\disableblockatfirstseen,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\spynetreporting,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\submitsamplesconsent,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,\treatas\(default),keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,control\terminal server\fsinglesessionperuser,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,control\terminal server\winstations\rdp-tcp\portnumber,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\security center\,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\windows\currentversion\policies\system\enablelua,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,hklm\software\microsoft\windows\currentversion\policies\system\localaccounttokenfilterpolicy,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,lastloggedonuser,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,rdp-tcp\portnumber,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,services\portproxy\v4tov4,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,software\microsoft\windows\currentversion\policies\explorer\hidescahealth,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
+nextron,RegistryEvent,include,TargetObject,end with,user shell folders\startup,keep,Kept in 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml
 acsc,CreateRemoteThread,exclude,SourceImage,end with,:\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\csrss.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"

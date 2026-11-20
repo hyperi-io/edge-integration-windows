@@ -481,3 +481,4 @@ module,source,low,medium,high,reviewed,reason
 29_file_executable_detected/include_nextron_executable_drops.xml,hyperi,y,y,y,y,"Executables written by document apps, into odd folders, or with a double extension, from Nextron (CC BY 4.0)"
 15_file_create_stream_hash/include_nextron_streams.xml,hyperi,y,y,y,y,"Alternate data streams on script and document types, from Nextron (CC BY 4.0)"
 11_file_create/include_nextron_dumps_scripts_tools.xml,hyperi,y,y,y,y,"Credential and memory dumps, Mimikatz logs, script, web shell and build files, from Nextron's sysmon-config (Florian Roth, CC BY 4.0), minus broad types such as .dll and office documents"
+12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,hyperi,y,y,y,y,"Registry persistence, Defender and security tampering, from Nextron's sysmon-config (Florian Roth, CC BY 4.0), minus broad prefixes and inventory values"
