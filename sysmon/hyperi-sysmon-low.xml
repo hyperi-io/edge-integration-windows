@@ -1741,6 +1741,46 @@
         </Rule>
         <PipeName condition="begin with" name="technique_id=T1033,technique_name=System Owner/User Discovery">\winreg</PipeName>
         <!--also used in lateral movement-->
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\adschemerpc</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\bc31a7</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\bc367</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\demoagent_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\dsernamepipe</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\f4c3</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\f53f</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\fullduplex_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\interprocess_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\lsarpc_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\mojo.5688.8052.183894939787088877</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\mojo.5688.8052.35780273329370473</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\mojo_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\msrpc_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\mypipe-f</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\mypipe-h</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\netlogon_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\paexec</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\pgmessagepipe</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\rpc_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\samr_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\spoolss_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\srvsvc_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\testpipe</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\win\msrpc_</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\win_svc</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\windows.update.manager</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">6e7645c4-32c5-4fe3-aabf-e94c2f4370e7</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\coerced\</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\psexecsvc</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\psexesvc</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\remcom</PipeName>
+        <PipeName condition="contains" name="technique_id=T1570,technique_name=Lateral Tool Transfer">thisispipe</PipeName>
+        <PipeName condition="contains all" name="technique_id=T1570,technique_name=Lateral Tool Transfer">msse-;-server</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\atctl;\userpipe;\iehelper;\sdlrpc;\comnap</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\imposecost;\imposingcost</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\isapi_http;\isapi_dg;\isapi_dg2;\sdlrpc;\ahexec;\winsession;\lsassw;\46a676ab7f179e511e30dd2dc41bd388;\9f81f59bc58452127884ce513865ed20;\e710f28d59aa529d6792ca6ff0ca1b34;\rpchlp_3;\namepipe_morewindows;\pcheap_reuse;\gruntsvc;\583da945-62af-10e8-4902-a8f205c72b2e;\bizkaz;\svcctl;\posh;\jaccdpqnvbrrxlaf;\csexecsvc</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\lsadump;\cachedump;\wceservicepipe</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">paexec;remcom;csexec</PipeName>
+        <PipeName condition="is" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\adprinterpipe</PipeName>
       </PipeEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">

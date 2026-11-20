@@ -476,3 +476,4 @@ module,source,low,medium,high,reviewed,reason
 22_dns_query/include_suspicious_processes.xml,hyperi,n,n,n,y,Targeted DNS tier: lookups by the processes sysmon-modular's network includes flag
 22_dns_query/include_tunnel_and_paste_services.xml,hyperi,n,n,n,y,"Targeted DNS tier: lookups of tunnelling, dynamic DNS, file-drop and paste services"
 22_dns_query/exclude_pinned_browsers.xml,hyperi,n,n,n,y,Standard DNS tier: lookups by Chrome and Firefox at their install paths. Edge is not excluded because LOLBAS lists msedge.exe
+17_18_pipe_event/include_nextron_named_pipes.xml,hyperi,y,y,n,y,"Pipe names of known attack tools and malware families from Nextron (CC BY 4.0), minus names Windows itself creates. Off at high, which logs every named pipe"

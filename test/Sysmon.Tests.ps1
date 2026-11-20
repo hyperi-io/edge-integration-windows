@@ -116,6 +116,17 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\curl.exe' -and $t.Event.DestinationIp -eq '1.1.1.1' }
         }
         @{
+            Name    = 'named pipe with a RemCom name'
+            EventId = 17
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $pipe = New-Object IO.Pipes.NamedPipeServerStream("remcom_$($t.Marker)")
+                $pipe.Dispose()
+            }
+            Match   = { param($t) $t.Event.PipeName -like "*remcom_$($t.Marker)*" }
+        }
+        @{
             Name    = 'named pipe with a Cobalt Strike default name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'

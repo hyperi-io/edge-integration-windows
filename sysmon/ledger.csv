@@ -1883,54 +1883,54 @@ nextron,PipeEvent,include,Image,contains,:\windows\system32\tasks\,pending,
 nextron,PipeEvent,include,Image,contains,:\windows\tasks\,pending,
 nextron,PipeEvent,include,Image,contains,\microsoft\windows\start menu\programs\startup\,pending,
 nextron,PipeEvent,include,Image,end with,\scrcons.exe,pending,
-nextron,PipeEvent,include,PipeName,begin with,\adschemerpc,pending,
-nextron,PipeEvent,include,PipeName,begin with,\anonymouspipe,pending,
-nextron,PipeEvent,include,PipeName,begin with,\bc31a7,pending,
-nextron,PipeEvent,include,PipeName,begin with,\bc367,pending,
-nextron,PipeEvent,include,PipeName,begin with,\demoagent_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\dsernamepipe,pending,
-nextron,PipeEvent,include,PipeName,begin with,\f4c3,pending,
-nextron,PipeEvent,include,PipeName,begin with,\f53f,pending,
-nextron,PipeEvent,include,PipeName,begin with,\fullduplex_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\interprocess_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\lsarpc_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\mojo.5688.8052.183894939787088877,pending,
-nextron,PipeEvent,include,PipeName,begin with,\mojo.5688.8052.35780273329370473,pending,
-nextron,PipeEvent,include,PipeName,begin with,\mojo_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\msftewds,pending,
-nextron,PipeEvent,include,PipeName,begin with,\msrpc_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\mypipe-f,pending,
-nextron,PipeEvent,include,PipeName,begin with,\mypipe-h,pending,
-nextron,PipeEvent,include,PipeName,begin with,\netlogon_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\ntsvcs,pending,
-nextron,PipeEvent,include,PipeName,begin with,\paexec,pending,
-nextron,PipeEvent,include,PipeName,begin with,\pgmessagepipe,pending,
-nextron,PipeEvent,include,PipeName,begin with,\rpc_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\samr_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\scerpc,pending,
-nextron,PipeEvent,include,PipeName,begin with,\searchtextharvester,pending,
-nextron,PipeEvent,include,PipeName,begin with,\spoolss_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\srvsvc_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\testpipe,pending,
-nextron,PipeEvent,include,PipeName,begin with,\win\msrpc_,pending,
-nextron,PipeEvent,include,PipeName,begin with,\win_svc,pending,
-nextron,PipeEvent,include,PipeName,begin with,\windows.update.manager,pending,
-nextron,PipeEvent,include,PipeName,begin with,\winsock2\catalogchangelistener,pending,
-nextron,PipeEvent,include,PipeName,begin with,\wkssvc,pending,
-nextron,PipeEvent,include,PipeName,contains,6e7645c4-32c5-4fe3-aabf-e94c2f4370e7,pending,
-nextron,PipeEvent,include,PipeName,contains,\coerced\,pending,
-nextron,PipeEvent,include,PipeName,contains,\pipe\,pending,
-nextron,PipeEvent,include,PipeName,contains,\psexecsvc,pending,
-nextron,PipeEvent,include,PipeName,contains,\psexesvc,pending,
-nextron,PipeEvent,include,PipeName,contains,\remcom,pending,
-nextron,PipeEvent,include,PipeName,contains,thisispipe,pending,
-nextron,PipeEvent,include,PipeName,contains all,msse-;-server,pending,
-nextron,PipeEvent,include,PipeName,contains any,\atctl;\userpipe;\iehelper;\sdlrpc;\comnap,pending,
-nextron,PipeEvent,include,PipeName,contains any,\imposecost;\imposingcost,pending,
-nextron,PipeEvent,include,PipeName,contains any,\isapi_http;\isapi_dg;\isapi_dg2;\sdlrpc;\ahexec;\winsession;\lsassw;\46a676ab7f179e511e30dd2dc41bd388;\9f81f59bc58452127884ce513865ed20;\e710f28d59aa529d6792ca6ff0ca1b34;\rpchlp_3;\namepipe_morewindows;\pcheap_reuse;\gruntsvc;\583da945-62af-10e8-4902-a8f205c72b2e;\bizkaz;\svcctl;\posh;\jaccdpqnvbrrxlaf;\csexecsvc,pending,
-nextron,PipeEvent,include,PipeName,contains any,\lsadump;\cachedump;\wceservicepipe,pending,
-nextron,PipeEvent,include,PipeName,contains any,paexec;remcom;csexec,pending,
-nextron,PipeEvent,include,PipeName,is,\adprinterpipe,pending,
+nextron,PipeEvent,include,PipeName,begin with,\adschemerpc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\anonymouspipe,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\bc31a7,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\bc367,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\demoagent_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\dsernamepipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\f4c3,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\f53f,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\fullduplex_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\interprocess_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\lsarpc_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\mojo.5688.8052.183894939787088877,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\mojo.5688.8052.35780273329370473,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\mojo_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\msftewds,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\msrpc_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\mypipe-f,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\mypipe-h,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\netlogon_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\ntsvcs,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\paexec,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\pgmessagepipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\rpc_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\samr_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\scerpc,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\searchtextharvester,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\spoolss_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\srvsvc_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\testpipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\win\msrpc_,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\win_svc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\windows.update.manager,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,begin with,\winsock2\catalogchangelistener,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,begin with,\wkssvc,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,contains,6e7645c4-32c5-4fe3-aabf-e94c2f4370e7,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains,\coerced\,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains,\pipe\,drop,"Names a pipe Windows itself creates, so it logs constant noise at low and medium"
+nextron,PipeEvent,include,PipeName,contains,\psexecsvc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains,\psexesvc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains,\remcom,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains,thisispipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains all,msse-;-server,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains any,\atctl;\userpipe;\iehelper;\sdlrpc;\comnap,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains any,\imposecost;\imposingcost,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains any,\isapi_http;\isapi_dg;\isapi_dg2;\sdlrpc;\ahexec;\winsession;\lsassw;\46a676ab7f179e511e30dd2dc41bd388;\9f81f59bc58452127884ce513865ed20;\e710f28d59aa529d6792ca6ff0ca1b34;\rpchlp_3;\namepipe_morewindows;\pcheap_reuse;\gruntsvc;\583da945-62af-10e8-4902-a8f205c72b2e;\bizkaz;\svcctl;\posh;\jaccdpqnvbrrxlaf;\csexecsvc,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains any,\lsadump;\cachedump;\wceservicepipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,contains any,paexec;remcom;csexec,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
+nextron,PipeEvent,include,PipeName,is,\adprinterpipe,keep,Kept in 17_18_pipe_event/include_nextron_named_pipes.xml: a pipe name a known attack tool or malware family uses
 nextron,PipeEvent,include,Rule,and,EventType[is]connectpipe && PipeName[is]\microsoft##wid\tsql\query,pending,
 nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent-64.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
