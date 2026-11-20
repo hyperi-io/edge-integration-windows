@@ -439,7 +439,7 @@ module,source,low,medium,high,reviewed,reason
 8_create_remote_thread/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,"Replaced by 8_create_remote_thread/exclude_google_chrome_pinned.xml: its images are unanchored (contains all, end with) so a copy under a folder a user can create matches, or it trusts a command line, parent or pipe name the attacker chooses. The copy anchors each image to an administrator-only folder, pairs command lines with their image, and drops attacker-chosen parents and pipe names (bar .NET ngen)"
 8_create_remote_thread/exclude_wmi.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
 8_create_remote_thread/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every remote thread bar exclusions"
-9_raw_access_read/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+9_raw_access_read/include_general_commment.xml,sysmon-modular,y,y,n,y,"Kept at low and medium: an empty include leaves raw disk reads off, for CPU cost. High logs them all"
 10_process_access/exclude_lsass_noise_full_paths.xml,hyperi,y,y,y,y,sysmon-modular's LSASS noise exclusions with each tool pinned to its install path. Azure AD Connect Health dropped: install path unconfirmed
 1_process_creation/include_every_process.xml,hyperi,n,y,y,y,"Medium and high log every process creation. As an include beside the tagged ones, a matching event keeps its ATT&CK RuleName"
 11_file_create/exclude_microsoft_windows_update_no_lolbas.xml,hyperi,y,y,y,y,"sysmon-modular exclude_microsoft_windows_update.xml with Runscripthelper.exe carved out of the WinSxS image prefix, and the C:\$WINDOWS.~BT target dropped because users can create folders in C:\"
@@ -491,3 +491,4 @@ module,source,low,medium,high,reviewed,reason
 10_process_access/include_acsc_lsass_winlogon.xml,hyperi,y,y,y,y,"Access to LSASS and Winlogon, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause)"
 6_driver_loaded_into_kernel/exclude_none.xml,hyperi,y,y,y,y,"An explicit empty exclude filter, so every driver load is logged with hashes. LOLDrivers hashes are matched downstream"
 29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"
+9_raw_access_read/exclude_none.xml,hyperi,n,n,y,y,"High logs every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs"

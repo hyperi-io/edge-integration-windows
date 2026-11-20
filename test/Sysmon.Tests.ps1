@@ -54,6 +54,16 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\conhost.exe' -and $t.Event.CommandLine -like '*--headless*' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'raw disk read'
+            EventId = 9
+            Fires   = @('high')
+            Trigger = {
+                $disk = New-Object IO.FileStream('\\.\C:', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+                try { [void]$disk.Read((New-Object byte[] 512), 0, 512) } finally { $disk.Dispose() }
+            }
+            Match   = { param($t) [int]$t.Event.ProcessId -eq $t.ProcessId }
+        }
+        @{
             Name    = 'driver file written'
             EventId = 29
             Fires   = 'low', 'medium', 'high'

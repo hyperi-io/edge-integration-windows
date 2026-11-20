@@ -214,3 +214,36 @@ def test_no_exclusion_trusts_a_lolbas_binary(
                 if images and (all(hits) if and_rule else any(hits)):
                     found.append(f"{node.tag}: {name} at {path}")
     assert found == []
+
+
+# The Sysmon event each SigmaHQ Windows log source category reads, and the
+# levels that may leave it off.
+SIGMA_CATEGORIES = {
+    "process_creation": ("ProcessCreate", ()),
+    "registry": ("RegistryEvent", ()),
+    "file": ("FileCreate", ()),
+    "image_load": ("ImageLoad", ()),
+    "network_connection": ("NetworkConnect", ()),
+    "process_access": ("ProcessAccess", ()),
+    "dns_query": ("DnsQuery", ()),
+    "pipe_created": ("PipeEvent", ()),
+    "create_remote_thread": ("CreateRemoteThread", ()),
+    "driver_load": ("DriverLoad", ()),
+    "create_stream_hash": ("FileCreateStreamHash", ()),
+    "wmi_event": ("WmiEvent", ()),
+    "process_tampering": ("ProcessTampering", ()),
+    "raw_access_thread": ("RawAccessRead", ("low", "medium")),
+}
+
+
+@pytest.mark.parametrize("category", sorted(SIGMA_CATEGORIES))
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_sigma_category_has_its_event(
+    rendered: dict[str, Path], level: str, category: str
+) -> None:
+    event, off_at = SIGMA_CATEGORIES[category]
+    found = filters(rendered[level])
+    include, exclude = found.get((event, "include")), found.get((event, "exclude"))
+    # An include filter with no rules logs nothing. An exclude filter alone logs all.
+    on = bool(include) or (include is None and exclude is not None)
+    assert on or level in off_at, f"{level} leaves {event} off for Sigma {category}"
