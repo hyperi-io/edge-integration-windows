@@ -2,6 +2,13 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.3](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.2...v2.7.3) (2026-11-20)
+
+### Bug Fixes
+
+* **sysmon:** merged Sysmon configs, installer, overlays, deployment and WEF setup ([f227a33](https://github.com/hyperi-io/edge-integration-windows/commit/f227a33657809ae284b7c5bddb936234819b8888)), closes [#9](https://github.com/hyperi-io/edge-integration-windows/issues/9)
+* **wef:** collect Kerberos, DCSync and directory changes from DCs ([#10](https://github.com/hyperi-io/edge-integration-windows/issues/10)) ([6664be2](https://github.com/hyperi-io/edge-integration-windows/commit/6664be269cc9e01ecdfbc80ea6795855cb97aa51))
+
 ## [2.7.2](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.1...v2.7.2) (2026-11-20)
 
 ### Bug Fixes
