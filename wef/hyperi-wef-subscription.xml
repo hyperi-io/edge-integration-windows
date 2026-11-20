@@ -224,4 +224,24 @@
     <!-- Legacy PowerShell pipeline execution details (800) -->
     <Select Path="Windows PowerShell">*[System[(EventID=800)]]</Select>
   </Query>
+  <Query Id="53" Path="Security">
+    <!-- Domain controllers: Kerberos TGT requested (4768), pre-authentication failed (4771) -->
+    <Select Path="Security">*[System[(EventID=4768 or EventID=4771)]]</Select>
+  </Query>
+  <Query Id="54" Path="Security">
+    <!-- Domain controllers: service tickets with RC4 encryption or a failure status (4769), the Kerberoasting shape. Every 4769 is too many to forward -->
+    <Select Path="Security">*[System[(EventID=4769)]] and (*[EventData[Data[@Name="TicketEncryptionType"]="0x17"]] or *[EventData[Data[@Name="Status"]!="0x0"]])</Select>
+  </Query>
+  <Query Id="55" Path="Security">
+    <!-- Domain controllers: control access on a directory object (4662), which covers DCSync replication requests. Needs a SACL on the domain root -->
+    <Select Path="Security">*[System[(EventID=4662)]] and *[EventData[Data[@Name="AccessMask"]="0x100"]]</Select>
+  </Query>
+  <Query Id="56" Path="Security">
+    <!-- Domain controllers: directory object modified (5136), created (5137), undeleted (5138), moved (5139), deleted (5141) -->
+    <Select Path="Security">*[System[(EventID=5136 or EventID=5137 or EventID=5138 or EventID=5139 or EventID=5141)]]</Select>
+  </Query>
+  <Query Id="57" Path="Security">
+    <!-- Domain controllers: Directory Services Restore Mode administrator password set (4794) -->
+    <Select Path="Security">*[System[(EventID=4794)]]</Select>
+  </Query>
 </QueryList>
