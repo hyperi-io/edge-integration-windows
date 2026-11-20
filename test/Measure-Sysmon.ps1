@@ -12,13 +12,18 @@ How many of each operation the workload does.
 
 .PARAMETER Levels
 The levels to measure, after a run with Sysmon off.
+
+.PARAMETER Repeat
+How many rounds of off and every level, so the spread across rounds shows how far one figure can be trusted.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
     [int]$Count = 200,
     [ValidateSet('low', 'medium', 'high')]
-    [string[]]$Levels = @('low', 'medium', 'high')
+    [string[]]$Levels = @('low', 'medium', 'high'),
+    [ValidateRange(1, 20)]
+    [int]$Repeat = 1
 )
 
 Set-StrictMode -Version 3.0
@@ -58,7 +63,7 @@ function Get-SysmonCpu {
 }
 
 function Measure-Run {
-    param([string]$Name, [int]$Count)
+    param([string]$Name, [int]$Count, [int]$Round)
 
     if (Get-WinEvent -ListLog $log -ErrorAction SilentlyContinue) { & wevtutil.exe cl $log }
     $cpu = Get-SysmonCpu
@@ -74,6 +79,7 @@ function Measure-Run {
     $byId = $events | Group-Object -Property Id | Sort-Object { [int]$_.Name } | ForEach-Object { "$($_.Name):$($_.Count)" }
     [pscustomobject]@{
         Run          = $Name
+        Round        = $Round
         WorkloadMs   = [int]$elapsed.TotalMilliseconds
         SysmonCpuMs  = [int]((Get-SysmonCpu) - $cpu)
         Events       = $events.Count
@@ -81,11 +87,14 @@ function Measure-Run {
     }
 }
 
-& $installer -Uninstall | Out-Null
-$results = @(Measure-Run -Name 'off' -Count $Count)
-foreach ($level in $Levels) {
-    & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
-    $results += Measure-Run -Name $level -Count $Count
+$results = @()
+for ($round = 1; $round -le $Repeat; $round++) {
+    & $installer -Uninstall | Out-Null
+    $results += Measure-Run -Name 'off' -Count $Count -Round $round
+    foreach ($level in $Levels) {
+        & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
+        $results += Measure-Run -Name $level -Count $Count -Round $round
+    }
 }
 & $installer -Uninstall | Out-Null
 $results
