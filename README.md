@@ -6,7 +6,7 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, and Windows Even
 >
 > 1. Agentless: what the platform already sends, set up centrally. Windows Event Forwarding, syslog.
 > 2. Platform-native, opinionated and automated: the platform's own logging, configured and deployed by us. Sysmon and the Windows audit policy (edge-integration-windows), auditd and rsyslog (edge-integration-linux).
-> 3. An agent: hyperi-agent, for what neither reaches. Hosts outside a domain, log files, and channels WEF cannot carry, such as DNS server analytic logging.
+> 3. An agent, for what neither reaches: hosts outside a domain, log files, and channels WEF cannot carry, such as DNS server analytic logging. Ours is hyperi-agent. Third-party agents a site already runs, such as Elastic Beats, are taken natively too.
 
 [![CI](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml) [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat)](LICENSE)
 
