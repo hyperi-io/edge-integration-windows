@@ -1,42 +1,42 @@
 source,event,onmatch,field,condition,value,decision,reason
-nextron,CreateRemoteThread,exclude,StartModule,is,c:\windows\system32\kernel32.dll,pending,
-nextron,CreateRemoteThread,exclude,TargetImage,is,c:\program files (x86)\google\chrome\application\chrome.exe,pending,
-nextron,DnsQuery,exclude,Image,begin with,c:\programdata\microsoft\windows defender\platform\,pending,
-nextron,DnsQuery,exclude,Image,is,c:\program files (x86)\prtg network monitor\prtg probe.exe,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.3lift.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.a-msedge.net,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.adobe.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.adobe.io,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.adsymptotic.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.agkn.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.disqus.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.everesttech.net,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.fontawesome.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.intel.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.krxd.net,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.lijit.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.measure.office.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.ocsp.identrust.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.office.net,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.pscp.tv,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.res.office365.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.symcb.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.symcd.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.thawte.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.verisign.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.wbx2.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,.webex.com,pending,
-nextron,DnsQuery,exclude,QueryName,end with,pki.goog,pending,
-nextron,DnsQuery,exclude,QueryName,is,..localmachine,pending,
-nextron,DnsQuery,exclude,QueryName,is,aspnetcdn.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,atm-fp-direct.office.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,content-autofill.googleapis.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,disqus.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,loki.delve.office.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,messaging.office.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,ocsp.identrust.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,play.google.com,pending,
-nextron,DnsQuery,exclude,QueryName,is,protection.outlook.com,pending,
+nextron,CreateRemoteThread,exclude,StartModule,is,c:\windows\system32\kernel32.dll,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,CreateRemoteThread,exclude,TargetImage,is,c:\program files (x86)\google\chrome\application\chrome.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,Image,begin with,c:\programdata\microsoft\windows defender\platform\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,Image,is,c:\program files (x86)\prtg network monitor\prtg probe.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.3lift.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.a-msedge.net,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.adobe.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.adobe.io,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.adsymptotic.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.agkn.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.disqus.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.everesttech.net,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.fontawesome.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.intel.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.krxd.net,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.lijit.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.measure.office.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.ocsp.identrust.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.office.net,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.pscp.tv,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.res.office365.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.symcb.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.symcd.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.thawte.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.verisign.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.wbx2.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,.webex.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,end with,pki.goog,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,..localmachine,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,aspnetcdn.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,atm-fp-direct.office.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,content-autofill.googleapis.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,disqus.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,loki.delve.office.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,messaging.office.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,ocsp.identrust.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,play.google.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,DnsQuery,exclude,QueryName,is,protection.outlook.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,DriverLoad,include,Hashes,contains,sha256=000547560fea0dd4b477eb28bf781ea67bf83c748945ce8923f90fdd14eb7a4b,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,DriverLoad,include,Hashes,contains,sha256=0040153302b88bee27eb4f1eca6855039e1a057370f5e8c615724fa5215bada3,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,DriverLoad,include,Hashes,contains,sha256=01aa278b07b58dc46c84bd0b1b5c8e9ee4e62ea0bf7a695862444af32e87f1fd,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
@@ -813,12 +813,12 @@ nextron,DriverLoad,include,Hashes,contains,sha256=ff115cefe624b6ca0b3878a86f6f8b
 nextron,DriverLoad,include,Hashes,contains,sha256=ff6729518a380bf57f1bc6f1ec0aa7f3012e1618b8d9b0f31a61d299ee2b4339,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,DriverLoad,include,Hashes,contains,sha256=ff9623317287358440ec67da9ba79994d9b17b99ffdd709ec836478fe1fc22a5,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,DriverLoad,include,Hashes,contains,sha256=ffc72f0bde21ba20aa97bee99d9e96870e5aa40cce9884e44c612757f939494f,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
-nextron,FileCreate,exclude,Image,is,\\?\c:\windows\system32\wbem\wmiadap.exe,pending,
-nextron,FileCreate,exclude,Image,is,c:\program files (x86)\emet 5.5\emet_service.exe,pending,
-nextron,FileCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,pending,
-nextron,FileCreate,exclude,Image,is,c:\windows\system32\wudfhost.exe,pending,
-nextron,FileCreate,exclude,TargetFilename,begin with,c:\$windows.~bt\sources\,pending,
-nextron,FileCreate,exclude,TargetFilename,begin with,c:\windows\installer\,pending,
+nextron,FileCreate,exclude,Image,is,\\?\c:\windows\system32\wbem\wmiadap.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreate,exclude,Image,is,c:\program files (x86)\emet 5.5\emet_service.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreate,exclude,Image,is,c:\windows\system32\wudfhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreate,exclude,TargetFilename,begin with,c:\$windows.~bt\sources\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreate,exclude,TargetFilename,begin with,c:\windows\installer\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreate,include,Image,begin with,\device\harddiskvolumeshadowcopy,pending,
 nextron,FileCreate,include,TargetFilename,begin with,c:\program files\powershell\7\,pending,
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\apppatch\custom,pending,
@@ -866,12 +866,12 @@ nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsc,pending,
 nextron,FileCreateStreamHash,include,TargetFilename,end with,.wsf,pending,
 nextron,FileCreateStreamHash,include,TargetFilename,end with,:newads,pending,
 nextron,FileCreateStreamHash,include,TargetFilename,end with,:zone.identifier,pending,
-nextron,FileCreateTime,exclude,Image,contains,install,pending,
-nextron,FileCreateTime,exclude,Image,contains,update\,pending,
-nextron,FileCreateTime,exclude,Image,end with,\redist.exe,pending,
-nextron,FileCreateTime,exclude,Image,image,c:\windows\system32\backgroundtaskhost.exe,pending,
-nextron,FileCreateTime,exclude,Image,is,msiexec.exe,pending,
-nextron,FileCreateTime,exclude,Image,is,trustedinstaller.exe,pending,
+nextron,FileCreateTime,exclude,Image,contains,install,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreateTime,exclude,Image,contains,update\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreateTime,exclude,Image,end with,\redist.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreateTime,exclude,Image,image,c:\windows\system32\backgroundtaskhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreateTime,exclude,Image,is,msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,FileCreateTime,exclude,Image,is,trustedinstaller.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileExecutableDetected,include,Hashes,contains,imphash=021bcca20ba3381b11bdde26b4e62f20,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,FileExecutableDetected,include,Hashes,contains,imphash=03866661686829d806989e2fc5a72606,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
 nextron,FileExecutableDetected,include,Hashes,contains,imphash=0588081ab0e63ba785938467e1b10cca,drop,Driver hash copied from LOLDrivers: taken from LOLDrivers' own lists at their pin instead
@@ -1815,18 +1815,18 @@ nextron,ImageLoad,include,ImageLoaded,begin with,c:\users\public\,pending,
 nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsmsisrv.dll,pending,
 nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\tsvipsrv.dll,pending,
 nextron,ImageLoad,include,ImageLoaded,is,c:\windows\system32\wlbsctrl.dll,pending,
-nextron,NetworkConnect,exclude,DestinationHostname,end with,.microsoft.com,pending,
-nextron,NetworkConnect,exclude,DestinationHostname,is,microsoft.com,pending,
-nextron,NetworkConnect,exclude,DestinationIp,begin with,fe80:0:0:0,pending,
-nextron,NetworkConnect,exclude,DestinationIp,is,127.0.0.1,pending,
-nextron,NetworkConnect,exclude,DestinationIp,is,23.4.43.27,pending,
-nextron,NetworkConnect,exclude,DestinationIp,is,72.21.91.29,pending,
-nextron,NetworkConnect,exclude,Image,begin with,c:\program files\microsoft monitoring agent\,pending,
-nextron,NetworkConnect,exclude,Image,begin with,c:\program files\oms gateway\,pending,
-nextron,NetworkConnect,exclude,Image,begin with,c:\programdata\microsoft\windows defender\platform\,pending,
-nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\onedrive\onedrive.exe,pending,
-nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\teams\current\teams.exe,pending,
-nextron,NetworkConnect,exclude,Image,is,c:\program files (x86)\prtg network monitor\prtg probe.exe,pending,
+nextron,NetworkConnect,exclude,DestinationHostname,end with,.microsoft.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,DestinationHostname,is,microsoft.com,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,DestinationIp,begin with,fe80:0:0:0,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,DestinationIp,is,127.0.0.1,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,DestinationIp,is,23.4.43.27,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,DestinationIp,is,72.21.91.29,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,begin with,c:\program files\microsoft monitoring agent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,begin with,c:\program files\oms gateway\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,begin with,c:\programdata\microsoft\windows defender\platform\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\onedrive\onedrive.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,end with,\appdata\local\microsoft\teams\current\teams.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,NetworkConnect,exclude,Image,is,c:\program files (x86)\prtg network monitor\prtg probe.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,NetworkConnect,include,DestinationPort,is,143,pending,
 nextron,NetworkConnect,include,Image,begin with,\,pending,
 nextron,NetworkConnect,include,Image,begin with,c:\intel,pending,
@@ -1870,13 +1870,13 @@ nextron,NetworkConnect,include,Image,image,winlogon.exe,pending,
 nextron,NetworkConnect,include,Image,image,winword.exe,pending,
 nextron,NetworkConnect,include,Image,image,wsl.exe,pending,
 nextron,NetworkConnect,include,Image,image,wt.exe,pending,
-nextron,PipeEvent,exclude,Image,end with,\aurora-agent-64.exe,pending,
-nextron,PipeEvent,exclude,Image,end with,\aurora-agent.exe,pending,
-nextron,PipeEvent,exclude,PipeName,is,\msftewds,pending,
-nextron,PipeEvent,exclude,PipeName,is,\ntsvcs,pending,
-nextron,PipeEvent,exclude,PipeName,is,\pgmessagepipe,pending,
-nextron,PipeEvent,exclude,PipeName,is,\scerpc,pending,
-nextron,PipeEvent,exclude,PipeName,is,\searchtextharvester,pending,
+nextron,PipeEvent,exclude,Image,end with,\aurora-agent-64.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,Image,end with,\aurora-agent.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,PipeName,is,\msftewds,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,PipeName,is,\ntsvcs,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,PipeName,is,\pgmessagepipe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,PipeName,is,\scerpc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,PipeEvent,exclude,PipeName,is,\searchtextharvester,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,PipeEvent,include,Image,contains,:\perflogs\,pending,
 nextron,PipeEvent,include,Image,contains,:\users\public\,pending,
 nextron,PipeEvent,include,Image,contains,:\windows\system32\tasks\,pending,
@@ -1932,98 +1932,98 @@ nextron,PipeEvent,include,PipeName,contains any,\lsadump;\cachedump;\wceservicep
 nextron,PipeEvent,include,PipeName,contains any,paexec;remcom;csexec,pending,
 nextron,PipeEvent,include,PipeName,is,\adprinterpipe,pending,
 nextron,PipeEvent,include,Rule,and,EventType[is]connectpipe && PipeName[is]\microsoft##wid\tsql\query,pending,
-nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent-64.exe,pending,
-nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent.exe,pending,
+nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent-64.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessAccess,exclude,SourceImage,is,c:\program files\aurora-agent\aurora-agent.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessAccess,include,CallTrace,begin with,unknown,pending,
 nextron,ProcessAccess,include,Rule,and,CallTrace[contains]:\windows\microsoft.net\framework64\v2. && CallTrace[contains]unknown && SourceImage[contains]winword.exe,pending,
 nextron,ProcessAccess,include,Rule,and,CallTrace[contains]unknown && GrantedAccess[contains any]0x1028;0x1fffff,pending,
 nextron,ProcessAccess,include,Rule,and,GrantedAccess[contains any]0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff && TargetImage[end with]\lsass.exe,pending,
 nextron,ProcessAccess,include,Rule,and,SourceImage[end with]\werfaultsecure.exe && TargetImage[end with]\msmpeng.exe,pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\program files (x86)\microsoft\edge dev\application\msedge.exe"" --type=",pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\windows\system32\wermgr.exe"" ""-queuereporting_svc""",pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngen.exe,pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngentask.exe,pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework\v4.0.30319\ngentask.exe,pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\system32\wbem\wmiprvse.exe -embedding,pending,
-nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\system32\wbem\wmiprvse.exe -secured -embedding,pending,
-nextron,ProcessCreate,exclude,CommandLine,contains,\machine\scripts\startup\ipamprovisioning.ps1,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,"""c:\windows\system32\cscript.exe"" /nologo ""monitorknowledgediscovery.vbs""",pending,
-nextron,ProcessCreate,exclude,CommandLine,is,\??\c:\windows\system32\autochk.exe *,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,\systemroot\system32\smss.exe,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\devicecensus.exe usercxt,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\deviceenroller.exe /c /autoenrollmdm,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\runtimebroker.exe -embedding,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k appmodel -p -s camsvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservice -p -s bthavctpsvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -p,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -p -s ssdpsrv,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -s scardsvr,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservicenetworkrestricted -p -s ngcctnrsvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservicenetworkrestricted -s btagservice,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localsystemnetworkrestricted -p -s ncbservice,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localsystemnetworkrestricted -p -s ngcsvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s appinfo,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s bdesvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s bits,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s sessionenv,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s wuauserv,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k networkservice -p,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k wusvcs -p -s waasmedicsvc,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\usocoreworker.exe -embedding,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\wermgr.exe -queuereporting,pending,
-nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\wermgr.exe -upload,pending,
-nextron,ProcessCreate,exclude,Image,begin with,c:\program files\microsoft monitoring agent\,pending,
-nextron,ProcessCreate,exclude,Image,contains,:\program files\splunk\bin\,pending,
-nextron,ProcessCreate,exclude,Image,contains,:\program files\splunkuniversalforwarder\bin\,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\program files (x86)\common files\microsoft shared\ink\tabtip32.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\program files (x86)\microsoft office\root\office16\officebackgroundtaskhandler.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\program files\microsoft office\office16\msoia.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\program files\microsoft office\office16\msosync.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\program files\windows media player\wmpnscfg.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\compattelrunner.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\plasrv.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\printisolationhost.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\sndvol.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\sppextcomobj.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\tokenbrokercookies.exe,pending,
-nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\wifitask.exe,pending,
-nextron,ProcessCreate,exclude,ParentCommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngentask.exe,pending,
-nextron,ProcessCreate,exclude,ParentCommandLine,is,c:\windows\system32\wermgr.exe -queuereporting,pending,
-nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunk\bin\splunk.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunk\bin\splunkd.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunkuniversalforwarder\bin\splunk.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunkuniversalforwarder\bin\splunkd.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\common files\microsoft shared\clicktorun\officeclicktorun.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\agent\healthservice.exe,pending,
-nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\monitoringhost.exe,pending,
+nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\program files (x86)\microsoft\edge dev\application\msedge.exe"" --type=",drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,"""c:\windows\system32\wermgr.exe"" ""-queuereporting_svc""",drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngentask.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\microsoft.net\framework\v4.0.30319\ngentask.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\system32\wbem\wmiprvse.exe -embedding,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,begin with,c:\windows\system32\wbem\wmiprvse.exe -secured -embedding,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,contains,\machine\scripts\startup\ipamprovisioning.ps1,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,"""c:\windows\system32\cscript.exe"" /nologo ""monitorknowledgediscovery.vbs""",drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,\??\c:\windows\system32\autochk.exe *,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,\systemroot\system32\smss.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\devicecensus.exe usercxt,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\deviceenroller.exe /c /autoenrollmdm,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\runtimebroker.exe -embedding,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k appmodel -p -s camsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservice -p -s bthavctpsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -p,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -p -s ssdpsrv,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localserviceandnoimpersonation -s scardsvr,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservicenetworkrestricted -p -s ngcctnrsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localservicenetworkrestricted -s btagservice,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localsystemnetworkrestricted -p -s ncbservice,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k localsystemnetworkrestricted -p -s ngcsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s appinfo,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s bdesvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s bits,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s sessionenv,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k netsvcs -p -s wuauserv,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k networkservice -p,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\svchost.exe -k wusvcs -p -s waasmedicsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\usocoreworker.exe -embedding,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\wermgr.exe -queuereporting,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,CommandLine,is,c:\windows\system32\wermgr.exe -upload,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,begin with,c:\program files\microsoft monitoring agent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,contains,:\program files\splunk\bin\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,contains,:\program files\splunkuniversalforwarder\bin\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\program files (x86)\common files\microsoft shared\ink\tabtip32.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\program files (x86)\microsoft office\root\office16\officebackgroundtaskhandler.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\program files\microsoft office\office16\msoia.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\program files\microsoft office\office16\msosync.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\program files\windows media player\wmpnscfg.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\compattelrunner.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\plasrv.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\printisolationhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\sndvol.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\sppextcomobj.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\tokenbrokercookies.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,Image,is,c:\windows\system32\wifitask.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentCommandLine,begin with,c:\windows\microsoft.net\framework64\v4.0.30319\ngentask.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentCommandLine,is,c:\windows\system32\wermgr.exe -queuereporting,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunk\bin\splunk.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunk\bin\splunkd.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunkuniversalforwarder\bin\splunk.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,end with,:\program files\splunkuniversalforwarder\bin\splunkd.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\common files\microsoft shared\clicktorun\officeclicktorun.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\agent\healthservice.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,ProcessCreate,exclude,ParentImage,is,c:\program files\microsoft monitoring agent\monitoringhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,ProcessTerminate,include,Image,begin with,\,pending,
-nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\itunes.,pending,
-nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\vlc.,pending,
-nextron,RegistryEvent,exclude,TargetObject,begin with,hklm\software\microsoft\office\clicktorun\,pending,
-nextron,RegistryEvent,exclude,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\appmodel\staterepository\cache,pending,
-nextron,RegistryEvent,exclude,TargetObject,contains,\currentversion\networklist\profiles\,pending,
-nextron,RegistryEvent,exclude,TargetObject,contains,\safer\codeidentifiers\0\hashes\{,pending,
-nextron,RegistryEvent,exclude,TargetObject,contains,shell extentions\cached,pending,
-nextron,RegistryEvent,exclude,TargetObject,contains,virtualstore\machine\software\microsoft\office\clicktorun\,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,\services\fhsvc\start,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,\services\nal\start,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,browser\itbar7height,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,browser\itbar7layout,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,hklm\system\currentcontrolset\control\lsa\audit\specialgroups,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,hklm\system\currentcontrolset\control\lsa\lsapid,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\0\exectime,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\0\ispowershell,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\gpo-id,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\psscriptorder,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\som-id,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\0\exectime,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\0\ispowershell,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\gpo-id,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\psscriptorder,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\som-id,pending,
-nextron,RegistryEvent,exclude,TargetObject,end with,toolbar\webbrowser\{47833539-d0c5-4125-9fa8-0819e2eaac93},pending,
-nextron,RegistryEvent,exclude,TargetObject,is,hklm\software\microsoft\windows\currentversion\winevt\publishers\{945a8954-c147-4acd-923f-40c45405a658},pending,
+nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\itunes.,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,begin with,hkcr\vlc.,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,begin with,hklm\software\microsoft\office\clicktorun\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,begin with,hklm\software\microsoft\windows\currentversion\appmodel\staterepository\cache,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,contains,\currentversion\networklist\profiles\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,contains,\safer\codeidentifiers\0\hashes\{,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,contains,shell extentions\cached,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,contains,virtualstore\machine\software\microsoft\office\clicktorun\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,\services\fhsvc\start,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,\services\nal\start,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,browser\itbar7height,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,browser\itbar7layout,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,hklm\system\currentcontrolset\control\lsa\audit\specialgroups,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,hklm\system\currentcontrolset\control\lsa\lsapid,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\0\exectime,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\0\ispowershell,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\gpo-id,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\psscriptorder,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\shutdown\0\som-id,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\0\exectime,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\0\ispowershell,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\gpo-id,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\psscriptorder,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,software\microsoft\windows\currentversion\group policy\scripts\startup\0\som-id,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,end with,toolbar\webbrowser\{47833539-d0c5-4125-9fa8-0819e2eaac93},drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+nextron,RegistryEvent,exclude,TargetObject,is,hklm\software\microsoft\windows\currentversion\winevt\publishers\{945a8954-c147-4acd-923f-40c45405a658},drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,RegistryEvent,include,Image,begin with,\,pending,
 nextron,RegistryEvent,include,Image,end with,\regedit.exe,pending,
 nextron,RegistryEvent,include,TargetObject,begin with,hklm\software\classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\,pending,
@@ -2152,30 +2152,30 @@ nextron,RegistryEvent,include,TargetObject,end with,rdp-tcp\portnumber,pending,
 nextron,RegistryEvent,include,TargetObject,end with,services\portproxy\v4tov4,pending,
 nextron,RegistryEvent,include,TargetObject,end with,software\microsoft\windows\currentversion\policies\explorer\hidescahealth,pending,
 nextron,RegistryEvent,include,TargetObject,end with,user shell folders\startup,pending,
-acsc,CreateRemoteThread,exclude,SourceImage,end with,:\ngen.exe,pending,
-acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\csrss.exe,pending,
-acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,pending,
-acsc,DriverLoad,exclude,Signature,contains,microsoft,pending,
-acsc,DriverLoad,exclude,Signature,contains,windows,pending,
-acsc,FileCreate,exclude,Image,end with,:\program files\windows defender\mpcmdrun.exe,pending,
-acsc,FileCreate,exclude,Image,end with,:\program files\windows defender\msmpeng.exe,pending,
-acsc,FileCreate,exclude,Image,end with,:\windows\system32\cleanmgr.exe,pending,
-acsc,FileCreate,exclude,Image,end with,:\windows\system32\svchost.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\google\update\googleupdate.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\mozilla maintenance service\maintenanceservice.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\mozilla maintenance service\update\updater.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\mscorsvw.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\searchui.exe,pending,
-acsc,FileCreate,exclude,Image,end with,\tiworker.exe,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,:\config.msi,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,\crx_install\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,\inetcache\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,\temporary asp.net files\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,appdata\local\microsoft\windows\temporary internet files\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\office\recent\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,pending,
-acsc,FileCreate,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,pending,
-acsc,FileCreate,exclude,TargetFilename,end with,.default\prefs-1.js,pending,
+acsc,CreateRemoteThread,exclude,SourceImage,end with,:\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\csrss.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,CreateRemoteThread,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,DriverLoad,exclude,Signature,contains,microsoft,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,DriverLoad,exclude,Signature,contains,windows,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,:\program files\windows defender\mpcmdrun.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,:\program files\windows defender\msmpeng.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,:\windows\system32\cleanmgr.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,:\windows\system32\svchost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\google\update\googleupdate.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\mozilla maintenance service\maintenanceservice.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\mozilla maintenance service\update\updater.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\mscorsvw.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\searchui.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,Image,end with,\tiworker.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,:\config.msi,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,\crx_install\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,\inetcache\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,\temporary asp.net files\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,appdata\local\microsoft\windows\temporary internet files\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\office\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreate,exclude,TargetFilename,end with,.default\prefs-1.js,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileCreate,include,TargetFilename,contains,:\programdata\.,pending,
 acsc,FileCreate,include,TargetFilename,contains,:\windows\tasks,pending,
 acsc,FileCreate,include,TargetFilename,contains,\microsoft\windows\start menu\programs\startup\,pending,
@@ -2280,33 +2280,33 @@ acsc,FileCreate,include,TargetFilename,end with,.xnk,pending,
 acsc,FileCreate,include,TargetFilename,end with,.xz,pending,
 acsc,FileCreate,include,TargetFilename,end with,.zip,pending,
 acsc,FileCreateStreamHash,include,TargetFilename,contains,:\users\,pending,
-acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\msiexec.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\svchost.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,:\windows\syswow64\msiexec.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,\microsoft\onedrive\onedrive.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,chrome\application\chrome.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,microsoft\edge\application\msedge.exe,pending,
-acsc,FileCreateTime,exclude,Image,end with,mozilla firefox\firefox.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,:\program files\windows defender\mpcmdrun.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,:\program files\windows defender\msmpeng.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,:\windows\system32\cleanmgr.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,:\windows\system32\svchost.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\google\update\googleupdate.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\mozilla maintenance service\maintenanceservice.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\mozilla maintenance service\update\updater.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\mscorsvw.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\searchui.exe,pending,
-acsc,FileDeleteDetected,exclude,Image,end with,\tiworker.exe,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,:\config.msi,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,\crx_install\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,\inetcache\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,\temporary asp.net files\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\local\microsoft\windows\temporary internet files\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsoft\office\recent\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,pending,
-acsc,FileDeleteDetected,exclude,TargetFilename,end with,.default\prefs-1.js,pending,
+acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\svchost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,:\windows\syswow64\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,\microsoft\onedrive\onedrive.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,chrome\application\chrome.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,microsoft\edge\application\msedge.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileCreateTime,exclude,Image,end with,mozilla firefox\firefox.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,:\program files\windows defender\mpcmdrun.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,:\program files\windows defender\msmpeng.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,:\windows\system32\cleanmgr.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,:\windows\system32\svchost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\google\update\googleupdate.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\mozilla maintenance service\maintenanceservice.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\mozilla maintenance service\update\updater.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\mscorsvw.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\searchui.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,Image,end with,\tiworker.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,:\config.msi,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,\crx_install\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,\inetcache\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,\temporary asp.net files\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\local\microsoft\windows\temporary internet files\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsoft\office\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,FileDeleteDetected,exclude,TargetFilename,end with,.default\prefs-1.js,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileDeleteDetected,include,TargetFilename,contains,:\programdata\.,pending,
 acsc,FileDeleteDetected,include,TargetFilename,contains,:\windows\tasks,pending,
 acsc,FileDeleteDetected,include,TargetFilename,contains,\microsoft\windows\start menu\programs\startup\,pending,
@@ -2359,101 +2359,101 @@ acsc,FileDeleteDetected,include,TargetFilename,end with,.wsf,pending,
 acsc,FileDeleteDetected,include,TargetFilename,end with,.wsh,pending,
 acsc,FileDeleteDetected,include,TargetFilename,end with,.xz,pending,
 acsc,FileDeleteDetected,include,TargetFilename,end with,.zip,pending,
-acsc,ImageLoad,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,pending,
-acsc,ImageLoad,exclude,Image,end with,:\windows\system32\msiexec.exe,pending,
-acsc,ImageLoad,exclude,Image,end with,:\windows\syswow64\msiexec.exe,pending,
-acsc,ImageLoad,exclude,Image,end with,\mscorsvw.exe,pending,
-acsc,ImageLoad,exclude,Image,end with,\ngen.exe,pending,
-acsc,ImageLoad,exclude,ImageLoaded,contains,:\windows\assembly\nativeimages_,pending,
-acsc,ImageLoad,exclude,ImageLoaded,contains,:\windows\assembly\tmp\,pending,
-acsc,ImageLoad,exclude,Signature,contains,microsoft,pending,
-acsc,ImageLoad,exclude,Signature,contains,windows,pending,
-acsc,ImageLoad,exclude,Signature,is,adobe systems,pending,
-acsc,ImageLoad,exclude,Signature,is,google inc,pending,
-acsc,ImageLoad,exclude,Signature,is,mozilla corporation,pending,
-acsc,ImageLoad,exclude,Signature,is,oracle america,pending,
-acsc,ImageLoad,exclude,Signature,is,oracle corporation,pending,
-acsc,ImageLoad,exclude,Signature,is,python software foundation,pending,
-acsc,ImageLoad,exclude,Signature,is,vmware,pending,
-acsc,NetworkConnect,exclude,DestinationIp,begin with,127.,pending,
-acsc,NetworkConnect,exclude,DestinationIp,is,0:0:0:0:0:0:0:1,pending,
-acsc,NetworkConnect,exclude,DestinationPort,is,8530,pending,
-acsc,NetworkConnect,exclude,DestinationPort,is,8531,pending,
-acsc,NetworkConnect,exclude,Image,contains,:\program files\microsoft\exchange server\,pending,
-acsc,NetworkConnect,exclude,Image,end with,:\windows\ccm\ccmeval.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,:\windows\ccm\ccmexec.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\inetsrv\w3wp.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\spoolsv.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\wermgr.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,\internet explorer\iexplore.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,\microsoftedge.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,\microsoftedgecp.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,\outlook.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,ccmsetup\ccmsetup.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,chrome\application\chrome.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,microsoft\edge\application\msedge.exe,pending,
-acsc,NetworkConnect,exclude,Image,end with,mozilla firefox\firefox.exe,pending,
+acsc,ImageLoad,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Image,end with,:\windows\system32\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Image,end with,:\windows\syswow64\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Image,end with,\mscorsvw.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Image,end with,\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,ImageLoaded,contains,:\windows\assembly\nativeimages_,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,ImageLoaded,contains,:\windows\assembly\tmp\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,contains,microsoft,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,contains,windows,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,adobe systems,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,google inc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,mozilla corporation,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,oracle america,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,oracle corporation,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,python software foundation,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ImageLoad,exclude,Signature,is,vmware,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,DestinationIp,begin with,127.,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,DestinationIp,is,0:0:0:0:0:0:0:1,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,DestinationPort,is,8530,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,DestinationPort,is,8531,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,contains,:\program files\microsoft\exchange server\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,:\windows\ccm\ccmeval.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,:\windows\ccm\ccmexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\inetsrv\w3wp.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\spoolsv.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,:\windows\system32\wermgr.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,\internet explorer\iexplore.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,\microsoftedge.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,\microsoftedgecp.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,\outlook.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,ccmsetup\ccmsetup.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,chrome\application\chrome.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,microsoft\edge\application\msedge.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,NetworkConnect,exclude,Image,end with,mozilla firefox\firefox.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,NetworkConnect,include,Initiated,is,true,pending,
-acsc,PipeEvent,exclude,Image,contains,:\program files\microsoft\exchange server\,pending,
-acsc,PipeEvent,exclude,Image,contains,:\windows\microsoft.net\,pending,
-acsc,PipeEvent,exclude,Image,end with,:\windows\system32\inetsrv\w3wp.exe,pending,
-acsc,PipeEvent,exclude,Image,end with,:\windows\system32\rundll32.exe,pending,
-acsc,PipeEvent,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,pending,
-acsc,PipeEvent,exclude,PipeName,begin with,\iisipm,pending,
-acsc,PipeEvent,exclude,PipeName,begin with,\winsock2\catalogchangelistener-,pending,
-acsc,PipeEvent,exclude,PipeName,contains,vboxtrayipc-,pending,
-acsc,PipeEvent,exclude,PipeName,is,\atsvc,pending,
-acsc,PipeEvent,exclude,PipeName,is,\browser,pending,
-acsc,PipeEvent,exclude,PipeName,is,\emet_agent_1,pending,
-acsc,PipeEvent,exclude,PipeName,is,\emet_agent_2,pending,
-acsc,PipeEvent,exclude,PipeName,is,\emet_service,pending,
-acsc,PipeEvent,exclude,PipeName,is,\epmapper,pending,
-acsc,PipeEvent,exclude,PipeName,is,\keysvc,pending,
-acsc,PipeEvent,exclude,PipeName,is,\lsm_api_service,pending,
-acsc,PipeEvent,exclude,PipeName,is,\msftewds,pending,
-acsc,PipeEvent,exclude,PipeName,is,\ntsvcs,pending,
-acsc,PipeEvent,exclude,PipeName,is,\pipe_eventroot\cimv2scm event provider,pending,
-acsc,PipeEvent,exclude,PipeName,is,\plugplay,pending,
-acsc,PipeEvent,exclude,PipeName,is,\protected_storage,pending,
-acsc,PipeEvent,exclude,PipeName,is,\scerpc,pending,
-acsc,PipeEvent,exclude,PipeName,is,\termsrv_api_service,pending,
-acsc,PipeEvent,exclude,PipeName,is,\trkwks,pending,
-acsc,PipeEvent,exclude,PipeName,is,\vgauth-service,pending,
-acsc,PipeEvent,exclude,PipeName,is,\w32time_alt,pending,
-acsc,ProcessAccess,exclude,CallTrace,contains,unknown(00007f,pending,
-acsc,ProcessAccess,exclude,GrantedAccess,is,0x100000,pending,
-acsc,ProcessAccess,exclude,GrantedAccess,is,0x101001,pending,
-acsc,ProcessAccess,exclude,GrantedAccess,is,0x3200,pending,
-acsc,ProcessAccess,exclude,GrantedAccess,is,0x40,pending,
-acsc,ProcessAccess,exclude,SourceImage,contains,:\program files\microsoft\exchange server\,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\program files\windows defender\msmpeng.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\csrss.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\sdiagnhost.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\smss.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\sppsvc.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wininit.exe,pending,
-acsc,ProcessAccess,exclude,SourceImage,end with,\google\update\googleupdate.exe,pending,
+acsc,PipeEvent,exclude,Image,contains,:\program files\microsoft\exchange server\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,Image,contains,:\windows\microsoft.net\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,Image,end with,:\windows\system32\inetsrv\w3wp.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,Image,end with,:\windows\system32\rundll32.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,begin with,\iisipm,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,begin with,\winsock2\catalogchangelistener-,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,contains,vboxtrayipc-,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\atsvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\browser,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\emet_agent_1,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\emet_agent_2,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\emet_service,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\epmapper,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\keysvc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\lsm_api_service,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\msftewds,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\ntsvcs,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\pipe_eventroot\cimv2scm event provider,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\plugplay,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\protected_storage,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\scerpc,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\termsrv_api_service,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\trkwks,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\vgauth-service,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,PipeEvent,exclude,PipeName,is,\w32time_alt,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,CallTrace,contains,unknown(00007f,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,GrantedAccess,is,0x100000,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,GrantedAccess,is,0x101001,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,GrantedAccess,is,0x3200,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,GrantedAccess,is,0x40,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,contains,:\program files\microsoft\exchange server\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\program files\windows defender\msmpeng.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\csrss.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\sdiagnhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\smss.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\sppsvc.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wininit.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessAccess,exclude,SourceImage,end with,\google\update\googleupdate.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ProcessAccess,include,CallTrace,contains,unknown,pending,
 acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\lsass.exe,pending,
 acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\winlogon.exe,pending,
-acsc,ProcessCreate,exclude,Image,end with,:\windows\ccm\updatetrustedsites.exe,pending,
-acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\conhost.exe,pending,
-acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,pending,
-acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\wermgr.exe,pending,
-acsc,ProcessCreate,exclude,ParentImage,end with,:\windows\system32\searchindexer.exe,pending,
-acsc,ProcessCreate,exclude,ParentImage,end with,\ngentask.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\ccm\updatetrustedsites.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\conhost.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\searchfilterhost.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\searchprotocolhost.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\wermgr.exe,pending,
-acsc,ProcessTerminate,exclude,Image,end with,\ngen.exe,pending,
-acsc,RegistryEvent,exclude,EventType,is,deletekey,pending,
-acsc,RegistryEvent,exclude,EventType,is,deletevalue,pending,
-acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\locked,pending,
-acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\shellbrowser\itbar7layout,pending,
+acsc,ProcessCreate,exclude,Image,end with,:\windows\ccm\updatetrustedsites.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\conhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\wermgr.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessCreate,exclude,ParentImage,end with,:\windows\system32\searchindexer.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessCreate,exclude,ParentImage,end with,\ngentask.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\ccm\updatetrustedsites.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\conhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\searchfilterhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\searchprotocolhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,:\windows\system32\wermgr.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,ProcessTerminate,exclude,Image,end with,\ngen.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,RegistryEvent,exclude,EventType,is,deletekey,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,RegistryEvent,exclude,EventType,is,deletevalue,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\locked,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
+acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\shellbrowser\itbar7layout,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]configuration file,pending,
 acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]data file,pending,
 acsc,RegistryEvent,include,TargetObject,contains,\inprocserver32,pending,
