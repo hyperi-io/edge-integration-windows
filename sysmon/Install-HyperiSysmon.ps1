@@ -312,9 +312,21 @@ function Invoke-Sysmon {
 
     # Sysmon prints its banner on stderr, which 'Stop' would turn into a failure.
     $ErrorActionPreference = 'Continue'
-    $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
+    # Exit 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked.
+    for ($attempt = 1; $attempt -le 10; $attempt++) {
+        $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 32) { break }
+        Start-Sleep -Seconds 2
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
+    }
+    if ($Arguments -contains '-u') {
+        # The service process can outlive -u by a few seconds, holding the binary it ran from.
+        $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+        for ($wait = 0; $wait -lt 30 -and ((Get-Process -Name $name -ErrorAction SilentlyContinue) -or (Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'")); $wait++) {
+            Start-Sleep -Seconds 1
+        }
     }
 }
 
