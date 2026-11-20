@@ -73,9 +73,13 @@ function Measure-Run {
     $clock.Stop()
     $elapsed = $clock.Elapsed
     Start-Sleep -Seconds 5
-    # With Sysmon uninstalled the channel is gone, and Get-WinEvent throws rather than returning nothing.
-    try { $events = @(Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $since } -ErrorAction Stop) }
-    catch { $events = @() }
+    # Read in a job: reading Sysmon events maps Sysmon64.exe as the message file, and that lock outlives the
+    # read for the life of the process, so the next round's install could not replace the binary.
+    $events = @(Start-Job -ScriptBlock {
+            param($Log, $Since)
+            try { Get-WinEvent -FilterHashtable @{ LogName = $Log; StartTime = $Since } -ErrorAction Stop | Select-Object -Property Id }
+            catch { Write-Verbose 'No Sysmon channel while Sysmon is off.' }
+        } -ArgumentList $log, $since | Receive-Job -Wait -AutoRemoveJob)
     $byId = $events | Group-Object -Property Id | Sort-Object { [int]$_.Name } | ForEach-Object { "$($_.Name):$($_.Count)" }
     [pscustomobject]@{
         Run          = $Name

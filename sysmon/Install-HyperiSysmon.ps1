@@ -318,6 +318,9 @@ function Invoke-Sysmon {
         if ($LASTEXITCODE -ne 32) { break }
         Start-Sleep -Seconds 2
     }
+    if ($LASTEXITCODE -eq 32) {
+        throw "$Path could not replace the Sysmon binary in $env:SystemRoot because a process holds it. A PowerShell session that has read Sysmon events keeps it open: close it and run again.`n$($output -join "`n")"
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
     }
