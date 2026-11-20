@@ -435,3 +435,31 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
         Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -Not -BeNullOrEmpty
     }
 }
+
+BeforeDiscovery {
+    $HasBuiltInSysmon = [bool](Get-WindowsOptionalFeature -Online -FeatureName Sysmon -ErrorAction SilentlyContinue)
+}
+
+Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not $HasBuiltInSysmon) {
+    BeforeAll {
+        # Built-in Sysmon will not enable beside the Sysinternals one, which the tests above removed.
+        Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart | Out-Null
+        $ErrorActionPreference = 'Continue'
+        & "$env:SystemRoot\System32\sysmon.exe" -accepteula -i 2>&1 | Out-Null
+        $script:OnBuiltIn = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
+    }
+
+    AfterAll {
+        & $script:Installer -Uninstall | Out-Null
+    }
+
+    It 'loads the config into it' {
+        $script:OnBuiltIn.BuiltIn | Should -BeTrue
+        $script:OnBuiltIn.Action | Should -Be 'ConfigUpdated'
+    }
+
+    It 'leaves it in place and installs no Sysinternals Sysmon' {
+        (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon'").PathName | Should -BeLike '*\system32\sysmon.exe*'
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+    }
+}

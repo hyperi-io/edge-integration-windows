@@ -70,12 +70,6 @@ jobs:
           $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
-      # Windows 11 ships Sysmon as an optional feature, which will not enable beside the Sysinternals one.
-      - name: Report the in-box Sysmon feature
-        run: |
-          "OS build $([Environment]::OSVersion.Version)"
-          $feature = Get-WindowsOptionalFeature -Online -FeatureName Sysmon -ErrorAction SilentlyContinue
-          if ($feature) { $feature | Format-List FeatureName, State } else { 'No Sysmon optional feature on this runner' }
       - name: Install Sysmon and fire the detections
         if: ${{ !cancelled() }}
         run: |
@@ -85,20 +79,6 @@ jobs:
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
-      # The tests leave the Sysinternals Sysmon uninstalled, which the in-box feature needs.
-      - name: Probe the in-box Sysmon with our configs
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          $enabled = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop
-          "RestartNeeded $($enabled.RestartNeeded)"
-          $binary = Get-ChildItem -Path "$env:SystemRoot\System32", $env:SystemRoot -Filter 'sysmon*.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $binary) { 'No sysmon executable in System32 or the Windows folder'; exit 1 }
-          "$($binary.FullName) $($binary.VersionInfo.FileVersion)"
-          $ErrorActionPreference = 'Continue'
-          & $binary.FullName -accepteula -i sysmon/hyperi-sysmon-high.xml 2>&1 | ForEach-Object { "$_" }
-          "install exit $LASTEXITCODE"
-          Get-CimInstance -ClassName Win32_Service -Filter "Name LIKE 'Sysmon%'" | Format-List Name, PathName, State
 
   # On demand: gh workflow run ci.yml --ref <branch>. A shared runner gives
   # indicative figures only.

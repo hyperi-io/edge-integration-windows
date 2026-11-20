@@ -42,7 +42,9 @@ this host.
 
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
-Uninstalled or NotInstalled), the Sysmon Version and the ConfigHash now loaded.
+Uninstalled or NotInstalled), the Sysmon Version, BuiltIn and the ConfigHash
+now loaded. Where Windows' built-in Sysmon is running, the script loads the
+config into it and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
 ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
 deployment tools to detect the install by.
@@ -233,6 +235,8 @@ function Get-InstalledSysmon {
                 Name    = $name
                 Path    = $path
                 Version = [version](Get-Item -LiteralPath $path).VersionInfo.FileVersion
+                # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
+                BuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
             }
         }
     }
@@ -337,12 +341,15 @@ try {
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
-    $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
-    $locks += Lock-File -Path $source
-    Assert-MicrosoftSigned -Path $source
-    $sourceVersion = [version](Get-Item -LiteralPath $source).VersionInfo.FileVersion
+    # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
     $installed = Get-InstalledSysmon
     $action = 'Unchanged'
+    if (-not ($installed -and $installed.BuiltIn)) {
+        $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
+        $locks += Lock-File -Path $source
+        Assert-MicrosoftSigned -Path $source
+        $sourceVersion = [version](Get-Item -LiteralPath $source).VersionInfo.FileVersion
+    }
 
     if (-not $installed) {
         if ($PSCmdlet.ShouldProcess("Sysmon $sourceVersion", 'Install')) {
@@ -350,7 +357,7 @@ try {
             $action = 'Installed'
         }
     }
-    elseif ($sourceVersion -gt $installed.Version) {
+    elseif (-not $installed.BuiltIn -and $sourceVersion -gt $installed.Version) {
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", 'Upgrade')) {
             Assert-MicrosoftSigned -Path $installed.Path
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
@@ -379,6 +386,7 @@ try {
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
+        BuiltIn    = [bool]($now -and $now.BuiltIn)
         ConfigHash = Get-LoadedConfigHash
         DnsTier    = $DnsTier
         Overlay    = $Overlay
