@@ -375,3 +375,25 @@ Describe 'Install-HyperiSysmon -Uninstall' {
         (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
     }
 }
+
+Describe 'Install-HyperiSysmon from a folder an administrator names' {
+    BeforeAll {
+        $script:Source = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        New-Item -ItemType Directory -Path $script:Source | Out-Null
+        $zip = Join-Path $script:Source 'Sysmon.zip'
+        Invoke-WebRequest -Uri 'https://download.sysinternals.com/files/Sysmon.zip' -OutFile $zip -UseBasicParsing
+        Expand-Archive -LiteralPath $zip -DestinationPath $script:Source
+        Remove-Item -LiteralPath $zip
+        $script:FromFolder = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -SysmonSource $script:Source -AcceptEula
+    }
+
+    AfterAll {
+        & $script:Installer -Uninstall | Out-Null
+        Remove-Item -LiteralPath $script:Source -Recurse -Force
+    }
+
+    It 'installs Sysmon from the folder' {
+        $script:FromFolder.Action | Should -Be 'Installed'
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -Not -BeNullOrEmpty
+    }
+}

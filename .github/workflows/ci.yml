@@ -70,6 +70,12 @@ jobs:
           $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
+      # Windows 11 ships Sysmon as an optional feature, which will not enable beside the Sysinternals one.
+      - name: Report the in-box Sysmon feature
+        run: |
+          "OS build $([Environment]::OSVersion.Version)"
+          $feature = Get-WindowsOptionalFeature -Online -FeatureName Sysmon -ErrorAction SilentlyContinue
+          if ($feature) { $feature | Format-List FeatureName, State } else { 'No Sysmon optional feature on this runner' }
       - name: Install Sysmon and fire the detections
         if: ${{ !cancelled() }}
         run: |
