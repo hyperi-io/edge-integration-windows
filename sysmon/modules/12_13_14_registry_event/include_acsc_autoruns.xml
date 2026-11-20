@@ -1,0 +1,92 @@
+<Sysmon schemaversion="4.50">
+  <!-- Autorun and persistence registry locations, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <Rule groupRelation="and"><TargetObject condition="begin with">hklm\system\currentcontrolset\control\print\environments\windows x64\drivers</TargetObject><TargetObject condition="end with">configuration file</TargetObject></Rule>
+        <Rule groupRelation="and"><TargetObject condition="begin with">hklm\system\currentcontrolset\control\print\environments\windows x64\drivers</TargetObject><TargetObject condition="end with">data file</TargetObject></Rule>
+        <TargetObject condition="contains">classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\instance</TargetObject>
+        <TargetObject condition="contains">classes\clsid\{7ed96837-96f0-4812-b211-f13c24117ed3}\instance</TargetObject>
+        <TargetObject condition="contains">classes\clsid\{abe3b9a4-257d-4b97-bd1a-294af496222e}\instance</TargetObject>
+        <TargetObject condition="contains">classes\clsid\{ac757296-3522-4e11-9862-c17be5a1767e}\instance</TargetObject>
+        <TargetObject condition="contains">clients\mail</TargetObject>
+        <TargetObject condition="contains">control panel\desktop\scrnsave.exe</TargetObject>
+        <TargetObject condition="contains">control\terminal server\addins</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\font drivers</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\windows\iconservicelib</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\appsetup</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\taskman</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\userinit</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\vmapplet</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\credential provider filters</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\credential providers</TargetObject>
+        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\plap providers</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\authentication packages</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\notification packages</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\osconfig\security packages</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\security packages</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\networkprovider\order</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\print\monitors</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\print\providers</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\safeboot\alternateshell</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\securityproviders\securityproviders</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\servicecontrolmanagerextension</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\appcertdlls</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\bootexecute</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\execute</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\knowndlls</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\s0initialcommand</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\setupexecute</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\fdenytsconnections</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\wds\rdpwd\startupprograms</TargetObject>
+        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\winstations\rdp-tcp\</TargetObject>
+        <TargetObject condition="contains">hklm\system\setup\cmdline</TargetObject>
+        <TargetObject condition="contains">microsoft\active setup\installed components</TargetObject>
+        <TargetObject condition="contains">microsoft\command processor\autorun</TargetObject>
+        <TargetObject condition="contains">microsoft\internet explorer\desktop\components</TargetObject>
+        <TargetObject condition="contains">microsoft\internet explorer\explorer bars</TargetObject>
+        <TargetObject condition="contains">microsoft\office\access\addins</TargetObject>
+        <TargetObject condition="contains">microsoft\office\excel\addins</TargetObject>
+        <TargetObject condition="contains">microsoft\office\outlook\addins</TargetObject>
+        <TargetObject condition="contains">microsoft\office\powerpoint\addins</TargetObject>
+        <TargetObject condition="contains">microsoft\office\word\addins</TargetObject>
+        <TargetObject condition="contains">microsoft\terminal server client</TargetObject>
+        <TargetObject condition="contains">microsoft\vba\monitors</TargetObject>
+        <TargetObject condition="contains">microsoft\windows ce services\autostartonconnect</TargetObject>
+        <TargetObject condition="contains">microsoft\windows ce services\autostartondisconnect</TargetObject>
+        <TargetObject condition="contains">microsoft\windows nt\currentversion\drivers32</TargetObject>
+        <TargetObject condition="contains">microsoft\windows nt\currentversion\image file execution options</TargetObject>
+        <TargetObject condition="contains">microsoft\windows nt\currentversion\windows\appinit_dlls</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\aedebug</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\app paths\</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\sharedtaskscheduler</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shell extensions</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shellexecutehooks</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shellserviceobjects</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\tbden</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\systemrestore</TargetObject>
+        <TargetObject condition="contains">microsoft\windows\currentversion\windowsupdate\setup\servicestartup\</TargetObject>
+        <TargetObject condition="contains">services\winsock2\parameters\namespace_catalog5\catalog_entries</TargetObject>
+        <TargetObject condition="contains">services\winsock2\parameters\namespace_catalog5\catalog_entries64</TargetObject>
+        <TargetObject condition="contains">services\winsock2\parameters\protocol_catalog9\catalog_entries</TargetObject>
+        <TargetObject condition="contains">services\winsock2\parameters\protocol_catalog9\catalog_entries64</TargetObject>
+        <TargetObject condition="contains">software\classes\.cmd</TargetObject>
+        <TargetObject condition="contains">software\classes\.exe</TargetObject>
+        <TargetObject condition="contains">software\classes\filter</TargetObject>
+        <TargetObject condition="contains">software\microsoft\ctf\langbaraddin</TargetObject>
+        <TargetObject condition="contains">software\microsoft\internet explorer\urlsearchhooks</TargetObject>
+        <TargetObject condition="contains">software\microsoft\windows nt\currentversion\appcompatflags\custom</TargetObject>
+        <TargetObject condition="contains">software\microsoft\windows nt\currentversion\appcompatflags\installedsdb</TargetObject>
+        <TargetObject condition="contains">software\microsoft\windows\currentversion\policies\system\shell</TargetObject>
+        <TargetObject condition="contains">software\winrar</TargetObject>
+        <TargetObject condition="end with">\launchprotected</TargetObject>
+        <TargetObject condition="end with">\runasppl</TargetObject>
+        <TargetObject condition="end with">dhcpipaddress</TargetObject>
+        <TargetObject condition="end with">dhcpipv6address</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

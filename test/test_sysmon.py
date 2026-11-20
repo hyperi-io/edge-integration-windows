@@ -145,7 +145,7 @@ def test_ledger_accounts_for_every_source_rule(source: str) -> None:
 def test_ledger_decisions_are_complete() -> None:
     for row in sysmon_build.ledger():
         where = f"{row.source} {row.rule}"
-        assert row.decision in ("pending", "keep", "drop"), f"{where}: {row.decision}"
+        assert row.decision in ("keep", "drop"), f"{where}: undecided ({row.decision})"
         if row.decision != "pending":
             assert row.reason, f"{where}: a decision with no reason"
 

@@ -2176,109 +2176,109 @@ acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\office
 acsc,FileCreate,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileCreate,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileCreate,exclude,TargetFilename,end with,.default\prefs-1.js,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-acsc,FileCreate,include,TargetFilename,contains,:\programdata\.,pending,
-acsc,FileCreate,include,TargetFilename,contains,:\windows\tasks,pending,
+acsc,FileCreate,include,TargetFilename,contains,:\programdata\.,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,contains,:\windows\tasks,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
 acsc,FileCreate,include,TargetFilename,contains,\microsoft\windows\start menu\programs\startup\,drop,Covered: a broader include already in the base config matches it
-acsc,FileCreate,include,TargetFilename,end with,.7z,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ade,pending,
-acsc,FileCreate,include,TargetFilename,end with,.adp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.app,pending,
-acsc,FileCreate,include,TargetFilename,end with,.asa,pending,
-acsc,FileCreate,include,TargetFilename,end with,.asax,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ashx,pending,
-acsc,FileCreate,include,TargetFilename,end with,.asmx,pending,
-acsc,FileCreate,include,TargetFilename,end with,.bas,pending,
-acsc,FileCreate,include,TargetFilename,end with,.bz2,pending,
-acsc,FileCreate,include,TargetFilename,end with,.cab,pending,
-acsc,FileCreate,include,TargetFilename,end with,.cdx,pending,
-acsc,FileCreate,include,TargetFilename,end with,.cer,pending,
-acsc,FileCreate,include,TargetFilename,end with,.class,pending,
-acsc,FileCreate,include,TargetFilename,end with,.cnt,pending,
-acsc,FileCreate,include,TargetFilename,end with,.com,pending,
-acsc,FileCreate,include,TargetFilename,end with,.crt,pending,
-acsc,FileCreate,include,TargetFilename,end with,.csh,pending,
-acsc,FileCreate,include,TargetFilename,end with,.der,pending,
-acsc,FileCreate,include,TargetFilename,end with,.dll,pending,
-acsc,FileCreate,include,TargetFilename,end with,.fxp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.grp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.gz,pending,
-acsc,FileCreate,include,TargetFilename,end with,.hlp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.hpj,pending,
-acsc,FileCreate,include,TargetFilename,end with,.htr,pending,
-acsc,FileCreate,include,TargetFilename,end with,.htw,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ida,pending,
-acsc,FileCreate,include,TargetFilename,end with,.idc,pending,
-acsc,FileCreate,include,TargetFilename,end with,.idq,pending,
-acsc,FileCreate,include,TargetFilename,end with,.inf,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ins,pending,
-acsc,FileCreate,include,TargetFilename,end with,.isp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.its,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ksh,pending,
-acsc,FileCreate,include,TargetFilename,end with,.lzma,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mad,pending,
-acsc,FileCreate,include,TargetFilename,end with,.maf,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mag,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mam,pending,
-acsc,FileCreate,include,TargetFilename,end with,.maq,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mar,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mas,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mat,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mau,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mav,pending,
-acsc,FileCreate,include,TargetFilename,end with,.maw,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mcf,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mda,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mdb,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mde,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mdt,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mdw,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mdz,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mht,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msc,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msh,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msh1,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msh1xml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msh2,pending,
-acsc,FileCreate,include,TargetFilename,end with,.msh2xml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.mshxml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ocx,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ops,pending,
-acsc,FileCreate,include,TargetFilename,end with,.osd,pending,
-acsc,FileCreate,include,TargetFilename,end with,.pcd,pending,
-acsc,FileCreate,include,TargetFilename,end with,.pif,pending,
-acsc,FileCreate,include,TargetFilename,end with,.pl,pending,
-acsc,FileCreate,include,TargetFilename,end with,.plg,pending,
-acsc,FileCreate,include,TargetFilename,end with,.prf,pending,
-acsc,FileCreate,include,TargetFilename,end with,.prg,pending,
-acsc,FileCreate,include,TargetFilename,end with,.printer,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ps1xml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ps2xml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.psc1,pending,
-acsc,FileCreate,include,TargetFilename,end with,.psc2,pending,
-acsc,FileCreate,include,TargetFilename,end with,.rar,pending,
-acsc,FileCreate,include,TargetFilename,end with,.rem,pending,
-acsc,FileCreate,include,TargetFilename,end with,.rsp,pending,
-acsc,FileCreate,include,TargetFilename,end with,.scr,pending,
-acsc,FileCreate,include,TargetFilename,end with,.sdb,pending,
-acsc,FileCreate,include,TargetFilename,end with,.shb,pending,
-acsc,FileCreate,include,TargetFilename,end with,.shs,pending,
-acsc,FileCreate,include,TargetFilename,end with,.shtm,pending,
-acsc,FileCreate,include,TargetFilename,end with,.shtml,pending,
-acsc,FileCreate,include,TargetFilename,end with,.stm,pending,
-acsc,FileCreate,include,TargetFilename,end with,.tar,pending,
-acsc,FileCreate,include,TargetFilename,end with,.vpb,pending,
-acsc,FileCreate,include,TargetFilename,end with,.vsmacros,pending,
-acsc,FileCreate,include,TargetFilename,end with,.vsw,pending,
-acsc,FileCreate,include,TargetFilename,end with,.wim,pending,
-acsc,FileCreate,include,TargetFilename,end with,.ws,pending,
-acsc,FileCreate,include,TargetFilename,end with,.wsc,pending,
-acsc,FileCreate,include,TargetFilename,end with,.wsf,pending,
-acsc,FileCreate,include,TargetFilename,end with,.wsh,pending,
-acsc,FileCreate,include,TargetFilename,end with,.xamlx,pending,
-acsc,FileCreate,include,TargetFilename,end with,.xbap,pending,
-acsc,FileCreate,include,TargetFilename,end with,.xnk,pending,
-acsc,FileCreate,include,TargetFilename,end with,.xz,pending,
-acsc,FileCreate,include,TargetFilename,end with,.zip,pending,
+acsc,FileCreate,include,TargetFilename,end with,.7z,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.ade,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.adp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.app,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.asa,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.asax,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ashx,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.asmx,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.bas,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.bz2,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.cab,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.cdx,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.cer,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.class,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.cnt,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.com,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.crt,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.csh,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.der,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.dll,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.fxp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.grp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.gz,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.hlp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.hpj,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.htr,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.htw,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ida,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.idc,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.idq,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.inf,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ins,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.isp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.its,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ksh,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.lzma,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.mad,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.maf,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mag,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mam,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.maq,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mar,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mas,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mat,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mau,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mav,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.maw,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mcf,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mda,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mdb,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mde,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mdt,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mdw,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mdz,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mht,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msc,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msh,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msh1,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msh1xml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msh2,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.msh2xml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.mshxml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ocx,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.ops,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.osd,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.pcd,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.pif,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.pl,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.plg,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.prf,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.prg,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.printer,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ps1xml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.ps2xml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.psc1,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.psc2,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.rar,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.rem,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.rsp,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.scr,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.sdb,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.shb,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.shs,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.shtm,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.shtml,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.stm,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.tar,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.vpb,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.vsmacros,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.vsw,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.wim,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.ws,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.wsc,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.wsf,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.wsh,drop,Covered: a broader include already in the base config matches it
+acsc,FileCreate,include,TargetFilename,end with,.xamlx,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.xbap,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.xnk,keep,Kept in 11_file_create/include_acsc_dangerous_types.xml
+acsc,FileCreate,include,TargetFilename,end with,.xz,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
+acsc,FileCreate,include,TargetFilename,end with,.zip,drop,"Archive, cabinet, image or DLL files are written all day by Windows Update, installers and users"
 acsc,FileCreateStreamHash,include,TargetFilename,contains,:\users\,drop,Covered: a broader include already in the base config matches it
 acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileCreateTime,exclude,Image,end with,:\windows\system32\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -2307,58 +2307,58 @@ acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsof
 acsc,FileDeleteDetected,exclude,TargetFilename,contains,appdata\roaming\microsoft\windows\recent\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileDeleteDetected,exclude,TargetFilename,contains,microsoft\internet explorer\quick launch\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,FileDeleteDetected,exclude,TargetFilename,end with,.default\prefs-1.js,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-acsc,FileDeleteDetected,include,TargetFilename,contains,:\programdata\.,pending,
-acsc,FileDeleteDetected,include,TargetFilename,contains,:\windows\tasks,pending,
-acsc,FileDeleteDetected,include,TargetFilename,contains,\microsoft\windows\start menu\programs\startup\,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.7z,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.bas,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.bat,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.bz2,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.cab,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.chm,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.com,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.cpl,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.csh,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.dll,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.exe,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.gz,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.hta,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.js,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.jse,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ksh,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.lzma,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.mht,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msh,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msh1,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msh1xml,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msh2,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msh2xml,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.mshxml,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msi,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.msp,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ocx,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.pl,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ps1,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ps1xml,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ps2,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ps2xml,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.psc1,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.psc2,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.rar,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.scr,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.sct,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.sys,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.tar,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.vb,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.vbe,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.vbs,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.wim,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.ws,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.wsc,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.wsf,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.wsh,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.xz,pending,
-acsc,FileDeleteDetected,include,TargetFilename,end with,.zip,pending,
+acsc,FileDeleteDetected,include,TargetFilename,contains,:\programdata\.,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,contains,:\windows\tasks,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,contains,\microsoft\windows\start menu\programs\startup\,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.7z,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.bas,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.bat,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.bz2,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.cab,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.chm,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.com,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.cpl,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.csh,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.dll,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.exe,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.gz,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.hta,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.js,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.jse,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ksh,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.lzma,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.mht,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msh,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msh1,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msh1xml,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msh2,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msh2xml,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.mshxml,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msi,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.msp,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ocx,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.pl,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ps1,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ps1xml,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ps2,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ps2xml,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.psc1,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.psc2,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.rar,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.scr,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.sct,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.sys,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.tar,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.vb,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.vbe,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.vbs,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.wim,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.ws,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.wsc,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.wsf,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.wsh,keep,Kept in 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml
+acsc,FileDeleteDetected,include,TargetFilename,end with,.xz,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
+acsc,FileDeleteDetected,include,TargetFilename,end with,.zip,drop,"Installers and updaters delete executables, DLLs, packages and archives in temp folders all day"
 acsc,ImageLoad,exclude,Image,end with,:\windows\system32\backgroundtaskhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ImageLoad,exclude,Image,end with,:\windows\system32\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ImageLoad,exclude,Image,end with,:\windows\syswow64\msiexec.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -2393,7 +2393,7 @@ acsc,NetworkConnect,exclude,Image,end with,ccmsetup\ccmsetup.exe,drop,"No exclus
 acsc,NetworkConnect,exclude,Image,end with,chrome\application\chrome.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,NetworkConnect,exclude,Image,end with,microsoft\edge\application\msedge.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,NetworkConnect,exclude,Image,end with,mozilla firefox\firefox.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-acsc,NetworkConnect,include,Initiated,is,true,pending,
+acsc,NetworkConnect,include,Initiated,is,true,drop,"Matches every outbound connection: low and medium log only suspicious ones, and high already logs all"
 acsc,PipeEvent,exclude,Image,contains,:\program files\microsoft\exchange server\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,PipeEvent,exclude,Image,contains,:\windows\microsoft.net\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,PipeEvent,exclude,Image,end with,:\windows\system32\inetsrv\w3wp.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -2434,9 +2434,9 @@ acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\sppsvc.exe,dr
 acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ProcessAccess,exclude,SourceImage,end with,:\windows\system32\wininit.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ProcessAccess,exclude,SourceImage,end with,\google\update\googleupdate.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-acsc,ProcessAccess,include,CallTrace,contains,unknown,pending,
-acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\lsass.exe,pending,
-acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\winlogon.exe,pending,
+acsc,ProcessAccess,include,CallTrace,contains,unknown,drop,"Every JIT-compiled .NET process has unknown call-trace frames, so alone it logs constantly"
+acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\lsass.exe,keep,Kept in 10_process_access/include_acsc_lsass_winlogon.xml
+acsc,ProcessAccess,include,TargetImage,end with,:\windows\system32\winlogon.exe,keep,Kept in 10_process_access/include_acsc_lsass_winlogon.xml
 acsc,ProcessCreate,exclude,Image,end with,:\windows\ccm\updatetrustedsites.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\conhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,ProcessCreate,exclude,Image,end with,:\windows\system32\wbem\wmiprvse.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
@@ -2454,129 +2454,129 @@ acsc,RegistryEvent,exclude,EventType,is,deletekey,drop,"No exclusion is merged w
 acsc,RegistryEvent,exclude,EventType,is,deletevalue,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\locked,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 acsc,RegistryEvent,exclude,TargetObject,end with,microsoft\internet explorer\toolbar\shellbrowser\itbar7layout,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]configuration file,pending,
-acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]data file,pending,
-acsc,RegistryEvent,include,TargetObject,contains,\inprocserver32,pending,
-acsc,RegistryEvent,include,TargetObject,contains,\volatile environment\,pending,
+acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]configuration file,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,Rule,and,TargetObject[begin with]hklm\system\currentcontrolset\control\print\environments\windows x64\drivers && TargetObject[end with]data file,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,\inprocserver32,drop,"Written by every COM registration or at every logon, so it logs constantly"
+acsc,RegistryEvent,include,TargetObject,contains,\volatile environment\,drop,"Written by every COM registration or at every logon, so it logs constantly"
 acsc,RegistryEvent,include,TargetObject,contains,classes\*\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,classes\*\shellex\propertysheethandlers,pending,
+acsc,RegistryEvent,include,TargetObject,contains,classes\*\shellex\propertysheethandlers,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\shellex\dragdrophandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\shellex\propertysheethandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\instance,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{7ed96837-96f0-4812-b211-f13c24117ed3}\instance,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{abe3b9a4-257d-4b97-bd1a-294af496222e}\instance,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{ac757296-3522-4e11-9862-c17be5a1767e}\instance,pending,
+acsc,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\shellex\dragdrophandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\allfilesystemobjects\shellex\propertysheethandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\instance,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{7ed96837-96f0-4812-b211-f13c24117ed3}\instance,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{abe3b9a4-257d-4b97-bd1a-294af496222e}\instance,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,classes\clsid\{ac757296-3522-4e11-9862-c17be5a1767e}\instance,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,classes\directory\background\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\copyhookhandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\dragdrophandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\propertysheethandlers,pending,
+acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\copyhookhandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\dragdrophandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\directory\shellex\propertysheethandlers,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,classes\drive\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\columnhandlers,pending,
+acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\columnhandlers,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\contextmenuhandlers,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\dragdrophandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\extshellfolderviews,pending,
-acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\propertysheethandlers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,clients\mail,pending,
-acsc,RegistryEvent,include,TargetObject,contains,control panel\desktop\scrnsave.exe,pending,
-acsc,RegistryEvent,include,TargetObject,contains,control\terminal server\addins,pending,
+acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\dragdrophandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\extshellfolderviews,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,classes\folder\shellex\propertysheethandlers,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,clients\mail,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,control panel\desktop\scrnsave.exe,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,control\terminal server\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,currentcontrolset\control\securityproviders\wdigest,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\font drivers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\windows\iconservicelib,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\appsetup,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\shell,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\taskman,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\userinit,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\vmapplet,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\credential provider filters,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\credential providers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\plap providers,pending,
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\font drivers,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\windows\iconservicelib,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\appsetup,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\shell,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\taskman,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\userinit,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows nt\currentversion\winlogon\vmapplet,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\credential provider filters,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\credential providers,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\authentication\plap providers,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\group policy\scripts\shutdown,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,hklm\software\microsoft\windows\currentversion\group policy\scripts\startup,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,hklm\software\policies\microsoft\windows\system\scripts\shutdown,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,hklm\software\policies\microsoft\windows\system\scripts\startup,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\authentication packages,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\notification packages,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\osconfig\security packages,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\security packages,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\networkprovider\order,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\print\monitors,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\print\providers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\safeboot\alternateshell,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\securityproviders\securityproviders,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\servicecontrolmanagerextension,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\appcertdlls,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\bootexecute,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\execute,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\knowndlls,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\s0initialcommand,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\setupexecute,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\fdenytsconnections,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\wds\rdpwd\startupprograms,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\winstations\rdp-tcp\,pending,
-acsc,RegistryEvent,include,TargetObject,contains,hklm\system\setup\cmdline,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\active setup\installed components,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\command processor\autorun,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\desktop\components,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\explorer bars,pending,
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\authentication packages,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\notification packages,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\osconfig\security packages,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\lsa\security packages,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\networkprovider\order,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\print\monitors,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\print\providers,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\safeboot\alternateshell,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\securityproviders\securityproviders,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\servicecontrolmanagerextension,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\appcertdlls,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\bootexecute,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\execute,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\knowndlls,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\s0initialcommand,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\session manager\setupexecute,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\fdenytsconnections,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\wds\rdpwd\startupprograms,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\currentcontrolset\control\terminal server\winstations\rdp-tcp\,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,hklm\system\setup\cmdline,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\active setup\installed components,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\command processor\autorun,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\desktop\components,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\explorer bars,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\extensions,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\internet explorer\toolbar,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\access\addins,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\excel\addins,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\outlook\addins,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\powerpoint\addins,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\word\addins,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\terminal server client,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\vba\monitors,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows ce services\autostartonconnect,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows ce services\autostartondisconnect,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\drivers32,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\image file execution options,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\windows\appinit_dlls,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\aedebug,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\app paths\,pending,
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\access\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\excel\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\outlook\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\powerpoint\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\office\word\addins,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\terminal server client,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\vba\monitors,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows ce services\autostartonconnect,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows ce services\autostartondisconnect,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\drivers32,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\image file execution options,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows nt\currentversion\windows\appinit_dlls,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\aedebug,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\app paths\,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\browser helper objects,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\sharedtaskscheduler,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shell extensions,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shellexecutehooks,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shellserviceobjects,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\tbden,pending,
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\sharedtaskscheduler,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shell extensions,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shellexecutehooks,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\shellserviceobjects,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\explorer\tbden,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\run,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\runonce,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\runonceex,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\shellserviceobjectdelayload,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\systemrestore,pending,
-acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\windowsupdate\setup\servicestartup\,pending,
-acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\namespace_catalog5\catalog_entries,pending,
-acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\namespace_catalog5\catalog_entries64,pending,
-acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\protocol_catalog9\catalog_entries,pending,
-acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\protocol_catalog9\catalog_entries64,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\classes\.cmd,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\classes\.exe,pending,
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\systemrestore,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,microsoft\windows\currentversion\windowsupdate\setup\servicestartup\,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\namespace_catalog5\catalog_entries,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\namespace_catalog5\catalog_entries64,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\protocol_catalog9\catalog_entries,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,services\winsock2\parameters\protocol_catalog9\catalog_entries64,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,software\classes\.cmd,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,software\classes\.exe,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,software\classes\exefile\shell\open\command\(default),drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,software\classes\exefile\shell\runas\command\isolatedcommand,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,software\classes\filter,pending,
+acsc,RegistryEvent,include,TargetObject,contains,software\classes\filter,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,software\classes\htmlfile\shell\open\command\(default),drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,software\classes\protocols\filter,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\classes\protocols\handler,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\ctf\langbaraddin,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\internet explorer\urlsearchhooks,pending,
+acsc,RegistryEvent,include,TargetObject,contains,software\classes\protocols\filter,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,software\classes\protocols\handler,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\ctf\langbaraddin,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\internet explorer\urlsearchhooks,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\office test\special\perf\(default),drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\appcompatflags\custom,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\appcompatflags\installedsdb,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\windows\load,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\windows\run,pending,
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\winlogon\shell,pending,
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\appcompatflags\custom,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\appcompatflags\installedsdb,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\windows\load,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\windows\run,drop,Covered: a broader include already in the base config matches it
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows nt\currentversion\winlogon\shell,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows\currentversion\policies\explorer\run,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows\currentversion\policies\system\shell,pending,
+acsc,RegistryEvent,include,TargetObject,contains,software\microsoft\windows\currentversion\policies\system\shell,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
 acsc,RegistryEvent,include,TargetObject,contains,software\policies\microsoft\windows\system\scripts\logoff,drop,Covered: a broader include already in the base config matches it
 acsc,RegistryEvent,include,TargetObject,contains,software\policies\microsoft\windows\system\scripts\logon,drop,Covered: a broader include already in the base config matches it
-acsc,RegistryEvent,include,TargetObject,contains,software\winrar,pending,
-acsc,RegistryEvent,include,TargetObject,end with,\launchprotected,pending,
-acsc,RegistryEvent,include,TargetObject,end with,\runasppl,pending,
-acsc,RegistryEvent,include,TargetObject,end with,dhcpipaddress,pending,
-acsc,RegistryEvent,include,TargetObject,end with,dhcpipv6address,pending,
+acsc,RegistryEvent,include,TargetObject,contains,software\winrar,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,end with,\launchprotected,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,end with,\runasppl,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,end with,dhcpipaddress,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
+acsc,RegistryEvent,include,TargetObject,end with,dhcpipv6address,keep,Kept in 12_13_14_registry_event/include_acsc_autoruns.xml
