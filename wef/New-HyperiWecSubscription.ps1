@@ -118,7 +118,15 @@ if ($PSCmdlet.ShouldProcess($Name, 'Create subscription')) {
     $file = Join-Path ([IO.Path]::GetTempPath()) ("hyperi-subscription-" + [IO.Path]::GetRandomFileName() + '.xml')
     try {
         $subscription.Save($file)
-        Invoke-Native -FilePath wecutil.exe -Arguments 'cs', $file | Out-Null
+        $ErrorActionPreference = 'Continue'
+        $created = & wecutil.exe cs $file 2>&1 | ForEach-Object { "$_" }
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($exit -ne 0) {
+            # wecutil gr says why a saved subscription is not active.
+            $state = & wecutil.exe gr $Name 2>&1 | ForEach-Object { "$_" }
+            throw "wecutil cs exited $exit`n$($created -join "`n")`n$($state -join "`n")"
+        }
     }
     finally { Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue }
 }

@@ -52,7 +52,7 @@ $Tabs = @(
 
 function Invoke-Tab {
     # Runs a tab's script with the values entered, and returns what it printed or the error it threw.
-    param($Tab, $Controls, [bool]$Preview)
+    param($Tab, $Controls, [bool]$Preview, [string]$Root)
 
     $arguments = @{}
     foreach ($field in $Tab.Fields) {
@@ -61,7 +61,7 @@ function Invoke-Tab {
         elseif ($control.Text.Trim()) { $arguments[$field.Name] = $control.Text.Trim() }
     }
     if ($Preview) { $arguments['WhatIf'] = $true }
-    try { return (& (Join-Path $PSScriptRoot $Tab.Script) @arguments *>&1 | Out-String) }
+    try { return (& (Join-Path $Root $Tab.Script) @arguments *>&1 | Out-String) }
     catch { return "Failed: $($_.Exception.Message)" }
 }
 
@@ -115,12 +115,14 @@ foreach ($tab in $Tabs) {
     $run = New-Object Windows.Forms.Button
     $run.Text = 'Run'
     $run.Location = New-Object Drawing.Point(12, ($y + 8))
-    $run.Tag = @{ Tab = $tab; Controls = $controls }
+    # The button carries all it needs, because the handler can run after this script's scope has ended.
+    $run.Tag = @{ Tab = $tab; Controls = $controls; Form = $form; Output = $output; Preview = $preview; Root = $PSScriptRoot; Invoke = ${function:Invoke-Tab} }
     $run.Add_Click({
             param($button)
-            $form.UseWaitCursor = $true
-            $output.Text = Invoke-Tab -Tab $button.Tag.Tab -Controls $button.Tag.Controls -Preview $preview.Checked
-            $form.UseWaitCursor = $false
+            $state = $button.Tag
+            $state.Form.UseWaitCursor = $true
+            $state.Output.Text = & $state.Invoke -Tab $state.Tab -Controls $state.Controls -Preview $state.Preview.Checked -Root $state.Root
+            $state.Form.UseWaitCursor = $false
         })
     $page.Controls.Add($run)
     $tabControl.TabPages.Add($page)

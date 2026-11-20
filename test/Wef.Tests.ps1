@@ -19,7 +19,9 @@ BeforeAll {
 Describe 'New-HyperiWecSubscription' {
     BeforeAll {
         $script:Default = Get-ForwardedEventsSetting -Name logFileName
-        $script:Result = & $script:Collector -Name $script:Name -LogFolder $script:Folder -LogSizeGB 2
+        # The runner has no domain, so Authenticated Users stands in for Domain Computers.
+        $script:Sources = 'O:NSG:BAD:P(A;;GA;;;S-1-5-11)'
+        $script:Result = & $script:Collector -Name $script:Name -LogFolder $script:Folder -LogSizeGB 2 -AllowedSources $script:Sources
         $script:Subscription = [xml]((& wecutil.exe gs $script:Name /f:xml) -join "`n")
     }
 
@@ -46,7 +48,7 @@ Describe 'New-HyperiWecSubscription' {
     }
 
     It 'replaces the subscription when run again' {
-        & $script:Collector -Name $script:Name -LogFolder $script:Folder -LogSizeGB 2 | Out-Null
+        & $script:Collector -Name $script:Name -LogFolder $script:Folder -LogSizeGB 2 -AllowedSources $script:Sources | Out-Null
         @(& wecutil.exe es | Where-Object { $_ -eq $script:Name }).Count | Should -Be 1
     }
 }
