@@ -75,7 +75,7 @@ function Get-Logo {
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(760, 600)
+$form.Size = New-Object Drawing.Size(940, 600)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $Font
 $form.Tag = $Tabs
@@ -131,7 +131,7 @@ foreach ($tab in $Tabs) {
             $box = New-Object Windows.Forms.CheckBox
             $box.Text = $field.Label
             $box.Location = New-Object Drawing.Point(12, $y)
-            $box.Width = 680
+            $box.Width = 860
             $controls[$field.Name] = $box
             $page.Controls.Add($box)
         }
@@ -143,7 +143,7 @@ foreach ($tab in $Tabs) {
             $text = New-Object Windows.Forms.TextBox
             $text.Text = $field.Default
             $text.Location = New-Object Drawing.Point(250, $y)
-            $text.Width = 460
+            $text.Width = 640
             $controls[$field.Name] = $text
             $page.Controls.AddRange(@($label, $text))
         }
