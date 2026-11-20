@@ -3,8 +3,8 @@
 Set up a Windows Event Collector host with a source-initiated subscription from our event selection.
 
 .DESCRIPTION
-For sites that collect on a Windows server before EdgeStream Hub. Configures the
-Windows Event Collector service, creates the subscription, or replaces one of the
+For sites that collect on a Windows server before EdgeStream Hub. Turns on the
+WinRM listener clients push to, configures the Windows Event Collector service, creates the subscription, or replaces one of the
 same name, from a selection file in wef\, and sets where ForwardedEvents is stored
 and how large it grows.
 
@@ -101,6 +101,8 @@ if ($selection.DocumentElement.LocalName -ne 'QueryList') { throw "$SelectionPat
 $subscription = New-SubscriptionXml -SubscriptionName $Name -QueryList $selection.DocumentElement.OuterXml -Sources $AllowedSources
 
 if ($PSCmdlet.ShouldProcess('Windows Event Collector', 'Configure')) {
+    # Clients push to the collector over WinRM, so the collector needs a listener. The clients need none.
+    Invoke-Native -FilePath winrm.cmd -Arguments 'quickconfig', '-quiet' | Out-Null
     Invoke-Native -FilePath wecutil.exe -Arguments 'qc', '/q' | Out-Null
     foreach ($scheme in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
         $ErrorActionPreference = 'Continue'
