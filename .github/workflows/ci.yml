@@ -102,3 +102,24 @@ jobs:
           $summary = @('| Run | Workload ms | Sysmon CPU ms | Events | By event ID |', '|---|---|---|---|---|')
           $summary += $results | ForEach-Object { "| $($_.Run) | $($_.WorkloadMs) | $($_.SysmonCpuMs) | $($_.Events) | $($_.EventsByType) |" }
           $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+
+  # On demand: pictures of each tab of the WEF setup window, as an artifact.
+  gui:
+    name: gui
+    if: github.event_name == 'workflow_dispatch'
+    needs: lint
+    runs-on: windows-2025
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Picture each tab of the WEF setup window
+        run: ./test/Save-WefSetupScreens.ps1 -OutputFolder screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wef-setup-screens
+          path: screens/
