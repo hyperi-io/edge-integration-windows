@@ -1,0 +1,17 @@
+---
+# low, medium or high: sysmon/hyperi-sysmon-<level>.xml.
+hyperi_sysmon_level: medium
+# targeted, standard or full in place of the level's own DNS logging. Empty keeps the level's.
+hyperi_sysmon_dns_tier: ""
+# Any of dc, webserver and sql.
+hyperi_sysmon_overlays: []
+# The URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
+hyperi_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
+# true accepts the Sysinternals licence terms for the organisation that runs the hosts. Nothing installs until it is.
+hyperi_sysmon_accept_eula: false
+# present installs or updates Sysmon, absent uninstalls it.
+hyperi_sysmon_state: present
+# Only administrators can write under Program Files, so nothing unelevated can swap the installer.
+hyperi_sysmon_dest: 'C:\Program Files\HyperI\Sysmon'
+# The sysmon folder of this repo.
+hyperi_sysmon_package: "{{ role_path }}/../../sysmon"

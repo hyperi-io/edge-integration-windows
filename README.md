@@ -10,7 +10,7 @@ This is the Windows sibling of [edge-integration-linux](https://github.com/hyper
 
 | Path | Holds |
 |---|---|
-| `sysmon/Install-HyperiSysmon.ps1` | Installs Sysmon from Microsoft with one of the configs below, and keeps it current. See [Sysmon](docs/sysmon.md). |
+| `sysmon/Install-HyperiSysmon.ps1` | Installs Sysmon from Microsoft with one of the configs below, and keeps it current. See [Sysmon](docs/sysmon.md) and [deploying](docs/deploying.md). |
 | `sysmon/hyperi-sysmon-{low,medium,high}.xml` | The Sysmon configs, one per level. |
 | `sysmon/dns/`, `sysmon/overlays/` | DNS logging tiers, and overlays for domain controllers, web servers and SQL Server. |
 | `wef/hyperi-wef-subscription.xml` | The default WEF event selection, 54 queries. |

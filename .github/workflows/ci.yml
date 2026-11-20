@@ -40,6 +40,8 @@ jobs:
         run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
       - name: shellcheck
         run: test/.venv/bin/shellcheck build-zip.sh
+      - name: ansible-lint
+        run: test/.venv/bin/ansible-lint
       - name: actionlint
         run: test/.venv/bin/actionlint
 

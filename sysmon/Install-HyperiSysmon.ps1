@@ -311,7 +311,7 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this from an elevated session: installing Sysmon needs administrator rights.'
 }
-if ($PSCmdlet.ParameterSetName -eq 'Uninstall') {
+if ($Uninstall) {
     $installed = Get-InstalledSysmon
     $action = 'NotInstalled'
     if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {

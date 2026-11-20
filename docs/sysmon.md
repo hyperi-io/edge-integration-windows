@@ -33,7 +33,7 @@ flowchart LR
 
 *Figure 1. L4 Detail -- Sysmon config on a host.* Up: [README](../README.md).
 
-Why the configs look the way they do is in [Sysmon design notes](sysmon-design-notes.md).
+Why the configs look the way they do is in [Sysmon design notes](sysmon-design-notes.md). Deploying with Configuration Manager, Intune or Ansible is in [deploying](deploying.md).
 
 Run the installer from an elevated Windows PowerShell session, in a copy of the `sysmon` folder:
 
@@ -48,11 +48,12 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-DnsTier` | `targeted`, `standard` or `full`, in place of the level's own DNS logging. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-AcceptEula` | Accepts the Sysinternals licence terms for the organisation that runs the host. The script stops without it. |
+| `-Uninstall` | Uninstalls Sysmon and removes what the script recorded. Takes no other parameter. |
 | `-WhatIf` | Shows what it would do. |
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated` or `Unchanged`), the Sysmon `Version`, the loaded `ConfigHash`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, the loaded `ConfigHash`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## What it logs
 

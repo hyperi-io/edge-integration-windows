@@ -1,0 +1,5 @@
+---
+- name: Install Sysmon with the HyperI config
+  hosts: windows
+  roles:
+    - role: hyperi_sysmon

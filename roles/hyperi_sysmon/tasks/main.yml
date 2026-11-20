@@ -1,0 +1,61 @@
+---
+- name: Check the role variables
+  ansible.builtin.assert:
+    that:
+      - hyperi_sysmon_state in ['present', 'absent']
+      - hyperi_sysmon_level in ['low', 'medium', 'high']
+      - hyperi_sysmon_dns_tier in ['', 'targeted', 'standard', 'full']
+      - hyperi_sysmon_overlays | difference(['dc', 'webserver', 'sql']) | length == 0
+    quiet: true
+
+- name: Require the Sysinternals licence terms to be accepted
+  ansible.builtin.assert:
+    that: hyperi_sysmon_accept_eula | bool
+    fail_msg: >-
+      Sysmon is licensed by Microsoft under the Sysinternals licence terms,
+      https://learn.microsoft.com/sysinternals/license-terms. Read them, then set
+      hyperi_sysmon_accept_eula to true to accept them for your organisation.
+    quiet: true
+  when: hyperi_sysmon_state == 'present'
+
+- name: Copy the installer, the level config, DNS tiers and overlays
+  ansible.windows.win_copy:
+    src: "{{ hyperi_sysmon_package }}/{{ item }}"
+    dest: "{{ hyperi_sysmon_dest }}\\"
+  loop:
+    - Install-HyperiSysmon.ps1
+    - hyperi-sysmon-{{ hyperi_sysmon_level }}.xml
+    - dns
+    - overlays
+
+- name: Install, update or uninstall Sysmon
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Path, [string]$Level, [string]$Source, [string]$DnsTier, [string[]]$Overlay, [bool]$Absent)
+
+      $installer = Join-Path $Path 'Install-HyperiSysmon.ps1'
+      if ($Absent) {
+          $result = & $installer -Uninstall
+          $Ansible.Changed = $result.Action -eq 'Uninstalled'
+      }
+      else {
+          $arguments = @{ ConfigPath = (Join-Path $Path "hyperi-sysmon-$Level.xml"); SysmonSource = $Source; AcceptEula = $true }
+          if ($DnsTier) { $arguments.DnsTier = $DnsTier }
+          if ($Overlay) { $arguments.Overlay = $Overlay }
+          $result = & $installer @arguments
+          $Ansible.Changed = $result.Action -ne 'Unchanged'
+      }
+      $Ansible.Result = $result
+    parameters:
+      Path: "{{ hyperi_sysmon_dest }}"
+      Level: "{{ hyperi_sysmon_level }}"
+      Source: "{{ hyperi_sysmon_source }}"
+      DnsTier: "{{ hyperi_sysmon_dns_tier }}"
+      Overlay: "{{ hyperi_sysmon_overlays }}"
+      Absent: "{{ hyperi_sysmon_state == 'absent' }}"
+
+- name: Remove the installer after an uninstall
+  ansible.windows.win_file:
+    path: "{{ hyperi_sysmon_dest }}"
+    state: absent
+  when: hyperi_sysmon_state == 'absent'
