@@ -3,8 +3,9 @@
 Create the HyperI audit policy GPO and WEF client GPO, unlinked.
 
 .DESCRIPTION
-"<Prefix> audit policy" applies hyperi-windows-audit-policy.csv and forces
-subcategory audit settings over the legacy categories. "<Prefix> WEF client"
+"<Prefix> audit policy" applies hyperi-windows-audit-policy.csv, forces
+subcategory audit settings over the legacy categories, and runs
+Set-HyperiRunKeyAudit.ps1 at startup to audit writes to the Run keys. "<Prefix> WEF client"
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
 start automatically. Hosts pick up the group change at their next restart. Neither GPO opens a listener or a firewall port: the client
@@ -55,6 +56,7 @@ if (-not $SkipPreflight) {
 # Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
+$ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-A7CA-0000F87571E3}]'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
 $ReplicationRights = @('1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c')
 
@@ -106,6 +108,10 @@ if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
     # Audit: Force audit policy subcategory settings to override audit policy category settings.
     $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
+    # Run-key auditing runs as a startup script, because a GPO Registry setting would replace the keys' permissions too.
+    $runKeyScript = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiRunKeyAudit.ps1') -Raw
+    Add-MachineSetting -Gpo $audit -RelativePath 'Scripts\Startup\Set-HyperiRunKeyAudit.ps1' -Content $runKeyScript -Encoding UTF8 -Extensions $ScriptsExtension
+    Add-MachineSetting -Gpo $audit -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Set-HyperiRunKeyAudit.ps1`r`n0Parameters=`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
 if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
