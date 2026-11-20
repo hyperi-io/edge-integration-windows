@@ -489,3 +489,5 @@ module,source,low,medium,high,reviewed,reason
 12_13_14_registry_event/include_acsc_autoruns.xml,hyperi,y,y,y,y,"Autorun and persistence registry locations, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause), minus InprocServer32 and Volatile Environment"
 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml,hyperi,y,y,y,y,"Deletes of scripts and files in persistence folders, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause), minus executables, DLLs, packages and archives"
 10_process_access/include_acsc_lsass_winlogon.xml,hyperi,y,y,y,y,"Access to LSASS and Winlogon, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause)"
+6_driver_loaded_into_kernel/exclude_none.xml,hyperi,y,y,y,y,"An explicit empty exclude filter, so every driver load is logged with hashes. LOLDrivers hashes are matched downstream"
+29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"

@@ -54,6 +54,18 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\conhost.exe' -and $t.Event.CommandLine -like '*--headless*' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'driver file written'
+            EventId = 29
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).sys"
+                Copy-Item -LiteralPath "$env:SystemRoot\System32\drivers\null.sys" -Destination $path
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).sys" }
+        }
+        @{
             Name    = 'persistence: file in the Startup folder'
             EventId = 11
             Fires   = 'low', 'medium', 'high'

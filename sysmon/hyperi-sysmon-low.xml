@@ -3689,6 +3689,7 @@
         <TargetFilename condition="end with">\sharpevtmute.exe</TargetFilename>
         <TargetFilename condition="end with">\sysmoneop.exe</TargetFilename>
         <TargetFilename condition="end with">\sysmonquiet.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">.sys</TargetFilename>
       </FileExecutableDetected>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -4336,6 +4337,9 @@
 				Encourage you to experiment with this feature yourself.-->
         <!--COMMENT:	You will likely want to set this to a full capture on domain controllers, where no process should be doing raw reads.-->
       </RawAccessRead>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <DriverLoad onmatch="exclude"/>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="include">
