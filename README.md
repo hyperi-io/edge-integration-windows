@@ -10,9 +10,9 @@ This is the Windows sibling of [edge-integration-linux](https://github.com/hyper
 
 | Path | Holds |
 |---|---|
-| `wef/hyperi-wef-subscription.xml` | The default WEF event selection, 54 queries. |
-| `wef/hyperi-wef-subscription-basic.xml` | A smaller selection for where event volume has to come down, 39 queries. |
-| `wef/hyperi-windows-audit-policy.csv` | The advanced audit policy, 21 subcategories, in the CSV format Group Policy imports. It turns on the Security events the selections forward. |
+| `wef/hyperi-wef-subscription.xml` | The default WEF event selection. |
+| `wef/hyperi-wef-subscription-basic.xml` | A smaller selection for where event volume has to come down. |
+| `wef/hyperi-windows-audit-policy.csv` | The advanced audit policy, in the CSV format Group Policy imports. It turns on the Security events the selections forward. On domain controllers, DCSync requests (4662) are logged once the domain root also has an audit entry for replication rights. |
 
 Both selections forward the whole `Microsoft-Windows-Sysmon/Operational` channel, so a host with Sysmon installed sends its Sysmon events with no change to the subscription.
 
