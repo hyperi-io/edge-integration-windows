@@ -256,6 +256,35 @@ Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
     }
 }
 
+Describe 'domain controller overlay at low' {
+    BeforeAll {
+        $script:OverlayApplied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AcceptEula
+    }
+
+    It 'loads the composed config' {
+        $script:OverlayApplied.Overlay | Should -Be 'dc'
+        $script:OverlayApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
+    }
+
+    It 'logs a raw disk read, which low alone skips' {
+        $since = (Get-Date).AddSeconds(-1)
+        $disk = New-Object IO.FileStream('\\.\C:', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try { [void]$disk.Read((New-Object byte[] 512), 0, 512) } finally { $disk.Dispose() }
+        $match = { param($t) [int]$t.Event.ProcessId -eq $t.ProcessId }
+        Get-SysmonEvent -Id 9 -Since $since -Match $match -Test @{ ProcessId = $PID } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+
+    It 'logs a copy of ntds.dit' {
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $path = Join-Path $env:TEMP "$marker.ntds.dit"
+        $since = (Get-Date).AddSeconds(-1)
+        Set-Content -LiteralPath $path -Value 'probe'
+        Remove-Item -LiteralPath $path
+        $match = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).ntds.dit" -and $t.Event.RuleName -like '*T1003.003*' }
+        Get-SysmonEvent -Id 11 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
     BeforeAll {
         $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'

@@ -247,3 +247,32 @@ def test_sigma_category_has_its_event(
     # An include filter with no rules logs nothing. An exclude filter alone logs all.
     on = bool(include) or (include is None and exclude is not None)
     assert on or level in off_at, f"{level} leaves {event} off for Sigma {category}"
+
+
+OVERLAYS = list(sysmon_build.overlays())
+
+
+@pytest.mark.parametrize("name", OVERLAYS)
+def test_overlay_reference_is_current(tmp_path: Path, name: str) -> None:
+    out = tmp_path / f"{name}.xml"
+    sysmon_build.render_overlay(name, out)
+    assert filecmp.cmp(out, sysmon_build.overlay_reference(name), shallow=False), (
+        f"overlays/hyperi-overlay-{name}.xml is stale: run sysmon_build.py render"
+    )
+
+
+@pytest.mark.parametrize("name", OVERLAYS)
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_overlay_never_logs_less(
+    rendered: dict[str, Path], tmp_path: Path, level: str, name: str
+) -> None:
+    out = tmp_path / f"{level}-{name}.xml"
+    sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
+    before, after = filters(rendered[level]), filters(out)
+    for (event, onmatch), rules in before.items():
+        if onmatch == "include" and (event, "include") in after:
+            assert rules <= after[(event, "include")], f"{name} drops {event} includes"
+        if onmatch == "exclude":
+            assert after.get((event, "exclude"), set()) <= rules, (
+                f"{name} adds {event} exclusions"
+            )

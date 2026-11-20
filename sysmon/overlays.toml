@@ -1,0 +1,10 @@
+# Overlays add logging for what a host does, on top of any level, through
+# Install-HyperiSysmon.ps1 -Overlay. An overlay adds includes, or logs an event
+# in full with an empty exclude. It never adds an exclusion.
+
+[overlays]
+# Domain controllers: every raw disk read, NTDS.dit and SYSVOL writes.
+dc = [
+    "9_raw_access_read/exclude_none.xml",
+    "11_file_create/include_dc_ntds_sysvol.xml",
+]

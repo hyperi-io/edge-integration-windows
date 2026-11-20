@@ -1,0 +1,12 @@
+<Sysmon schemaversion="4.50">
+  <!-- Domain controller: writes to the AD database folder and to SYSVOL, where group policy and logon scripts live. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="contains" name="technique_id=T1003.003,technique_name=NTDS">ntds.dit</TargetFilename>
+        <TargetFilename condition="begin with" name="technique_id=T1003.003,technique_name=NTDS">C:\Windows\NTDS\</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1484.001,technique_name=Group Policy Modification">\SYSVOL\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -27,6 +27,10 @@ suspicious processes and of tunnelling and paste services), standard (every
 lookup bar safe names and pinned Chrome and Firefox) or full (every lookup bar
 safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
+.PARAMETER Overlay
+Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
+beside this script: dc for a domain controller. An overlay only adds logging.
+
 .PARAMETER AcceptEula
 Accept the Sysinternals licence terms on behalf of the organisation that runs
 this host.
@@ -51,6 +55,9 @@ param(
 
     [ValidateSet('targeted', 'standard', 'full')]
     [string]$DnsTier,
+
+    [ValidateSet('dc')]
+    [string[]]$Overlay,
 
     [switch]$AcceptEula
 )
@@ -136,6 +143,43 @@ function Set-DnsTier {
     }
     foreach ($group in @($fragment.SelectNodes('/Sysmon/EventFiltering/RuleGroup[DnsQuery]'))) {
         [void]$filtering.AppendChild($document.ImportNode($group, $true))
+    }
+    $document.Save($ConfigFile)
+}
+
+function Add-Overlay {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
+    # An overlay include joins the level's include filter for that event, only where one exists, so it never
+    # narrows an event the level logs in full. An overlay's empty exclude logs the event in full.
+    param([string]$ConfigFile, [string]$Name)
+
+    $overlayPath = Join-Path $PSScriptRoot "overlays\hyperi-overlay-$Name.xml"
+    if (-not (Test-Path -LiteralPath $overlayPath)) {
+        throw "Overlay file not found: $overlayPath"
+    }
+    $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $document.Load($ConfigFile)
+    $overlay = New-Object Xml.XmlDocument
+    $overlay.Load($overlayPath)
+    $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
+    foreach ($group in @($overlay.SelectNodes('/Sysmon/EventFiltering/RuleGroup'))) {
+        foreach ($filter in @($group.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
+            $eventName = $filter.LocalName
+            $levelInclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='include']")
+            if ($filter.GetAttribute('onmatch') -eq 'exclude') {
+                if ($filter.SelectNodes('*').Count -gt 0) { throw "$overlayPath excludes $eventName events." }
+                if ($levelInclude) { [void]$filtering.RemoveChild($levelInclude.ParentNode) }
+                if (-not $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='exclude']")) {
+                    [void]$filtering.AppendChild($document.ImportNode($group, $true))
+                }
+            }
+            elseif ($levelInclude) {
+                foreach ($rule in @($filter.SelectNodes('*'))) {
+                    [void]$levelInclude.AppendChild($document.ImportNode($rule, $true))
+                }
+            }
+        }
     }
     $document.Save($ConfigFile)
 }
@@ -232,6 +276,7 @@ try {
     $config = Join-Path $staging 'sysmon-config.xml'
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
+    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -277,6 +322,7 @@ try {
         Version    = if ($now) { $now.Version } else { $null }
         ConfigHash = Get-LoadedConfigHash
         DnsTier    = $DnsTier
+        Overlay    = $Overlay
     }
 }
 finally {

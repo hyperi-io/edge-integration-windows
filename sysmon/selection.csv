@@ -492,3 +492,4 @@ module,source,low,medium,high,reviewed,reason
 6_driver_loaded_into_kernel/exclude_none.xml,hyperi,y,y,y,y,"An explicit empty exclude filter, so every driver load is logged with hashes. LOLDrivers hashes are matched downstream"
 29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"
 9_raw_access_read/exclude_none.xml,hyperi,n,n,y,y,"High logs every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs"
+11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Domain controller overlay only (sysmon/overlays.toml): writes to the NTDS folder, ntds.dit copies and SYSVOL"

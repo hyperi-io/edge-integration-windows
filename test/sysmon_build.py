@@ -316,6 +316,58 @@ def render(level: str, output: Path, dns: str | None = None) -> None:
     merge(level_modules(level, dns), output)
 
 
+def overlays() -> dict[str, list[str]]:
+    """Return each overlay's module paths from sysmon/overlays.toml."""
+    with (SYSMON / "overlays.toml").open("rb") as handle:
+        return tomllib.load(handle)["overlays"]
+
+
+def render_overlay(name: str, output: Path) -> None:
+    """Merge an overlay's modules, all ours, into a config holding only its filters."""
+    merge([(path, SYSMON / "modules" / path) for path in overlays()[name]], output)
+
+
+def compose(config: Path, overlay: Path, output: Path) -> None:
+    """Write a level config with an overlay applied, as the installer applies it.
+
+    An overlay include joins the level's include filter for that event, and
+    only where the level has one, because a new include filter would narrow an
+    event the level logs in full. An overlay's empty exclude logs the event in
+    full, so it removes the level's include filter.
+
+    Raises:
+        ValueError: If the overlay carries an exclusion rule.
+    """
+    tree = ET.parse(config)
+    filtering = tree.getroot().find("EventFiltering")
+    if filtering is None:
+        raise ValueError(f"{config} has no EventFiltering")
+    groups = {
+        (child.tag, child.get("onmatch")): (group, child)
+        for group in filtering
+        for child in group
+    }
+    for group in ET.parse(overlay).getroot().iter("RuleGroup"):
+        for child in group:
+            onmatch = child.get("onmatch")
+            if onmatch == "exclude":
+                if len(child):
+                    raise ValueError(f"{overlay} excludes {child.tag} events")
+                found = groups.get((child.tag, "include"))
+                if found:
+                    filtering.remove(found[0])
+                if (child.tag, "exclude") not in groups:
+                    filtering.append(group)
+            elif (child.tag, "include") in groups:
+                groups[(child.tag, "include")][1].extend(list(child))
+    tree.write(output, encoding="unicode")
+
+
+def overlay_reference(name: str) -> Path:
+    """Return the committed filters of an overlay."""
+    return SYSMON / "overlays" / f"hyperi-overlay-{name}.xml"
+
+
 def render_dns(tier: str, output: Path) -> None:
     """Merge a DNS tier's modules into a config holding only DNS filters."""
     merge(dns_modules(tier), output)
@@ -380,6 +432,10 @@ def main() -> None:
         dns_reference(tier).parent.mkdir(exist_ok=True)
         render_dns(tier, dns_reference(tier))
         print(f"wrote {dns_reference(tier).relative_to(HERE.parent)}")
+    for name in overlays():
+        overlay_reference(name).parent.mkdir(exist_ok=True)
+        render_overlay(name, overlay_reference(name))
+        print(f"wrote {overlay_reference(name).relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":
