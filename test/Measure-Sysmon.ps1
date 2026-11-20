@@ -63,7 +63,10 @@ function Measure-Run {
     if (Get-WinEvent -ListLog $log -ErrorAction SilentlyContinue) { & wevtutil.exe cl $log }
     $cpu = Get-SysmonCpu
     $since = Get-Date
-    $elapsed = Measure-Command { Invoke-Workload -Count $Count }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    Invoke-Workload -Count $Count
+    $clock.Stop()
+    $elapsed = $clock.Elapsed
     Start-Sleep -Seconds 5
     # With Sysmon uninstalled the channel is gone, and Get-WinEvent throws rather than returning nothing.
     try { $events = @(Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $since } -ErrorAction Stop) }

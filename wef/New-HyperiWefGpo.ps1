@@ -79,7 +79,7 @@ function Add-MachineSetting {
     Set-Content -LiteralPath (Join-Path $folder 'GPT.INI') -Value "[General]`r`nVersion=$version" -Encoding ASCII
 }
 
-function New-SecurityTemplate {
+function Format-SecurityTemplate {
     param([string[]]$Sections)
     return (@('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1') + $Sections) -join "`r`n"
 }
@@ -95,7 +95,7 @@ if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
     $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
     # Audit: Force audit policy subcategory settings to override audit policy category settings.
-    $template = New-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
+    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
 }
 
@@ -104,7 +104,7 @@ if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
     Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key 'HKLM\SYSTEM\CurrentControlSet\Services\WinRM' -ValueName Start -Type DWord -Value 2 | Out-Null
     # NETWORK SERVICE (S-1-5-20) joins Event Log Readers (S-1-5-32-573), keeping the group's other members.
-    $template = New-SecurityTemplate -Sections '[Group Membership]', '*S-1-5-20__Memberof = *S-1-5-32-573', '*S-1-5-20__Members ='
+    $template = Format-SecurityTemplate -Sections '[Group Membership]', '*S-1-5-20__Memberof = *S-1-5-32-573', '*S-1-5-20__Members ='
     Add-MachineSetting -Gpo $client -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
 }
 
