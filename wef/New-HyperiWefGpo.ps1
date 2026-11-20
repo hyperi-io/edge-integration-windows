@@ -1,0 +1,124 @@
+<#
+.SYNOPSIS
+Create the HyperI audit policy GPO and WEF client GPO, unlinked.
+
+.DESCRIPTION
+"<Prefix> audit policy" applies hyperi-windows-audit-policy.csv and forces
+subcategory audit settings over the legacy categories. "<Prefix> WEF client"
+points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
+Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
+start automatically. Hosts pick up the group change at their next restart. Neither GPO opens a listener or a firewall port: the client
+connects out.
+
+Link them with New-GPLink once they have been checked. Run on a host with the
+GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
+
+.PARAMETER SubscriptionManager
+The subscription manager setting, for example
+Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60
+
+.PARAMETER Prefix
+The start of each GPO name.
+
+.PARAMETER AuditReplication
+Also add an audit entry to the domain root for the directory replication
+rights, which DCSync (event 4662) needs to be logged.
+
+.EXAMPLE
+.\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
+#>
+#Requires -Version 5.1
+#Requires -Modules GroupPolicy, ActiveDirectory
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [Parameter(Mandatory)]
+    [ValidatePattern('^Server=https?://')]
+    [string]$SubscriptionManager,
+
+    [string]$Prefix = 'HyperI',
+
+    [switch]$AuditReplication
+)
+
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+
+# Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.
+$SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
+$AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
+# DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
+$ReplicationRights = @('1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c')
+
+$domain = Get-ADDomain
+# One DC for every read and write, so the version read back is the one just written.
+$server = $domain.PDCEmulator
+
+function Get-GpoFolder {
+    param($Gpo)
+    return "\\$server\SYSVOL\$($domain.DNSRoot)\Policies\{$($Gpo.Id)}"
+}
+
+function Add-MachineSetting {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    # Writes a machine-side policy file, then registers its extension and raises the computer version, as GPMC does.
+    param($Gpo, [string]$RelativePath, [string]$Content, [string]$Encoding, [string[]]$Extensions)
+
+    $folder = Get-GpoFolder -Gpo $Gpo
+    $path = Join-Path $folder "Machine\$RelativePath"
+    New-Item -ItemType Directory -Path (Split-Path $path) -Force | Out-Null
+    Set-Content -LiteralPath $path -Value $Content -Encoding $Encoding
+
+    $object = Get-ADObject -Server $server -Identity "CN={$($Gpo.Id)},CN=Policies,CN=System,$($domain.DistinguishedName)" -Properties gPCMachineExtensionNames, versionNumber
+    $names = [string]$object.gPCMachineExtensionNames
+    foreach ($extension in $Extensions) {
+        if (-not $names.Contains($extension)) { $names += $extension }
+    }
+    $sorted = ([regex]::Matches($names, '\[[^\]]+\]') | ForEach-Object { $_.Value } | Sort-Object -Unique) -join ''
+    $version = [int]$object.versionNumber + 1
+    Set-ADObject -Server $server -Identity $object -Replace @{ gPCMachineExtensionNames = $sorted; versionNumber = $version }
+    Set-Content -LiteralPath (Join-Path $folder 'GPT.INI') -Value "[General]`r`nVersion=$version" -Encoding ASCII
+}
+
+function New-SecurityTemplate {
+    param([string[]]$Sections)
+    return (@('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1') + $Sections) -join "`r`n"
+}
+
+$auditName = "$Prefix audit policy"
+$clientName = "$Prefix WEF client"
+foreach ($name in $auditName, $clientName) {
+    if (Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue) { throw "A GPO named '$name' already exists. Remove or rename it first." }
+}
+
+if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
+    $audit = New-GPO -Server $server -Name $auditName -Comment 'Advanced audit policy for EdgeStream Hub. From edge-integration-windows.'
+    $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
+    Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
+    # Audit: Force audit policy subcategory settings to override audit policy category settings.
+    $template = New-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
+    Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
+}
+
+if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
+    $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client for EdgeStream Hub. From edge-integration-windows.'
+    Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
+    Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key 'HKLM\SYSTEM\CurrentControlSet\Services\WinRM' -ValueName Start -Type DWord -Value 2 | Out-Null
+    # NETWORK SERVICE (S-1-5-20) joins Event Log Readers (S-1-5-32-573), keeping the group's other members.
+    $template = New-SecurityTemplate -Sections '[Group Membership]', '*S-1-5-20__Memberof = *S-1-5-32-573', '*S-1-5-20__Members ='
+    Add-MachineSetting -Gpo $client -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
+}
+
+if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory replication rights')) {
+    $path = "AD:\$($domain.DistinguishedName)"
+    $acl = Get-Acl -Path $path -Audit
+    $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+    foreach ($right in $ReplicationRights) {
+        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [Security.AccessControl.AuditFlags]::Success, [guid]$right)
+        $acl.AddAuditRule($rule)
+    }
+    Set-Acl -Path $path -AclObject $acl
+}
+
+foreach ($name in $auditName, $clientName) {
+    Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue | Select-Object DisplayName, Id, GpoStatus
+}
