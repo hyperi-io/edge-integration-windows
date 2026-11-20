@@ -44,6 +44,8 @@ $Tabs = @(
     @{
         Title  = 'Check'
         Script = 'Test-HyperiWefSetup.ps1'
+        # Checks change nothing, so the script takes no -WhatIf.
+        NoPreview = $true
         Fields = @(
             @{ Name = 'Stage'; Label = 'Preflight, or Host on an endpoint'; Default = 'Preflight' }
             @{ Name = 'SubscriptionManager'; Label = 'Subscription manager'; Default = '' }
@@ -62,9 +64,11 @@ function Invoke-Tab {
         if ($field.ContainsKey('Switch')) { if ($control.Checked) { $arguments[$field.Name] = $true } }
         elseif ($control.Text.Trim()) { $arguments[$field.Name] = $control.Text.Trim() }
     }
-    if ($Preview) { $arguments['WhatIf'] = $true }
-    try { return (& (Join-Path $Root $Tab.Script) @arguments *>&1 | Out-String) }
-    catch { return "Failed: $($_.Exception.Message)" }
+    if ($Preview -and -not $Tab.ContainsKey('NoPreview')) { $arguments['WhatIf'] = $true }
+    try { $text = & (Join-Path $Root $Tab.Script) @arguments *>&1 | Out-String }
+    catch { $text = "Failed: $($_.Exception.Message)" }
+    # A WinForms text box breaks lines on CRLF only.
+    return ($text -replace "`r?`n", "`r`n")
 }
 
 # HyperI brand tokens, from https://graphics.hyperi.io/tokens/tokens.json. Segoe UI is the UI font's Windows fallback.
