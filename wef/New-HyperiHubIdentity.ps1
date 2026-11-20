@@ -1,0 +1,102 @@
+<#
+.SYNOPSIS
+Create the Kerberos identity EdgeStream Hub uses to receive WEF: a service account, its SPN and a keytab.
+
+.DESCRIPTION
+Creates or reuses an AD user, maps host/<hub FQDN>@<REALM> to it with ktpass,
+and writes the keytab the hub admin installs. ktpass sets a random password on
+the account, so no password is typed or shown. The account allows AES only and
+its password never expires. Running this again gives a new key, and the hub
+then needs the new keytab.
+
+Run on a domain-joined host with the ActiveDirectory module and ktpass, as a
+user who can create users and write SPNs.
+
+.PARAMETER HubFqdn
+The hub's fully qualified name, as WEF clients reach it.
+
+.PARAMETER AccountName
+The service account's sAMAccountName, 20 characters at most.
+
+.PARAMETER OrganizationalUnit
+Where to create the account. The default is the domain's Users container.
+
+.PARAMETER KeytabPath
+Where to write the keytab.
+
+.EXAMPLE
+.\New-HyperiHubIdentity.ps1 -HubFqdn hub.example.com -KeytabPath .\hosts-wec.keytab
+#>
+#Requires -Version 5.1
+#Requires -Modules ActiveDirectory
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [Parameter(Mandatory)]
+    [ValidatePattern('^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$')]
+    [string]$HubFqdn,
+
+    [ValidateLength(1, 20)]
+    [string]$AccountName = 'hyperi-wec',
+
+    [string]$OrganizationalUnit,
+
+    [string]$KeytabPath = (Join-Path (Get-Location) 'hosts-wec.keytab')
+)
+
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+
+function Get-RandomSecret {
+    # A throwaway password to create the account with, which ktpass replaces straight after.
+    $bytes = New-Object byte[] 48
+    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $random.GetBytes($bytes) } finally { $random.Dispose() }
+    $secret = New-Object Security.SecureString
+    foreach ($character in ([Convert]::ToBase64String($bytes) + 'aA1!').ToCharArray()) { $secret.AppendChar($character) }
+    $secret.MakeReadOnly()
+    return $secret
+}
+
+$domain = Get-ADDomain
+$server = $domain.PDCEmulator
+$realm = $domain.DNSRoot.ToUpperInvariant()
+$spn = "host/$($HubFqdn.ToLowerInvariant())"
+$principal = "$spn@$realm"
+if (-not $OrganizationalUnit) { $OrganizationalUnit = "CN=Users,$($domain.DistinguishedName)" }
+
+$owner = Get-ADObject -Server $server -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
+if ($owner -and $owner.sAMAccountName -ne $AccountName) {
+    throw "$spn is already registered to $($owner.sAMAccountName). Remove it there first: setspn -D $spn $($owner.sAMAccountName)"
+}
+
+$account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -ErrorAction SilentlyContinue
+if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service account')) {
+    New-ADUser -Server $server -Name $AccountName -SamAccountName $AccountName -Path $OrganizationalUnit `
+        -Description "Kerberos identity of EdgeStream Hub ($HubFqdn) for WEF" -AccountPassword (Get-RandomSecret) `
+        -Enabled $true -PasswordNeverExpires $true -CannotChangePassword $true
+}
+if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES only')) {
+    Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES128, AES256
+}
+
+if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPath")) {
+    $ErrorActionPreference = 'Continue'
+    $output = & ktpass.exe /princ $principal /mapuser "$($domain.NetBIOSName)\$AccountName" /pass +rndpass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /answer + /target $server /out $KeytabPath 2>&1 | ForEach-Object { "$_" }
+    $exit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($exit -ne 0 -or -not (Test-Path -LiteralPath $KeytabPath)) { throw "ktpass exited $exit`n$($output -join "`n")" }
+
+    # The keytab holds the account's key, so only SYSTEM and Administrators may read it.
+    $acl = New-Object Security.AccessControl.FileSecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'Allow')))
+    }
+    Set-Acl -LiteralPath $KeytabPath -AclObject $acl
+}
+
+[pscustomobject]@{
+    Principal = $principal
+    Account   = "$($domain.NetBIOSName)\$AccountName"
+    Keytab    = $KeytabPath
+}

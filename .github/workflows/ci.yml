@@ -70,12 +70,12 @@ jobs:
           $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
-      - name: Install Sysmon and fire the detections
+      - name: Install Sysmon and fire the detections, set up a collector
         if: ${{ !cancelled() }}
         run: |
           Import-Module Pester -MinimumVersion 5.5.0
           $config = New-PesterConfiguration
-          $config.Run.Path = 'test/Sysmon.Tests.ps1'
+          $config.Run.Path = 'test/Sysmon.Tests.ps1', 'test/Wef.Tests.ps1'
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
