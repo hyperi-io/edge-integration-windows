@@ -1,0 +1,18 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 17_18_pipe_event/exclude_splunk.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <PipeEvent onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files\SplunkUniversalForwarder\bin\splunkd.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files\SplunkUniversalForwarder\bin\splunk.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files\SplunkUniversalForwarder\bin\splunk-MonitorNoHandle.exe</Image>
+        </Rule>
+      </PipeEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

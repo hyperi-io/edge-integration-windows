@@ -1,0 +1,405 @@
+<#
+.SYNOPSIS
+Install Sysmon with a config, or bring an installed Sysmon up to date.
+
+.DESCRIPTION
+Installs Sysmon where it is absent, replaces it where the supplied binary is
+newer, and reloads the config where only the config differs. A host already on
+the same version and config is left alone, so the script is safe to run on a
+schedule.
+
+Sysmon is Microsoft's and is not shipped with this script. It is downloaded
+from Microsoft, or taken from a copy you name with -SysmonSource. Using Sysmon
+accepts the Sysinternals licence terms, so the script stops unless you pass
+-AcceptEula: https://learn.microsoft.com/sysinternals/license-terms
+
+.PARAMETER ConfigPath
+The Sysmon config XML to load.
+
+.PARAMETER SysmonSource
+Where Sysmon comes from: the URL of Sysmon.zip, or a path to Sysmon.zip, to the
+Sysmon executable, or to a folder that holds it. The default is Microsoft's
+download URL.
+
+.PARAMETER DnsTier
+DNS query logging to use in place of the level's own: targeted (lookups by
+suspicious processes and of tunnelling and paste services), standard (every
+lookup bar safe names and pinned Chrome and Firefox) or full (every lookup bar
+safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
+
+.PARAMETER Overlay
+Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
+beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
+PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
+
+.PARAMETER Uninstall
+Uninstall Sysmon and remove what this script recorded under
+HKLM\SOFTWARE\HyperI\Sysmon.
+
+.PARAMETER AcceptEula
+Accept the Sysinternals licence terms on behalf of the organisation that runs
+this host.
+
+.OUTPUTS
+An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
+Uninstalled or NotInstalled), the Sysmon Version, BuiltIn and the ConfigHash
+now loaded. Where Windows' built-in Sysmon is running, the script loads the
+config into it and neither downloads nor replaces Sysmon.
+After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
+ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
+deployment tools to detect the install by.
+
+.EXAMPLE
+.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
+
+.EXAMPLE
+.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -SysmonSource \\files\tools\Sysmon -AcceptEula
+#>
+#Requires -Version 5.1
+[CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [string]$ConfigPath,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [string]$SysmonSource = 'https://download.sysinternals.com/files/Sysmon.zip',
+
+    [Parameter(ParameterSetName = 'Install')]
+    [ValidateSet('targeted', 'standard', 'full')]
+    [string]$DnsTier,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [ValidateSet('dc', 'webserver', 'sql')]
+    [string[]]$Overlay,
+
+    [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
+    [switch]$Uninstall,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [switch]$AcceptEula
+)
+
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$LicenceUrl = 'https://learn.microsoft.com/sysinternals/license-terms'
+$DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
+$StateKey = 'SOFTWARE\HyperI\Sysmon'
+# Microsoft Root Certificate Authority 2010 and 2011, which Sysinternals binaries chain to.
+$MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
+
+function Get-SysmonExecutableName {
+    if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { return 'Sysmon64a.exe' }
+    if ([Environment]::Is64BitOperatingSystem) { return 'Sysmon64.exe' }
+    return 'Sysmon.exe'
+}
+
+function New-StagingDirectory {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Staging runs under -WhatIf too, which previews only the install.')]
+    param()
+    # Only SYSTEM and Administrators can write here, so nothing unelevated can swap a file in.
+    $security = New-Object Security.AccessControl.DirectorySecurity
+    $security.SetAccessRuleProtection($true, $false)
+    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
+        $rule = New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier($sid)), 'FullControl',
+            'ContainerInherit, ObjectInherit', 'None', 'Allow')
+        $security.AddAccessRule($rule)
+    }
+    $path = Join-Path (Join-Path $env:SystemRoot 'Temp') ('hyperi-sysmon-' + [IO.Path]::GetRandomFileName())
+    [void][IO.Directory]::CreateDirectory($path, $security)
+    return $path
+}
+
+function Copy-SysmonSource {
+    # Copies the Sysmon executable from a URL, a zip, a folder or the file itself into the staging folder.
+    param([string]$Source, [string]$Name, [string]$Staging)
+
+    if ($Source -match '^https?://') {
+        $archive = Join-Path $Staging 'Sysmon.zip'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing
+        $Source = $archive
+    }
+    if (-not (Test-Path -LiteralPath $Source)) {
+        throw "Sysmon source not found: $Source"
+    }
+    $target = Join-Path $Staging $Name
+    if ((Get-Item -LiteralPath $Source).PSIsContainer) {
+        Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $target
+    }
+    elseif ([IO.Path]::GetExtension($Source) -eq '.zip') {
+        $unpacked = Join-Path $Staging 'unpacked'
+        Expand-Archive -LiteralPath $Source -DestinationPath $unpacked -Force
+        Copy-Item -LiteralPath (Join-Path $unpacked $Name) -Destination $target
+    }
+    else {
+        Copy-Item -LiteralPath $Source -Destination $target
+    }
+    return $target
+}
+
+function Set-DnsTier {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
+    # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
+    param([string]$ConfigFile, [string]$Tier)
+
+    $fragmentPath = Join-Path $PSScriptRoot "dns\hyperi-dns-$Tier.xml"
+    if (-not (Test-Path -LiteralPath $fragmentPath)) {
+        throw "DNS tier file not found: $fragmentPath"
+    }
+    $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $document.Load($ConfigFile)
+    $fragment = New-Object Xml.XmlDocument
+    $fragment.Load($fragmentPath)
+    $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
+    foreach ($group in @($filtering.SelectNodes('RuleGroup[DnsQuery]'))) {
+        [void]$filtering.RemoveChild($group)
+    }
+    foreach ($group in @($fragment.SelectNodes('/Sysmon/EventFiltering/RuleGroup[DnsQuery]'))) {
+        [void]$filtering.AppendChild($document.ImportNode($group, $true))
+    }
+    $document.Save($ConfigFile)
+}
+
+function Add-Overlay {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
+    # An overlay include joins the level's include filter for that event, only where one exists, so it never
+    # narrows an event the level logs in full. An overlay's empty exclude logs the event in full.
+    param([string]$ConfigFile, [string]$Name)
+
+    $overlayPath = Join-Path $PSScriptRoot "overlays\hyperi-overlay-$Name.xml"
+    if (-not (Test-Path -LiteralPath $overlayPath)) {
+        throw "Overlay file not found: $overlayPath"
+    }
+    $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $document.Load($ConfigFile)
+    $overlay = New-Object Xml.XmlDocument
+    $overlay.Load($overlayPath)
+    $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
+    foreach ($group in @($overlay.SelectNodes('/Sysmon/EventFiltering/RuleGroup'))) {
+        foreach ($filter in @($group.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
+            $eventName = $filter.LocalName
+            $levelInclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='include']")
+            if ($filter.GetAttribute('onmatch') -eq 'exclude') {
+                if ($filter.SelectNodes('*').Count -gt 0) { throw "$overlayPath excludes $eventName events." }
+                if ($levelInclude) { [void]$filtering.RemoveChild($levelInclude.ParentNode) }
+                if (-not $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='exclude']")) {
+                    [void]$filtering.AppendChild($document.ImportNode($group, $true))
+                }
+            }
+            elseif ($levelInclude) {
+                foreach ($rule in @($filter.SelectNodes('*'))) {
+                    [void]$levelInclude.AppendChild($document.ImportNode($rule, $true))
+                }
+            }
+        }
+    }
+    $document.Save($ConfigFile)
+}
+
+function Lock-File {
+    # Other processes may read the file but not change, replace or delete it while the handle is open.
+    param([string]$Path)
+    return [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+}
+
+function Assert-MicrosoftSigned {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        throw "Sysmon executable not found: $Path"
+    }
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        throw "$Path is not validly signed by Microsoft (status $($signature.Status))."
+    }
+    $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
+    [void]$chain.Build($signature.SignerCertificate)
+    $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Thumbprint
+    if ($MicrosoftRoots -notcontains $root) {
+        throw "$Path is signed under root $root, which is not a Microsoft code signing root."
+    }
+}
+
+function Get-FileVersion {
+    # The numeric parts, because Windows' own binaries append a build label to the FileVersion string.
+    param([string]$Path)
+    $info = (Get-Item -LiteralPath $Path).VersionInfo
+    return New-Object Version($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
+}
+
+function Get-InstalledSysmon {
+    # Returns the installed Sysmon's service name, executable and version, or $null.
+    foreach ($name in 'Sysmon64', 'Sysmon64a', 'Sysmon') {
+        $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'"
+        if ($service) {
+            $path = $service.PathName.Trim('"')
+            return [pscustomobject]@{
+                Name    = $name
+                Path    = $path
+                Version = Get-FileVersion -Path $path
+                # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
+                BuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
+            }
+        }
+    }
+    return $null
+}
+
+function Get-LoadedConfigHash {
+    # Sysmon records the hash of the config it loaded as SHA256=<hex>.
+    $value = Get-ItemProperty -LiteralPath $DriverParameters -Name ConfigHash -ErrorAction SilentlyContinue
+    if ($value) { return ($value.ConfigHash -replace '^SHA256=', '').ToUpperInvariant() }
+    return ''
+}
+
+function Get-RulesHash {
+    # A direct edit of the Rules value logs no Sysmon event and leaves ConfigHash as it was.
+    $value = Get-ItemProperty -LiteralPath $DriverParameters -Name Rules -ErrorAction SilentlyContinue
+    if (-not $value) { return '' }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash([byte[]]$value.Rules)) -replace '-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Get-LocalMachine {
+    # The 64-bit view, so a 32-bit PowerShell, as some deployment agents start, does not write under WOW6432Node.
+    return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+}
+
+function Get-RecordedRulesHash {
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.OpenSubKey($StateKey)
+        if (-not $key) { return '' }
+        try { return [string]$key.GetValue('RulesHash', '') } finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
+function Save-State {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param([string]$ConfigFileHash)
+
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.CreateSubKey($StateKey)
+        try {
+            $key.SetValue('RulesHash', (Get-RulesHash))
+            $key.SetValue('ConfigFileHash', $ConfigFileHash)
+            $key.SetValue('DnsTier', [string]$DnsTier)
+            $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
+        }
+        finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
+function Remove-State {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param()
+
+    $machine = Get-LocalMachine
+    try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
+}
+
+function Invoke-Sysmon {
+    param([string]$Path, [string[]]$Arguments)
+
+    # Sysmon prints its banner on stderr, which 'Stop' would turn into a failure.
+    $ErrorActionPreference = 'Continue'
+    $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
+    }
+}
+
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw 'Run this from an elevated session: installing Sysmon needs administrator rights.'
+}
+if ($Uninstall) {
+    $installed = Get-InstalledSysmon
+    $action = 'NotInstalled'
+    if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
+        Assert-MicrosoftSigned -Path $installed.Path
+        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+        $action = 'Uninstalled'
+    }
+    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
+    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = '' }
+}
+if (-not $AcceptEula) {
+    throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
+}
+
+$staging = New-StagingDirectory
+$locks = @()
+try {
+    $config = Join-Path $staging 'sysmon-config.xml'
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
+    $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
+    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
+    $locks += Lock-File -Path $config
+    $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+
+    # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
+    $installed = Get-InstalledSysmon
+    $action = 'Unchanged'
+    if (-not ($installed -and $installed.BuiltIn)) {
+        $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
+        $locks += Lock-File -Path $source
+        Assert-MicrosoftSigned -Path $source
+        $sourceVersion = Get-FileVersion -Path $source
+    }
+
+    if (-not $installed) {
+        if ($PSCmdlet.ShouldProcess("Sysmon $sourceVersion", 'Install')) {
+            Invoke-Sysmon -Path $source -Arguments '-accepteula', '-i', $config
+            $action = 'Installed'
+        }
+    }
+    elseif (-not $installed.BuiltIn -and $sourceVersion -gt $installed.Version) {
+        if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", 'Upgrade')) {
+            Assert-MicrosoftSigned -Path $installed.Path
+            Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+            Invoke-Sysmon -Path $source -Arguments '-accepteula', '-i', $config
+            $action = 'Upgraded'
+        }
+    }
+    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-RecordedRulesHash)) {
+        if ($PSCmdlet.ShouldProcess($ConfigPath, 'Load config')) {
+            Assert-MicrosoftSigned -Path $installed.Path
+            Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-c', $config
+            $action = 'ConfigUpdated'
+        }
+    }
+
+    $now = Get-InstalledSysmon
+    if ($action -ne 'Unchanged') {
+        Assert-MicrosoftSigned -Path $now.Path
+        if ((Get-LoadedConfigHash) -ne $wanted) {
+            throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
+        }
+    }
+    if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
+        Save-State -ConfigFileHash $configFileHash
+    }
+    [pscustomobject]@{
+        Action     = $action
+        Version    = if ($now) { $now.Version } else { $null }
+        BuiltIn    = [bool]($now -and $now.BuiltIn)
+        ConfigHash = Get-LoadedConfigHash
+        DnsTier    = $DnsTier
+        Overlay    = $Overlay
+    }
+}
+finally {
+    foreach ($lock in $locks) { $lock.Dispose() }
+    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+}

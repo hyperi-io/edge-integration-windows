@@ -1,0 +1,62 @@
+<Sysmon schemaversion="4.50">
+  <!-- Executables written by document apps, into odd folders, or with a double extension, from Nextron's sysmon-config (Florian Roth, CC BY 4.0). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image">acrord32.exe</Image>
+        <Image condition="image">calc.exe</Image>
+        <Image condition="image">certoc.exe</Image>
+        <Image condition="image">certreq.exe</Image>
+        <Image condition="image">eqnedt32.exe</Image>
+        <Image condition="image">esentutl.exe</Image>
+        <Image condition="image">finger.exe</Image>
+        <Image condition="image">msohtmed.exe</Image>
+        <Image condition="image">mspaint.exe</Image>
+        <Image condition="image">notepad.exe</Image>
+        <Image condition="image">onenote.exe</Image>
+        <Image condition="image">onenoteim.exe</Image>
+        <Image condition="image">onenotem.exe</Image>
+        <Image condition="image">rdrcef.exe</Image>
+        <Image condition="image">visio.exe</Image>
+        <Image condition="image">wordpad.exe</Image>
+        <Image condition="image">wordview.exe</Image>
+        <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
+        <TargetFilename condition="begin with">c:\users\public\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\debug\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\fonts\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\help\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\logs\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\system32\spool\printers\</TargetFilename>
+        <TargetFilename condition="begin with">c:\windows\system32\spool\servers\</TargetFilename>
+        <TargetFilename condition="contains all">c:\users\;\contacts\</TargetFilename>
+        <TargetFilename condition="contains all">c:\users\;\music\</TargetFilename>
+        <TargetFilename condition="contains all">c:\users\;\pictures\</TargetFilename>
+        <TargetFilename condition="contains all">c:\users\;\videos\</TargetFilename>
+        <TargetFilename condition="end with">.7z.exe</TargetFilename>
+        <TargetFilename condition="end with">.doc.exe</TargetFilename>
+        <TargetFilename condition="end with">.docm.exe</TargetFilename>
+        <TargetFilename condition="end with">.docx.exe</TargetFilename>
+        <TargetFilename condition="end with">.htm.exe</TargetFilename>
+        <TargetFilename condition="end with">.html.exe</TargetFilename>
+        <TargetFilename condition="end with">.iso.exe</TargetFilename>
+        <TargetFilename condition="end with">.pdf.exe</TargetFilename>
+        <TargetFilename condition="end with">.ppt.exe</TargetFilename>
+        <TargetFilename condition="end with">.pptx.exe</TargetFilename>
+        <TargetFilename condition="end with">.rar.exe</TargetFilename>
+        <TargetFilename condition="end with">.rtf.exe</TargetFilename>
+        <TargetFilename condition="end with">.txt.exe</TargetFilename>
+        <TargetFilename condition="end with">.xls.exe</TargetFilename>
+        <TargetFilename condition="end with">.xlsm.exe</TargetFilename>
+        <TargetFilename condition="end with">.xlsx.exe</TargetFilename>
+        <TargetFilename condition="end with">.zip.exe</TargetFilename>
+        <TargetFilename condition="end with">\bamboozledr.exe</TargetFilename>
+        <TargetFilename condition="end with">\createprocessasppl.exe</TargetFilename>
+        <TargetFilename condition="end with">\entenloader.exe</TargetFilename>
+        <TargetFilename condition="end with">\evtmutehook.dll</TargetFilename>
+        <TargetFilename condition="end with">\sharpevtmute.exe</TargetFilename>
+        <TargetFilename condition="end with">\sysmoneop.exe</TargetFilename>
+        <TargetFilename condition="end with">\sysmonquiet.exe</TargetFilename>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

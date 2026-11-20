@@ -1,0 +1,11 @@
+<Sysmon schemaversion="4.50">
+  <!-- SQL Server: every process the engine or SQL Agent starts, as xp_cmdshell and CmdExec job steps do. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures">sqlservr.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures">SQLAGENT.EXE</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

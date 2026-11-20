@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.30">
+  <!-- Every process creation. Listed with the tagged includes, so a match keeps its ATT&CK RuleName. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Image condition="contains">\</Image>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

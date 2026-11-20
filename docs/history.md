@@ -1,6 +1,6 @@
 # History
 
-This repo continues the Windows endpoint integration of HyperCollector 2.x. HyperCollector was HyperSec's log collector. HyperSec became HyperI, and EdgeStream Hub took over from the collector. How far each 2.x part has come is in the [README](../README.md#migrating-from-hypercollector-2x).
+This repo continues the Windows endpoint integration of HyperCollector 2.x. HyperCollector was HyperSec's log collector. HyperSec became HyperI, and EdgeStream Hub took over from the collector. 
 
 The HyperCollector Integration Repository formed on 2023-11-08, when four deployment repos merged into one. Its last release was 2.7.1, on 2024-11-07. It held six directories:
 
@@ -12,6 +12,20 @@ The HyperCollector Integration Repository formed on 2023-11-08, when four deploy
 | `collector-endpoint-windows-nxlog` | NXLog CE configs, the NXLog installer and deploy scripts for a WEC server and a standalone host | This repo, for the standalone host |
 | `collector-beats` | A PowerShell installer for Beats, written for HyperSec's hosted service | Not migrated |
 | `cloud` | Azure log setup scripts | Outside this repo |
+
+Where each 2.x part went:
+
+| In HyperCollector 2.x | Here | Status |
+|---|---|---|
+| WEF event selections, default and basic | `wef/hyperi-wef-subscription.xml` and `wef/hyperi-wef-subscription-basic.xml`, with domain controller auditing added | Migrated |
+| Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
+| Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron, the ACSC and the 2.x config, plus DNS tiers and overlays. See [Sysmon](sysmon.md) | Migrated |
+| Sysmon deploy script and bundled `Sysmon64.exe` | `sysmon/Install-HyperiSysmon.ps1`, which downloads Sysmon from Microsoft and never ships it, deployed by Configuration Manager, Intune or Ansible. See [Deploying](deploying.md) | Migrated |
+| WEF procedure (PDF): the audit and WEF client group policies | `wef/New-HyperiWefGpo.ps1` and the setup window, and [Setting up WEF by hand](wef-manual.md) in place of the PDF | Migrated, lab test pending |
+| WEF procedure (PDF): building a Windows WEC server | EdgeStream Hub is the WEF collector | Replaced |
+| NXLog CE on a WEC server | Goes with the WEC server | Replaced |
+| NXLog CE on a standalone host | A route to the hub for hosts outside a domain: WEF over TLS, or hyperi-agent | Open |
+| Beats installer | None. The installer is specific to HyperSec's hosted service, and the hub takes Beats a site already runs | Not migrating |
 
 ## Version trail
 

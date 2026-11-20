@@ -1,7 +1,7 @@
 [project]
 name = "edge-integration-windows-harness"
 version = "0.0.0"
-description = "Checks for the edge-integration-windows event selections, audit policy and workflows"
+description = "Build and checks for the edge-integration-windows Sysmon configs, event selections and audit policy"
 requires-python = ">=3.14"
 dependencies = [
     "pytest>=9.2",
@@ -10,6 +10,7 @@ dependencies = [
 [dependency-groups]
 lint = [
     "actionlint-py>=1.7.12.25",
+    "ansible-lint>=26.11",
     "ruff>=0.17.4",
     "shellcheck-py>=0.11.0.1",
     "ty>=0.0.100",
@@ -27,7 +28,9 @@ ignore = [
     "D100",  # test modules carry a module docstring where one adds something
     "D103",  # test names state the scenario
     "S101",  # assert is the pytest mechanism
-    "S314",  # the XML parsed is this repo's own tracked files
+    "S314",  # the XML parsed is this repo's own tracked files and its pinned upstream
+    "S603",  # every subprocess call takes a fixed argv, never a shell string
+    "S607",  # git resolves from PATH by design
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -37,4 +40,4 @@ convention = "google"
 addopts = "-ra -v"
 testpaths = ["."]
 python_files = ["test_*.py"]
-norecursedirs = ["collections", ".venv"]
+norecursedirs = ["collections", ".venv", ".cache"]

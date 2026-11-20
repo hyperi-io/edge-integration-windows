@@ -1,0 +1,32 @@
+# DNS query logging (Sysmon event 22) is chosen per tier, apart from the level.
+# Each level ships with its default tier. Install-HyperiSysmon.ps1 -DnsTier swaps
+# in another one from sysmon/dns/.
+
+[defaults]
+low = "targeted"
+medium = "standard"
+high = "full"
+
+# Modules under sysmon/modules/ or, failing that, the pinned sysmon-modular.
+[tiers]
+# Only lookups by suspicious processes, and of tunnelling and paste services.
+targeted = [
+    "22_dns_query/include_suspicious_processes.xml",
+    "22_dns_query/include_tunnel_and_paste_services.xml",
+]
+# Every lookup bar names that cannot carry attacker traffic, and bar lookups by
+# Chrome, Firefox, SentinelOne and Windows Search at their install paths.
+standard = [
+    "22_dns_query/exclude_local_machine.xml",
+    "22_dns_query/exclude_ocsp_domains.xml",
+    "22_dns_query/exclude_microsoft_defender_atp.xml",
+    "22_dns_query/exclude_pinned_browsers.xml",
+    "22_dns_query/exclude_sentinelone_pinned.xml",
+    "22_dns_query/exclude_windows_search_pinned.xml",
+]
+# Every lookup bar names that cannot carry attacker traffic.
+full = [
+    "22_dns_query/exclude_local_machine.xml",
+    "22_dns_query/exclude_ocsp_domains.xml",
+    "22_dns_query/exclude_microsoft_defender_atp.xml",
+]

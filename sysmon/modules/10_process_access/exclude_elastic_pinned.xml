@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.60">
+  <!-- sysmon-modular 10_process_access/exclude_elastic.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <Rule groupRelation="and">
+          <SourceImage condition="begin with">C:\Program Files\Elastic\Agent\data</SourceImage>
+          <SourceImage condition="end with">\metricbeat.exe</SourceImage>
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

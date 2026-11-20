@@ -1,0 +1,47 @@
+<Sysmon schemaversion="4.50">
+  <!-- Deletes of scripts and files in persistence folders, from the ACSC windows_event_logging Sysmon config (BSD-3-Clause). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename condition="contains">:\programdata\.</TargetFilename>
+        <TargetFilename condition="contains">:\windows\tasks</TargetFilename>
+        <TargetFilename condition="contains">\microsoft\windows\start menu\programs\startup\</TargetFilename>
+        <TargetFilename condition="end with">.bas</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.chm</TargetFilename>
+        <TargetFilename condition="end with">.com</TargetFilename>
+        <TargetFilename condition="end with">.cpl</TargetFilename>
+        <TargetFilename condition="end with">.csh</TargetFilename>
+        <TargetFilename condition="end with">.hta</TargetFilename>
+        <TargetFilename condition="end with">.js</TargetFilename>
+        <TargetFilename condition="end with">.jse</TargetFilename>
+        <TargetFilename condition="end with">.ksh</TargetFilename>
+        <TargetFilename condition="end with">.mht</TargetFilename>
+        <TargetFilename condition="end with">.msh</TargetFilename>
+        <TargetFilename condition="end with">.msh1</TargetFilename>
+        <TargetFilename condition="end with">.msh1xml</TargetFilename>
+        <TargetFilename condition="end with">.msh2</TargetFilename>
+        <TargetFilename condition="end with">.msh2xml</TargetFilename>
+        <TargetFilename condition="end with">.mshxml</TargetFilename>
+        <TargetFilename condition="end with">.ocx</TargetFilename>
+        <TargetFilename condition="end with">.pl</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.ps1xml</TargetFilename>
+        <TargetFilename condition="end with">.ps2</TargetFilename>
+        <TargetFilename condition="end with">.ps2xml</TargetFilename>
+        <TargetFilename condition="end with">.psc1</TargetFilename>
+        <TargetFilename condition="end with">.psc2</TargetFilename>
+        <TargetFilename condition="end with">.scr</TargetFilename>
+        <TargetFilename condition="end with">.sct</TargetFilename>
+        <TargetFilename condition="end with">.sys</TargetFilename>
+        <TargetFilename condition="end with">.vb</TargetFilename>
+        <TargetFilename condition="end with">.vbe</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.ws</TargetFilename>
+        <TargetFilename condition="end with">.wsc</TargetFilename>
+        <TargetFilename condition="end with">.wsf</TargetFilename>
+        <TargetFilename condition="end with">.wsh</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -1,42 +1,61 @@
 # edge-integration-windows
 
-Windows endpoint audit for EdgeStream Hub: Sysmon on each host, and Windows Event Forwarding (WEF) set up by group policy.
+Windows endpoint audit with Sysmon and Windows Event Forwarding for EdgeStream Hub.
+
+> **Agents are a last resort.** Nobody running IT infrastructure wants yet another agent on every host. So we collect in this order, and drop to the next only where the one before cannot reach:
+>
+> 1. Agentless: what the platform already sends, set up centrally. Windows Event Forwarding, syslog.
+> 2. Platform-native, opinionated and automated: the platform's own logging, configured and deployed by us. Sysmon and the Windows audit policy (edge-integration-windows), auditd and rsyslog (edge-integration-linux).
+> 3. An agent, for what neither reaches: hosts outside a domain, log files, and channels WEF cannot carry, such as DNS server analytic logging. Ours is hyperi-agent. Third-party agents a site already runs, such as Elastic Beats, are taken natively too.
 
 [![CI](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperi-io/edge-integration-windows/actions/workflows/ci.yml) [![Licence](https://img.shields.io/badge/licence-Apache--2.0-blue?style=flat)](LICENSE)
 
-This is the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux). It replaces the Windows endpoint integration of HyperCollector 2.x. The table below maps each part 2.x shipped for Windows endpoints to what replaces it here, bar the Beats installer.
+## What it does
 
-## Migrating from HyperCollector 2.x
+- Installs Microsoft's Sysmon with one of three configs, low, medium or high, merged from sysmon-modular, Nextron, the ACSC and HyperCollector 2.x. It never ships the Sysmon binary.
+- Adds a DNS logging tier and overlays for domain controllers, web servers and SQL Server on top of any level.
+- Loads its config into Windows' built-in Sysmon where that already runs, rather than replacing it.
+- Sets up Windows Event Forwarding to EdgeStream Hub: an audit policy GPO, a WEF client GPO and the hub's Kerberos identity, checked before and after.
+- Deploys through Configuration Manager, Intune, Ansible or by hand. It's the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux).
+- Carries forward everything worth keeping from HyperCollector 2.x. [History](docs/history.md) shows where each 2.x part went.
 
-The 2.x lineage and version trail are in [docs/history.md](docs/history.md).
+## Quick start
 
-| In HyperCollector 2.x | Here | Status |
-|---|---|---|
-| WEF event selections, default and basic | `wef/hyperi-wef-subscription.xml` and `wef/hyperi-wef-subscription-basic.xml` | Migrated |
-| Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
-| Sysmon config `hs-sysmon.xml` | A [sysmon-modular](https://github.com/olafhartong/sysmon-modular) configuration that keeps the 2.x exclusions still worth having | To do |
-| Sysmon deploy script and bundled `Sysmon64.exe` | A PowerShell installer that downloads Sysmon from Microsoft, then installs, upgrades or changes the config in place. Deployment by Ansible, Configuration Manager, Intune and group policy | To do |
-| WEF procedure (PDF): the audit and WEF client group policies | A PowerShell tool that creates both group policies, and docs that replace the PDF | To do |
-| WEF procedure (PDF): building a Windows WEC server | EdgeStream Hub is the WEF collector | Replaced |
-| NXLog CE on a WEC server | Goes with the WEC server | Replaced |
-| NXLog CE on a standalone host | A route to the hub for hosts outside a domain: WEF over TLS, or an agent | Open |
-| Beats installer | None. The installer is specific to HyperSec's hosted service | Not migrating |
+On a Windows host, in an elevated Windows PowerShell, from the `sysmon` folder of the release zip:
 
-## What is here
+```powershell
+.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
+.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
+```
 
-| Path | Holds |
+The first run returns `Action` `Installed`, and the second `Unchanged`. `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the events arriving. For WEF, run `wef\Start-HyperiWefSetup.ps1` on a host with the Group Policy and AD tools.
+
+## Configuration
+
+| Setting | Does |
 |---|---|
-| `wef/hyperi-wef-subscription.xml` | The default WEF event selection. |
-| `wef/hyperi-wef-subscription-basic.xml` | The basic WEF event selection, for where event volume has to come down. |
-| `wef/hyperi-windows-audit-policy.csv` | The advanced audit policy in the CSV format Group Policy imports. It turns on the Security events the selections forward. |
+| `-ConfigPath` | The level: `hyperi-sysmon-low.xml`, `-medium` or `-high`. |
+| `-DnsTier` | `targeted`, `standard` or `full` DNS logging, in place of the level's own. |
+| `-Overlay` | Any of `dc`, `webserver` and `sql`. |
+| `-SysmonSource` | Where Sysmon comes from. Microsoft's download by default, or a share an administrator fills. |
+| `-SubscriptionManager` | For WEF: the hub address the client GPO points hosts at. |
 
-The default and basic selections forward the whole `Microsoft-Windows-Sysmon/Operational` channel, so a host with Sysmon installed sends its Sysmon events with no change to the subscription.
+Every setting is in [Sysmon](docs/sysmon.md) and [WEF](docs/wef.md).
 
-EdgeStream Hub is HyperI's log receiver (https://hyperi-io.github.io/edgestream-hub/).
+## Documentation
+
+- [Sysmon](docs/sysmon.md): install, levels, DNS tiers and overlays. [Design notes](docs/sysmon-design-notes.md) say why the configs look the way they do.
+- [Deploying](docs/deploying.md): Configuration Manager, Intune and Ansible.
+- [WEF](docs/wef.md): the setup scripts and window. [By hand](docs/wef-manual.md) is the same without scripts.
+- [History](docs/history.md): what came over from HyperCollector 2.x, and where the agent came from.
 
 ## Getting help
 
 Open an issue at https://github.com/hyperi-io/edge-integration-windows/issues.
+
+## Contributing
+
+Open a pull request against `main`. CI runs the config and selection checks on Linux and the Sysmon and WEF tests on a Windows runner, and both must pass.
 
 ## Licence
 

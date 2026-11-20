@@ -1,0 +1,33 @@
+<Sysmon schemaversion="4.50">
+  <!-- Credential and memory dumps, Mimikatz logs, script, web shell and build files, from Nextron's sysmon-config (Florian Roth, CC BY 4.0). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <Image condition="begin with">\device\harddiskvolumeshadowcopy</Image>
+        <TargetFilename condition="begin with">c:\program files\powershell\7\</TargetFilename>
+        <TargetFilename condition="contains">\hive_sam_</TargetFilename>
+        <TargetFilename condition="contains">\sam-20</TargetFilename>
+        <TargetFilename condition="contains">\sam-haxx</TargetFilename>
+        <TargetFilename condition="contains">\sam.save</TargetFilename>
+        <TargetFilename condition="contains">c:\users\public\</TargetFilename>
+        <TargetFilename condition="end with">.ashx</TargetFilename>
+        <TargetFilename condition="end with">.cmdline</TargetFilename>
+        <TargetFilename condition="end with">.dmg</TargetFilename>
+        <TargetFilename condition="end with">.dmp</TargetFilename>
+        <TargetFilename condition="end with">.dump</TargetFilename>
+        <TargetFilename condition="end with">.jnlp</TargetFilename>
+        <TargetFilename condition="end with">.job</TargetFilename>
+        <TargetFilename condition="end with">.ocx</TargetFilename>
+        <TargetFilename condition="end with">.pl</TargetFilename>
+        <TargetFilename condition="end with">.proj</TargetFilename>
+        <TargetFilename condition="end with">.scr</TargetFilename>
+        <TargetFilename condition="end with">.wsc</TargetFilename>
+        <TargetFilename condition="end with">.wsf</TargetFilename>
+        <TargetFilename condition="end with">.wsh</TargetFilename>
+        <TargetFilename condition="end with">\vmware\vmware tools\tools.conf</TargetFilename>
+        <TargetFilename condition="end with">\windows\system32\kiwissp.log</TargetFilename>
+        <TargetFilename condition="end with">\windows\system32\mimilsa.log</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- Web server: every process a web server starts, which is how a web shell runs commands. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">w3wp.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">httpd.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">nginx.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">php-cgi.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat8.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat9.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat10.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat11.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

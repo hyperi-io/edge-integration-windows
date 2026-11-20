@@ -1,0 +1,15 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 3_network_connection_initiated/exclude_owncloud.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files\ownCloud\owncloud.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files (x86)\ownCloud\owncloud.exe</Image>
+        </Rule>
+      </NetworkConnect>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

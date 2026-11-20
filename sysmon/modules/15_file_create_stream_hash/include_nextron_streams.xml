@@ -1,0 +1,18 @@
+<Sysmon schemaversion="4.50">
+  <!-- Alternate data streams on script and document types, from Nextron's sysmon-config (Florian Roth, CC BY 4.0). -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains">startup</TargetFilename>
+        <TargetFilename condition="end with">.chm</TargetFilename>
+        <TargetFilename condition="end with">.doc</TargetFilename>
+        <TargetFilename condition="end with">.jse</TargetFilename>
+        <TargetFilename condition="end with">.ppt</TargetFilename>
+        <TargetFilename condition="end with">.sct</TargetFilename>
+        <TargetFilename condition="end with">.wsc</TargetFilename>
+        <TargetFilename condition="end with">.wsf</TargetFilename>
+        <TargetFilename condition="end with">:newads</TargetFilename>
+      </FileCreateStreamHash>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

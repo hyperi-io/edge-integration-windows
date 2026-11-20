@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.50">
+  <!-- Every driver file written, with hashes, so a vulnerable driver brought in is seen before it loads. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileExecutableDetected onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">.sys</TargetFilename>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 22_dns_query/exclude_sentinelone.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Program Files\SentinelOne\Sentinel Agent</Image>
+          <Image condition="end with">\SentinelAgent.exe</Image>
+        </Rule>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

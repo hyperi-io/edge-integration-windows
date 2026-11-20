@@ -1,0 +1,9 @@
+<Sysmon schemaversion="4.50">
+  <!-- Every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <RawAccessRead onmatch="exclude">
+      </RawAccessRead>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

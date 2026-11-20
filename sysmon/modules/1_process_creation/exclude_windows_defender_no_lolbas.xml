@@ -1,0 +1,15 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 1_process_creation/exclude_windows_defender.xml (MIT), minus the Defender binaries LOLBAS lists. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Program Files\Windows Defender\</Image>
+          <Image condition="excludes any">MpCmdRun.exe;ConfigSecurityPolicy.exe;OfflineScannerShell.exe</Image>
+        </Rule>
+        <Image condition="is">C:\Windows\system32\MpSigStub.exe</Image>
+        <Image condition="begin with">C:\Windows\SoftwareDistribution\Download\Install\AM_</Image>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

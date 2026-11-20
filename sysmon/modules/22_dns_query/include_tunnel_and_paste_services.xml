@@ -1,0 +1,27 @@
+<Sysmon schemaversion="4.50">
+  <!-- Lookups of tunnelling, dynamic DNS, file-drop and paste services, whatever the process. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="include">
+        <QueryName condition="end with" name="technique_id=T1572,technique_name=Protocol Tunneling">.ngrok.io</QueryName>
+        <QueryName condition="end with" name="technique_id=T1572,technique_name=Protocol Tunneling">.ngrok-free.app</QueryName>
+        <QueryName condition="end with" name="technique_id=T1572,technique_name=Protocol Tunneling">.trycloudflare.com</QueryName>
+        <QueryName condition="end with" name="technique_id=T1572,technique_name=Protocol Tunneling">.serveo.net</QueryName>
+        <QueryName condition="end with" name="technique_id=T1572,technique_name=Protocol Tunneling">.localhost.run</QueryName>
+        <QueryName condition="end with" name="technique_id=T1568,technique_name=Dynamic Resolution">.duckdns.org</QueryName>
+        <QueryName condition="end with" name="technique_id=T1568,technique_name=Dynamic Resolution">.no-ip.com</QueryName>
+        <QueryName condition="end with" name="technique_id=T1568,technique_name=Dynamic Resolution">.ddns.net</QueryName>
+        <QueryName condition="end with" name="technique_id=T1568,technique_name=Dynamic Resolution">.hopto.org</QueryName>
+        <QueryName condition="end with" name="technique_id=T1568,technique_name=Dynamic Resolution">.dynu.com</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">pastebin.com</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">paste.ee</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">transfer.sh</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">api.telegram.org</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">cdn.discordapp.com</QueryName>
+        <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service">discord.com</QueryName>
+        <QueryName condition="is" name="technique_id=T1567,technique_name=Exfiltration Over Web Service">file.io</QueryName>
+        <QueryName condition="is" name="technique_id=T1567,technique_name=Exfiltration Over Web Service">temp.sh</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

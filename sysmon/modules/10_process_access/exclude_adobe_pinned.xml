@@ -1,0 +1,22 @@
+<Sysmon schemaversion="4.60">
+  <!-- sysmon-modular 10_process_access/exclude_adobe.xml (MIT), each image anchored to an administrator-only folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <SourceImage condition="is">C:\Program Files\Adobe\Adobe Creative Cloud Experience\libs\node.exe</SourceImage>
+        <Rule groupRelation="and">
+          <SourceImage condition="begin with">C:\Program Files\</SourceImage>
+          <SourceImage condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <SourceImage condition="begin with">C:\Program Files (x86)\</SourceImage>
+          <SourceImage condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
+        </Rule>
+        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe</SourceImage>
+        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</SourceImage>
+        <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\AdobeARMHelper.exe</SourceImage>
+        <SourceImage condition="is">C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe</SourceImage>
+      </ProcessAccess>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

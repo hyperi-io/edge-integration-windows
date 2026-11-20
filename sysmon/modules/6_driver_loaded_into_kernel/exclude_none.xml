@@ -1,0 +1,9 @@
+<Sysmon schemaversion="4.50">
+  <!-- Every driver load, with hashes. Known-bad driver hashes are matched downstream against LOLDrivers. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DriverLoad onmatch="exclude">
+      </DriverLoad>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
