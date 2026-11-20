@@ -344,3 +344,34 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
         [Convert]::ToBase64String($now) | Should -Be ([Convert]::ToBase64String([byte[]]$script:HighRules))
     }
 }
+
+Describe 'Install-HyperiSysmon records what it loaded' {
+    It 'writes ConfigFileHash, DnsTier and Overlay for deployment tools' {
+        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula | Out-Null
+        $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
+        $state.DnsTier | Should -Be 'full'
+        $state.Overlay | Should -Be 'dc,sql'
+    }
+}
+
+Describe 'Install-HyperiSysmon -Uninstall' {
+    BeforeAll {
+        $script:Removed = & $script:Installer -Uninstall
+    }
+
+    It 'uninstalls Sysmon and its driver' {
+        $script:Removed.Action | Should -Be 'Uninstalled'
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+        Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv' | Should -BeFalse
+    }
+
+    It 'removes what it recorded' {
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
+    }
+
+    It 'reports NotInstalled when run again' {
+        (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
+    }
+}

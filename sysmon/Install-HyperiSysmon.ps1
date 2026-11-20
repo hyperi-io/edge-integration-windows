@@ -32,13 +32,20 @@ Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
 beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
 PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
+.PARAMETER Uninstall
+Uninstall Sysmon and remove what this script recorded under
+HKLM\SOFTWARE\HyperI\Sysmon.
+
 .PARAMETER AcceptEula
 Accept the Sysinternals licence terms on behalf of the organisation that runs
 this host.
 
 .OUTPUTS
-An object with Action (Installed, Upgraded, ConfigUpdated or Unchanged), the
-Sysmon Version and the ConfigHash now loaded.
+An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
+Uninstalled or NotInstalled), the Sysmon Version and the ConfigHash now loaded.
+After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
+ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
+deployment tools to detect the install by.
 
 .EXAMPLE
 .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
@@ -47,19 +54,26 @@ Sysmon Version and the ConfigHash now loaded.
 .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -SysmonSource \\files\tools\Sysmon -AcceptEula
 #>
 #Requires -Version 5.1
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Install')]
     [string]$ConfigPath,
 
+    [Parameter(ParameterSetName = 'Install')]
     [string]$SysmonSource = 'https://download.sysinternals.com/files/Sysmon.zip',
 
+    [Parameter(ParameterSetName = 'Install')]
     [ValidateSet('targeted', 'standard', 'full')]
     [string]$DnsTier,
 
+    [Parameter(ParameterSetName = 'Install')]
     [ValidateSet('dc', 'webserver', 'sql')]
     [string[]]$Overlay,
 
+    [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
+    [switch]$Uninstall,
+
+    [Parameter(ParameterSetName = 'Install')]
     [switch]$AcceptEula
 )
 
@@ -69,7 +83,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $LicenceUrl = 'https://learn.microsoft.com/sysinternals/license-terms'
 $DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
-$StateKey = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+$StateKey = 'SOFTWARE\HyperI\Sysmon'
 # Microsoft Root Certificate Authority 2010 and 2011, which Sysinternals binaries chain to.
 $MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
 
@@ -241,15 +255,45 @@ function Get-RulesHash {
     finally { $sha.Dispose() }
 }
 
-function Get-RecordedRulesHash {
-    $value = Get-ItemProperty -LiteralPath $StateKey -Name RulesHash -ErrorAction SilentlyContinue
-    if ($value) { return $value.RulesHash }
-    return ''
+function Get-LocalMachine {
+    # The 64-bit view, so a 32-bit PowerShell, as some deployment agents start, does not write under WOW6432Node.
+    return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
 }
 
-function Save-RulesHash {
-    if (-not (Test-Path -LiteralPath $StateKey)) { New-Item -Path $StateKey -Force | Out-Null }
-    Set-ItemProperty -LiteralPath $StateKey -Name RulesHash -Value (Get-RulesHash)
+function Get-RecordedRulesHash {
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.OpenSubKey($StateKey)
+        if (-not $key) { return '' }
+        try { return [string]$key.GetValue('RulesHash', '') } finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
+function Save-State {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param([string]$ConfigFileHash)
+
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.CreateSubKey($StateKey)
+        try {
+            $key.SetValue('RulesHash', (Get-RulesHash))
+            $key.SetValue('ConfigFileHash', $ConfigFileHash)
+            $key.SetValue('DnsTier', [string]$DnsTier)
+            $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
+        }
+        finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
+function Remove-State {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param()
+
+    $machine = Get-LocalMachine
+    try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
 }
 
 function Invoke-Sysmon {
@@ -267,6 +311,17 @@ $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this from an elevated session: installing Sysmon needs administrator rights.'
 }
+if ($PSCmdlet.ParameterSetName -eq 'Uninstall') {
+    $installed = Get-InstalledSysmon
+    $action = 'NotInstalled'
+    if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
+        Assert-MicrosoftSigned -Path $installed.Path
+        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+        $action = 'Uninstalled'
+    }
+    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
+    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = '' }
+}
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
@@ -276,6 +331,7 @@ $locks = @()
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
+    $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
     $locks += Lock-File -Path $config
@@ -316,7 +372,9 @@ try {
         if ((Get-LoadedConfigHash) -ne $wanted) {
             throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
         }
-        Save-RulesHash
+    }
+    if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
+        Save-State -ConfigFileHash $configFileHash
     }
     [pscustomobject]@{
         Action     = $action
