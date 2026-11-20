@@ -8,3 +8,17 @@ dc = [
     "9_raw_access_read/exclude_none.xml",
     "11_file_create/include_dc_ntds_sysvol.xml",
 ]
+
+# Web servers (IIS, Apache, nginx, PHP, Tomcat): processes they start,
+# executables they write, and page types the base config does not list.
+webserver = [
+    "1_process_creation/include_webserver_children.xml",
+    "11_file_create/include_webserver_scripts.xml",
+    "29_file_executable_detected/include_webserver_writes.xml",
+]
+
+# SQL Server: processes the engine and SQL Agent start, executables they write.
+sql = [
+    "1_process_creation/include_sql_children.xml",
+    "29_file_executable_detected/include_sql_writes.xml",
+]

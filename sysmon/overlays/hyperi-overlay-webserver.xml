@@ -1,0 +1,43 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT): LICENSES/sysmon-modular-MIT.txt -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">w3wp.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">httpd.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">nginx.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">php-cgi.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat8.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat9.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat10.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat11.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.cshtml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.vbhtml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.svc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.asa</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.phtml</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">w3wp.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">httpd.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">nginx.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">php-cgi.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat8.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat9.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat10.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat11.exe</Image>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

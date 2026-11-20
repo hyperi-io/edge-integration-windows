@@ -493,3 +493,8 @@ module,source,low,medium,high,reviewed,reason
 29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"
 9_raw_access_read/exclude_none.xml,hyperi,n,n,y,y,"High logs every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs"
 11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Domain controller overlay only (sysmon/overlays.toml): writes to the NTDS folder, ntds.dit copies and SYSVOL"
+1_process_creation/include_webserver_children.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
+11_file_create/include_webserver_scripts.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
+29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
+1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)
+29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)

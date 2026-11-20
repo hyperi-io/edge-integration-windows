@@ -268,6 +268,7 @@ def test_overlay_never_logs_less(
 ) -> None:
     out = tmp_path / f"{level}-{name}.xml"
     sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
+    sysmon_build.validate(out)
     before, after = filters(rendered[level]), filters(out)
     for (event, onmatch), rules in before.items():
         if onmatch == "include" and (event, "include") in after:
@@ -276,3 +277,21 @@ def test_overlay_never_logs_less(
             assert after.get((event, "exclude"), set()) <= rules, (
                 f"{name} adds {event} exclusions"
             )
+
+
+INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"
+
+
+@pytest.mark.parametrize(
+    ("parameter", "names"),
+    [("Overlay", OVERLAYS), ("DnsTier", TIERS)],
+)
+def test_installer_offers_what_the_build_writes(
+    parameter: str, names: list[str]
+) -> None:
+    script = INSTALLER.read_text(encoding="utf-8")
+    found = re.search(
+        rf"\[ValidateSet\(([^)]*)\)\]\s*\[string(?:\[\])?\]\${parameter}\b", script
+    )
+    assert found, f"no ValidateSet on -{parameter}"
+    assert sorted(re.findall(r"'([^']+)'", found.group(1))) == sorted(names)

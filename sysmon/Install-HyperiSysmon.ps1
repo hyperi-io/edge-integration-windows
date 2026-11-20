@@ -29,7 +29,8 @@ safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
 .PARAMETER Overlay
 Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
-beside this script: dc for a domain controller. An overlay only adds logging.
+beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
+PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
 .PARAMETER AcceptEula
 Accept the Sysinternals licence terms on behalf of the organisation that runs
@@ -56,7 +57,7 @@ param(
     [ValidateSet('targeted', 'standard', 'full')]
     [string]$DnsTier,
 
-    [ValidateSet('dc')]
+    [ValidateSet('dc', 'webserver', 'sql')]
     [string[]]$Overlay,
 
     [switch]$AcceptEula

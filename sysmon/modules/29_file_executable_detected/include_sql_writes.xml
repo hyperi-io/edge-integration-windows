@@ -1,0 +1,11 @@
+<Sysmon schemaversion="4.50">
+  <!-- SQL Server: every executable the engine or SQL Agent writes. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures">sqlservr.exe</Image>
+        <Image condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures">SQLAGENT.EXE</Image>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

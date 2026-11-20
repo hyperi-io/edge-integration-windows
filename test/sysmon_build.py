@@ -410,6 +410,24 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
     output.write_bytes(output.read_bytes().replace(b"\r\n", b"\n"))
 
 
+def validate(config: Path) -> None:
+    """Check a config against the Sysmon schema of the pinned version.
+
+    Raises:
+        subprocess.CalledProcessError: If the config does not validate.
+    """
+    run(
+        [
+            str(tool()),
+            "validate",
+            "--path",
+            str(config),
+            "--sysmon-version",
+            pin()["sysmon_version"],
+        ]
+    )
+
+
 def reference(level: str) -> Path:
     """Return the committed config for a level."""
     return SYSMON / f"hyperi-sysmon-{level}.xml"

@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- Web server: every executable a web server writes. ASP.NET shadow copies write a burst of these when an app pool recycles. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">w3wp.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">httpd.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">nginx.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">php-cgi.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat8.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat9.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat10.exe</Image>
+        <Image condition="image" name="technique_id=T1505.003,technique_name=Web Shell">tomcat11.exe</Image>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

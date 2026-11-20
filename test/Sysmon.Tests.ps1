@@ -285,6 +285,42 @@ Describe 'domain controller overlay at low' {
     }
 }
 
+Describe '<Name> overlay at low' -ForEach @(
+    @{ Name = 'webserver'; Parent = 'w3wp.exe' }
+    @{ Name = 'sql'; Parent = 'sqlservr.exe' }
+) {
+    BeforeAll {
+        $script:OverlayApplied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay $Name -AcceptEula
+        # A copy of cmd.exe under the server's image name stands in for the server.
+        $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        New-Item -ItemType Directory -Path $script:Folder | Out-Null
+        $script:Server = Join-Path $script:Folder $Parent
+        Copy-Item -LiteralPath "$env:SystemRoot\System32\cmd.exe" -Destination $script:Server
+    }
+
+    AfterAll { Remove-Item -LiteralPath $script:Folder -Recurse -Force }
+
+    It 'loads the composed config' {
+        $script:OverlayApplied.Overlay | Should -Be $Name
+        $script:OverlayApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
+    }
+
+    It 'logs a process <Parent> starts, which low alone skips' {
+        $since = (Get-Date).AddSeconds(-1)
+        & $script:Server /c "$env:SystemRoot\System32\label.exe /?" | Out-Null
+        $match = { param($t) $t.Event.Image -like '*\label.exe' -and $t.Event.ParentImage -eq $t.Server }
+        Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ Server = $script:Server } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+
+    It 'logs an executable <Parent> writes' {
+        $target = Join-Path $script:Folder ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.exe')
+        $since = (Get-Date).AddSeconds(-1)
+        & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target | Out-Null
+        $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server }
+        Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+}
+
 Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
     BeforeAll {
         $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
