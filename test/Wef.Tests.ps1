@@ -55,3 +55,42 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail'
     }
 }
+
+Describe 'Set-HyperiRunKeyAudit' {
+    BeforeAll {
+        $script:RunKeys = 'Run', 'RunOnce'
+        function Get-KeySddl {
+            param([string]$Name, [string]$Section)
+            (Get-Acl -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\$Name" -Audit).GetSecurityDescriptorSddlForm($Section)
+        }
+        $script:Before = @{}
+        foreach ($name in $script:RunKeys) { $script:Before[$name] = Get-KeySddl -Name $name -Section 'Access' }
+        & auditpol.exe /set /subcategory:'{0CCE921E-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
+        $script:First = @(& (Join-Path $script:Wef 'Set-HyperiRunKeyAudit.ps1'))
+        $script:Second = @(& (Join-Path $script:Wef 'Set-HyperiRunKeyAudit.ps1'))
+    }
+
+    It 'adds the audit entry, then leaves it alone' {
+        ($script:First | Where-Object { $_.Action -eq 'Added' }).Count | Should -Be 2
+        ($script:Second | Where-Object { $_.Action -eq 'Unchanged' }).Count | Should -Be 2
+    }
+
+    It 'keeps the permissions of <_>' -ForEach 'Run', 'RunOnce' {
+        Get-KeySddl -Name $_ -Section 'Access' | Should -Be $script:Before[$_]
+    }
+
+    It 'logs Security event 4657 for a new Run value' {
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+        $since = (Get-Date).AddSeconds(-1)
+        Set-ItemProperty -LiteralPath $key -Name $marker -Value 'probe'
+        Remove-ItemProperty -LiteralPath $key -Name $marker
+        $found = $null
+        for ($i = 0; $i -lt 20 -and -not $found; $i++) {
+            $found = Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4657; StartTime = $since } -ErrorAction SilentlyContinue |
+                Where-Object { $_.ToXml() -match $marker } | Select-Object -First 1
+            if (-not $found) { Start-Sleep -Seconds 1 }
+        }
+        $found | Should -Not -BeNullOrEmpty
+    }
+}

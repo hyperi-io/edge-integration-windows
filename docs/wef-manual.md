@@ -12,6 +12,7 @@ The audit policy GPO turns on the Security events the event selection forwards. 
 2. Edit it, and go to Computer Configuration, Policies, Windows Settings, Security Settings, Advanced Audit Policy Configuration, Audit Policies.
 3. Right-click Audit Policies, choose Import Settings, and pick `wef/hyperi-windows-audit-policy.csv`. A message confirms the import.
 4. Go to Security Settings, Local Policies, Security Options, and enable "Audit: Force audit policy subcategory settings (Windows Vista or later) to override audit policy category settings". Without it, a legacy category setting elsewhere can switch the subcategories back off.
+5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup, choose the PowerShell Scripts tab and add `wef/Set-HyperiRunKeyAudit.ps1`. It adds Run and RunOnce write auditing without changing who can use those keys. Don't use Security Settings, Registry for this: it replaces each key's whole permission list.
 
 On domain controllers, DCSync is only logged once the domain root carries an audit entry for the replication rights. In Active Directory Users and Computers, with Advanced Features on, open the domain's properties, then Security, Advanced, Auditing. Add a Success entry for Everyone covering "Replicating Directory Changes", "Replicating Directory Changes All" and "Replicating Directory Changes In Filtered Set".
 
