@@ -32,6 +32,8 @@ $scratch = Join-Path $env:TEMP ('hyperi-bench-' + [IO.Path]::GetRandomFileName()
 
 function Invoke-Workload {
     # Process starts, file writes, registry writes, DNS lookups and TCP connections, $Count of each bar the network.
+    param([int]$Count)
+
     New-Item -ItemType Directory -Path $scratch -Force | Out-Null
     New-Item -Path $registry -Force | Out-Null
     $cmd = Join-Path $env:SystemRoot 'System32\cmd.exe'
@@ -56,14 +58,16 @@ function Get-SysmonCpu {
 }
 
 function Measure-Run {
-    param([string]$Name)
+    param([string]$Name, [int]$Count)
 
     if (Get-WinEvent -ListLog $log -ErrorAction SilentlyContinue) { & wevtutil.exe cl $log }
     $cpu = Get-SysmonCpu
     $since = Get-Date
-    $elapsed = Measure-Command { Invoke-Workload }
+    $elapsed = Measure-Command { Invoke-Workload -Count $Count }
     Start-Sleep -Seconds 5
-    $events = @(Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $since } -ErrorAction SilentlyContinue)
+    # With Sysmon uninstalled the channel is gone, and Get-WinEvent throws rather than returning nothing.
+    try { $events = @(Get-WinEvent -FilterHashtable @{ LogName = $log; StartTime = $since } -ErrorAction Stop) }
+    catch { $events = @() }
     $byId = $events | Group-Object -Property Id | Sort-Object { [int]$_.Name } | ForEach-Object { "$($_.Name):$($_.Count)" }
     [pscustomobject]@{
         Run          = $Name
@@ -75,10 +79,10 @@ function Measure-Run {
 }
 
 & $installer -Uninstall | Out-Null
-$results = @(Measure-Run -Name 'off')
+$results = @(Measure-Run -Name 'off' -Count $Count)
 foreach ($level in $Levels) {
     & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
-    $results += Measure-Run -Name $level
+    $results += Measure-Run -Name $level -Count $Count
 }
 & $installer -Uninstall | Out-Null
 $results
