@@ -819,42 +819,42 @@ nextron,FileCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,drop,"No exc
 nextron,FileCreate,exclude,Image,is,c:\windows\system32\wudfhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreate,exclude,TargetFilename,begin with,c:\$windows.~bt\sources\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreate,exclude,TargetFilename,begin with,c:\windows\installer\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,FileCreate,include,Image,begin with,\device\harddiskvolumeshadowcopy,pending,
-nextron,FileCreate,include,TargetFilename,begin with,c:\program files\powershell\7\,pending,
+nextron,FileCreate,include,Image,begin with,\device\harddiskvolumeshadowcopy,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,begin with,c:\program files\powershell\7\,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\apppatch\custom,drop,Covered: a broader include already in the base config matches it
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\system32\spool\drivers\x64,drop,Covered: a broader include already in the base config matches it
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\syswow64\tasks,drop,Covered: a broader include already in the base config matches it
-nextron,FileCreate,include,TargetFilename,contains,\hive_sam_,pending,
-nextron,FileCreate,include,TargetFilename,contains,\sam-20,pending,
-nextron,FileCreate,include,TargetFilename,contains,\sam-haxx,pending,
-nextron,FileCreate,include,TargetFilename,contains,\sam.save,pending,
+nextron,FileCreate,include,TargetFilename,contains,\hive_sam_,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,contains,\sam-20,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,contains,\sam-haxx,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,contains,\sam.save,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
 nextron,FileCreate,include,TargetFilename,contains,\startup\,drop,Covered: a broader include already in the base config matches it
-nextron,FileCreate,include,TargetFilename,contains,c:\users\public\,pending,
-nextron,FileCreate,include,TargetFilename,contains,virtualstore,pending,
-nextron,FileCreate,include,TargetFilename,end with,.ashx,pending,
-nextron,FileCreate,include,TargetFilename,end with,.cmdline,pending,
-nextron,FileCreate,include,TargetFilename,end with,.dll,pending,
-nextron,FileCreate,include,TargetFilename,end with,.dmg,pending,
-nextron,FileCreate,include,TargetFilename,end with,.dmp,pending,
-nextron,FileCreate,include,TargetFilename,end with,.dump,pending,
-nextron,FileCreate,include,TargetFilename,end with,.evtx,pending,
-nextron,FileCreate,include,TargetFilename,end with,.exe.log,pending,
-nextron,FileCreate,include,TargetFilename,end with,.jnlp,pending,
-nextron,FileCreate,include,TargetFilename,end with,.job,pending,
-nextron,FileCreate,include,TargetFilename,end with,.ocx,pending,
-nextron,FileCreate,include,TargetFilename,end with,.pl,pending,
-nextron,FileCreate,include,TargetFilename,end with,.ppt,pending,
-nextron,FileCreate,include,TargetFilename,end with,.proj,pending,
-nextron,FileCreate,include,TargetFilename,end with,.rar,pending,
-nextron,FileCreate,include,TargetFilename,end with,.rtf,pending,
-nextron,FileCreate,include,TargetFilename,end with,.scr,pending,
-nextron,FileCreate,include,TargetFilename,end with,.wsc,pending,
-nextron,FileCreate,include,TargetFilename,end with,.wsf,pending,
-nextron,FileCreate,include,TargetFilename,end with,.wsh,pending,
-nextron,FileCreate,include,TargetFilename,end with,.xls,pending,
-nextron,FileCreate,include,TargetFilename,end with,\vmware\vmware tools\tools.conf,pending,
-nextron,FileCreate,include,TargetFilename,end with,\windows\system32\kiwissp.log,pending,
-nextron,FileCreate,include,TargetFilename,end with,\windows\system32\mimilsa.log,pending,
+nextron,FileCreate,include,TargetFilename,contains,c:\users\public\,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,contains,virtualstore,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.ashx,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.cmdline,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.dll,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.dmg,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.dmp,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.dump,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.evtx,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.exe.log,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.jnlp,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.job,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.ocx,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.pl,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.ppt,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.proj,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.rar,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.rtf,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,.scr,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.wsc,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.wsf,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.wsh,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,.xls,drop,"Matches files Windows, installers or users write all day, so the volume buries the signal"
+nextron,FileCreate,include,TargetFilename,end with,\vmware\vmware tools\tools.conf,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,\windows\system32\kiwissp.log,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,TargetFilename,end with,\windows\system32\mimilsa.log,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
 nextron,FileCreate,include,TargetFilename,is,c:\windows\temp\sam,drop,Covered: a broader include already in the base config matches it
 nextron,FileCreateStreamHash,include,TargetFilename,contains,startup,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
 nextron,FileCreateStreamHash,include,TargetFilename,end with,.chm,keep,Kept in 15_file_create_stream_hash/include_nextron_streams.xml
