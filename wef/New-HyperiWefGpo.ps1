@@ -25,11 +25,13 @@ The start of each GPO name.
 Also add an audit entry to the domain root for the directory replication
 rights, which DCSync (event 4662) needs to be logged.
 
+.PARAMETER SkipPreflight
+Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reachable.
+
 .EXAMPLE
 .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
 #>
 #Requires -Version 5.1
-#Requires -Modules GroupPolicy, ActiveDirectory
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)]
@@ -38,11 +40,18 @@ param(
 
     [string]$Prefix = 'HyperI',
 
-    [switch]$AuditReplication
+    [switch]$AuditReplication,
+
+    [switch]$SkipPreflight
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
+
+if (-not $SkipPreflight) {
+    $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })
+    if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
+}
 
 # Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'

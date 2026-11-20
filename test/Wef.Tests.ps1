@@ -21,6 +21,7 @@ Describe 'Start-HyperiWefSetup' {
     It 'offers only parameters <Script> takes' -ForEach @(
         @{ Script = 'New-HyperiWefGpo.ps1' }
         @{ Script = 'New-HyperiHubIdentity.ps1' }
+        @{ Script = 'Test-HyperiWefSetup.ps1' }
     ) {
         $tab = @($script:Form.Tag) | Where-Object { $_.Script -eq $Script }
         $tab | Should -Not -BeNullOrEmpty
@@ -50,5 +51,30 @@ Describe 'Run key auditing in the audit policy GPO' {
         $live = (Get-Acl -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\$_").GetSecurityDescriptorSddlForm('Access')
         $wanted = ($script:Sddl -split 'S:')[0]
         Get-AceSet -Sddl $wanted | Should -Be (Get-AceSet -Sddl $live) -Because "live $_ DACL is $live"
+    }
+}
+
+Describe 'Test-HyperiWefSetup' {
+    BeforeAll { $script:Checker = Join-Path $script:Wef 'Test-HyperiWefSetup.ps1' }
+
+    It 'fails a malformed subscription manager setting' {
+        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'http://hub:5985'
+        ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
+    }
+
+    It 'fails HTTPS without an IssuerCA thumbprint' {
+        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'Server=https://hub.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
+        ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
+    }
+
+    It 'passes the audit policy file' {
+        $result = & $script:Checker -Stage Preflight
+        ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass'
+    }
+
+    It 'reports every host check on a host with no WEF GPO' {
+        $result = @(& $script:Checker -Stage Host)
+        $result.Check | Should -Contain 'Forwarding'
+        ($result | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail'
     }
 }

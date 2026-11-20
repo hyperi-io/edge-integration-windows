@@ -24,11 +24,13 @@ Where to create the account. The default is the domain's Users container.
 .PARAMETER KeytabPath
 Where to write the keytab.
 
+.PARAMETER SkipPreflight
+Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reachable.
+
 .EXAMPLE
 .\New-HyperiHubIdentity.ps1 -HubFqdn hub.example.com -KeytabPath .\hosts-wec.keytab
 #>
 #Requires -Version 5.1
-#Requires -Modules ActiveDirectory
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)]
@@ -40,11 +42,18 @@ param(
 
     [string]$OrganizationalUnit,
 
-    [string]$KeytabPath = (Join-Path (Get-Location) 'hosts-wec.keytab')
+    [string]$KeytabPath = (Join-Path (Get-Location) 'hosts-wec.keytab'),
+
+    [switch]$SkipPreflight
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
+
+if (-not $SkipPreflight) {
+    $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -HubFqdn $HubFqdn -AccountName $AccountName | Where-Object { $_.Result -eq 'Fail' })
+    if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
+}
 
 function Get-RandomSecret {
     # A throwaway password to create the account with, which ktpass replaces straight after.

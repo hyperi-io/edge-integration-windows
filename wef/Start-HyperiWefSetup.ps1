@@ -3,7 +3,8 @@
 A window over the WEF setup scripts, for people who would rather not type the parameters.
 
 .DESCRIPTION
-One tab per script: the group policy objects and the hub's Kerberos identity. Each tab collects that script's parameters and runs it, so
+One tab per script: the group policy objects, the hub's Kerberos identity, and
+the checks to run before and after. Each tab collects that script's parameters and runs it, so
 the window can do nothing the scripts cannot do headless. Tick Preview to run
 with -WhatIf.
 
@@ -26,6 +27,7 @@ $Tabs = @(
             @{ Name = 'SubscriptionManager'; Label = 'Subscription manager'; Default = 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' }
             @{ Name = 'Prefix'; Label = 'GPO name prefix'; Default = 'HyperI' }
             @{ Name = 'AuditReplication'; Label = 'Audit replication rights on the domain root, for DCSync'; Switch = $true }
+            @{ Name = 'SkipPreflight'; Label = 'Skip the pre-flight checks, to stage before the hub is reachable'; Switch = $true }
         )
     }
     @{
@@ -36,6 +38,16 @@ $Tabs = @(
             @{ Name = 'AccountName'; Label = 'Service account'; Default = 'hyperi-wec' }
             @{ Name = 'OrganizationalUnit'; Label = 'OU (empty for Users)'; Default = '' }
             @{ Name = 'KeytabPath'; Label = 'Keytab file'; Default = (Join-Path (Get-Location) 'hosts-wec.keytab') }
+            @{ Name = 'SkipPreflight'; Label = 'Skip the pre-flight checks'; Switch = $true }
+        )
+    }
+    @{
+        Title  = 'Check'
+        Script = 'Test-HyperiWefSetup.ps1'
+        Fields = @(
+            @{ Name = 'Stage'; Label = 'Preflight, or Host on an endpoint'; Default = 'Preflight' }
+            @{ Name = 'SubscriptionManager'; Label = 'Subscription manager'; Default = '' }
+            @{ Name = 'HubFqdn'; Label = 'Hub FQDN'; Default = '' }
         )
     }
 )
