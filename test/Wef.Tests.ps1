@@ -31,30 +31,6 @@ Describe 'Start-HyperiWefSetup' {
     }
 }
 
-Describe 'Run key auditing in the audit policy GPO' {
-    BeforeAll {
-        $script:Sddl = [regex]::Match((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "\`$RunKeySddl = '([^']+)'").Groups[1].Value
-
-        function Get-AceSet {
-            # Allow ACEs with the inherited flag dropped and access in the hex form Windows reports, sorted.
-            param([string]$Sddl)
-            $descriptor = New-Object Security.AccessControl.RawSecurityDescriptor($Sddl)
-            $aces = foreach ($ace in $descriptor.DiscretionaryAcl) {
-                $flags = ([int]$ace.AceFlags) -band (-bnot [int][Security.AccessControl.AceFlags]::Inherited)
-                "$($ace.SecurityIdentifier)|$($ace.AccessMask)|$flags"
-            }
-            return @($aces | Sort-Object -Unique)
-        }
-    }
-
-    It 'keeps the default permissions of <_>' -ForEach 'Run', 'RunOnce' {
-        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SOFTWARE\Microsoft\Windows\CurrentVersion\$_")
-        try { $live = $key.GetAccessControl().GetSecurityDescriptorSddlForm('Access') } finally { $key.Dispose() }
-        $wanted = ($script:Sddl -split 'S:')[0]
-        Get-AceSet -Sddl $wanted | Should -Be (Get-AceSet -Sddl $live) -Because "live $_ DACL is $live"
-    }
-}
-
 Describe 'Test-HyperiWefSetup' {
     BeforeAll { $script:Checker = Join-Path $script:Wef 'Test-HyperiWefSetup.ps1' }
 

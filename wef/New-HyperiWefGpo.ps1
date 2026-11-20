@@ -3,9 +3,8 @@
 Create the HyperI audit policy GPO and WEF client GPO, unlinked.
 
 .DESCRIPTION
-"<Prefix> audit policy" applies hyperi-windows-audit-policy.csv, forces
-subcategory audit settings over the legacy categories, and audits writes to the
-Run and RunOnce keys. "<Prefix> WEF client"
+"<Prefix> audit policy" applies hyperi-windows-audit-policy.csv and forces
+subcategory audit settings over the legacy categories. "<Prefix> WEF client"
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
 start automatically. Hosts pick up the group change at their next restart. Neither GPO opens a listener or a firewall port: the client
@@ -56,9 +55,6 @@ if (-not $SkipPreflight) {
 # Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
-# Run and RunOnce keep Windows' default permissions, and gain Set Value and Create Subkey auditing for
-# Authenticated Users, so Security event 4657 records a new autostart entry.
-$RunKeySddl = 'D:P(A;CI;KR;;;AC)(A;CI;KA;;;CO)(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)S:(AU;CISA;0x6;;;AU)'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
 $ReplicationRights = @('1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c')
 
@@ -108,9 +104,7 @@ if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
     $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
     # Audit: Force audit policy subcategory settings to override audit policy category settings.
-    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1',
-        '[Registry Keys]', "`"MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`",0,`"$RunKeySddl`"",
-        "`"MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce`",0,`"$RunKeySddl`""
+    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
 }
 
