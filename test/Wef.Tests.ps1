@@ -48,7 +48,8 @@ Describe 'Run key auditing in the audit policy GPO' {
     }
 
     It 'keeps the default permissions of <_>' -ForEach 'Run', 'RunOnce' {
-        $live = (Get-Acl -LiteralPath "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\$_").GetSecurityDescriptorSddlForm('Access')
+        $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SOFTWARE\Microsoft\Windows\CurrentVersion\$_")
+        try { $live = $key.GetAccessControl().GetSecurityDescriptorSddlForm('Access') } finally { $key.Dispose() }
         $wanted = ($script:Sddl -split 'S:')[0]
         Get-AceSet -Sddl $wanted | Should -Be (Get-AceSet -Sddl $live) -Because "live $_ DACL is $live"
     }
