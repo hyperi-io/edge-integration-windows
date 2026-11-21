@@ -32,6 +32,12 @@ Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
 beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
 PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
+.PARAMETER UseBuiltIn
+Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
+it, uninstalling a Sysinternals Sysmon first: the two can't run together.
+Without it, the built-in Sysmon is used only where its optional feature is
+already on. Its log appears after the next restart.
+
 .PARAMETER Uninstall
 Uninstall Sysmon and remove what this script recorded under
 HKLM\SOFTWARE\HyperI\Sysmon.
@@ -42,8 +48,8 @@ this host.
 
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
-Uninstalled or NotInstalled), the Sysmon Version, BuiltIn and the ConfigHash
-now loaded. Where Windows' built-in Sysmon is running, the script loads the
+Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
+now loaded, and RestartNeeded, true while the Sysmon log is not there yet. Where Windows' built-in Sysmon is running, the script loads the
 config into it and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
 ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
@@ -71,6 +77,9 @@ param(
     [Parameter(ParameterSetName = 'Install')]
     [ValidateSet('dc', 'webserver', 'sql')]
     [string[]]$Overlay,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [switch]$UseBuiltIn,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch]$Uninstall,
@@ -250,6 +259,14 @@ function Get-InstalledSysmon {
     return $null
 }
 
+function Get-BuiltInSysmonPath {
+    # The optional feature adds sysmon.exe to System32. A 32-bit PowerShell reaches it through Sysnative.
+    $folder = if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { 'Sysnative' } else { 'System32' }
+    $path = Join-Path $env:windir "$folder\sysmon.exe"
+    if (Test-Path -LiteralPath $path) { return $path }
+    return $null
+}
+
 function Get-LoadedConfigHash {
     # Sysmon records the hash of the config it loaded as SHA256=<hex>.
     $value = Get-ItemProperty -LiteralPath $DriverParameters -Name ConfigHash -ErrorAction SilentlyContinue
@@ -381,7 +398,24 @@ try {
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
     $installed = Get-InstalledSysmon
     $action = 'Unchanged'
-    if (-not ($installed -and $installed.BuiltIn)) {
+    $builtIn = Get-BuiltInSysmonPath
+    if ($UseBuiltIn -and -not $builtIn -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable')) {
+        try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
+        catch { throw "This Windows has no built-in Sysmon to turn on. It comes with Windows 11 and Windows Server 2025 updates from 2026.`n$_" }
+        $builtIn = Get-BuiltInSysmonPath
+    }
+    if ($UseBuiltIn -and $installed -and -not $installed.BuiltIn -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall, for the built-in Sysmon')) {
+        Assert-MicrosoftSigned -Path $installed.Path
+        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+        $installed = $null
+    }
+    $useBuiltIn = $builtIn -and -not ($installed -and -not $installed.BuiltIn)
+    if ($useBuiltIn -and -not $installed) {
+        $source = $builtIn
+        Assert-MicrosoftSigned -Path $source
+        $sourceVersion = Get-FileVersion -Path $source
+    }
+    elseif (-not ($installed -and $installed.BuiltIn)) {
         $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
         $locks += Lock-File -Path $source
         Assert-MicrosoftSigned -Path $source
@@ -427,6 +461,8 @@ try {
         ConfigHash = Get-LoadedConfigHash
         DnsTier    = $DnsTier
         Overlay    = $Overlay
+        # Windows registers the built-in Sysmon's log at boot.
+        RestartNeeded = [bool]($now -and -not (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue))
     }
 }
 finally {

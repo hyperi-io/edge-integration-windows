@@ -77,6 +77,7 @@ ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_acc
 | `hyperi_sysmon_dns_tier` | empty | `targeted`, `standard` or `full`. Empty keeps the level's. |
 | `hyperi_sysmon_overlays` | `[]` | Any of `dc`, `webserver` and `sql`. |
 | `hyperi_sysmon_source` | Microsoft's `Sysmon.zip` URL | Where each host gets Sysmon, as `-SysmonSource`. |
+| `hyperi_sysmon_use_builtin` | `false` | `true` turns on Windows' built-in Sysmon and uses it, as `-UseBuiltIn`. |
 | `hyperi_sysmon_accept_eula` | `false` | Must be `true`: accepts the Sysinternals licence terms for your organisation. |
 | `hyperi_sysmon_state` | `present` | `absent` uninstalls Sysmon and removes the folder. |
 
