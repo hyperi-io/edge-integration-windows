@@ -11,12 +11,18 @@ New-HyperiHubIdentity.ps1 run it first unless given -SkipPreflight.
 
 -Stage Host runs on an endpoint after rollout: WinRM is running, NETWORK
 SERVICE is in Event Log Readers, both GPOs applied, and the forwarding log
-shows the host reached the hub and created its subscription.
+shows the host reached the collector and created its subscription.
+
+-Stage Collector runs on a Windows collector: the collector service runs, WinRM
+listens on HTTP, both WinRM URL ACLs grant the collector service (needed once
+the two services run in separate processes, the default on Windows Server 2019
+and later with over 3.5 GB of memory), and the HyperI subscription exists with
+the hosts that have connected.
 
 Each check returns Check, Result (Pass, Warn or Fail) and Detail.
 
 .PARAMETER Stage
-Preflight or Host.
+Preflight, Host or Collector.
 
 .PARAMETER SubscriptionManager
 The value the WEF client GPO will set. Checked when given.
@@ -34,7 +40,7 @@ The GPO name prefix, for the host check.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Preflight', 'Host')]
+    [ValidateSet('Preflight', 'Host', 'Collector')]
     [string]$Stage,
 
     [string]$SubscriptionManager,
@@ -152,5 +158,31 @@ function Test-Endpoint {
     else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
 }
 
-if ($Stage -eq 'Preflight') { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
-else { Test-Endpoint -Prefix $Prefix }
+function Test-Collector {
+    $wecsvc = Get-CimInstance -ClassName Win32_Service -Filter "Name='Wecsvc'"
+    $winrm = Get-CimInstance -ClassName Win32_Service -Filter "Name='WinRM'"
+    if ($wecsvc.State -eq 'Running') { New-Check 'Collector service' Pass "Running, $($wecsvc.StartMode)" }
+    else { New-Check 'Collector service' Fail "$($wecsvc.State). Run Install-HyperiWecServer.ps1." }
+    $split = $wecsvc.State -eq 'Running' -and $winrm.State -eq 'Running' -and $wecsvc.ProcessId -ne $winrm.ProcessId
+    New-Check 'Service processes' Pass $(if ($split) { "Separate (WinRM $($winrm.ProcessId), Wecsvc $($wecsvc.ProcessId)), so the URL ACLs must grant Wecsvc" } else { 'Shared or stopped' })
+
+    foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+        $shown = (& netsh.exe http show urlacl "url=$url" 2>$null) -join "`n"
+        if ($shown -match 'Wecsvc' -or $shown -match 'S-1-5-80-4059739203') { New-Check "URL ACL $url" Pass 'Grants WinRM and Wecsvc' }
+        elseif ($split) { New-Check "URL ACL $url" Fail 'Does not grant Wecsvc, so the collector receives nothing. Run Install-HyperiWecServer.ps1.' }
+        else { New-Check "URL ACL $url" Warn 'Does not grant Wecsvc. Needed if WinRM and Wecsvc ever run in separate processes.' }
+    }
+
+    $subscriptions = @(& wecutil.exe es 2>$null | Where-Object { $_ -like 'hyperi-wef*' })
+    if (-not $subscriptions) { New-Check 'Subscription' Fail 'No hyperi-wef subscription. Run Install-HyperiWecServer.ps1.' }
+    foreach ($name in $subscriptions) {
+        $status = @(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1)
+        New-Check "Subscription $name" Pass "$("$status".Trim()). wecutil gr $name lists the hosts that connected."
+    }
+}
+
+switch ($Stage) {
+    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
+    'Host' { Test-Endpoint -Prefix $Prefix }
+    'Collector' { Test-Collector }
+}

@@ -13,12 +13,26 @@ Describe 'Start-HyperiWefSetup' {
 
     AfterAll { $script:Form.Dispose() }
 
-    It 'has a tab for each script' {
-        $pages = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] } | ForEach-Object { $_.TabPages.Count }
-        $pages | Should -Be @($script:Form.Tag).Count
+    It 'shows the tabs for a <Mode> collector' -ForEach @(
+        @{ Mode = 'Windows'; Titles = 'Windows collector', 'Group policy', 'Check' }
+        @{ Mode = 'Linux'; Titles = 'Linux collector identity', 'Group policy', 'Check' }
+    ) {
+        $script:Form.Controls.Find($Mode, $true)[0].Checked = $true
+        $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
+        @($tabs.TabPages | ForEach-Object { $_.Text }) | Should -Be $Titles
+    }
+
+    It 'builds the subscription manager value from its parts' {
+        $script:Form.Controls.Find('Windows', $true)[0].Checked = $true
+        $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
+        $page = $tabs.TabPages | Where-Object { $_.Text -eq 'Group policy' }
+        $fqdn = $page.Controls.Find('Fqdn', $true)[0]
+        $fqdn.Text = 'wec.example.com'
+        $page.Controls.Find('Sets', $true)[0].Text | Should -Be 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
     }
 
     It 'offers only parameters <Script> takes' -ForEach @(
+        @{ Script = 'Install-HyperiWecServer.ps1' }
         @{ Script = 'New-HyperiWefGpo.ps1' }
         @{ Script = 'New-HyperiHubIdentity.ps1' }
         @{ Script = 'Test-HyperiWefSetup.ps1' }
@@ -113,5 +127,29 @@ Describe 'Install-HyperiWecServer' {
         [xml]$query = $root.Query.'#cdata-section'
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
         $query.QueryList.OuterXml | Should -Be $source.QueryList.OuterXml
+    }
+}
+
+Describe 'Collector on Windows Server 2019 and later' {
+    # The runner has over 3.5 GB of memory, so WinRM and Wecsvc run in separate processes there.
+    BeforeAll {
+        $script:Setup = @(& (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false)
+        $script:Checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector)
+    }
+
+    It 'grants Wecsvc on <_>' -ForEach 'http://+:5985/wsman/', 'https://+:5986/wsman/' {
+        $url = $_
+        (& netsh.exe http show urlacl "url=$url") -join "`n" | Should -Match 'Wecsvc'
+        ($script:Checks | Where-Object { $_.Check -eq "URL ACL $url" }).Result | Should -Be 'Pass'
+    }
+
+    It 'starts the collector service' {
+        (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
+        ($script:Checks | Where-Object { $_.Check -eq 'Collector service' }).Result | Should -Be 'Pass'
+    }
+
+    It 'names the server on every setup result' {
+        $script:Setup.Server | Should -Not -Contain $null
+        $script:Setup | ForEach-Object { $_.Server | Should -Be $env:COMPUTERNAME }
     }
 }

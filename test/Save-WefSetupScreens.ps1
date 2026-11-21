@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Save a picture of each tab of Start-HyperiWefSetup.ps1, before and after a preview run.
+Save a picture of each tab of Start-HyperiWefSetup.ps1 for both collector types, before and after a preview run.
 
 .PARAMETER OutputFolder
 Where the PNG files go.
@@ -28,15 +28,19 @@ $form = & (Join-Path $PSScriptRoot '..\wef\Start-HyperiWefSetup.ps1') -NoShow
 $form.Show()
 try {
     $tabs = $form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
-    $preview = $form.Controls | Where-Object { $_ -is [Windows.Forms.CheckBox] }
-    $preview.Checked = $true
-    for ($i = 0; $i -lt $tabs.TabPages.Count; $i++) {
-        $tabs.SelectedIndex = $i
-        $slug = ($tabs.TabPages[$i].Text -replace '[^A-Za-z]+', '-').ToLowerInvariant()
-        Save-Window -Form $form -Path (Join-Path $OutputFolder "$($i + 1)-$slug.png")
-        $run = $tabs.TabPages[$i].Controls | Where-Object { $_ -is [Windows.Forms.Button] }
-        $run.PerformClick()
-        Save-Window -Form $form -Path (Join-Path $OutputFolder "$($i + 1)-$slug-preview.png")
+    $shot = 0
+    foreach ($mode in 'Windows', 'Linux') {
+        $form.Controls.Find($mode, $true)[0].Checked = $true
+        for ($i = 0; $i -lt $tabs.TabPages.Count; $i++) {
+            $tabs.SelectedIndex = $i
+            $page = $tabs.TabPages[$i]
+            $shot += 1
+            $slug = "$shot-$($mode.ToLowerInvariant())-" + ($page.Text -replace '[^A-Za-z]+', '-').ToLowerInvariant()
+            foreach ($fqdn in $page.Controls.Find('Fqdn', $true)) { $fqdn.Text = 'wec.example.com' }
+            Save-Window -Form $form -Path (Join-Path $OutputFolder "$slug.png")
+            $page.Controls.Find('Run', $true)[0].PerformClick()
+            Save-Window -Form $form -Path (Join-Path $OutputFolder "$slug-run.png")
+        }
     }
 }
 finally {
