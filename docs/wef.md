@@ -49,17 +49,19 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
 
-To check a host the GPOs apply to, read its forwarding log:
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode and LSA Operational logs, which Windows ships off and the subscription reads. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
+
+Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
+
+## Checking a host
+
+To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiWefSetup.ps1 -Stage Host` on it:
 
 ```powershell
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 105 means it could not, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
-
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
-
-Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
+Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon isn't installed, or NETWORK SERVICE isn't in Event Log Readers until the restart. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## Kerberos or HTTPS
 

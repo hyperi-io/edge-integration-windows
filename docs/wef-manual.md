@@ -22,8 +22,9 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 2. Under Computer Configuration, Policies, Administrative Templates, Windows Components, Event Forwarding, enable "Configure target Subscription Manager". Add one value: `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
 3. Under Preferences, Control Panel Settings, Local Users and Groups, add a Local Group: action Update, group `Event Log Readers (built-in)`, member `NT AUTHORITY\NETWORK SERVICE`. It keeps the group's other members. Restricted Groups fails here with error 1332, because it can't map NETWORK SERVICE back to its SID.
 4. Under Security Settings, System Services, set Windows Remote Management (WS-Management) to Automatic.
+5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational` and `Microsoft-Windows-LSA/Operational`. Windows ships them off.
 
-The 2.x SOP also turned on a WinRM listener, a compatibility HTTP listener and inbound firewall rules for 5985 and 5986 on every host. Leave all of them out. With a source-initiated subscription the host connects out to the collector, so nothing needs to reach the host. Its "Configure log access" step re-applied each log's default access, which changes nothing, so leave that out too.
+The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.
 
 ## A Windows collector
 
