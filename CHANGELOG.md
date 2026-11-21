@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.10](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.9...v2.7.10) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** run the flow test on a stock pilot and match its marker ([f612ac6](https://github.com/hyperi-io/edge-integration-windows/commit/f612ac65ab037d0b52f6354e8aeebfa6df0070bb))
+
 ## [2.7.9](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.8...v2.7.9) (2026-11-21)
 
 ### Bug Fixes
