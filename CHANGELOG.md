@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.17](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.16...v2.7.17) (2026-11-21)
+
+### Bug Fixes
+
+* **sysmon:** use built-in Sysmon when the Windows feature is on ([77579ec](https://github.com/hyperi-io/edge-integration-windows/commit/77579ec759b9955d462fecdc8dd1506256ee8b49))
+
 ## [2.7.16](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.15...v2.7.16) (2026-11-21)
 
 ### Bug Fixes
