@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.11](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.10...v2.7.11) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** add NETWORK SERVICE to Event Log Readers by SID ([7f7ea07](https://github.com/hyperi-io/edge-integration-windows/commit/7f7ea07b33423b6325c5b8bd5a7ae8fdb1324a52))
+
 ## [2.7.10](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.9...v2.7.10) (2026-11-21)
 
 ### Bug Fixes
