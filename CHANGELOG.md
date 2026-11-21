@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.14](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.13...v2.7.14) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** offer the domain's issuing CAs for the HTTPS issuer ([7add031](https://github.com/hyperi-io/edge-integration-windows/commit/7add031a69901513097333455c540774e440301d))
+
 ## [2.7.13](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.12...v2.7.13) (2026-11-21)
 
 ### Bug Fixes
