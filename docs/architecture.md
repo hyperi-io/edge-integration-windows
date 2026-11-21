@@ -50,7 +50,7 @@ flowchart LR
 
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
-- EdgeStream Hub as the WEF collector. Any WEF collector would do, but the GPO scripts point at the hub.
+- EdgeStream Hub as the WEF collector, from a future EdgeStream Hub release. Any WEF collector would do, but the GPO scripts point at the hub.
 - The pinned sources in `sysmon/sources.toml`, read at build time only.
 
 ## Deployment variants

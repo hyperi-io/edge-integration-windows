@@ -1,8 +1,8 @@
 # Setting up WEF by hand
 
-The steps `wef/New-HyperiWefGpo.ps1` and `wef/New-HyperiHubIdentity.ps1` take, done in Group Policy Management and at a command prompt instead. Use it where scripts can't run, or to check what they did. It replaces the HyperCollector WEF SOP 1.7.1, written by Elisa Pevere and Ian Mulry, with the Windows collector steps removed: EdgeStream Hub receives WEF itself.
+The steps `wef/New-HyperiWefGpo.ps1` and `wef/New-HyperiHubIdentity.ps1` take, done in Group Policy Management and at a command prompt instead. Use it where scripts can't run, or to check what they did. It replaces the HyperCollector WEF SOP 1.7.1, written by Elisa Pevere and Ian Mulry, with the Windows collector steps removed: EdgeStream Hub collects WEF itself, from a future EdgeStream Hub release.
 
-You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the hub, with the hub's WEC source set to `kerberos` on that port. The hub defaults to TLS client certificates on 5986, so change it first.
+You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the hub, with the hub's WEC source set to `kerberos` on that port. The hub's WEC source will default to TLS client certificates on 5986, so change it first.
 
 ## The two GPOs
 

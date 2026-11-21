@@ -2,7 +2,9 @@
 
 Hosts forward their events to EdgeStream Hub with Windows Event Forwarding (WEF), set up by group policy. Each host reads the subscription from the hub and pushes the events it selects. Nothing listens on the host, and no inbound firewall port opens on it.
 
-The scripts in `wef/` do the setup. Each runs headless, in Windows PowerShell 5.1, and `wef\Start-HyperiWefSetup.ps1` opens a window over both for anyone who prefers to fill in fields. They are ported from the WEF wizard of XDR 2.0 and 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard), less its Windows collector stage: the hub receives WEF itself. Doing the same by hand is in [Setting up WEF by hand](wef-manual.md).
+EdgeStream Hub takes WEF from a future release. Until then nothing receives the events, so create the GPOs and the hub identity, and link the GPOs once the hub takes WEF.
+
+The scripts in `wef/` do the setup. Each runs headless, in Windows PowerShell 5.1, and `wef\Start-HyperiWefSetup.ps1` opens a window over both for anyone who prefers to fill in fields. They are ported from the WEF wizard of XDR 2.0 and 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard), less its Windows collector stage: the hub collects WEF itself. Doing the same by hand is in [Setting up WEF by hand](wef-manual.md).
 
 | Script | Run on | Does |
 |---|---|---|
@@ -32,7 +34,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
 
-The hub's WEC source defaults to TLS client certificates on 5986. The example is the Kerberos path on 5985, so set the source to `kerberos` on that port.
+The hub's WEC source will default to TLS client certificates on 5986. The example is the Kerberos path on 5985, so set the source to `kerberos` on that port.
 
 To check a host the GPOs apply to, read its forwarding log:
 
