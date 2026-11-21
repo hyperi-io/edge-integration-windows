@@ -39,9 +39,9 @@ On a domain member server, at an elevated prompt:
    ```
 
 4. Size the log the events land in: `wevtutil set-log ForwardedEvents /enabled:true /maxsize:4294967296` for 4 GB.
-5. Write the subscription file. `Install-HyperiWecServer.ps1 -SubscriptionPath .\hyperi-wef.xml` writes it and changes nothing else. It is source-initiated, takes the QueryList from `wef/hyperi-wef-subscription.xml`, and allows Domain Computers and Domain Controllers. Create it with `wecutil cs hyperi-wef.xml`.
+5. Write the subscription files. `Install-HyperiWecServer.ps1 -SubscriptionPath .\subscriptions` writes them and changes nothing else: `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes, and `hyperi-wef.xml` the rest every 2 hours, as Microsoft advises for large estates. Both are source-initiated and allow Domain Computers and Domain Controllers. Create each with `wecutil cs <file>`.
 
-The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef` lists the hosts that have connected.
+The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 
 Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors and give the client GPO one subscription manager value per collector. Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by Microsoft, describe Server 2025 collectors losing sources after an in-place upgrade until the subscription is recreated.
 

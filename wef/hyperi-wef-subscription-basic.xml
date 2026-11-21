@@ -3,6 +3,7 @@
 
 <QueryList>
   <Query Id="0" Path="System">
+    <!-- urgent -->
     <!-- Anti-malware *old* events, but only detect events (cuts down noise) -->
     <Select Path="System">*[System[Provider[@Name='Microsoft Antimalware'] and (EventID &gt;= 1116 and EventID &lt;= 1119)]]</Select>
   </Query>
@@ -16,6 +17,7 @@
     <Select Path="Security">*[System[(EventID=5632)]]</Select>
   </Query>
   <Query Id="3" Path="Microsoft-Windows-TaskScheduler/Operational">
+    <!-- urgent -->
     <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Deleted (142) -->
     <Select Path="Microsoft-Windows-TaskScheduler/Operational">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
@@ -25,6 +27,7 @@
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and (EventID=12 or EventID=13)]]</Select>
   </Query>
   <Query Id="5" Path="System">
+    <!-- urgent -->
     <!-- Service Install (7000), service start failure (7045), new service (4697) -->
     <Select Path="System">*[System[Provider[@Name='Service Control Manager'] and (EventID = 7000 or EventID=7045)]]</Select>
     <Select Path="Security">*[System[(EventID=4697)]]</Select>
@@ -38,6 +41,7 @@
     <Select Path="Security">*[System[(EventID=5140)]] and (*[EventData[Data[@Name="ShareName"]!="\\*\IPC$"]]) and (*[EventData[Data[@Name="ShareName"]!="\\*\NetLogon"]])</Select>
   </Query>
   <Query Id="8" Path="Security">
+    <!-- urgent -->
     <!-- System Time Change (4616)  -->
     <Select Path="Security">*[System[(EventID=4616)]]</Select>
   </Query>
@@ -58,6 +62,7 @@
     <Select Path="Application">*[System[Provider[@Name='EMET']]]</Select>
   </Query>
   <Query Id="13" Path="System">
+    <!-- urgent -->
     <!-- Event log service events -->
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Eventlog']]]</Select>
   </Query>
@@ -70,10 +75,12 @@
     <Select Path="Application">*[System[Provider[@Name='Windows Error Reporting']]] and (*[EventData[Data[3] ="APPCRASH"]])</Select>
   </Query>
   <Query Id="16" Path="Security">
+    <!-- urgent -->
     <!-- Security Log cleared events (1102), EventLog Service shutdown (1100)-->
     <Select Path="Security">*[System[(EventID=1102 or EventID = 1100)]]</Select>
   </Query>
   <Query Id="17" Path="System">
+    <!-- urgent -->
     <!-- Other Log cleared events (104)-->
     <Select Path="System">*[System[(EventID=104)]]</Select>
   </Query>
@@ -98,6 +105,7 @@
     <Select Path="Security">*[System[EventID=4688]]</Select>
   </Query>
   <Query Id="23" Path="Security">
+    <!-- urgent -->
     <!-- Event log service events specific to Security channel -->
     <Select Path="Security">*[System[Provider[@Name='Microsoft-Windows-Eventlog']]]</Select>
   </Query>
@@ -107,18 +115,22 @@
     <Suppress Path="Security">*[EventData[Data[1]="S-1-5-18"]]</Suppress>
   </Query>
   <Query Id="27" Path="Security">
+    <!-- urgent -->
     <!-- New user added to local security group-->
     <Select Path="Security">*[System[(EventID=4732)]]</Select>
   </Query>
   <Query Id="28" Path="Security">
+    <!-- urgent -->
     <!-- New user added to global security group-->
     <Select Path="Security">*[System[(EventID=4728)]]</Select>
   </Query>
   <Query Id="29" Path="Security">
+    <!-- urgent -->
     <!-- New user added to universal security group-->
     <Select Path="Security">*[System[(EventID=4756)]]</Select>
   </Query>
   <Query Id="30" Path="Security">
+    <!-- urgent -->
     <!-- User removed from local Administrators group-->
     <Select Path="Security">*[System[(EventID=4733)]] and (*[EventData[Data[@Name="TargetUserName"]="Administrators"]])</Select>
   </Query>
@@ -131,6 +143,7 @@
     <Select Path="Security">*[System[(EventID=4886 or EventID=4887 or EventID=4888)]]</Select>
   </Query>
   <Query Id="34" Path="Security">
+    <!-- urgent -->
     <!-- New User Account Created(4720), User Account Enabled (4722), User Account Disabled (4725), User Account Deleted (4726) -->
     <Select Path="Security">*[System[(EventID=4720 or EventID=4722 or EventID=4725 or EventID=4726)]]</Select>
   </Query>
@@ -156,6 +169,7 @@
     <Select Path="Application">*[System[Provider[@Name='Application Hang'] and (EventID=1002)]]</Select>
   </Query>
   <Query Id="41" Path="Microsoft-Windows-Windows Defender/Operational">
+    <!-- urgent -->
     <!-- Modern Windows Defender event provider Detection events (1006-1009) and (1116-1119) -->
     <Select Path="Microsoft-Windows-Windows Defender/Operational">*[System[( (EventID &gt;= 1006 and EventID &lt;= 1009) )]]</Select>
     <Select Path="Microsoft-Windows-Windows Defender/Operational">*[System[( (EventID &gt;= 1116 and EventID &lt;= 1119) )]]</Select>
@@ -169,11 +183,18 @@
     <Select Path="Security">*[System[(EventID=4769)]] and (*[EventData[Data[@Name="TicketEncryptionType"]="0x17"]] or *[EventData[Data[@Name="Status"]!="0x0"]])</Select>
   </Query>
   <Query Id="44" Path="Security">
+    <!-- urgent -->
     <!-- Domain controllers: control access on a directory object (4662), which covers DCSync replication requests. Needs a SACL on the domain root -->
     <Select Path="Security">*[System[(EventID=4662)]] and *[EventData[Data[@Name="AccessMask"]="0x100"]]</Select>
   </Query>
   <Query Id="45" Path="Security">
+    <!-- urgent -->
     <!-- Domain controllers: Directory Services Restore Mode administrator password set (4794) -->
     <Select Path="Security">*[System[(EventID=4794)]]</Select>
+  </Query>
+  <Query Id="46" Path="Application">
+    <!-- urgent -->
+    <!-- WEF flow test: the marker event Test-HyperiWefFlow.ps1 writes on a pilot host -->
+    <Select Path="Application">*[System[Provider[@Name='HyperI-WEF-Test']]]</Select>
   </Query>
 </QueryList>

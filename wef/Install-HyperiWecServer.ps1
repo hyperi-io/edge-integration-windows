@@ -6,7 +6,7 @@ Set up Windows Event Collector servers for the HyperI WEF subscription.
 Configures this server, or the servers in -ComputerName over WinRM. On each it
 starts the Windows Event Collector service, makes sure WinRM listens on HTTP
 5985 with its firewall rule on, lets the collector service share WinRM's URLs,
-sizes the ForwardedEvents log, and creates a source-initiated subscription from
+sizes the ForwardedEvents log, and creates source-initiated subscriptions from
 a wef/ event selection for Domain Computers and Domain Controllers. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
@@ -33,8 +33,18 @@ The ForwardedEvents log's maximum size.
 Have each host send the matching events it already holds, not only new ones.
 Leave it off for a large rollout: every host sends its whole backlog at once.
 
+.PARAMETER DeliveryMode
+Split, the default, follows Microsoft's advice for large estates: queries marked
+urgent in the selection go in a subscription delivered every 5 minutes, the rest
+in one delivered every 2 hours. MinLatency delivers everything within 30 seconds,
+as HyperCollector 2.x did. Normal batches for 15 minutes.
+
+.PARAMETER ContentFormat
+RenderedText sends each event's message text. Events sends the binary form,
+about half the size, with no message text.
+
 .PARAMETER SubscriptionPath
-Write the subscription XML here and change nothing else.
+Write the subscription XML files into this folder and change nothing else.
 
 .EXAMPLE
 .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -LogSizeGB 8
@@ -52,6 +62,12 @@ param(
 
     [switch]$ReadExistingEvents,
 
+    [ValidateSet('Split', 'MinLatency', 'Normal')]
+    [string]$DeliveryMode = 'Split',
+
+    [ValidateSet('RenderedText', 'Events')]
+    [string]$ContentFormat = 'RenderedText',
+
     [string]$SubscriptionPath
 )
 
@@ -62,40 +78,75 @@ $names = @{ Full = 'hyperi-wef'; Basic = 'hyperi-wef-basic' }
 $files = @{ Full = 'hyperi-wef-subscription.xml'; Basic = 'hyperi-wef-subscription-basic.xml' }
 $name = $names[$Selection]
 
-$text = Get-Content -LiteralPath (Join-Path $PSScriptRoot $files[$Selection]) -Raw -Encoding UTF8
-$query = $text.Substring($text.IndexOf('<QueryList>')).Trim()
-if ($query.Contains(']]>')) { throw "$($files[$Selection]) holds ]]>, which ends the subscription's CDATA section" }
+[xml]$selection = Get-Content -LiteralPath (Join-Path $PSScriptRoot $files[$Selection]) -Raw -Encoding UTF8
+$latency = @{ Urgent = 300000; Bulk = 7200000 }
 
-# Domain Computers (DC) and Domain Controllers (DD) may read the subscription.
-$subscription = @"
+function Get-QueryText {
+    # The QueryList holding the given queries, for a subscription's CDATA section.
+    param([object[]]$Queries)
+    $list = $selection.CreateElement('QueryList')
+    foreach ($query in $Queries) { [void]$list.AppendChild($query.Clone()) }
+    $text = $list.OuterXml
+    if ($text.Contains(']]>')) { throw "$($files[$Selection]) holds ]]>, which ends the subscription's CDATA section" }
+    return $text
+}
+
+function Get-SubscriptionXml {
+    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency)
+    # Custom mode sets the batch time and heartbeat, which Microsoft says should match.
+    $delivery = if ($Mode -eq 'Custom') {
+        "<Delivery Mode=`"Push`"><Batching><MaxLatencyTime>$Latency</MaxLatencyTime></Batching><PushSettings><Heartbeat Interval=`"$Latency`"/></PushSettings></Delivery>"
+    }
+    # Domain Computers (DC) and Domain Controllers (DD) may read the subscription.
+    @"
 <Subscription xmlns="http://schemas.microsoft.com/2006/03/windows/events/subscription">
-  <SubscriptionId>$name</SubscriptionId>
+  <SubscriptionId>$Id</SubscriptionId>
   <SubscriptionType>SourceInitiated</SubscriptionType>
   <Description>HyperI WEF event selection: $($files[$Selection])</Description>
   <Enabled>true</Enabled>
   <Uri>http://schemas.microsoft.com/wbem/wsman/1/windows/EventLog</Uri>
-  <ConfigurationMode>MinLatency</ConfigurationMode>
+  <ConfigurationMode>$Mode</ConfigurationMode>
+  $delivery
   <Query><![CDATA[
-$query
+$Query
 ]]></Query>
   <ReadExistingEvents>$(([bool]$ReadExistingEvents).ToString().ToLowerInvariant())</ReadExistingEvents>
   <TransportName>http</TransportName>
-  <ContentFormat>RenderedText</ContentFormat>
+  <ContentFormat>$ContentFormat</ContentFormat>
   <Locale Language="en-US"/>
   <LogFile>ForwardedEvents</LogFile>
   <AllowedSourceNonDomainComputers></AllowedSourceNonDomainComputers>
   <AllowedSourceDomainComputers>O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)</AllowedSourceDomainComputers>
 </Subscription>
 "@
+}
+
+$queries = @($selection.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
+# A query is urgent when it holds an <!-- urgent --> comment.
+$urgent = @($queries | Where-Object { @($_.ChildNodes | Where-Object { $_.NodeType -eq 'Comment' -and $_.Value.Trim() -like 'urgent*' }).Count })
+$bulk = @($queries | Where-Object { $urgent -notcontains $_ })
+$subscriptions = [ordered]@{}
+switch ($DeliveryMode) {
+    'Split' {
+        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $urgent) -Mode Custom -Latency $latency.Urgent
+        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $bulk) -Mode Custom -Latency $latency.Bulk
+    }
+    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $queries) -Mode $DeliveryMode }
+}
 
 if ($SubscriptionPath) {
-    [IO.File]::WriteAllText($SubscriptionPath, $subscription, (New-Object Text.UTF8Encoding($false)))
-    return [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'Subscription file'; Action = "Written to $SubscriptionPath" }
+    New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null
+    foreach ($id in $subscriptions.Keys) {
+        $file = Join-Path $SubscriptionPath "$id.xml"
+        [IO.File]::WriteAllText($file, $subscriptions[$id], (New-Object Text.UTF8Encoding($false)))
+        [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'Subscription file'; Action = "Written to $file" }
+    }
+    return
 }
 
 # Runs on each collector, here or over WinRM, so it takes everything it needs as arguments.
 $configure = {
-    param([string]$Subscription, [string]$Name, [int64]$Bytes, [bool]$Preview)
+    param([string[]]$Ids, [string[]]$Xmls, [string]$Prefix, [int64]$Bytes, [bool]$Preview)
     Set-StrictMode -Version 3.0
     $ErrorActionPreference = 'Stop'
     $verb = if ($Preview) { 'Would ' } else { '' }
@@ -156,41 +207,55 @@ $configure = {
         Format-Step 'ForwardedEvents log' "${verb}Set to $([math]::Round($Bytes / 1GB)) GB"
     }
 
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Subscription))) -replace '-', '' }
-    finally { $sha.Dispose() }
     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    $sha = [Security.Cryptography.SHA256]::Create()
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
-        $recorded = if ($state) { $state.GetValue($Name) } else { $null }
         # wecutil only answers once the collector service runs, which setup starts above.
-        $existing = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') -contains $Name } else { $false }
-        if ($existing -and $recorded -eq $hash) { Format-Step "Subscription $Name" 'Unchanged' }
-        else {
+        $present = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') } else { @() }
+        for ($i = 0; $i -lt $Ids.Count; $i++) {
+            $id = $Ids[$i]
+            $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
+            $recorded = if ($state) { $state.GetValue($id) } else { $null }
+            $existing = $present -contains $id
+            if ($existing -and $recorded -eq $hash) { Format-Step "Subscription $id" 'Unchanged'; continue }
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
                 try {
-                    [IO.File]::WriteAllText($file, $Subscription, (New-Object Text.UTF8Encoding($false)))
-                    if ($existing) { Invoke-Native wecutil.exe 'ds', $Name | Out-Null }
+                    [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
+                    if ($existing) { Invoke-Native wecutil.exe 'ds', $id | Out-Null }
                     Invoke-Native wecutil.exe 'cs', $file | Out-Null
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
                 $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-                $key.SetValue($Name, $hash)
+                $key.SetValue($id, $hash)
                 $key.Dispose()
             }
-            Format-Step "Subscription $Name" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
+            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
+        }
+        # A HyperI subscription left from another delivery mode would forward the same events twice.
+        foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
+            if (-not $Preview) {
+                Invoke-Native wecutil.exe 'ds', $stale | Out-Null
+                $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+                $key.DeleteValue($stale, $false)
+                $key.Dispose()
+            }
+            Format-Step "Subscription $stale" "${verb}Remove, replaced by this delivery mode"
         }
         if ($state) { $state.Dispose() }
     }
-    finally { $hklm.Dispose() }
+    finally {
+        $sha.Dispose()
+        $hklm.Dispose()
+    }
 }
-
 $targets = if ($ComputerName) { $ComputerName } else { @($env:COMPUTERNAME) }
 $preview = [bool]$WhatIfPreference
 foreach ($target in $targets) {
     if (-not $preview -and -not $PSCmdlet.ShouldProcess($target, 'Configure the Windows Event Collector')) { continue }
-    $arguments = @($subscription, $name, ([int64]$LogSizeGB * 1GB), $preview)
+    # Every HyperI subscription starts hyperi-wef, so switching selection or mode removes the old ones.
+    $arguments = @([string[]]@($subscriptions.Keys), [string[]]@($subscriptions.Values), 'hyperi-wef', ([int64]$LogSizeGB * 1GB), $preview)
     try {
         if ($ComputerName) { Invoke-Command -ComputerName $target -ScriptBlock $configure -ArgumentList $arguments | Select-Object Server, Step, Action }
         else { & $configure @arguments }

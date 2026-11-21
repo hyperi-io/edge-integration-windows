@@ -1,15 +1,14 @@
 # Windows Event Forwarding
 
-Hosts forward their events to a Windows Event Collector (WEC) with Windows Event Forwarding (WEF), set up by group policy. Each host reads the subscription from the collector and pushes the events it selects. Nothing listens on the host, and no inbound firewall port opens on it.
+Hosts push their events to a Windows Event Collector (WEC) with Windows Event Forwarding (WEF), set up by group policy. Nothing listens on the host. The collector is a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF.
 
-Any collector that takes source-initiated WEF works. That's a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. These scripts only need its address.
-
-The scripts in `wef/` do the setup. Each runs headless, in Windows PowerShell 5.1, and `wef\Start-HyperiWefSetup.ps1` opens a window over the setup scripts for anyone who prefers to fill in fields. They are ported from the WEF wizard of XDR 2.0 and 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard). Doing the same by hand is in [Setting up WEF by hand](wef-manual.md).
+The scripts in `wef/` run headless in Windows PowerShell 5.1, and `wef\Start-HyperiWefSetup.ps1` opens a window over them. They are ported from the WEF wizard of XDR 2.0 and 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard). Doing the same by hand is in [Setting up WEF by hand](wef-manual.md).
 
 | Script | Run on | Does |
 |---|---|---|
-| `Install-HyperiWecServer.ps1` | An admin host against one or more collectors over WinRM (`-ComputerName`), or the collector itself | Starts the collector service, makes sure WinRM listens on 5985, lets the collector service share WinRM's URLs, sizes the ForwardedEvents log and creates the subscription from a `wef/` selection. |
+| `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs. |
+| `Test-HyperiWefFlow.ps1` | An admin host, against one pilot host over WinRM | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
 To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
@@ -27,6 +26,12 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
    ```powershell
    .\New-HyperiHubIdentity.ps1 -HubFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
+   ```
+
+   Prove events flow from one pilot host before any GPO is linked:
+
+   ```powershell
+   .\Test-HyperiWefFlow.ps1 -PilotHost pc01.example.com -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
    ```
 
 2. Create the GPOs, pointing the client GPO at the collector:
@@ -65,3 +70,7 @@ Hosts outside a domain, or a collector that asks for it, use HTTPS with client c
 ## Windows Server 2019 and later
 
 On Windows Server 2019 and later with over 3.5 GB of memory, WinRM and the collector service run in separate processes. The collector then receives nothing until both WinRM URLs, 5985 and 5986, grant the collector service, and hosts log event 105 with error 2150859027 ([Microsoft's article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/events-not-forwarded-by-windows-server-collector)). Server 2016 and earlier run both services in one process by default. `Install-HyperiWecServer.ps1` grants it on every version, and `Test-HyperiWefSetup.ps1 -Stage Collector` reports whether the processes are separate and fails when the grant is missing.
+
+## Delivery and format
+
+`Install-HyperiWecServer.ps1` splits the selection the way Microsoft advises for large estates ([performance article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/configure-eventlog-forwarding-performance)). Queries marked `<!-- urgent -->` in `wef/` go in `hyperi-wef-urgent`, delivered every 5 minutes. The rest go in `hyperi-wef`, delivered every 2 hours. `-DeliveryMode MinLatency` puts everything in one subscription delivered within 30 seconds, as HyperCollector 2.x did, which suits a few hundred hosts. `-ContentFormat Events` sends events without their message text, at about half the size.

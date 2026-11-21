@@ -14,8 +14,8 @@ Describe 'Start-HyperiWefSetup' {
     AfterAll { $script:Form.Dispose() }
 
     It 'shows the tabs for a <Mode> collector' -ForEach @(
-        @{ Mode = 'Windows'; Titles = 'Windows collector', 'Group policy', 'Check' }
-        @{ Mode = 'Linux'; Titles = 'Linux collector identity', 'Group policy', 'Check' }
+        @{ Mode = 'Windows'; Titles = 'Windows collector', 'Group policy', 'Flow test', 'Check' }
+        @{ Mode = 'Linux'; Titles = 'Linux collector identity', 'Group policy', 'Flow test', 'Check' }
     ) {
         $script:Form.Controls.Find($Mode, $true)[0].Checked = $true
         $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
@@ -33,6 +33,7 @@ Describe 'Start-HyperiWefSetup' {
 
     It 'offers only parameters <Script> takes' -ForEach @(
         @{ Script = 'Install-HyperiWecServer.ps1' }
+        @{ Script = 'Test-HyperiWefFlow.ps1' }
         @{ Script = 'New-HyperiWefGpo.ps1' }
         @{ Script = 'New-HyperiHubIdentity.ps1' }
         @{ Script = 'Test-HyperiWefSetup.ps1' }
@@ -110,23 +111,54 @@ Describe 'Set-HyperiRunKeyAudit' {
 }
 
 Describe 'Install-HyperiWecServer' {
-    BeforeAll { $script:Installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1' }
+    BeforeAll {
+        $script:Installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        function Get-Written {
+            param([string]$Folder, [string]$Id)
+            [xml]$subscription = Get-Content -LiteralPath (Join-Path $Folder "$Id.xml") -Raw
+            $root = $subscription.Subscription
+            [xml]$query = $root.Query.'#cdata-section'
+            [pscustomobject]@{ Root = $root; Ids = @($query.QueryList.Query | ForEach-Object { $_.Id }); Query = $query }
+        }
+    }
 
-    It 'writes a source-initiated subscription carrying the <Selection> selection' -ForEach @(
+    It 'splits the <Selection> selection into an urgent and a bulk subscription' -ForEach @(
         @{ Selection = 'Full'; File = 'hyperi-wef-subscription.xml'; Name = 'hyperi-wef' }
         @{ Selection = 'Basic'; File = 'hyperi-wef-subscription-basic.xml'; Name = 'hyperi-wef-basic' }
     ) {
-        $path = Join-Path $TestDrive "$Name.xml"
-        & $script:Installer -Selection $Selection -SubscriptionPath $path | Out-Null
-        [xml]$subscription = Get-Content -LiteralPath $path -Raw
-        $root = $subscription.Subscription
-        $root.SubscriptionId | Should -Be $Name
-        $root.SubscriptionType | Should -Be 'SourceInitiated'
-        $root.ReadExistingEvents | Should -Be 'false'
-        $root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)'
-        [xml]$query = $root.Query.'#cdata-section'
+        $folder = Join-Path $TestDrive "split-$Name"
+        & $script:Installer -Selection $Selection -SubscriptionPath $folder | Out-Null
+        $urgent = Get-Written -Folder $folder -Id "$Name-urgent"
+        $bulk = Get-Written -Folder $folder -Id $Name
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
-        $query.QueryList.OuterXml | Should -Be $source.QueryList.OuterXml
+        $all = @($source.QueryList.Query | ForEach-Object { $_.Id })
+        (@($urgent.Ids) + @($bulk.Ids) | Sort-Object { [int]$_ }) | Should -Be ($all | Sort-Object { [int]$_ })
+        @($urgent.Ids | Where-Object { $bulk.Ids -contains $_ }) | Should -BeNullOrEmpty
+        $urgent.Query.OuterXml | Should -Match "HyperI-WEF-Test"
+        foreach ($written in @(@{ Item = $urgent; Latency = '300000' }, @{ Item = $bulk; Latency = '7200000' })) {
+            $root = $written.Item.Root
+            $root.SubscriptionType | Should -Be 'SourceInitiated'
+            $root.ConfigurationMode | Should -Be 'Custom'
+            $root.Delivery.Batching.MaxLatencyTime | Should -Be $written.Latency
+            $root.Delivery.PushSettings.Heartbeat.Interval | Should -Be $written.Latency
+            $root.ContentFormat | Should -Be 'RenderedText'
+            $root.ReadExistingEvents | Should -Be 'false'
+            $root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)'
+        }
+    }
+
+    It 'writes one <Mode> subscription with every query' -ForEach @(
+        @{ Mode = 'MinLatency' }
+        @{ Mode = 'Normal' }
+    ) {
+        $folder = Join-Path $TestDrive "single-$Mode"
+        & $script:Installer -DeliveryMode $Mode -ContentFormat Events -SubscriptionPath $folder | Out-Null
+        @(Get-ChildItem -LiteralPath $folder -Filter *.xml).Count | Should -Be 1
+        $written = Get-Written -Folder $folder -Id 'hyperi-wef'
+        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-subscription.xml') -Raw
+        $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
+        $written.Root.ConfigurationMode | Should -Be $Mode
+        $written.Root.ContentFormat | Should -Be 'Events'
     }
 }
 
@@ -158,5 +190,14 @@ Describe 'Channel access for WEF' {
     It 'lets Event Log Readers read <_>' -ForEach 'Security', 'System', 'Application' {
         $access = (& wevtutil.exe gl $_ | Select-String 'channelAccess:').ToString()
         $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+    }
+}
+
+Describe 'Test-HyperiWefFlow' {
+    It 'plans the flow test without changing the pilot under -WhatIf' {
+        $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -WhatIf)
+        ($results | Where-Object { $_.Step -eq 'Reach pilot' }).Result | Should -Be 'Pass'
+        ($results | Where-Object { $_.Step -eq 'Plan' }).Detail | Should -Match 'wec.example.com'
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' | Should -BeFalse
     }
 }
