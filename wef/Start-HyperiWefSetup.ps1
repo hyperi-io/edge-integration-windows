@@ -119,21 +119,22 @@ function Get-ManagerValue {
     return "Server=http://${fqdn}:5985/wsman/SubscriptionManager/WEC,Refresh=$refresh"
 }
 
-function Get-FieldValue {
-    param($Field, $Control, $Manager)
-    switch ($Field.Kind) {
-        'Switch' { return [bool]$Control.Checked }
-        'Choice' { return ($Control.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag }
-        'Number' { return [int]$Control.Value }
-        'Manager' { return & $Manager -Parts $Control }
-        'Path' { return $Control.Controls['Value'].Text.Trim() }
-        default { return $Control.Text.Trim() }
-    }
-}
-
 function Invoke-Tab {
     # Runs a tab's script with the values entered, and returns what it printed or the error it threw.
     param($Tab, $Controls, [bool]$Preview, [string]$Root, $Manager, [string]$Mode)
+    # Defined here because the Run handler calls this after the script's own scope has ended.
+    function Get-FieldValue {
+        param($Field, $Control, $Manager)
+        switch ($Field.Kind) {
+            'Switch' { return [bool]$Control.Checked }
+            'Choice' { return ($Control.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag }
+            'Number' { return [int]$Control.Value }
+            'Manager' { return & $Manager -Parts $Control }
+            'Path' { return $Control.Controls['Value'].Text.Trim() }
+            default { return $Control.Text.Trim() }
+        }
+    }
+
 
     $arguments = @{}
     $missing = @()
