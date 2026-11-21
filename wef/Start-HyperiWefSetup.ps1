@@ -500,7 +500,7 @@ $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
 $output.Font = New-Object Drawing.Font('Consolas', 9)
 $output.Dock = 'Bottom'
-$output.Height = 150
+$output.Height = 200
 
 $outputLabel = New-Object Windows.Forms.Label
 $outputLabel.Text = 'Output'
