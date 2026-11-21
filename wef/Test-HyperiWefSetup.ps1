@@ -177,6 +177,9 @@ $testCollector = {
     $split = $wecsvc.State -eq 'Running' -and $winrm.State -eq 'Running' -and $wecsvc.ProcessId -ne $winrm.ProcessId
     New-Check 'Service processes' Pass $(if ($split) { "Separate (WinRM $($winrm.ProcessId), Wecsvc $($wecsvc.ProcessId)), so the URL ACLs must grant Wecsvc" } else { 'Shared or stopped' })
 
+    if (@(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue).Count) { New-Check 'WinRM firewall group' Pass 'Windows Remote Management rules present' }
+    else { New-Check 'WinRM firewall group' Fail 'Missing, so subscriptions fail to activate with "Unable to check the status of the firewall". Install-HyperiWecServer.ps1 restores them.' }
+
     foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
         $shown = (& netsh.exe http show urlacl "url=$url" 2>$null) -join "`n"
         if ($shown -match 'Wecsvc' -or $shown -match 'S-1-5-80-4059739203') { New-Check "URL ACL $url" Pass 'Grants WinRM and Wecsvc' }

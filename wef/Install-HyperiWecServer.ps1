@@ -179,6 +179,18 @@ $configure = {
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
 
+    # WinRM's own firewall check needs Windows' "Windows Remote Management" rule group. Without it,
+    # subscriptions fail to activate with "Unable to check the status of the firewall" (0x3AE8).
+    $group = '@FirewallAPI.dll,-30267'
+    if (@(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue).Count) { Format-Step 'WinRM firewall group' 'Unchanged' }
+    else {
+        if (-not $Preview) {
+            New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain, Private | Out-Null
+            New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP-PUBLIC' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Public -RemoteAddress LocalSubnet | Out-Null
+        }
+        Format-Step 'WinRM firewall group' "${verb}Restore Windows' Windows Remote Management rules, missing from this build"
+    }
+
     # Any enabled inbound rule for TCP 5985 will do: builds rename or replace Windows' own WinRM rule.
     $open = @(Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq '5985' } |
             Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' -and "$($_.Action)" -eq 'Allow' })
