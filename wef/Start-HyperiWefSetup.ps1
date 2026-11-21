@@ -66,6 +66,18 @@ $Tabs = @(
         )
     }
     @{
+        Title  = 'Flow test'
+        Script = 'Test-HyperiWefFlow.ps1'
+        Modes  = @('Windows', 'Linux')
+        Intro  = 'Proves events reach the collector from one pilot host before the GPO is linked. The pilot is restored afterwards.'
+        Fields = @(
+            @{ Name = 'PilotHost'; Kind = 'Combo'; Source = 'Computers'; Label = 'Pilot host'; Required = $true }
+            @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
+            @{ Name = 'SkipCollectorCheck'; Kind = 'Switch'; Label = 'Stop after writing the marker: this computer cannot query the collector'; Modes = @('Linux') }
+            @{ Name = 'WaitMinutes'; Kind = 'Number'; Label = 'Wait up to (minutes)'; Default = 10; Minimum = 1; Maximum = 180 }
+        )
+    }
+    @{
         Title  = 'Check'
         Script = 'Test-HyperiWefSetup.ps1'
         Modes  = @('Windows', 'Linux')
@@ -92,6 +104,10 @@ function Get-Suggestion {
             'Servers' {
                 Import-Module ActiveDirectory -ErrorAction Stop
                 return @(Get-ADComputer -Filter "OperatingSystem -like '*Server*'" -Properties DNSHostName -ResultSetSize 500 | ForEach-Object { $_.DNSHostName } | Where-Object { $_ } | Sort-Object)
+            }
+            'Computers' {
+                Import-Module ActiveDirectory -ErrorAction Stop
+                return @(Get-ADComputer -Filter 'Enabled -eq $true' -Properties DNSHostName -ResultSetSize 1000 | ForEach-Object { $_.DNSHostName } | Where-Object { $_ } | Sort-Object)
             }
             'OUs' {
                 Import-Module ActiveDirectory -ErrorAction Stop
