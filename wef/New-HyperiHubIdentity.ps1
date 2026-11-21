@@ -4,7 +4,8 @@ Create the Kerberos identity EdgeStream Hub uses to receive WEF: a service accou
 
 .DESCRIPTION
 Creates or reuses an AD user, maps host/<hub FQDN>@<REALM> to it with ktpass,
-and writes the keytab the hub admin installs. ktpass sets a random password on
+adds the http/<hub FQDN> SPN that WinRM clients ask for, and writes the keytab
+the hub admin installs. ktpass sets a random password on
 the account, so no password is typed or shown. The account allows AES only and
 its password never expires. Running this again gives a new key, and the hub
 then needs the new keytab.
@@ -69,13 +70,16 @@ function Get-RandomSecret {
 $domain = Get-ADDomain
 $server = $domain.PDCEmulator
 $realm = $domain.DNSRoot.ToUpperInvariant()
-$spn = "host/$($HubFqdn.ToLowerInvariant())"
-$principal = "$spn@$realm"
+$hostSpn = "host/$($HubFqdn.ToLowerInvariant())"
+$httpSpn = "http/$($HubFqdn.ToLowerInvariant())"
+$principal = "$hostSpn@$realm"
 if (-not $OrganizationalUnit) { $OrganizationalUnit = "CN=Users,$($domain.DistinguishedName)" }
 
-$owner = Get-ADObject -Server $server -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-if ($owner -and $owner.sAMAccountName -ne $AccountName) {
-    throw "$spn is already registered to $($owner.sAMAccountName). Remove it there first: setspn -D $spn $($owner.sAMAccountName)"
+foreach ($spn in $hostSpn, $httpSpn) {
+    $owner = Get-ADObject -Server $server -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
+    if ($owner -and $owner.sAMAccountName -ne $AccountName) {
+        throw "$spn is already registered to $($owner.sAMAccountName). Remove it there first: setspn -D $spn $($owner.sAMAccountName)"
+    }
 }
 
 $account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -ErrorAction SilentlyContinue
@@ -104,8 +108,15 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
     Set-Acl -LiteralPath $KeytabPath -AclObject $acl
 }
 
+# Tickets for http/ use the account's key, so the host/ keytab decrypts them as well.
+$registered = (Get-ADUser -Server $server -Identity $AccountName -Properties servicePrincipalName).servicePrincipalName
+if ($registered -notcontains $httpSpn -and $PSCmdlet.ShouldProcess($httpSpn, "Add SPN to $AccountName")) {
+    Set-ADUser -Server $server -Identity $AccountName -ServicePrincipalNames @{ Add = $httpSpn }
+}
+
 [pscustomobject]@{
     Principal = $principal
+    Spns      = @($hostSpn, $httpSpn)
     Account   = "$($domain.NetBIOSName)\$AccountName"
     Keytab    = $KeytabPath
 }

@@ -37,9 +37,15 @@ The hub needs an AD account and a keytab to accept Kerberos from the hosts.
    ```
 
    The name before the `@` is the hub's FQDN in lower case. The realm after it is the domain in upper case.
-3. Restrict the keytab file to Administrators, and give it to the hub admin. Running ktpass again issues a new key, and the hub then needs the new keytab.
+3. Add the `http/` SPN that WinRM clients ask for. Its tickets use the same key, so the keytab covers it:
 
-If `setspn -Q host/hub.example.com` shows the SPN on another account, remove it there first with `setspn -D`. Otherwise Kerberos fails for both.
+   ```console
+   setspn -S http/hub.example.com EXAMPLE\hyperi-wec
+   ```
+
+4. Restrict the keytab file to Administrators, and give it to the hub admin. Running ktpass again issues a new key, and the hub then needs the new keytab.
+
+If `setspn -Q host/hub.example.com` or `setspn -Q http/hub.example.com` shows the SPN on another account, remove it there first with `setspn -D`. Otherwise Kerberos fails for both.
 
 ## Rolling out and checking
 
