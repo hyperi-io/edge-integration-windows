@@ -71,7 +71,7 @@ $Tabs = @(
         Modes  = @('Windows', 'Linux')
         Intro  = 'Proves events reach the collector from one pilot host before the GPO is linked. The pilot is restored afterwards.'
         Fields = @(
-            @{ Name = 'PilotHost'; Kind = 'Combo'; Source = 'Computers'; Label = 'Pilot host'; Required = $true }
+            @{ Name = 'PilotHost'; Kind = 'Combo'; Source = 'Computers'; Label = 'Pilot host'; Default = 'localhost'; Required = $true; Hint = 'localhost runs it on this computer, for a workstation with WinRM off' }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'SkipCollectorCheck'; Kind = 'Switch'; Label = 'Stop after writing the marker: this computer cannot query the collector'; Modes = @('Linux') }
             @{ Name = 'WaitMinutes'; Kind = 'Number'; Label = 'Wait up to (minutes)'; Default = 10; Minimum = 1; Maximum = 180 }
