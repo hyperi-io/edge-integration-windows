@@ -8,7 +8,8 @@ subcategory audit settings over the legacy categories, and runs
 Set-HyperiRunKeyAudit.ps1 at startup to audit writes to the Run keys. "<Prefix> WEF client"
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
-start automatically. Hosts pick up the group change at their next restart. Neither GPO opens a listener or a firewall port: the client
+start automatically. It turns on the CAPI2, DriverFrameworks-UserMode and LSA
+Operational logs the subscription reads. Hosts pick up the group change and the logs at their next restart. Neither GPO opens a listener or a firewall port: the client
 connects out.
 
 Link them with New-GPLink once they have been checked. Run on a host with the
@@ -57,6 +58,7 @@ if (-not $SkipPreflight) {
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
 $ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-A7CA-0000F87571E3}]'
+$DisabledChannels = @('Microsoft-Windows-CAPI2/Operational', 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational')
 $LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
 $ReplicationRights = @('1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c')
@@ -119,6 +121,10 @@ if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
     Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key 'HKLM\SYSTEM\CurrentControlSet\Services\WinRM' -ValueName Start -Type DWord -Value 2 | Out-Null
+    # Channels the subscription queries that Windows ships disabled. DNS-Client stays off: it logs every lookup.
+    foreach ($channel in $DisabledChannels) {
+        Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\$channel" -ValueName Enabled -Type DWord -Value 1 | Out-Null
+    }
     # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
     # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
     $groups = @"
