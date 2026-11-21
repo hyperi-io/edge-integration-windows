@@ -43,6 +43,8 @@ On a domain member server, at an elevated prompt:
 
 The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef` lists the hosts that have connected.
 
+Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors and give the client GPO one subscription manager value per collector. Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by Microsoft, describe Server 2025 collectors losing sources after an in-place upgrade until the subscription is recreated.
+
 ## A Linux collector's Kerberos identity
 
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
@@ -75,7 +77,7 @@ Link both GPOs one stage at a time. Right-click each OU, choose "Link an Existin
 4. Workstations on the local network.
 5. Workstations across the WAN and on the internet.
 
-Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership.
+Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership. Domain controllers need the full restart too. A service restart doesn't let them read the Security log, and the forwarding log keeps showing access errors until they reboot.
 
 To check a host, open Event Viewer on it at, Applications and Services Logs, Microsoft, Windows, Eventlog-ForwardingPlugin, Operational, or run:
 
