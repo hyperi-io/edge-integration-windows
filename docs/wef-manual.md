@@ -78,7 +78,7 @@ Link both GPOs one stage at a time. Right-click each OU, choose "Link an Existin
 4. Workstations on the local network.
 5. Workstations across the WAN and on the internet.
 
-Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership. Domain controllers need the full restart too. A service restart doesn't let them read the Security log, and the forwarding log keeps showing access errors until they reboot.
+Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership. Domain controllers have no local groups, so the client GPO can't add the member there. Add NETWORK SERVICE to Event Log Readers in the Builtin container in Active Directory Users and Computers first.
 
 To check a host, open Event Viewer on it at, Applications and Services Logs, Microsoft, Windows, Eventlog-ForwardingPlugin, Operational, or run:
 

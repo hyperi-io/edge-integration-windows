@@ -7,7 +7,7 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 | Script | Run on | Does |
 |---|---|---|
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. |
-| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs. |
+| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs, and `-DomainControllerReaders` lets domain controllers forward. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
@@ -37,8 +37,10 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 2. Create the GPOs, pointing the client GPO at the collector:
 
    ```powershell
-   .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
+   .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -DomainControllerReaders
    ```
+
+   Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart.
 
 3. Link them to the first stage's OU, which `New-GPLink` does:
 

@@ -151,7 +151,7 @@ function Test-Endpoint {
     if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -ge 4) {
         # A DC has no local groups: it uses the domain's built-in group, where NETWORK SERVICE is a foreign security principal.
         $isMember = @(([ADSI]'LDAP://<SID=S-1-5-32-573>').Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' }).Count -gt 0
-        $missing = 'NETWORK SERVICE is not in the domain''s built-in Event Log Readers group, which domain controllers use, so their Security and Sysmon logs cannot be forwarded.'
+        $missing = 'NETWORK SERVICE is not in the domain''s built-in Event Log Readers group, which domain controllers use, so their Security and Sysmon logs cannot be forwarded. New-HyperiWefGpo.ps1 -DomainControllerReaders adds it.'
     }
     else {
         $isMember = @(Get-LocalGroupMember -SID 'S-1-5-32-573' -ErrorAction SilentlyContinue | Where-Object { $_.SID.Value -eq 'S-1-5-20' }).Count -gt 0
