@@ -319,6 +319,8 @@ function Invoke-Sysmon {
         if ($code -eq 32) { Start-Sleep -Seconds 2; continue }
         # An uninstall can stop the service but fail to delete it, leaving it stopped. A later -u finishes the job.
         if ($code -ne 0 -and $Arguments -contains '-u' -and $attempt -le 3 -and ($output -join ' ') -match 'DeleteService failed') { Start-Sleep -Seconds 5; continue }
+        # A first install on Windows 11 build 26300 and Server 2025 can fail registering the event manifest, and the next try succeeds.
+        if ($code -ne 0 -and $Arguments -contains '-i' -and $attempt -le 3 -and ($output -join ' ') -match 'Event manifest installation failed') { Start-Sleep -Seconds 2; continue }
         break
     }
     $global:LASTEXITCODE = $code
