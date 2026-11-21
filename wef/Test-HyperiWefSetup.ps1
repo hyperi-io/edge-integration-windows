@@ -3,9 +3,9 @@
 Check WEF setup before anything changes, or check a host once its GPOs apply.
 
 .DESCRIPTION
--Stage Preflight runs where the GPOs and the hub identity are created: the
+-Stage Preflight runs where the GPOs and any Linux collector identity are created: the
 modules are present, the domain answers, the subscription manager setting is
-well-formed, the hub resolves and listens, its SPN is free or already the hub
+well-formed, the collector resolves and listens, its SPN is free or already the collector
 account's, and the audit policy file is valid. New-HyperiWefGpo.ps1 and
 New-HyperiHubIdentity.ps1 run it first unless given -SkipPreflight.
 
@@ -28,10 +28,10 @@ Preflight, Host or Collector.
 The value the WEF client GPO will set. Checked when given.
 
 .PARAMETER HubFqdn
-The hub's name. Checked when given.
+A Linux collector's FQDN, for the name, port and SPN checks. Checked when given.
 
 .PARAMETER AccountName
-The hub's service account, which may already hold the hub SPN.
+A Linux collector's service account, which may already hold its SPNs.
 
 .PARAMETER Prefix
 The GPO name prefix, for the host check.
@@ -114,19 +114,19 @@ function Test-Preflight {
     if ($hub) {
         try {
             $addresses = @(Resolve-DnsName -Name $hub -Type A -ErrorAction Stop | Where-Object { $_.Type -eq 'A' } | ForEach-Object { $_.IPAddress })
-            New-Check 'Hub name' Pass "$hub resolves to $($addresses -join ', ')"
+            New-Check 'Collector name' Pass "$hub resolves to $($addresses -join ', ')"
         }
-        catch { New-Check 'Hub name' Fail "$hub does not resolve. Hosts find the hub by this name, and Kerberos needs it." }
+        catch { New-Check 'Collector name' Fail "$hub does not resolve. Hosts find the collector by this name, and Kerberos needs it." }
         if ($port) {
-            if (Test-Port -Name $hub -Port $port) { New-Check 'Hub port' Pass "$hub accepts TCP $port" }
-            else { New-Check 'Hub port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the hub is up." }
+            if (Test-Port -Name $hub -Port $port) { New-Check 'Collector port' Pass "$hub accepts TCP $port" }
+            else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         }
         if ($domain) {
             foreach ($spn in "host/$($hub.ToLowerInvariant())", "http/$($hub.ToLowerInvariant())") {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-                if (-not $owner) { New-Check 'Hub SPN' Warn "$spn is not registered. Run New-HyperiHubIdentity.ps1, or Kerberos to the hub fails." }
-                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Hub SPN' Pass "$spn belongs to $AccountName" }
-                else { New-Check 'Hub SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
+                if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiHubIdentity.ps1, or Kerberos to it fails." }
+                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
             }
         }
     }

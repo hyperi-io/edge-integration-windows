@@ -163,7 +163,8 @@ $configure = {
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
         $recorded = if ($state) { $state.GetValue($Name) } else { $null }
-        $existing = @(Invoke-Native wecutil.exe 'es') -contains $Name
+        # wecutil only answers once the collector service runs, which setup starts above.
+        $existing = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') -contains $Name } else { $false }
         if ($existing -and $recorded -eq $hash) { Format-Step "Subscription $Name" 'Unchanged' }
         else {
             if (-not $Preview) {

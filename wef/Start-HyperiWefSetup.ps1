@@ -157,7 +157,13 @@ function Invoke-Tab {
     }
     if ($missing) { return "Fill in: $($missing -join ', ')" }
     if ($Preview -and -not $Tab.ContainsKey('NoPreview')) { $arguments['WhatIf'] = $true }
-    try { $text = & (Join-Path $Root $Tab.Script) @arguments *>&1 | Out-String }
+    try {
+        $results = @(& (Join-Path $Root $Tab.Script) @arguments *>&1)
+        # Result objects as a wide wrapped table, so no column is cut short. Everything else as written.
+        $rows = @($results | Where-Object { $_.PSObject.TypeNames[0] -eq 'System.Management.Automation.PSCustomObject' })
+        $rest = @($results | Where-Object { $_.PSObject.TypeNames[0] -ne 'System.Management.Automation.PSCustomObject' })
+        $text = ($rest | Out-String -Width 200) + ($rows | Format-Table -AutoSize -Wrap | Out-String -Width 200)
+    }
     catch { $text = "Failed: $($_.Exception.Message)" }
     return $text
 }
@@ -167,9 +173,13 @@ function Show-Output {
     param([Windows.Forms.RichTextBox]$Box, [string]$Text)
     $colours = @{ Fail = [Drawing.Color]::FromArgb(196, 30, 58); Warn = [Drawing.Color]::FromArgb(176, 106, 0); Pass = [Drawing.Color]::FromArgb(0, 120, 90) }
     $Box.Clear()
+    $failing = $false
     foreach ($line in ($Text -split "`r?`n")) {
+        # The lines under a Failed: heading are its reasons, so they stay red until a blank line.
+        if (-not $line.Trim()) { $failing = $false }
+        elseif ($line -match '^\s*Failed:') { $failing = $true }
         $Box.SelectionColor = [Drawing.Color]::Black
-        if ($line -match '\bFail(ed)?\b') { $Box.SelectionColor = $colours.Fail }
+        if ($failing -or $line -match '\bFail(ed)?\b') { $Box.SelectionColor = $colours.Fail }
         elseif ($line -match '\bWarn\b') { $Box.SelectionColor = $colours.Warn }
         elseif ($line -match '\bPass\b') { $Box.SelectionColor = $colours.Pass }
         $Box.AppendText("$line`n")
@@ -261,7 +271,7 @@ function Get-ComboBox {
     return $combo
 }
 
-function Get-ManagerParts {
+function Get-ManagerPart {
     # The collector's FQDN, transport, IssuerCA and refresh, with the value they make shown underneath.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Manager', Justification = 'The update closure calls it.')]
     param([Windows.Forms.TableLayoutPanel]$Table, [string]$Label, $Manager)
@@ -516,7 +526,7 @@ foreach ($tab in $Tabs) {
                 $inputs = @($control); $labels = @()
             }
             'Manager' {
-                $control = Get-ManagerParts -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
+                $control = Get-ManagerPart -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
                 $inputs = $control.Inputs; $labels = $control.Labels
                 $modeParts += $control
             }
