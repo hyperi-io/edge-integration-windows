@@ -32,7 +32,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
 
-The hub's port, transport and subscription details are not settled yet. `hub.example.com:5985` above is a placeholder: issue https://github.com/hyperi-io/edge-integration-windows/issues/9 tracks the real values.
+The hub's WEC source defaults to TLS client certificates on 5986. The example is the Kerberos path on 5985, so set the source to `kerberos` on that port.
 
 To check a host the GPOs apply to, read its forwarding log:
 
