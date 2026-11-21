@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.16](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.15...v2.7.16) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** allow DC forwarding and start WinRM at policy refresh ([a9d06d5](https://github.com/hyperi-io/edge-integration-windows/commit/a9d06d5f021828210ef7b60a076cf66a62096025))
+
 ## [2.7.15](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.14...v2.7.15) (2026-11-21)
 
 ### Bug Fixes
