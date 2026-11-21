@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.13](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.12...v2.7.13) (2026-11-21)
+
+### Bug Fixes
+
+* **sysmon:** retry installs when event manifest registration fails ([517f2df](https://github.com/hyperi-io/edge-integration-windows/commit/517f2df39d8131be2e7f4eebd5755221b03d095a))
+
 ## [2.7.12](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.11...v2.7.12) (2026-11-21)
 
 ### Bug Fixes
