@@ -115,6 +115,18 @@ function Get-Suggestion {
             }
             'IssuerCAs' {
                 # Shown as "<subject>  <thumbprint>". The value passed on is the trailing thumbprint.
+                # The domain's issuing CAs, from AD, come first. Without any, every CA this computer trusts is offered.
+                $issuing = @(try {
+                        $config = ([ADSI]'LDAP://RootDSE').configurationNamingContext
+                        foreach ($ca in ([ADSI]"LDAP://CN=Enrollment Services,CN=Public Key Services,CN=Services,$config").Children) {
+                            foreach ($raw in $ca.Properties['cACertificate']) {
+                                $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2 -ArgumentList (, [byte[]]$raw)
+                                "$($cert.GetNameInfo('SimpleName', $false))  $($cert.Thumbprint)"
+                            }
+                        }
+                    }
+                    catch { Write-Verbose "No issuing CAs from AD: $_" })
+                if ($issuing) { return @($issuing | Sort-Object -Unique) }
                 return @(Get-ChildItem -Path Cert:\LocalMachine\Root, Cert:\LocalMachine\CA |
                         Where-Object { $_.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] -and $_.CertificateAuthority } } |
                         Sort-Object Subject -Unique | ForEach-Object { "$($_.GetNameInfo('SimpleName', $false))  $($_.Thumbprint)" })
