@@ -94,3 +94,24 @@ Describe 'Set-HyperiRunKeyAudit' {
         $found | Should -Not -BeNullOrEmpty
     }
 }
+
+Describe 'Install-HyperiWecServer' {
+    BeforeAll { $script:Installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1' }
+
+    It 'writes a source-initiated subscription carrying the <Selection> selection' -ForEach @(
+        @{ Selection = 'Full'; File = 'hyperi-wef-subscription.xml'; Name = 'hyperi-wef' }
+        @{ Selection = 'Basic'; File = 'hyperi-wef-subscription-basic.xml'; Name = 'hyperi-wef-basic' }
+    ) {
+        $path = Join-Path $TestDrive "$Name.xml"
+        & $script:Installer -Selection $Selection -SubscriptionPath $path | Out-Null
+        [xml]$subscription = Get-Content -LiteralPath $path -Raw
+        $root = $subscription.Subscription
+        $root.SubscriptionId | Should -Be $Name
+        $root.SubscriptionType | Should -Be 'SourceInitiated'
+        $root.ReadExistingEvents | Should -Be 'false'
+        $root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)'
+        [xml]$query = $root.Query.'#cdata-section'
+        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
+        $query.QueryList.OuterXml | Should -Be $source.QueryList.OuterXml
+    }
+}

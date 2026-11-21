@@ -15,7 +15,7 @@ Windows endpoint audit with Sysmon and Windows Event Forwarding for EdgeStream H
 - Installs Microsoft's Sysmon with one of three configs, low, medium or high, merged from sysmon-modular, Nextron, the ACSC and HyperCollector 2.x. It never ships the Sysmon binary.
 - Adds a DNS logging tier and overlays for domain controllers, web servers and SQL Server on top of any level.
 - Loads its config into Windows' built-in Sysmon where that already runs, rather than replacing it.
-- Sets up Windows Event Forwarding to EdgeStream Hub: an audit policy GPO, a WEF client GPO and the hub's Kerberos identity, checked before and after. The hub takes WEF from a future release.
+- Sets up Windows Event Forwarding by domain group policy: an audit policy GPO, a WEF client GPO and the collector, checked before and after. The collector is a Windows Event Collector server, or a Linux one such as EdgeStream Hub once it takes WEF.
 - Deploys through Configuration Manager, Intune, Ansible or by hand. It's the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux).
 - Carries forward everything worth keeping from HyperCollector 2.x. [History](docs/history.md) shows where each 2.x part went.
 
@@ -38,7 +38,7 @@ The first run returns `Action` `Installed`, and the second `Unchanged`. `Get-Win
 | `-DnsTier` | `targeted`, `standard` or `full` DNS logging, in place of the level's own. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-SysmonSource` | Where Sysmon comes from. Microsoft's download by default, or a share an administrator fills. |
-| `-SubscriptionManager` | For WEF: the hub address the client GPO points hosts at. |
+| `-SubscriptionManager` | For WEF: the collector address the client GPO points hosts at. |
 
 Every setting is in [Sysmon](docs/sysmon.md) and [WEF](docs/wef.md).
 

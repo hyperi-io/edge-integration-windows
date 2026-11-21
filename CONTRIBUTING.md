@@ -6,7 +6,7 @@ Open a pull request against `main`. A `fix:` merge releases the next 2.x patch, 
 
 ### What this is
 
-The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs and their installer, and Windows Event Forwarding set up by domain group policy. It ships no agent and no Sysmon binary. The agent is hyperi-io/hyperi-agent, and the hub is the WEF collector from a future EdgeStream Hub release, so there is no Windows collector setup here.
+The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs and their installer, and Windows Event Forwarding set up by domain group policy. It ships no agent and no Sysmon binary. The agent is hyperi-io/hyperi-agent, and WEF goes to any Windows Event Collector: a Windows Server, set up by `wef/Install-HyperiWecServer.ps1`, or a Linux collector.
 
 ### Where things live
 
@@ -16,7 +16,7 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, and the decision on each Nextron and ACSC rule |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
-| `wef/` | Event selections, the audit policy CSV, and the GPO, hub identity, check and window scripts |
+| `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
 
@@ -51,5 +51,5 @@ cd .. && test/.venv/bin/ansible-lint
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
 | hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/` |
 | hyperi-io/edge-wef-wizard | The 2.x WEF wizard these scripts were ported from |
-| EdgeStream Hub | The WEF collector, from a future EdgeStream Hub release |
+| EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
 | olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv` and the ledger brought up to date |
