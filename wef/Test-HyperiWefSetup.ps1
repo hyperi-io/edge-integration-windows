@@ -148,9 +148,17 @@ function Test-Endpoint {
     else { New-Check 'WinRM' Fail "$($winrm.Status), $($winrm.StartType). The WEF client GPO sets it to start automatically." }
 
     # By SID: Event Log Readers is S-1-5-32-573 and NETWORK SERVICE S-1-5-20 in every language.
-    $members = @(Get-LocalGroupMember -SID 'S-1-5-32-573' -ErrorAction SilentlyContinue | ForEach-Object { $_.SID.Value })
-    if ($members -contains 'S-1-5-20') { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
-    else { New-Check 'Event Log Readers' Fail 'NETWORK SERVICE is not a member, so the Security and Sysmon logs cannot be forwarded. Restart after the GPO applies.' }
+    if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -ge 4) {
+        # A DC has no local groups: it uses the domain's built-in group, where NETWORK SERVICE is a foreign security principal.
+        $isMember = @(([ADSI]'LDAP://<SID=S-1-5-32-573>').Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' }).Count -gt 0
+        $missing = 'NETWORK SERVICE is not in the domain''s built-in Event Log Readers group, which domain controllers use, so their Security and Sysmon logs cannot be forwarded.'
+    }
+    else {
+        $isMember = @(Get-LocalGroupMember -SID 'S-1-5-32-573' -ErrorAction SilentlyContinue | Where-Object { $_.SID.Value -eq 'S-1-5-20' }).Count -gt 0
+        $missing = 'NETWORK SERVICE is not a member, so the Security and Sysmon logs cannot be forwarded. Restart after the GPO applies.'
+    }
+    if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
+    else { New-Check 'Event Log Readers' Fail $missing }
 
     $applied = (& gpresult.exe /r /scope computer 2>$null) -join "`n"
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
