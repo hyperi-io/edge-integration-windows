@@ -7,10 +7,13 @@ setting value contradicts its inclusion setting.
 
 import csv
 import re
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+
+import openwec_build
 
 WEF = Path(__file__).parent.parent / "wef"
 SELECTIONS = sorted(WEF.glob("*.xml"))
@@ -96,3 +99,40 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
         if rule.tag == "Select"
     ]
     assert len(selects) == len(set(selects)), "a Select appears twice"
+
+
+@pytest.mark.parametrize(
+    "subscription", openwec_build.SUBSCRIPTIONS, ids=lambda s: s.name
+)
+def test_openwec_subscription_matches_its_selection(
+    subscription: openwec_build.Subscription,
+) -> None:
+    committed = openwec_build.reference(subscription).read_text(encoding="utf-8")
+    assert committed == openwec_build.render(subscription), (
+        "stale: run `uv run --locked python openwec_build.py render` in test/"
+    )
+    parsed = tomllib.loads(committed)
+    query = ET.fromstring(parsed["query"])
+    selection = ET.parse(subscription.selection).getroot()
+    assert ET.tostring(query) == ET.tostring(selection)
+    assert parsed["outputs"], "OpenWEC ignores a subscription with no output"
+
+
+def test_openwec_subscription_ids_are_unique() -> None:
+    subscriptions = openwec_build.SUBSCRIPTIONS
+    assert len({s.uuid for s in subscriptions}) == len(subscriptions)
+    assert len({s.name for s in subscriptions}) == len(subscriptions)
+
+
+def test_openwec_server_uses_kerberos_on_the_hub_identity() -> None:
+    conf = tomllib.loads(
+        (openwec_build.OPENWEC / "openwec.conf.toml").read_text(encoding="utf-8")
+    )
+    assert conf["server"]["keytab"].endswith("hosts-wec.keytab")
+    for collector in conf["collectors"]:
+        auth = collector["authentication"]
+        assert auth["type"] == "Kerberos"
+        # WinRM clients ask for http/<hub FQDN>.
+        assert auth["service_principal_name"].startswith(
+            f"http/{collector['hostname']}@"
+        )

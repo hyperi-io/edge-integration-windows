@@ -45,3 +45,9 @@ Event 104 means the host reached the subscription manager, and event 100 that it
 The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the hub, so nothing needs to reach it.
+
+## OpenWEC as the collector
+
+Where the hub's own WEC source isn't installed, OpenWEC (https://github.com/cea-sec/openwec) takes WEF on the hub host instead. We don't ship it. `wef/openwec/openwec.conf.toml` is its server config: Kerberos on 5985 with the keytab from `New-HyperiHubIdentity.ps1`, and the `http/` SPN as its principal. `hyperi-wef.toml` and `hyperi-wef-basic.toml` are its subscriptions. Each holds the matching `wef/` QueryList as is, Suppress rules included, and writes events in NXLog JSON. Load one with `openwec subscriptions load <file>`. Load only one, or hosts send their events twice.
+
+The subscriptions are built from the QueryLists, and a test fails if they drift. After editing a QueryList, run `uv run --locked python openwec_build.py render` in `test/`.

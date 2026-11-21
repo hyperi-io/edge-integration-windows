@@ -1,0 +1,28 @@
+# OpenWEC server settings for the hub's WEF collector, Kerberos only.
+# Replace hub.example.com and EXAMPLE.COM with the hub's FQDN and the AD realm.
+
+[server]
+# The keytab New-HyperiHubIdentity.ps1 writes. It holds the host/ key, which
+# also decrypts tickets for http/.
+keytab = "/etc/openwec/hosts-wec.keytab"
+
+[logging]
+verbosity = "info"
+access_logs = "/var/log/openwec/access.log"
+
+[database]
+type = "SQLite"
+path = "/var/lib/openwec/openwec.sqlite"
+
+[[collectors]]
+hostname = "hub.example.com"
+listen_address = "0.0.0.0"
+listen_port = 5985
+
+[collectors.authentication]
+type = "Kerberos"
+service_principal_name = "http/hub.example.com@EXAMPLE.COM"
+
+[cli]
+# Subscriptions come from wef/openwec/*.toml through `openwec subscriptions load`.
+read_only_subscriptions = true
