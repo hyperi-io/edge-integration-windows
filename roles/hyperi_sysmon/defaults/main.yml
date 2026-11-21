@@ -9,6 +9,8 @@ hyperi_sysmon_overlays: []
 hyperi_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
 # true accepts the Sysinternals licence terms for the organisation that runs the hosts. Nothing installs until it is.
 hyperi_sysmon_accept_eula: false
+# true turns on Windows' built-in Sysmon (Windows 11, Server 2025) and uses it in place of the Sysinternals download.
+hyperi_sysmon_use_builtin: false
 # present installs or updates Sysmon, absent uninstalls it.
 hyperi_sysmon_state: present
 # Only administrators can write under Program Files, so nothing unelevated can swap the installer.

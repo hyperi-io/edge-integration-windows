@@ -31,7 +31,7 @@
 - name: Install, update or uninstall Sysmon
   ansible.windows.win_powershell:
     script: |
-      param([string]$Path, [string]$Level, [string]$Source, [string]$DnsTier, [string[]]$Overlay, [bool]$Absent)
+      param([string]$Path, [string]$Level, [string]$Source, [string]$DnsTier, [string[]]$Overlay, [bool]$Absent, [bool]$UseBuiltIn)
 
       $installer = Join-Path $Path 'Install-HyperiSysmon.ps1'
       if ($Absent) {
@@ -42,6 +42,7 @@
           $arguments = @{ ConfigPath = (Join-Path $Path "hyperi-sysmon-$Level.xml"); SysmonSource = $Source; AcceptEula = $true }
           if ($DnsTier) { $arguments.DnsTier = $DnsTier }
           if ($Overlay) { $arguments.Overlay = $Overlay }
+          if ($UseBuiltIn) { $arguments.UseBuiltIn = $true }
           $result = & $installer @arguments
           $Ansible.Changed = $result.Action -ne 'Unchanged'
       }
@@ -53,6 +54,7 @@
       DnsTier: "{{ hyperi_sysmon_dns_tier }}"
       Overlay: "{{ hyperi_sysmon_overlays }}"
       Absent: "{{ hyperi_sysmon_state == 'absent' }}"
+      UseBuiltIn: "{{ hyperi_sysmon_use_builtin | bool }}"
 
 - name: Remove the installer after an uninstall
   ansible.windows.win_file:
