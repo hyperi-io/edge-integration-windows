@@ -222,18 +222,32 @@ $configure = {
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
             $recorded = if ($state) { $state.GetValue($id) } else { $null }
             $existing = $present -contains $id
-            if ($existing -and $recorded -eq $hash) { Format-Step "Subscription $id" 'Unchanged'; continue }
+            if ($existing -and $recorded -eq $hash) {
+                # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
+                $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
+                if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
+                else {
+                    if (-not $Preview) { & wecutil.exe rs $id 2>&1 | Out-Null }
+                    Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                }
+                continue
+            }
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
                     if ($existing) { Invoke-Native wecutil.exe 'ds', $id | Out-Null }
                     Invoke-Native wecutil.exe 'cs', $file | Out-Null
+                    $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+                    $key.SetValue($id, $hash)
+                    $key.Dispose()
+                }
+                catch {
+                    # One subscription failing leaves the others to be made.
+                    Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
+                    continue
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
-                $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-                $key.SetValue($id, $hash)
-                $key.Dispose()
             }
             Format-Step "Subscription $id" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
         }
