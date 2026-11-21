@@ -111,11 +111,12 @@ function Test-Preflight {
             else { New-Check 'Hub port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the hub is up." }
         }
         if ($domain) {
-            $spn = "host/$($hub.ToLowerInvariant())"
-            $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-            if (-not $owner) { New-Check 'Hub SPN' Warn "$spn is not registered. Run New-HyperiHubIdentity.ps1, or Kerberos to the hub fails." }
-            elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Hub SPN' Pass "$spn belongs to $AccountName" }
-            else { New-Check 'Hub SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
+            foreach ($spn in "host/$($hub.ToLowerInvariant())", "http/$($hub.ToLowerInvariant())") {
+                $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
+                if (-not $owner) { New-Check 'Hub SPN' Warn "$spn is not registered. Run New-HyperiHubIdentity.ps1, or Kerberos to the hub fails." }
+                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Hub SPN' Pass "$spn belongs to $AccountName" }
+                else { New-Check 'Hub SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
+            }
         }
     }
 

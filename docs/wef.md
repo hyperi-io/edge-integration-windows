@@ -7,7 +7,7 @@ The scripts in `wef/` do the setup. Each runs headless, in Windows PowerShell 5.
 | Script | Run on | Does |
 |---|---|---|
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs. |
-| `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | Creates the hub's Kerberos service account, maps `host/<hub FQDN>` to it and writes the keytab the hub admin installs. |
+| `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | Creates the hub's Kerberos service account, maps `host/<hub FQDN>` and `http/<hub FQDN>` to it and writes the keytab the hub admin installs. |
 
 To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
 
