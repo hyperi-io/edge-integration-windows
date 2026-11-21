@@ -337,6 +337,8 @@ function Invoke-Sysmon {
             if (-not $left) { break }
             Start-Sleep -Seconds 1
         }
+        # sc.exe's 1060 is the answer we waited for, not a failure for the caller to see.
+        $global:LASTEXITCODE = 0
     }
 }
 
