@@ -126,6 +126,8 @@ function Test-Preflight {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
                 if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiHubIdentity.ps1, or Kerberos to it fails." }
                 elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                # A Windows collector accepts Kerberos as its own computer account.
+                elseif ($owner.sAMAccountName -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner.sAMAccountName): a Windows collector" }
                 else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
             }
         }
@@ -176,6 +178,9 @@ $testCollector = {
     else { New-Check 'Collector service' Fail "$($wecsvc.State). Run Install-HyperiWecServer.ps1." }
     $split = $wecsvc.State -eq 'Running' -and $winrm.State -eq 'Running' -and $wecsvc.ProcessId -ne $winrm.ProcessId
     New-Check 'Service processes' Pass $(if ($split) { "Separate (WinRM $($winrm.ProcessId), Wecsvc $($wecsvc.ProcessId)), so the URL ACLs must grant Wecsvc" } else { 'Shared or stopped' })
+
+    if (@(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue).Count) { New-Check 'WinRM firewall group' Pass 'Windows Remote Management rules present' }
+    else { New-Check 'WinRM firewall group' Fail 'Missing, so subscriptions fail to activate with "Unable to check the status of the firewall". Install-HyperiWecServer.ps1 restores them.' }
 
     foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
         $shown = (& netsh.exe http show urlacl "url=$url" 2>$null) -join "`n"

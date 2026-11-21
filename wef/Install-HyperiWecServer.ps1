@@ -170,18 +170,34 @@ $configure = {
         Format-Step 'Collector service' "${verb}Start, delayed automatic"
     }
 
-    $listener = @(Get-ChildItem -Path WSMan:\localhost\Listener | Where-Object { $_.Keys -contains 'Transport=HTTP' })
-    if ($listener) { Format-Step 'WinRM listener' 'Unchanged' }
+    # Listeners are read from the registry: the WSMan: drive fails while WinRM is stopped and in ssh sessions.
+    $winrm = Get-Service -Name WinRM
+    $listener = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' })
+    if ($listener -and $winrm.Status -eq 'Running') { Format-Step 'WinRM listener' 'Unchanged' }
     else {
         if (-not $Preview) { Set-WSManQuickConfig -Force | Out-Null }
-        Format-Step 'WinRM listener' "${verb}Add HTTP 5985"
+        Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
 
-    $rule = Get-NetFirewallRule -Name 'WINRM-HTTP-In-TCP'
-    if ("$($rule.Enabled)" -eq 'True') { Format-Step 'Firewall 5985' 'Unchanged' }
+    # WinRM's own firewall check needs Windows' "Windows Remote Management" rule group. Without it,
+    # subscriptions fail to activate with "Unable to check the status of the firewall" (0x3AE8).
+    $group = '@FirewallAPI.dll,-30267'
+    if (@(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue).Count) { Format-Step 'WinRM firewall group' 'Unchanged' }
     else {
-        if (-not $Preview) { Enable-NetFirewallRule -Name 'WINRM-HTTP-In-TCP' }
-        Format-Step 'Firewall 5985' "${verb}Enable"
+        if (-not $Preview) {
+            New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain, Private | Out-Null
+            New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP-PUBLIC' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Public -RemoteAddress LocalSubnet | Out-Null
+        }
+        Format-Step 'WinRM firewall group' "${verb}Restore Windows' Windows Remote Management rules, missing from this build"
+    }
+
+    # Any enabled inbound rule for TCP 5985 will do: builds rename or replace Windows' own WinRM rule.
+    $open = @(Get-NetFirewallPortFilter -Protocol TCP -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -eq '5985' } |
+            Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and "$($_.Direction)" -eq 'Inbound' -and "$($_.Action)" -eq 'Allow' })
+    if ($open) { Format-Step 'Firewall 5985' "Unchanged, open by $($open[0].DisplayName)" }
+    else {
+        if (-not $Preview) { New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain | Out-Null }
+        Format-Step 'Firewall 5985' "${verb}Add an inbound rule for TCP 5985, domain profile"
     }
 
     # NT SERVICE\WinRM and NT SERVICE\Wecsvc.
@@ -218,18 +234,32 @@ $configure = {
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
             $recorded = if ($state) { $state.GetValue($id) } else { $null }
             $existing = $present -contains $id
-            if ($existing -and $recorded -eq $hash) { Format-Step "Subscription $id" 'Unchanged'; continue }
+            if ($existing -and $recorded -eq $hash) {
+                # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
+                $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
+                if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
+                else {
+                    if (-not $Preview) { & wecutil.exe rs $id 2>&1 | Out-Null }
+                    Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                }
+                continue
+            }
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
                     if ($existing) { Invoke-Native wecutil.exe 'ds', $id | Out-Null }
                     Invoke-Native wecutil.exe 'cs', $file | Out-Null
+                    $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+                    $key.SetValue($id, $hash)
+                    $key.Dispose()
+                }
+                catch {
+                    # One subscription failing leaves the others to be made.
+                    Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
+                    continue
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
-                $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-                $key.SetValue($id, $hash)
-                $key.Dispose()
             }
             Format-Step "Subscription $id" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
         }

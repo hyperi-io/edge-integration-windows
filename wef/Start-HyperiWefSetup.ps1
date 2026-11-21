@@ -419,7 +419,7 @@ function Get-Prerequisite {
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(980, 820)
+$form.Size = New-Object Drawing.Size(980, 940)
 $form.MinimumSize = New-Object Drawing.Size(780, 640)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $Font
@@ -500,7 +500,7 @@ $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
 $output.Font = New-Object Drawing.Font('Consolas', 9)
 $output.Dock = 'Bottom'
-$output.Height = 180
+$output.Height = 200
 
 $outputLabel = New-Object Windows.Forms.Label
 $outputLabel.Text = 'Output'
@@ -513,15 +513,18 @@ $tabControl.Dock = 'Fill'
 $tabControl.Padding = New-Object Drawing.Point(14, 5)
 $domainTarget = Get-DomainTarget
 $pages = @()
+$toggles = @()
 $modeParts = @()
 foreach ($tab in $Tabs) {
     $page = New-Object Windows.Forms.TabPage($tab.Title)
     $page.Padding = New-Object Windows.Forms.Padding(14, 10, 14, 10)
     $content = New-Object Windows.Forms.Panel
+    $content.Name = 'Content'
     $content.Dock = 'Fill'
     $content.AutoScroll = $true
 
     $table = New-Object Windows.Forms.TableLayoutPanel
+    $table.Name = 'Fields'
     $table.Dock = 'Top'
     $table.AutoSize = $true
     $table.ColumnCount = 2
@@ -592,24 +595,25 @@ foreach ($tab in $Tabs) {
         if ($field.ContainsKey('When')) {
             $key = $field.When.Field
             if (-not $dependents.ContainsKey($key)) { $dependents[$key] = @() }
-            $dependents[$key] += , @{ Value = $field.When.Value; Inputs = $inputs; Labels = $labels; Manager = if ($kind -eq 'Manager') { $control } else { $null } }
+            $dependents[$key] += , @{ Value = $field.When.Value; Inputs = $inputs; Labels = $labels; Modes = $(if ($field.ContainsKey('Modes')) { $field.Modes } else { $null }); Manager = if ($kind -eq 'Manager') { $control } else { $null } }
         }
     }
 
-    # A field tied to a choice is greyed out unless that choice is picked.
+    # A field tied to a choice shows only while that choice is picked, and only for its collector type.
     foreach ($key in $dependents.Keys) {
         $group = $dependents[$key]
         $choice = $controls[$key]
         $toggle = {
             $picked = ($choice.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag
+            $mode = ($modeChoice.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag
             foreach ($entry in $group) {
-                $on = $picked -eq $entry.Value
-                foreach ($item in @($entry.Inputs) + @($entry.Labels)) { $item.Enabled = $on }
+                $on = $picked -eq $entry.Value -and (-not $entry.Modes -or $entry.Modes -contains $mode)
+                foreach ($item in @($entry.Inputs) + @($entry.Labels)) { $item.Visible = $on }
                 if ($entry.Manager) { & $entry.Manager.Update }
             }
         }.GetNewClosure()
         foreach ($radio in $choice.Controls) { $radio.Add_CheckedChanged($toggle) }
-        & $toggle
+        $toggles += $toggle
     }
 
     $footer = New-Object Windows.Forms.FlowLayoutPanel
@@ -670,6 +674,7 @@ $applyMode = {
         if ($mode -ne 'Linux') { $parts.Kerberos.Checked = $true }
         & $parts.Update
     }
+    foreach ($toggle in $toggles) { & $toggle }
     $tabControl.ResumeLayout()
 }.GetNewClosure()
 foreach ($radio in $modeChoice.Controls) { $radio.Add_CheckedChanged($applyMode) }
