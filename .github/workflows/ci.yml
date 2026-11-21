@@ -122,6 +122,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The runner's 1024x768 screen cuts off the bottom of the window.
+      - name: Raise the screen resolution
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop }
+          catch { Write-Output "Resolution unchanged: $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          [Windows.Forms.Screen]::PrimaryScreen.Bounds
       - name: Picture each tab of the WEF setup window
         run: ./test/Save-WefSetupScreens.ps1 -OutputFolder screens
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

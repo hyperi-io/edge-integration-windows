@@ -22,6 +22,25 @@ Describe 'Start-HyperiWefSetup' {
         @($tabs.TabPages | ForEach-Object { $_.Text }) | Should -Be $Titles
     }
 
+    It 'fits every <Mode> tab without scrolling' -ForEach @(
+        @{ Mode = 'Windows' }
+        @{ Mode = 'Linux' }
+    ) {
+        $script:Form.Show()
+        try {
+            $script:Form.Controls.Find($Mode, $true)[0].Checked = $true
+            $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
+            foreach ($page in $tabs.TabPages) {
+                $tabs.SelectedTab = $page
+                [Windows.Forms.Application]::DoEvents()
+                $content = $page.Controls.Find('Content', $true)[0]
+                $fields = $page.Controls.Find('Fields', $true)[0]
+                $fields.PreferredSize.Height | Should -BeLessOrEqual $content.ClientSize.Height -Because "the $($page.Text) tab's fields must all show"
+            }
+        }
+        finally { $script:Form.Hide() }
+    }
+
     It 'builds the subscription manager value from its parts' {
         $script:Form.Controls.Find('Windows', $true)[0].Checked = $true
         $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }

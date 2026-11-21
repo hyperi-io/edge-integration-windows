@@ -419,7 +419,7 @@ function Get-Prerequisite {
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(980, 820)
+$form.Size = New-Object Drawing.Size(980, 940)
 $form.MinimumSize = New-Object Drawing.Size(780, 640)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $Font
@@ -500,7 +500,7 @@ $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
 $output.Font = New-Object Drawing.Font('Consolas', 9)
 $output.Dock = 'Bottom'
-$output.Height = 180
+$output.Height = 150
 
 $outputLabel = New-Object Windows.Forms.Label
 $outputLabel.Text = 'Output'
@@ -518,10 +518,12 @@ foreach ($tab in $Tabs) {
     $page = New-Object Windows.Forms.TabPage($tab.Title)
     $page.Padding = New-Object Windows.Forms.Padding(14, 10, 14, 10)
     $content = New-Object Windows.Forms.Panel
+    $content.Name = 'Content'
     $content.Dock = 'Fill'
     $content.AutoScroll = $true
 
     $table = New-Object Windows.Forms.TableLayoutPanel
+    $table.Name = 'Fields'
     $table.Dock = 'Top'
     $table.AutoSize = $true
     $table.ColumnCount = 2
