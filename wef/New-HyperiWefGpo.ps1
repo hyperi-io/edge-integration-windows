@@ -57,6 +57,7 @@ if (-not $SkipPreflight) {
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
 $ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-A7CA-0000F87571E3}]'
+$LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
 $ReplicationRights = @('1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c')
 
@@ -118,9 +119,14 @@ if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
     Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key 'HKLM\SYSTEM\CurrentControlSet\Services\WinRM' -ValueName Start -Type DWord -Value 2 | Out-Null
-    # NETWORK SERVICE (S-1-5-20) joins Event Log Readers (S-1-5-32-573), keeping the group's other members.
-    $template = Format-SecurityTemplate -Sections '[Group Membership]', '*S-1-5-20__Memberof = *S-1-5-32-573', '*S-1-5-20__Members ='
-    Add-MachineSetting -Gpo $client -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
+    # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
+    # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
+    $groups = @"
+<?xml version="1.0" encoding="utf-8"?>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss'))" uid="{$([guid]::NewGuid().ToString().ToUpper())}"><Properties action="U" newName="" description="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
+</Groups>
+"@
+    Add-MachineSetting -Gpo $client -RelativePath 'Preferences\Groups\Groups.xml' -Content $groups -Encoding UTF8 -Extensions $LocalGroupsExtension
 }
 
 if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory replication rights')) {
