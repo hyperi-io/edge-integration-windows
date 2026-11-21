@@ -321,13 +321,20 @@ function Invoke-Sysmon {
     if ($LASTEXITCODE -eq 32) {
         throw "$Path could not replace the Sysmon binary in $env:SystemRoot because a process holds it. A PowerShell session that has read Sysmon events keeps it open: close it and run again.`n$($output -join "`n")"
     }
+    $name = [IO.Path]::GetFileNameWithoutExtension($Path)
     if ($LASTEXITCODE -ne 0) {
-        throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
+        # Name both services' state, so a failed uninstall says what still held them.
+        $state = (& sc.exe query $name 2>&1) + (& sc.exe query SysmonDrv 2>&1) | ForEach-Object { "$_" }
+        throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")`n$($state -join "`n")"
     }
     if ($Arguments -contains '-u') {
-        # The service process can outlive -u by a few seconds, holding the binary it ran from.
-        $name = [IO.Path]::GetFileNameWithoutExtension($Path)
-        for ($wait = 0; $wait -lt 30 -and ((Get-Process -Name $name -ErrorAction SilentlyContinue) -or (Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'")); $wait++) {
+        # The service process, and the SysmonDrv driver marked for deletion, can outlive -u by a few seconds.
+        for ($wait = 0; $wait -lt 30; $wait++) {
+            $null = & sc.exe query SysmonDrv 2>&1
+            # sc.exe exits 1060 once a service no longer exists, drivers included.
+            $driverGone = $LASTEXITCODE -eq 1060
+            $left = (Get-Process -Name $name -ErrorAction SilentlyContinue) -or (Get-Service -Name $name -ErrorAction SilentlyContinue) -or -not $driverGone
+            if (-not $left) { break }
             Start-Sleep -Seconds 1
         }
     }
