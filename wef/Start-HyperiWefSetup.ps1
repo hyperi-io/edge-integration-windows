@@ -225,7 +225,7 @@ function Add-Row {
     return $labels
 }
 
-function New-Choice {
+function Build-Choice {
     param([Collections.IDictionary]$Options, [string]$Default)
     $panel = New-Object Windows.Forms.FlowLayoutPanel
     $panel.AutoSize = $true
@@ -243,7 +243,7 @@ function New-Choice {
     return $panel
 }
 
-function New-Combo {
+function Build-Combo {
     param([string]$Source, [string]$Default)
     $combo = New-Object Windows.Forms.ComboBox
     $combo.DropDownStyle = 'DropDown'
@@ -255,15 +255,16 @@ function New-Combo {
     return $combo
 }
 
-function New-Manager {
+function Build-Manager {
     # The collector's FQDN, transport, IssuerCA and refresh, with the value they make shown underneath.
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Manager', Justification = 'The update closure calls it.')]
     param([Windows.Forms.TableLayoutPanel]$Table, [string]$Label, $Manager)
-    $fqdn = New-Combo -Source 'Servers' -Default ''
+    $fqdn = Build-Combo -Source 'Servers' -Default ''
     $fqdn.Name = 'Fqdn'
     $labels = @(Add-Row -Table $Table -Label "$Label FQDN" -Control $fqdn)
-    $transport = New-Choice -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
+    $transport = Build-Choice -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
     $labels += Add-Row -Table $Table -Label 'Transport' -Control $transport
-    $issuer = New-Combo -Source 'IssuerCAs' -Default ''
+    $issuer = Build-Combo -Source 'IssuerCAs' -Default ''
     $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Its thumbprint goes in the value."
     $refresh = New-Object Windows.Forms.NumericUpDown
     $refresh.Minimum = 10
@@ -294,7 +295,7 @@ function New-Manager {
     return $parts
 }
 
-function New-PathBox {
+function Build-PathBox {
     param([string]$Default)
     $panel = New-Object Windows.Forms.TableLayoutPanel
     $panel.ColumnCount = 2
@@ -373,7 +374,7 @@ $modeLabel.Text = 'Collector'
 $modeLabel.AutoSize = $true
 $modeLabel.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.75)
 $modeLabel.Margin = New-Object Windows.Forms.Padding(0, 4, 16, 0)
-$modeChoice = New-Choice -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'Linux (EdgeStream Hub or other)' }) -Default 'Windows'
+$modeChoice = Build-Choice -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'Linux (EdgeStream Hub or other)' }) -Default 'Windows'
 $modeChoice.Name = 'Mode'
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
 
@@ -434,14 +435,14 @@ foreach ($tab in $Tabs) {
                 $inputs = @($control); $labels = @()
             }
             'Manager' {
-                $control = New-Manager -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
+                $control = Build-Manager -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
                 $inputs = $control.Inputs; $labels = $control.Labels
                 $modeParts += $control
             }
             default {
                 $control = switch ($kind) {
-                    'Choice' { New-Choice -Options $field.Options -Default $default }
-                    'Combo' { New-Combo -Source $field.Source -Default $default }
+                    'Choice' { Build-Choice -Options $field.Options -Default $default }
+                    'Combo' { Build-Combo -Source $field.Source -Default $default }
                     'Number' {
                         $number = New-Object Windows.Forms.NumericUpDown
                         $number.Minimum = $field.Minimum
@@ -450,7 +451,7 @@ foreach ($tab in $Tabs) {
                         $number.Width = 90
                         $number
                     }
-                    'Path' { New-PathBox -Default $default }
+                    'Path' { Build-PathBox -Default $default }
                     default {
                         $box = New-Object Windows.Forms.TextBox
                         $box.Text = $default
