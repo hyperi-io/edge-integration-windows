@@ -657,6 +657,9 @@ $applyMode = {
     $tabControl.ResumeLayout()
 }.GetNewClosure()
 foreach ($radio in $modeChoice.Controls) { $radio.Add_CheckedChanged($applyMode) }
+# Output belongs to the tab that produced it.
+$tabControl.Tag = $output
+$tabControl.Add_SelectedIndexChanged({ param($tabs) $tabs.Tag.Clear() })
 & $applyMode
 
 # A missing prerequisite, clicked, puts its fix in the output pane.
