@@ -8,7 +8,7 @@ The scripts in `wef/` run headless in Windows PowerShell 5.1, and `wef\Start-Hyp
 |---|---|---|
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs. |
-| `Test-HyperiWefFlow.ps1` | An admin host, against one pilot host over WinRM | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
+| `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
 To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
@@ -28,10 +28,10 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\New-HyperiHubIdentity.ps1 -HubFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
    ```
 
-   Prove events flow from one pilot host before any GPO is linked:
+   Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself: Windows clients ship with WinRM off, and the test turns it on for the run and back off afterwards:
 
    ```powershell
-   .\Test-HyperiWefFlow.ps1 -PilotHost pc01.example.com -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
+   .\Test-HyperiWefFlow.ps1 -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
    ```
 
 2. Create the GPOs, pointing the client GPO at the collector:

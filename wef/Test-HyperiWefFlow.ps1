@@ -15,7 +15,9 @@ The marker is in the urgent subscription, which a split collector delivers
 within 5 minutes. Under -DeliveryMode MinLatency it arrives within 30 seconds.
 
 .PARAMETER PilotHost
-The domain host to test from. It needs WinRM reachable from here.
+The domain host to test from. localhost runs every pilot step on this computer,
+for a workstation with WinRM off as Windows clients ship: start the test on the
+pilot itself. Any other name is reached over WinRM.
 
 .PARAMETER SubscriptionManager
 The value the WEF client GPO will set, for example
@@ -67,11 +69,19 @@ function Format-Result {
     [pscustomobject]@{ Step = $Step; Result = $Result; Detail = $Detail }
 }
 
+$local = $PilotHost -in 'localhost', '.', $env:COMPUTERNAME -or $PilotHost -like "$env:COMPUTERNAME.*"
+
+function Invoke-Pilot {
+    # Runs a step on the pilot: here when the pilot is this computer, otherwise over WinRM.
+    param([scriptblock]$Step, [object[]]$Arguments = @())
+    if ($local) { & $Step @Arguments }
+    else { Invoke-Command -ComputerName $PilotHost -ScriptBlock $Step -ArgumentList $Arguments }
+}
+
 function Invoke-PilotWinRMRestart {
-    # Restarting WinRM drops the session that asks for it, so a detached process does it and this waits for WinRM to answer again.
-    Invoke-Command -ComputerName $PilotHost -ScriptBlock {
-        Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 2; Restart-Service -Name WinRM -Force'
-    }
+    # The forwarding client reads its policy when WinRM starts. Restarting WinRM drops a remote session, so a detached process does it there.
+    if ($local) { Restart-Service -Name WinRM -Force; return }
+    Invoke-Pilot { Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 2; Restart-Service -Name WinRM -Force' }
     Start-Sleep -Seconds 5
     for ($try = 0; $try -lt 30; $try++) {
         try { Test-WSMan -ComputerName $PilotHost -ErrorAction Stop | Out-Null; return }
@@ -80,56 +90,70 @@ function Invoke-PilotWinRMRestart {
     throw "WinRM on $PilotHost did not come back after the restart."
 }
 
-try { $pilotName = Invoke-Command -ComputerName $PilotHost -ScriptBlock { [Environment]::MachineName } }
-catch { return Format-Result 'Reach pilot' Fail "$PilotHost over WinRM: $($_.Exception.Message)" }
-Format-Result 'Reach pilot' Pass "$PilotHost answers as $pilotName"
+try { $pilotName = Invoke-Pilot { [Environment]::MachineName } }
+catch { return Format-Result 'Reach pilot' Fail "$PilotHost over WinRM: $($_.Exception.Message). On a workstation with WinRM off, run this on the pilot with -PilotHost localhost." }
+Format-Result 'Reach pilot' Pass $(if ($local) { "Running on the pilot, $pilotName" } else { "$PilotHost answers as $pilotName" })
 
 if (-not $PSCmdlet.ShouldProcess($PilotHost, "Point WEF at $Collector for a flow test, then restore")) {
-    Format-Result 'Plan' Info "Would add $ValueName to $PolicyKey on $PilotHost, restart WinRM, write '$marker' to Application, look for it in ForwardedEvents on $Collector, then remove both and restart WinRM."
+    Format-Result 'Plan' Info "Would add $ValueName to $PolicyKey on $PilotHost, start WinRM if stopped, write '$marker' to Application, look for it in ForwardedEvents on $Collector, then restore WinRM and remove both."
     return
 }
 
 $started = Get-Date
-$keyExisted = $false
+$before = $null
 try {
-    $keyExisted = Invoke-Command -ComputerName $PilotHost -ScriptBlock {
-        $existed = Test-Path -LiteralPath $using:PolicyKey
-        if (-not $existed) { New-Item -Path $using:PolicyKey -Force | Out-Null }
-        New-ItemProperty -LiteralPath $using:PolicyKey -Name $using:ValueName -Value $using:SubscriptionManager -PropertyType String -Force | Out-Null
-        $existed
-    }
-    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager"
+    # The forwarding client runs inside WinRM, which Windows clients ship stopped.
+    $before = Invoke-Pilot {
+        param($Key, $Name, $Value)
+        $service = Get-Service -Name WinRM
+        $state = [pscustomobject]@{ KeyExisted = (Test-Path -LiteralPath $Key); Status = "$($service.Status)"; StartType = "$($service.StartType)" }
+        if (-not $state.KeyExisted) { New-Item -Path $Key -Force | Out-Null }
+        New-ItemProperty -LiteralPath $Key -Name $Name -Value $Value -PropertyType String -Force | Out-Null
+        if ($service.Status -ne 'Running') { Set-Service -Name WinRM -StartupType Manual; Start-Service -Name WinRM }
+        $state
+    } -Arguments $PolicyKey, $ValueName, $SubscriptionManager
+    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType)"
     Invoke-PilotWinRMRestart
 
     $connected = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     while (-not $connected -and (Get-Date) -lt $deadline) {
-        $connected = Invoke-Command -ComputerName $PilotHost -ScriptBlock {
-            $since = $using:started
+        $connected = Invoke-Pilot {
+            param($Since)
             Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue |
-                Where-Object { $_.TimeCreated -ge $since -and $_.Id -in 100, 104, 105 } | Select-Object -First 1 Id, Message
-        }
+                Where-Object { $_.TimeCreated -ge $Since -and $_.Id -in 100, 101, 104, 105 } | Select-Object -First 1 Id, Message
+        } -Arguments $started
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
     if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
     if ($connected.Id -eq 105) { return Format-Result 'Pilot connects' Fail "Event 105: $($connected.Message)" }
-    Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector"
+    # 101: created, but some channels unreadable, as before the client GPO adds NETWORK SERVICE to Event Log Readers.
+    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "Event 101: the pilot reached the collector, but some channels can't be read yet. The WEF client GPO adds NETWORK SERVICE to Event Log Readers, which fixes that after a restart." }
+    else { Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector" }
 
-    Invoke-Command -ComputerName $PilotHost -ScriptBlock {
-        & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $using:Source /D $using:marker | Out-Null
+    Invoke-Pilot {
+        param($Name, $Text)
+        & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $Name /D $Text | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "eventcreate exited $LASTEXITCODE" }
-    }
+    } -Arguments $Source, $marker
     Format-Result 'Marker' Pass "Written on $PilotHost`: $marker"
 
-    if ($SkipCollectorCheck) { return Format-Result 'Collector' Info "Look for '$marker' on the collector." }
+    if ($SkipCollectorCheck) {
+        # The urgent subscription batches for up to 5 minutes, and the marker only leaves while WinRM runs.
+        Start-Sleep -Seconds ($WaitMinutes * 60)
+        return Format-Result 'Collector' Info "WinRM kept running $WaitMinutes minutes for delivery. Look for '$marker' in ForwardedEvents on the collector."
+    }
     $found = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
-    while (-not $found -and (Get-Date) -lt $deadline) {
+    $read = {
+        param($Text)
         # Unfiltered and matched here: a filtered query against ForwardedEvents has stopped the Event Log service on some Server 2025 collectors.
-        $found = Invoke-Command -ComputerName $Collector -ScriptBlock {
-            $text = $using:marker
-            Get-WinEvent -LogName ForwardedEvents -MaxEvents 500 -ErrorAction SilentlyContinue | Where-Object { $_.Message -like "*$text*" } | Select-Object -First 1 TimeCreated, MachineName
-        }
+        # The collector can't render the marker's message, so match its provider and raw XML instead.
+        Get-WinEvent -LogName ForwardedEvents -MaxEvents 500 -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -eq 'HyperI-WEF-Test' -and $_.ToXml() -like "*$Text*" } | Select-Object -First 1 TimeCreated, MachineName
+    }
+    while (-not $found -and (Get-Date) -lt $deadline) {
+        $found = Invoke-Command -ComputerName $Collector -ScriptBlock $read -ArgumentList $marker
         if (-not $found) { Start-Sleep -Seconds 15 }
     }
     if ($found) { Format-Result 'Collector' Pass "Marker arrived on $Collector from $($found.MachineName) at $($found.TimeCreated)" }
@@ -137,14 +161,23 @@ try {
 }
 catch { Format-Result 'Flow test' Fail $_.Exception.Message }
 finally {
-    try {
-        Invoke-Command -ComputerName $PilotHost -ScriptBlock {
-            Remove-ItemProperty -LiteralPath $using:PolicyKey -Name $using:ValueName -ErrorAction SilentlyContinue
-            if (-not $using:keyExisted) { Remove-Item -LiteralPath $using:PolicyKey -Force -ErrorAction SilentlyContinue }
-            Remove-Item -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\$($using:Source)" -Recurse -Force -ErrorAction SilentlyContinue
+    if ($before) {
+        try {
+            Invoke-Pilot {
+                param($Key, $Name, $KeyExisted, $EventSource)
+                Remove-ItemProperty -LiteralPath $Key -Name $Name -ErrorAction SilentlyContinue
+                if (-not $KeyExisted) { Remove-Item -LiteralPath $Key -Force -ErrorAction SilentlyContinue }
+                Remove-Item -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\$EventSource" -Recurse -Force -ErrorAction SilentlyContinue
+            } -Arguments $PolicyKey, $ValueName, $before.KeyExisted, $Source
+            if ($before.Status -ne 'Running') {
+                Invoke-Pilot { param($Type) Stop-Service -Name WinRM -Force; Set-Service -Name WinRM -StartupType $Type } -Arguments $before.StartType
+                Format-Result 'Restore pilot' Pass "$ValueName and the $Source event source removed, WinRM stopped and set back to $($before.StartType)"
+            }
+            else {
+                Invoke-PilotWinRMRestart
+                Format-Result 'Restore pilot' Pass "$ValueName and the $Source event source removed, WinRM restarted"
+            }
         }
-        Invoke-PilotWinRMRestart
-        Format-Result 'Restore pilot' Pass "$ValueName and the $Source event source removed, WinRM restarted"
+        catch { Format-Result 'Restore pilot' Fail "Remove $ValueName from $PolicyKey on $PilotHost by hand: $($_.Exception.Message)" }
     }
-    catch { Format-Result 'Restore pilot' Fail "Remove $ValueName from $PolicyKey on $PilotHost by hand: $($_.Exception.Message)" }
 }
