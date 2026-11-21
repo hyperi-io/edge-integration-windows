@@ -315,21 +315,34 @@ function Invoke-Sysmon {
     # Exit 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked.
     for ($attempt = 1; $attempt -le 10; $attempt++) {
         $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
-        if ($LASTEXITCODE -ne 32) { break }
-        Start-Sleep -Seconds 2
+        $code = $LASTEXITCODE
+        if ($code -eq 32) { Start-Sleep -Seconds 2; continue }
+        # An uninstall can stop the service but fail to delete it, leaving it stopped. A later -u finishes the job.
+        if ($code -ne 0 -and $Arguments -contains '-u' -and $attempt -le 3 -and ($output -join ' ') -match 'DeleteService failed') { Start-Sleep -Seconds 5; continue }
+        break
     }
-    if ($LASTEXITCODE -eq 32) {
+    $global:LASTEXITCODE = $code
+    if ($code -eq 32) {
         throw "$Path could not replace the Sysmon binary in $env:SystemRoot because a process holds it. A PowerShell session that has read Sysmon events keeps it open: close it and run again.`n$($output -join "`n")"
     }
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Path $($Arguments -join ' ') exited $LASTEXITCODE`n$($output -join "`n")"
+    $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+    if ($code -ne 0) {
+        # Name both services' state, so a failed uninstall says what still held them.
+        $state = (& sc.exe query $name 2>&1) + (& sc.exe query SysmonDrv 2>&1) | ForEach-Object { "$_" }
+        throw "$Path $($Arguments -join ' ') exited $code`n$($output -join "`n")`n$($state -join "`n")"
     }
     if ($Arguments -contains '-u') {
-        # The service process can outlive -u by a few seconds, holding the binary it ran from.
-        $name = [IO.Path]::GetFileNameWithoutExtension($Path)
-        for ($wait = 0; $wait -lt 30 -and ((Get-Process -Name $name -ErrorAction SilentlyContinue) -or (Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'")); $wait++) {
+        # The service process, and the SysmonDrv driver marked for deletion, can outlive -u by a few seconds.
+        for ($wait = 0; $wait -lt 30; $wait++) {
+            $null = & sc.exe query SysmonDrv 2>&1
+            # sc.exe exits 1060 once a service no longer exists, drivers included.
+            $driverGone = $LASTEXITCODE -eq 1060
+            $left = (Get-Process -Name $name -ErrorAction SilentlyContinue) -or (Get-Service -Name $name -ErrorAction SilentlyContinue) -or -not $driverGone
+            if (-not $left) { break }
             Start-Sleep -Seconds 1
         }
+        # sc.exe's 1060 is the answer we waited for, not a failure for the caller to see.
+        $global:LASTEXITCODE = 0
     }
 }
 

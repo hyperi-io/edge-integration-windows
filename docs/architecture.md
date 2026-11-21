@@ -5,14 +5,14 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at EdgeStream Hub, which receives its Sysmon and Security events.
+    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events.
 
     modules[("Sysmon modules")]
     configs[("Level configs")]
     installer["Installer"]
     gpo["GPO and identity scripts"]
     winhost["Windows host"]
-    hub["EdgeStream Hub"]
+    hub["WEC collector"]
 
     modules --> configs
     configs --> installer
@@ -33,7 +33,7 @@ flowchart LR
 
 1. `test/sysmon_build.py` merges the Sysmon modules into three level configs, plus DNS tiers and overlays. CI fails a config that is out of date.
 2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
-3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give the hub its Kerberos identity.
+3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
 4. Each host connects out to the hub, reads its subscription, and pushes the Sysmon and Security events the subscription selects.
 
 ## Components
@@ -43,14 +43,14 @@ flowchart LR
 | Sysmon modules | sysmon-modular modules, HyperI modules and the selection and ledger that decide what each level takes | [Sysmon design notes](sysmon-design-notes.md) |
 | Level configs | The generated low, medium and high configs, DNS tiers and overlays | [Sysmon](sysmon.md) |
 | Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
-| GPO and identity scripts | The audit and WEF client GPOs, the hub's Kerberos identity, and the checks before and after | [WEF](wef.md) |
+| GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
 ## External dependencies
 
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
-- EdgeStream Hub as the WEF collector. Any WEF collector would do, but the GPO scripts point at the hub.
+- A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
 - The pinned sources in `sysmon/sources.toml`, read at build time only.
 
 ## Deployment variants

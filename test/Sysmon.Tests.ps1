@@ -248,6 +248,12 @@ Describe 'level <_>' -ForEach $Levels {
         (& $script:Installer -ConfigPath $script:Config -AcceptEula).Action | Should -Be 'Unchanged'
     }
 
+    It 'lets Event Log Readers read the Sysmon channel, so WEF can forward it' {
+        # WEF reads as NETWORK SERVICE, which the client GPO adds to Event Log Readers (ER, S-1-5-32-573).
+        $access = (& wevtutil.exe gl Microsoft-Windows-Sysmon/Operational | Select-String 'channelAccess:').ToString()
+        $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+    }
+
     It '<Name>' -ForEach $Detections {
         $test = @{ Marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12); ProcessId = $PID }
         $since = (Get-Date).AddSeconds(-1)

@@ -3,38 +3,47 @@
 Check WEF setup before anything changes, or check a host once its GPOs apply.
 
 .DESCRIPTION
--Stage Preflight runs where the GPOs and the hub identity are created: the
+-Stage Preflight runs where the GPOs and any Linux collector identity are created: the
 modules are present, the domain answers, the subscription manager setting is
-well-formed, the hub resolves and listens, its SPN is free or already the hub
+well-formed, the collector resolves and listens, its SPN is free or already the collector
 account's, and the audit policy file is valid. New-HyperiWefGpo.ps1 and
 New-HyperiHubIdentity.ps1 run it first unless given -SkipPreflight.
 
 -Stage Host runs on an endpoint after rollout: WinRM is running, NETWORK
 SERVICE is in Event Log Readers, both GPOs applied, and the forwarding log
-shows the host reached the hub and created its subscription.
+shows the host reached the collector and created its subscription.
+
+-Stage Collector runs on a Windows collector: the collector service runs, WinRM
+listens on HTTP, both WinRM URL ACLs grant the collector service (needed once
+the two services run in separate processes, the default on Windows Server 2019
+and later with over 3.5 GB of memory), and the HyperI subscription exists with
+the hosts that have connected.
 
 Each check returns Check, Result (Pass, Warn or Fail) and Detail.
 
 .PARAMETER Stage
-Preflight or Host.
+Preflight, Host or Collector.
 
 .PARAMETER SubscriptionManager
 The value the WEF client GPO will set. Checked when given.
 
 .PARAMETER HubFqdn
-The hub's name. Checked when given.
+A Linux collector's FQDN, for the name, port and SPN checks. Checked when given.
 
 .PARAMETER AccountName
-The hub's service account, which may already hold the hub SPN.
+A Linux collector's service account, which may already hold its SPNs.
 
 .PARAMETER Prefix
 The GPO name prefix, for the host check.
+
+.PARAMETER ComputerName
+For -Stage Collector: collectors to check over WinRM. Empty means this server.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Preflight', 'Host')]
+    [ValidateSet('Preflight', 'Host', 'Collector')]
     [string]$Stage,
 
     [string]$SubscriptionManager,
@@ -43,7 +52,9 @@ param(
 
     [string]$AccountName = 'hyperi-wec',
 
-    [string]$Prefix = 'HyperI'
+    [string]$Prefix = 'HyperI',
+
+    [string[]]$ComputerName
 )
 
 Set-StrictMode -Version 3.0
@@ -103,19 +114,19 @@ function Test-Preflight {
     if ($hub) {
         try {
             $addresses = @(Resolve-DnsName -Name $hub -Type A -ErrorAction Stop | Where-Object { $_.Type -eq 'A' } | ForEach-Object { $_.IPAddress })
-            New-Check 'Hub name' Pass "$hub resolves to $($addresses -join ', ')"
+            New-Check 'Collector name' Pass "$hub resolves to $($addresses -join ', ')"
         }
-        catch { New-Check 'Hub name' Fail "$hub does not resolve. Hosts find the hub by this name, and Kerberos needs it." }
+        catch { New-Check 'Collector name' Fail "$hub does not resolve. Hosts find the collector by this name, and Kerberos needs it." }
         if ($port) {
-            if (Test-Port -Name $hub -Port $port) { New-Check 'Hub port' Pass "$hub accepts TCP $port" }
-            else { New-Check 'Hub port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the hub is up." }
+            if (Test-Port -Name $hub -Port $port) { New-Check 'Collector port' Pass "$hub accepts TCP $port" }
+            else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         }
         if ($domain) {
             foreach ($spn in "host/$($hub.ToLowerInvariant())", "http/$($hub.ToLowerInvariant())") {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-                if (-not $owner) { New-Check 'Hub SPN' Warn "$spn is not registered. Run New-HyperiHubIdentity.ps1, or Kerberos to the hub fails." }
-                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Hub SPN' Pass "$spn belongs to $AccountName" }
-                else { New-Check 'Hub SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
+                if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiHubIdentity.ps1, or Kerberos to it fails." }
+                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
             }
         }
     }
@@ -152,5 +163,43 @@ function Test-Endpoint {
     else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
 }
 
-if ($Stage -eq 'Preflight') { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
-else { Test-Endpoint -Prefix $Prefix }
+# Runs on each collector, here or over WinRM, so it builds its own result objects.
+$testCollector = {
+    function New-Check {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds a result object.')]
+        param([string]$Check, [string]$Result, [string]$Detail)
+        [pscustomobject]@{ Server = $env:COMPUTERNAME; Check = $Check; Result = $Result; Detail = $Detail }
+    }
+    $wecsvc = Get-CimInstance -ClassName Win32_Service -Filter "Name='Wecsvc'"
+    $winrm = Get-CimInstance -ClassName Win32_Service -Filter "Name='WinRM'"
+    if ($wecsvc.State -eq 'Running') { New-Check 'Collector service' Pass "Running, $($wecsvc.StartMode)" }
+    else { New-Check 'Collector service' Fail "$($wecsvc.State). Run Install-HyperiWecServer.ps1." }
+    $split = $wecsvc.State -eq 'Running' -and $winrm.State -eq 'Running' -and $wecsvc.ProcessId -ne $winrm.ProcessId
+    New-Check 'Service processes' Pass $(if ($split) { "Separate (WinRM $($winrm.ProcessId), Wecsvc $($wecsvc.ProcessId)), so the URL ACLs must grant Wecsvc" } else { 'Shared or stopped' })
+
+    foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+        $shown = (& netsh.exe http show urlacl "url=$url" 2>$null) -join "`n"
+        if ($shown -match 'Wecsvc' -or $shown -match 'S-1-5-80-4059739203') { New-Check "URL ACL $url" Pass 'Grants WinRM and Wecsvc' }
+        elseif ($split) { New-Check "URL ACL $url" Fail 'Does not grant Wecsvc, so the collector receives nothing. Run Install-HyperiWecServer.ps1.' }
+        else { New-Check "URL ACL $url" Warn 'Does not grant Wecsvc. Needed if WinRM and Wecsvc ever run in separate processes.' }
+    }
+
+    $subscriptions = @(& wecutil.exe es 2>$null | Where-Object { $_ -like 'hyperi-wef*' })
+    if (-not $subscriptions) { New-Check 'Subscription' Fail 'No hyperi-wef subscription. Run Install-HyperiWecServer.ps1.' }
+    foreach ($name in $subscriptions) {
+        $status = @(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1)
+        New-Check "Subscription $name" Pass "$("$status".Trim()). wecutil gr $name lists the hosts that connected."
+    }
+}
+
+switch ($Stage) {
+    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
+    'Host' { Test-Endpoint -Prefix $Prefix }
+    'Collector' {
+        if (-not $ComputerName) { & $testCollector }
+        foreach ($target in $ComputerName) {
+            try { Invoke-Command -ComputerName $target -ScriptBlock $testCollector | Select-Object Server, Check, Result, Detail }
+            catch { [pscustomobject]@{ Server = $target; Check = 'Connect'; Result = 'Fail'; Detail = $_.Exception.Message } }
+        }
+    }
+}
