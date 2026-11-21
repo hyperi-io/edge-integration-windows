@@ -92,7 +92,7 @@ function Get-QueryText {
 }
 
 function Get-SubscriptionXml {
-    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency)
+    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing)
     # Custom mode sets the batch time and heartbeat, which Microsoft says should match.
     $delivery = if ($Mode -eq 'Custom') {
         "<Delivery Mode=`"Push`"><Batching><MaxLatencyTime>$Latency</MaxLatencyTime></Batching><PushSettings><Heartbeat Interval=`"$Latency`"/></PushSettings></Delivery>"
@@ -110,9 +110,9 @@ function Get-SubscriptionXml {
   <Query><![CDATA[
 $Query
 ]]></Query>
-  <ReadExistingEvents>$(([bool]$ReadExistingEvents).ToString().ToLowerInvariant())</ReadExistingEvents>
+  <ReadExistingEvents>$($Existing.ToString().ToLowerInvariant())</ReadExistingEvents>
   <TransportName>http</TransportName>
-  <ContentFormat>$ContentFormat</ContentFormat>
+  <ContentFormat>$Format</ContentFormat>
   <Locale Language="en-US"/>
   <LogFile>ForwardedEvents</LogFile>
   <AllowedSourceNonDomainComputers></AllowedSourceNonDomainComputers>
@@ -128,10 +128,10 @@ $bulk = @($queries | Where-Object { $urgent -notcontains $_ })
 $subscriptions = [ordered]@{}
 switch ($DeliveryMode) {
     'Split' {
-        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $urgent) -Mode Custom -Latency $latency.Urgent
-        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $bulk) -Mode Custom -Latency $latency.Bulk
+        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents
+        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents
     }
-    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $queries) -Mode $DeliveryMode }
+    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
 }
 
 if ($SubscriptionPath) {

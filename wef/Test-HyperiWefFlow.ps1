@@ -80,7 +80,7 @@ function Invoke-PilotWinRMRestart {
     throw "WinRM on $PilotHost did not come back after the restart."
 }
 
-try { $pilotName = Invoke-Command -ComputerName $PilotHost -ScriptBlock { $env:COMPUTERNAME } }
+try { $pilotName = Invoke-Command -ComputerName $PilotHost -ScriptBlock { [Environment]::MachineName } }
 catch { return Format-Result 'Reach pilot' Fail "$PilotHost over WinRM: $($_.Exception.Message)" }
 Format-Result 'Reach pilot' Pass "$PilotHost answers as $pilotName"
 
@@ -92,11 +92,10 @@ if (-not $PSCmdlet.ShouldProcess($PilotHost, "Point WEF at $Collector for a flow
 $started = Get-Date
 $keyExisted = $false
 try {
-    $keyExisted = Invoke-Command -ComputerName $PilotHost -ArgumentList $PolicyKey, $ValueName, $SubscriptionManager -ScriptBlock {
-        param($Key, $Name, $Value)
-        $existed = Test-Path -LiteralPath $Key
-        if (-not $existed) { New-Item -Path $Key -Force | Out-Null }
-        New-ItemProperty -LiteralPath $Key -Name $Name -Value $Value -PropertyType String -Force | Out-Null
+    $keyExisted = Invoke-Command -ComputerName $PilotHost -ScriptBlock {
+        $existed = Test-Path -LiteralPath $using:PolicyKey
+        if (-not $existed) { New-Item -Path $using:PolicyKey -Force | Out-Null }
+        New-ItemProperty -LiteralPath $using:PolicyKey -Name $using:ValueName -Value $using:SubscriptionManager -PropertyType String -Force | Out-Null
         $existed
     }
     Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager"
@@ -105,10 +104,10 @@ try {
     $connected = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     while (-not $connected -and (Get-Date) -lt $deadline) {
-        $connected = Invoke-Command -ComputerName $PilotHost -ArgumentList $started -ScriptBlock {
-            param($Since)
+        $connected = Invoke-Command -ComputerName $PilotHost -ScriptBlock {
+            $since = $using:started
             Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue |
-                Where-Object { $_.TimeCreated -ge $Since -and $_.Id -in 100, 104, 105 } | Select-Object -First 1 Id, Message
+                Where-Object { $_.TimeCreated -ge $since -and $_.Id -in 100, 104, 105 } | Select-Object -First 1 Id, Message
         }
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
@@ -116,9 +115,8 @@ try {
     if ($connected.Id -eq 105) { return Format-Result 'Pilot connects' Fail "Event 105: $($connected.Message)" }
     Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector"
 
-    Invoke-Command -ComputerName $PilotHost -ArgumentList $Source, $marker -ScriptBlock {
-        param($Name, $Text)
-        & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $Name /D $Text | Out-Null
+    Invoke-Command -ComputerName $PilotHost -ScriptBlock {
+        & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $using:Source /D $using:marker | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "eventcreate exited $LASTEXITCODE" }
     }
     Format-Result 'Marker' Pass "Written on $PilotHost`: $marker"
@@ -128,9 +126,9 @@ try {
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     while (-not $found -and (Get-Date) -lt $deadline) {
         # Unfiltered and matched here: a filtered query against ForwardedEvents has stopped the Event Log service on some Server 2025 collectors.
-        $found = Invoke-Command -ComputerName $Collector -ArgumentList $marker -ScriptBlock {
-            param($Text)
-            Get-WinEvent -LogName ForwardedEvents -MaxEvents 500 -ErrorAction SilentlyContinue | Where-Object { $_.Message -like "*$Text*" } | Select-Object -First 1 TimeCreated, MachineName
+        $found = Invoke-Command -ComputerName $Collector -ScriptBlock {
+            $text = $using:marker
+            Get-WinEvent -LogName ForwardedEvents -MaxEvents 500 -ErrorAction SilentlyContinue | Where-Object { $_.Message -like "*$text*" } | Select-Object -First 1 TimeCreated, MachineName
         }
         if (-not $found) { Start-Sleep -Seconds 15 }
     }
@@ -140,11 +138,10 @@ try {
 catch { Format-Result 'Flow test' Fail $_.Exception.Message }
 finally {
     try {
-        Invoke-Command -ComputerName $PilotHost -ArgumentList $PolicyKey, $ValueName, $keyExisted, $Source -ScriptBlock {
-            param($Key, $Name, $KeyExisted, $EventSource)
-            Remove-ItemProperty -LiteralPath $Key -Name $Name -ErrorAction SilentlyContinue
-            if (-not $KeyExisted) { Remove-Item -LiteralPath $Key -Force -ErrorAction SilentlyContinue }
-            Remove-Item -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\$EventSource" -Recurse -Force -ErrorAction SilentlyContinue
+        Invoke-Command -ComputerName $PilotHost -ScriptBlock {
+            Remove-ItemProperty -LiteralPath $using:PolicyKey -Name $using:ValueName -ErrorAction SilentlyContinue
+            if (-not $using:keyExisted) { Remove-Item -LiteralPath $using:PolicyKey -Force -ErrorAction SilentlyContinue }
+            Remove-Item -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\$($using:Source)" -Recurse -Force -ErrorAction SilentlyContinue
         }
         Invoke-PilotWinRMRestart
         Format-Result 'Restore pilot' Pass "$ValueName and the $Source event source removed, WinRM restarted"
