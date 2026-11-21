@@ -180,7 +180,7 @@ function Show-Output {
         elseif ($line -match '^\s*Failed:') { $failing = $true }
         $Box.SelectionColor = [Drawing.Color]::Black
         if ($failing -or $line -match '\bFail(ed)?\b') { $Box.SelectionColor = $colours.Fail }
-        elseif ($line -match '\bWarn\b') { $Box.SelectionColor = $colours.Warn }
+        elseif ($line -match '\bWarn\b' -or $line -match '^Fill in:') { $Box.SelectionColor = $colours.Warn }
         elseif ($line -match '\bPass\b') { $Box.SelectionColor = $colours.Pass }
         $Box.AppendText("$line`n")
     }
@@ -375,6 +375,18 @@ function Get-DomainTarget {
     catch { return 'this computer''s domain' }
 }
 
+function Get-DeployedGpo {
+    # GPOs already named like ours, so the Group policy tab can say so before New-HyperiWefGpo.ps1 refuses to overwrite them.
+    param([string]$Prefix)
+    try {
+        Import-Module GroupPolicy -ErrorAction Stop
+        $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client" } | ForEach-Object { $_.DisplayName })
+        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite them." }
+        return "No $Prefix GPOs in AD yet."
+    }
+    catch { return '' }
+}
+
 function Get-Prerequisite {
     # What this window's scripts need on the computer it runs on, each with how to get it.
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
@@ -502,6 +514,10 @@ foreach ($tab in $Tabs) {
 
     $intro = New-Object Windows.Forms.Label
     $intro.Text = $tab.Intro -replace '\{domain\}', $domainTarget
+    if ($tab.Script -eq 'New-HyperiWefGpo.ps1') {
+        $deployed = Get-DeployedGpo -Prefix 'HyperI'
+        if ($deployed) { $intro.Text += "`n$deployed" }
+    }
     $intro.AutoSize = $true
     $intro.ForeColor = $Muted
     $intro.Margin = New-Object Windows.Forms.Padding(0, 0, 0, 10)

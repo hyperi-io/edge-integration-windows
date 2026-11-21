@@ -102,7 +102,7 @@ foreach ($name in $auditName, $clientName) {
 }
 
 if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
-    $audit = New-GPO -Server $server -Name $auditName -Comment 'Advanced audit policy for EdgeStream Hub. From edge-integration-windows.'
+    $audit = New-GPO -Server $server -Name $auditName -Comment 'Advanced audit policy for Windows Event Forwarding. From edge-integration-windows.'
     $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
     # Audit: Force audit policy subcategory settings to override audit policy category settings.
@@ -115,7 +115,7 @@ if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
 }
 
 if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
-    $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client for EdgeStream Hub. From edge-integration-windows.'
+    $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
     Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key 'HKLM\SYSTEM\CurrentControlSet\Services\WinRM' -ValueName Start -Type DWord -Value 2 | Out-Null
     # NETWORK SERVICE (S-1-5-20) joins Event Log Readers (S-1-5-32-573), keeping the group's other members.
