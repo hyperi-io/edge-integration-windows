@@ -513,6 +513,7 @@ $tabControl.Dock = 'Fill'
 $tabControl.Padding = New-Object Drawing.Point(14, 5)
 $domainTarget = Get-DomainTarget
 $pages = @()
+$toggles = @()
 $modeParts = @()
 foreach ($tab in $Tabs) {
     $page = New-Object Windows.Forms.TabPage($tab.Title)
@@ -594,24 +595,25 @@ foreach ($tab in $Tabs) {
         if ($field.ContainsKey('When')) {
             $key = $field.When.Field
             if (-not $dependents.ContainsKey($key)) { $dependents[$key] = @() }
-            $dependents[$key] += , @{ Value = $field.When.Value; Inputs = $inputs; Labels = $labels; Manager = if ($kind -eq 'Manager') { $control } else { $null } }
+            $dependents[$key] += , @{ Value = $field.When.Value; Inputs = $inputs; Labels = $labels; Modes = $(if ($field.ContainsKey('Modes')) { $field.Modes } else { $null }); Manager = if ($kind -eq 'Manager') { $control } else { $null } }
         }
     }
 
-    # A field tied to a choice is greyed out unless that choice is picked.
+    # A field tied to a choice shows only while that choice is picked, and only for its collector type.
     foreach ($key in $dependents.Keys) {
         $group = $dependents[$key]
         $choice = $controls[$key]
         $toggle = {
             $picked = ($choice.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag
+            $mode = ($modeChoice.Controls | Where-Object { $_.Checked } | Select-Object -First 1).Tag
             foreach ($entry in $group) {
-                $on = $picked -eq $entry.Value
-                foreach ($item in @($entry.Inputs) + @($entry.Labels)) { $item.Enabled = $on }
+                $on = $picked -eq $entry.Value -and (-not $entry.Modes -or $entry.Modes -contains $mode)
+                foreach ($item in @($entry.Inputs) + @($entry.Labels)) { $item.Visible = $on }
                 if ($entry.Manager) { & $entry.Manager.Update }
             }
         }.GetNewClosure()
         foreach ($radio in $choice.Controls) { $radio.Add_CheckedChanged($toggle) }
-        & $toggle
+        $toggles += $toggle
     }
 
     $footer = New-Object Windows.Forms.FlowLayoutPanel
@@ -672,6 +674,7 @@ $applyMode = {
         if ($mode -ne 'Linux') { $parts.Kerberos.Checked = $true }
         & $parts.Update
     }
+    foreach ($toggle in $toggles) { & $toggle }
     $tabControl.ResumeLayout()
 }.GetNewClosure()
 foreach ($radio in $modeChoice.Controls) { $radio.Add_CheckedChanged($applyMode) }
