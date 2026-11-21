@@ -90,6 +90,19 @@ An overlay adds logging for what a host does, on top of any level. It never take
 
 Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `.asp`, `.ashx`, `.asmx`, `.jsp` and `.php` files, and of `web.config` and `applicationHost.config`.
 
+## What it costs
+
+`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 TCP connects. Medians of `-Repeat 3` on a 2 vCPU Windows 11 build 26300 VM:
+
+| Level | Workload (ms) | Sysmon CPU (ms) | Events |
+|---|---|---|---|
+| off | 9,082 | 0 | 0 |
+| low | 11,423 | 3,922 | 909 |
+| medium | 11,625 | 1,656 | 904 |
+| high | 11,992 | 2,359 | 1,324 |
+
+Low used more CPU than medium in every round. It has the most filter conditions (2,638, against medium's 2,557), and Sysmon tests each event against them, so the level sets what is logged, not what Sysmon spends. One host and one workload, so read these as relative, not as a sizing guide.
+
 ## Where the rules come from
 
 The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
