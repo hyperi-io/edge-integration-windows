@@ -13,18 +13,28 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 function Save-Window {
+    # Copies the window from the screen, because DrawToBitmap leaves rich text boxes blank.
     param($Form, [string]$Path)
+    $Form.Activate()
+    $Form.Refresh()
     [Windows.Forms.Application]::DoEvents()
-    $bitmap = New-Object Drawing.Bitmap($Form.Width, $Form.Height)
+    $bounds = $Form.Bounds
+    $bitmap = New-Object Drawing.Bitmap($bounds.Width, $bounds.Height)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
     try {
-        $Form.DrawToBitmap($bitmap, (New-Object Drawing.Rectangle(0, 0, $Form.Width, $Form.Height)))
+        try { $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size) }
+        catch { $Form.DrawToBitmap($bitmap, (New-Object Drawing.Rectangle(0, 0, $bounds.Width, $bounds.Height))) }
         $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     }
-    finally { $bitmap.Dispose() }
+    finally {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
 }
 
 New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
 $form = & (Join-Path $PSScriptRoot '..\wef\Start-HyperiWefSetup.ps1') -NoShow
+$form.TopMost = $true
 $form.Show()
 try {
     $tabs = $form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }

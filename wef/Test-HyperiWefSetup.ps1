@@ -35,6 +35,9 @@ The hub's service account, which may already hold the hub SPN.
 
 .PARAMETER Prefix
 The GPO name prefix, for the host check.
+
+.PARAMETER ComputerName
+For -Stage Collector: collectors to check over WinRM. Empty means this server.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
@@ -49,7 +52,9 @@ param(
 
     [string]$AccountName = 'hyperi-wec',
 
-    [string]$Prefix = 'HyperI'
+    [string]$Prefix = 'HyperI',
+
+    [string[]]$ComputerName
 )
 
 Set-StrictMode -Version 3.0
@@ -158,7 +163,13 @@ function Test-Endpoint {
     else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
 }
 
-function Test-Collector {
+# Runs on each collector, here or over WinRM, so it builds its own result objects.
+$testCollector = {
+    function New-Check {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds a result object.')]
+        param([string]$Check, [string]$Result, [string]$Detail)
+        [pscustomobject]@{ Server = $env:COMPUTERNAME; Check = $Check; Result = $Result; Detail = $Detail }
+    }
     $wecsvc = Get-CimInstance -ClassName Win32_Service -Filter "Name='Wecsvc'"
     $winrm = Get-CimInstance -ClassName Win32_Service -Filter "Name='WinRM'"
     if ($wecsvc.State -eq 'Running') { New-Check 'Collector service' Pass "Running, $($wecsvc.StartMode)" }
@@ -184,5 +195,11 @@ function Test-Collector {
 switch ($Stage) {
     'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
     'Host' { Test-Endpoint -Prefix $Prefix }
-    'Collector' { Test-Collector }
+    'Collector' {
+        if (-not $ComputerName) { & $testCollector }
+        foreach ($target in $ComputerName) {
+            try { Invoke-Command -ComputerName $target -ScriptBlock $testCollector | Select-Object Server, Check, Result, Detail }
+            catch { [pscustomobject]@{ Server = $target; Check = 'Connect'; Result = 'Fail'; Detail = $_.Exception.Message } }
+        }
+    }
 }

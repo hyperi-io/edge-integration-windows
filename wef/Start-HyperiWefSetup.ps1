@@ -23,15 +23,16 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
-# Kinds: Text, Combo (typed or picked from Source), Switch, Choice, Number, Path, Manager.
+# Kinds: Text, Combo (typed or picked from Source), Servers (ticked or typed), Switch, Choice, Number, Path, Manager.
 # Modes limits a tab or field to one collector type. When greys a field out unless a choice has a value.
 $Tabs = @(
     @{
         Title  = 'Windows collector'
         Script = 'Install-HyperiWecServer.ps1'
         Modes  = @('Windows')
-        Intro  = 'Run on the Windows Server that collects the events, as an administrator.'
+        Intro  = 'Configures the ticked servers over WinRM, or this computer when none is ticked. Needs administrator rights on each.'
         Fields = @(
+            @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'Tick servers, or type more names separated by commas' }
             @{ Name = 'Selection'; Kind = 'Choice'; Label = 'Event selection'; Default = 'Full'
                 Options = [ordered]@{ Full = 'Full'; Basic = 'Basic, fewer events' }
             }
@@ -56,7 +57,7 @@ $Tabs = @(
         Title  = 'Group policy'
         Script = 'New-HyperiWefGpo.ps1'
         Modes  = @('Windows', 'Linux')
-        Intro  = 'Creates the audit policy and WEF client GPOs, unlinked. Run on a host with GPMC and the AD module.'
+        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, unlinked. Linking them is your change-board step.'
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
@@ -72,8 +73,9 @@ $Tabs = @(
         NoPreview = $true
         Fields = @(
             @{ Name = 'Stage'; Kind = 'Choice'; Label = 'Check'; Default = 'Preflight'
-                Options = [ordered]@{ Preflight = 'Before rollout, on this admin host'; Host = 'After rollout, on this endpoint' }
+                Options = [ordered]@{ Preflight = 'Before rollout, from here'; Collector = 'Windows collectors'; Host = 'After rollout, on this endpoint' }
             }
+            @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'None ticked checks this computer'; When = @{ Field = 'Stage'; Value = 'Collector' } }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'HubFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Linux collector FQDN'; Modes = @('Linux'); Hint = 'Checks its SPNs'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Default = 'hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
@@ -131,6 +133,10 @@ function Invoke-Tab {
             'Number' { return [int]$Control.Value }
             'Manager' { return & $Manager -Parts $Control }
             'Path' { return $Control.Controls['Value'].Text.Trim() }
+            'Servers' {
+                $typed = $Control.Controls['Extra'].Text -split '[,;\s]+' | Where-Object { $_ }
+                return @(@($Control.Controls['List'].CheckedItems) + @($typed) | Select-Object -Unique)
+            }
             default { return $Control.Text.Trim() }
         }
     }
@@ -225,7 +231,7 @@ function Add-Row {
     return $labels
 }
 
-function Build-Choice {
+function Get-ChoicePanel {
     param([Collections.IDictionary]$Options, [string]$Default)
     $panel = New-Object Windows.Forms.FlowLayoutPanel
     $panel.AutoSize = $true
@@ -243,7 +249,7 @@ function Build-Choice {
     return $panel
 }
 
-function Build-Combo {
+function Get-ComboBox {
     param([string]$Source, [string]$Default)
     $combo = New-Object Windows.Forms.ComboBox
     $combo.DropDownStyle = 'DropDown'
@@ -255,16 +261,16 @@ function Build-Combo {
     return $combo
 }
 
-function Build-Manager {
+function Get-ManagerParts {
     # The collector's FQDN, transport, IssuerCA and refresh, with the value they make shown underneath.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Manager', Justification = 'The update closure calls it.')]
     param([Windows.Forms.TableLayoutPanel]$Table, [string]$Label, $Manager)
-    $fqdn = Build-Combo -Source 'Servers' -Default ''
+    $fqdn = Get-ComboBox -Source 'Servers' -Default ''
     $fqdn.Name = 'Fqdn'
     $labels = @(Add-Row -Table $Table -Label "$Label FQDN" -Control $fqdn)
-    $transport = Build-Choice -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
+    $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
     $labels += Add-Row -Table $Table -Label 'Transport' -Control $transport
-    $issuer = Build-Combo -Source 'IssuerCAs' -Default ''
+    $issuer = Get-ComboBox -Source 'IssuerCAs' -Default ''
     $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Its thumbprint goes in the value."
     $refresh = New-Object Windows.Forms.NumericUpDown
     $refresh.Minimum = 10
@@ -295,7 +301,7 @@ function Build-Manager {
     return $parts
 }
 
-function Build-PathBox {
+function Get-PathBox {
     param([string]$Default)
     $panel = New-Object Windows.Forms.TableLayoutPanel
     $panel.ColumnCount = 2
@@ -327,9 +333,55 @@ function Build-PathBox {
     return $panel
 }
 
+function Get-ServerPicker {
+    # AD servers to tick, plus a box for names AD doesn't list.
+    $panel = New-Object Windows.Forms.TableLayoutPanel
+    $panel.ColumnCount = 1
+    $panel.Dock = 'Fill'
+    $panel.AutoSize = $true
+    $list = New-Object Windows.Forms.CheckedListBox
+    $list.Name = 'List'
+    $list.CheckOnClick = $true
+    $list.Height = 84
+    $list.Dock = 'Fill'
+    $list.IntegralHeight = $false
+    foreach ($item in (Get-Suggestion -Source 'Servers')) { [void]$list.Items.Add($item) }
+    $extra = New-Object Windows.Forms.TextBox
+    $extra.Name = 'Extra'
+    $extra.Dock = 'Fill'
+    $extra.Margin = New-Object Windows.Forms.Padding(0, 4, 0, 0)
+    $panel.Controls.Add($list, 0, 0)
+    $panel.Controls.Add($extra, 0, 1)
+    return $panel
+}
+
+function Get-DomainTarget {
+    # Where the GPO scripts write: the domain and its PDC emulator.
+    try {
+        Import-Module ActiveDirectory -ErrorAction Stop
+        $domain = Get-ADDomain -ErrorAction Stop
+        return "$($domain.DNSRoot) (through $($domain.PDCEmulator))"
+    }
+    catch { return 'this computer''s domain' }
+}
+
+function Get-Prerequisite {
+    # What this window's scripts need on the computer it runs on, each with how to get it.
+    $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
+    $rsat = if ($server) { 'Install-WindowsFeature ' } else { 'Add-WindowsCapability -Online -Name ' }
+    @(
+        [pscustomobject]@{ Name = 'Windows PowerShell 5.1'; Ok = $PSVersionTable.PSVersion -ge [version]'5.1'; Hint = 'Install Windows Management Framework 5.1.' }
+        [pscustomobject]@{ Name = 'Administrator'; Ok = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator); Hint = 'Start PowerShell with Run as administrator.' }
+        [pscustomobject]@{ Name = 'Domain member'; Ok = [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain; Hint = 'Run from a computer in the domain the hosts are in.' }
+        [pscustomobject]@{ Name = 'ActiveDirectory module'; Ok = [bool](Get-Module -ListAvailable -Name ActiveDirectory); Hint = $rsat + $(if ($server) { 'RSAT-AD-PowerShell' } else { 'Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' }) }
+        [pscustomobject]@{ Name = 'GroupPolicy module'; Ok = [bool](Get-Module -ListAvailable -Name GroupPolicy); Hint = $rsat + $(if ($server) { 'GPMC' } else { 'Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0' }) }
+    )
+}
+
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(960, 760)
+$form.Size = New-Object Drawing.Size(980, 820)
 $form.MinimumSize = New-Object Drawing.Size(780, 640)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $Font
@@ -374,9 +426,35 @@ $modeLabel.Text = 'Collector'
 $modeLabel.AutoSize = $true
 $modeLabel.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.75)
 $modeLabel.Margin = New-Object Windows.Forms.Padding(0, 4, 16, 0)
-$modeChoice = Build-Choice -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'Linux (EdgeStream Hub or other)' }) -Default 'Windows'
+$modeChoice = Get-ChoicePanel -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'Linux (EdgeStream Hub or other)' }) -Default 'Windows'
 $modeChoice.Name = 'Mode'
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
+
+$needs = New-Object Windows.Forms.FlowLayoutPanel
+$needs.Dock = 'Top'
+$needs.AutoSize = $true
+$needs.Padding = New-Object Windows.Forms.Padding(12, 0, 12, 6)
+$needsLabel = New-Object Windows.Forms.Label
+$needsLabel.Text = 'This computer'
+$needsLabel.AutoSize = $true
+$needsLabel.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.75)
+$needsLabel.Margin = New-Object Windows.Forms.Padding(0, 2, 16, 0)
+$needs.Controls.Add($needsLabel)
+foreach ($item in (Get-Prerequisite)) {
+    $status = New-Object Windows.Forms.Label
+    $status.Name = "Needs$($item.Name -replace '[^A-Za-z]', '')"
+    $status.AutoSize = $true
+    $status.Margin = New-Object Windows.Forms.Padding(0, 2, 14, 0)
+    $status.Text = if ($item.Ok) { "$($item.Name): OK" } else { "$($item.Name): missing" }
+    $status.ForeColor = if ($item.Ok) { [Drawing.Color]::FromArgb(0, 120, 90) } else { [Drawing.Color]::FromArgb(196, 30, 58) }
+    if (-not $item.Ok) {
+        $tip = New-Object Windows.Forms.ToolTip
+        $tip.SetToolTip($status, $item.Hint)
+        $status.Cursor = 'Hand'
+        $status.Tag = @{ Output = $null; Text = "Fail  $($item.Name): $($item.Hint)" }
+    }
+    $needs.Controls.Add($status)
+}
 
 $output = New-Object Windows.Forms.RichTextBox
 $output.ReadOnly = $true
@@ -395,12 +473,15 @@ $outputLabel.Padding = New-Object Windows.Forms.Padding(8, 4, 0, 0)
 $tabControl = New-Object Windows.Forms.TabControl
 $tabControl.Dock = 'Fill'
 $tabControl.Padding = New-Object Drawing.Point(14, 5)
+$domainTarget = Get-DomainTarget
 $pages = @()
 $modeParts = @()
 foreach ($tab in $Tabs) {
     $page = New-Object Windows.Forms.TabPage($tab.Title)
     $page.Padding = New-Object Windows.Forms.Padding(14, 10, 14, 10)
-    $page.AutoScroll = $true
+    $content = New-Object Windows.Forms.Panel
+    $content.Dock = 'Fill'
+    $content.AutoScroll = $true
 
     $table = New-Object Windows.Forms.TableLayoutPanel
     $table.Dock = 'Top'
@@ -410,7 +491,7 @@ foreach ($tab in $Tabs) {
     [void]$table.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent', 100)))
 
     $intro = New-Object Windows.Forms.Label
-    $intro.Text = $tab.Intro
+    $intro.Text = $tab.Intro -replace '\{domain\}', $domainTarget
     $intro.AutoSize = $true
     $intro.ForeColor = $Muted
     $intro.Margin = New-Object Windows.Forms.Padding(0, 0, 0, 10)
@@ -435,14 +516,14 @@ foreach ($tab in $Tabs) {
                 $inputs = @($control); $labels = @()
             }
             'Manager' {
-                $control = Build-Manager -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
+                $control = Get-ManagerParts -Table $table -Label $field.Label -Manager ${function:Get-ManagerValue}
                 $inputs = $control.Inputs; $labels = $control.Labels
                 $modeParts += $control
             }
             default {
                 $control = switch ($kind) {
-                    'Choice' { Build-Choice -Options $field.Options -Default $default }
-                    'Combo' { Build-Combo -Source $field.Source -Default $default }
+                    'Choice' { Get-ChoicePanel -Options $field.Options -Default $default }
+                    'Combo' { Get-ComboBox -Source $field.Source -Default $default }
                     'Number' {
                         $number = New-Object Windows.Forms.NumericUpDown
                         $number.Minimum = $field.Minimum
@@ -451,7 +532,8 @@ foreach ($tab in $Tabs) {
                         $number.Width = 90
                         $number
                     }
-                    'Path' { Build-PathBox -Default $default }
+                    'Path' { Get-PathBox -Default $default }
+                    'Servers' { Get-ServerPicker }
                     default {
                         $box = New-Object Windows.Forms.TextBox
                         $box.Text = $default
@@ -489,9 +571,9 @@ foreach ($tab in $Tabs) {
     }
 
     $footer = New-Object Windows.Forms.FlowLayoutPanel
-    $footer.Dock = 'Top'
+    $footer.Dock = 'Bottom'
     $footer.AutoSize = $true
-    $footer.Padding = New-Object Windows.Forms.Padding(220, 12, 0, 0)
+    $footer.Padding = New-Object Windows.Forms.Padding(220, 8, 0, 4)
     $run = New-Object Windows.Forms.Button
     $run.Name = 'Run'
     $run.Text = 'Run'
@@ -522,8 +604,9 @@ foreach ($tab in $Tabs) {
         })
 
     # Docked controls stack in reverse order of adding.
+    $content.Controls.Add($table)
+    $page.Controls.Add($content)
     $page.Controls.Add($footer)
-    $page.Controls.Add($table)
     $pages += , @{ Page = $page; Tab = $tab }
 }
 
@@ -550,6 +633,14 @@ $applyMode = {
 foreach ($radio in $modeChoice.Controls) { $radio.Add_CheckedChanged($applyMode) }
 & $applyMode
 
-$form.Controls.AddRange(@($tabControl, $modeBar, $outputLabel, $output, $banner))
+# A missing prerequisite, clicked, puts its fix in the output pane.
+foreach ($status in $needs.Controls) {
+    if ($status.Tag -is [hashtable]) {
+        $status.Tag.Output = $output
+        $status.Tag.Show = ${function:Show-Output}
+        $status.Add_Click({ param($label) & $label.Tag.Show -Box $label.Tag.Output -Text $label.Tag.Text })
+    }
+}
+$form.Controls.AddRange(@($tabControl, $needs, $modeBar, $outputLabel, $output, $banner))
 if ($NoShow) { return $form }
 [void]$form.ShowDialog()
