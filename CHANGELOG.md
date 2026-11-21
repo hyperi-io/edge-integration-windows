@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.9](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.8...v2.7.9) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** fit setup tabs without scrolling and fix collector setup ([779c384](https://github.com/hyperi-io/edge-integration-windows/commit/779c384027fdb86f3668208189a429694842f558))
+
 ## [2.7.8](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.7...v2.7.8) (2026-11-21)
 
 ### Bug Fixes
