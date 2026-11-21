@@ -126,6 +126,8 @@ function Test-Preflight {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
                 if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiHubIdentity.ps1, or Kerberos to it fails." }
                 elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                # A Windows collector accepts Kerberos as its own computer account.
+                elseif ($owner.sAMAccountName -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner.sAMAccountName): a Windows collector" }
                 else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
             }
         }
