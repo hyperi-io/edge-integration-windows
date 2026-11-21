@@ -94,7 +94,7 @@ if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES only')) {
 
 if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPath")) {
     $ErrorActionPreference = 'Continue'
-    $output = & ktpass.exe /princ $principal /mapuser "$($domain.NetBIOSName)\$AccountName" /pass +rndpass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /answer + /target $server /out $KeytabPath 2>&1 | ForEach-Object { "$_" }
+    $output = & ktpass.exe /princ $principal /mapuser $AccountName '+rndPass' /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL '+Answer' /target $server /out $KeytabPath 2>&1 | ForEach-Object { "$_" }
     $exit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($exit -ne 0 -or -not (Test-Path -LiteralPath $KeytabPath)) { throw "ktpass exited $exit`n$($output -join "`n")" }
