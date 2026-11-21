@@ -153,3 +153,10 @@ Describe 'Collector on Windows Server 2019 and later' {
         $script:Setup | ForEach-Object { $_.Server | Should -Be $env:COMPUTERNAME }
     }
 }
+
+Describe 'Channel access for WEF' {
+    It 'lets Event Log Readers read <_>' -ForEach 'Security', 'System', 'Application' {
+        $access = (& wevtutil.exe gl $_ | Select-String 'channelAccess:').ToString()
+        $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+    }
+}
