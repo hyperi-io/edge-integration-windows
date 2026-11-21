@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.12](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.11...v2.7.12) (2026-11-21)
+
+### Bug Fixes
+
+* **wef:** pass +rndPass and +Answer directly to ktpass ([0c99dfd](https://github.com/hyperi-io/edge-integration-windows/commit/0c99dfde8ce1945f96d8608321be1d7e5b54b3e8))
+
 ## [2.7.11](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.10...v2.7.11) (2026-11-21)
 
 ### Bug Fixes
