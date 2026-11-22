@@ -29,6 +29,16 @@ function Save-Window {
     try {
         try { $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size) }
         catch { $Form.DrawToBitmap($bitmap, (New-Object Drawing.Rectangle(0, 0, $bounds.Width, $bounds.Height))) }
+        if ($Control) {
+            # Drop the empty rows a fixed-height panel leaves below its last control.
+            $graphics.Dispose()
+            $background = $bitmap.GetPixel(0, $bitmap.Height - 1)
+            $last = $bitmap.Height - 1
+            while ($last -gt 0 -and -not (@(0..($bitmap.Width - 1) | Where-Object { $bitmap.GetPixel($_, $last) -ne $background }).Count)) { $last-- }
+            $trimmed = $bitmap.Clone((New-Object Drawing.Rectangle(0, 0, $bitmap.Width, [Math]::Min($bitmap.Height, $last + 8))), $bitmap.PixelFormat)
+            $bitmap.Dispose()
+            $bitmap = $trimmed
+        }
         $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     }
     finally {
