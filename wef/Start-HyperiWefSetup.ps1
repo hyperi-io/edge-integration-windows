@@ -476,11 +476,17 @@ $modeBar.AutoSize = $true
 $modeBar.Padding = New-Object Windows.Forms.Padding(12, 10, 12, 6)
 $modeLabel = New-Object Windows.Forms.Label
 $modeLabel.Text = 'Collector'
-$modeLabel.AutoSize = $true
 $modeLabel.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.75)
-$modeLabel.Margin = New-Object Windows.Forms.Padding(0, 4, 16, 0)
-$modeChoice = Get-ChoicePanel -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'Linux (EdgeStream Hub or other)' }) -Default 'Windows'
+$modeChoice = Get-ChoicePanel -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'EdgeStream Hub or other' }) -Default 'Windows'
 $modeChoice.Name = 'Mode'
+# Same top and height as the radio buttons, text centred in both, so the baselines line up.
+$firstRadio = $modeChoice.Controls[0]
+$modeLabel.AutoSize = $false
+$modeLabel.TextAlign = 'MiddleLeft'
+$modeLabel.Size = New-Object Drawing.Size($modeLabel.PreferredWidth, $firstRadio.PreferredSize.Height)
+$modeLabel.Margin = New-Object Windows.Forms.Padding(0, ($modeChoice.Margin.Top + $firstRadio.Margin.Top), 16, 0)
+# A radio button draws its text 2 px below centre at 96 DPI, measured in the CI screenshots. Top padding moves centred text half its size.
+$modeLabel.Padding = New-Object Windows.Forms.Padding(0, [int][Math]::Round(4 * $form.DeviceDpi / 96), 0, 0)
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
 
 $needs = New-Object Windows.Forms.FlowLayoutPanel
