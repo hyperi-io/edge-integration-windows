@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.18](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.17...v2.7.18) (2026-11-22)
+
+### Bug Fixes
+
+* **wef:** audit directory changes and let WEF read SMBClient and CAPI2 ([4bd5076](https://github.com/hyperi-io/edge-integration-windows/commit/4bd5076dc8bcce1cccbf093c1b5155481064206e))
+
 ## [2.7.17](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.16...v2.7.17) (2026-11-21)
 
 ### Bug Fixes
