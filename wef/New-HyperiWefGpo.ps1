@@ -26,6 +26,12 @@ The start of each GPO name.
 Also add an audit entry to the domain root for the directory replication
 rights, which DCSync (event 4662) needs to be logged.
 
+.PARAMETER AuditDirectoryChanges
+Also add the domain-root audit entries that directory change events (5136,
+5137, 5139, 5141) need: Everyone, Success, write, create and delete rights on
+descendant user, group, computer and managed service account objects, as
+Microsoft Defender for Identity sets up.
+
 .PARAMETER DomainControllerReaders
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
 which domain controllers use because they have no local groups. It is live on
@@ -48,6 +54,8 @@ param(
 
     [switch]$AuditReplication,
 
+    [switch]$AuditDirectoryChanges,
+
     [switch]$DomainControllerReaders,
 
     [switch]$SkipPreflight
@@ -65,6 +73,13 @@ if (-not $SkipPreflight) {
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
 $ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-A7CA-0000F87571E3}]'
+# Logs the subscription reads that Event Log Readers can't read by default: Windows' access list plus read for that group.
+$ChannelAccess = [ordered]@{
+    'Microsoft-Windows-SMBClient/Operational' = 'O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)'
+    'Microsoft-Windows-CAPI2/Operational'     = 'O:BAG:SYD:(A;;0x7;;;BA)(A;;0x2;;;AU)(A;;0x1;;;S-1-5-32-573)'
+}
+# Object classes whose changes Defender for Identity audits. A class the schema lacks is skipped.
+$AuditedClasses = @('user', 'group', 'computer', 'msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount')
 $DisabledChannels = @('Microsoft-Windows-CAPI2/Operational', 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational')
 $ServicesExtension = '[{91FBB303-0CD5-4055-BF42-E512A681B325}{CC5746A9-9B74-4BE6-AE2C-6BE21F01D18A}]'
 $LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
@@ -140,6 +155,10 @@ if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     foreach ($channel in $DisabledChannels) {
         Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\$channel" -ValueName Enabled -Type DWord -Value 1 | Out-Null
     }
+    # Set-GPPrefRegistryValue drops these values' closing bracket, so they go in as policy registry values.
+    foreach ($channel in $ChannelAccess.Keys) {
+        Set-GPRegistryValue -Server $server -Guid $client.Id -Key "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\$channel" -ValueName ChannelAccess -Type String -Value $ChannelAccess[$channel] | Out-Null
+    }
     # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
     # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
     $groups = @"
@@ -156,6 +175,25 @@ if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'A
     $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
     foreach ($right in $ReplicationRights) {
         $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [Security.AccessControl.AuditFlags]::Success, [guid]$right)
+        $acl.AddAuditRule($rule)
+    }
+    Set-Acl -Path $path -AclObject $acl
+}
+
+if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory changes')) {
+    $path = "AD:\$($domain.DistinguishedName)"
+    $acl = Get-Acl -Path $path -Audit
+    $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+    # Every right bar the read ones, as Defender for Identity's Full control minus List contents, Read permissions and Read all properties.
+    $rights = [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild, Self, WriteProperty, DeleteTree, ExtendedRight, Delete, WriteDacl, WriteOwner'
+    $schema = (Get-ADRootDSE -Server $server).schemaNamingContext
+    foreach ($class in $AuditedClasses) {
+        $found = Get-ADObject -Server $server -SearchBase $schema -Filter "lDAPDisplayName -eq '$class'" -Properties schemaIDGUID
+        if (-not $found) { continue }
+        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, $rights, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, [guid]$found.schemaIDGUID)
+        $acl.AddAuditRule($rule)
+        # Creation (5137) is logged from the parent container's entry, so every container audits creating and deleting the class.
+        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, [guid]$found.schemaIDGUID, [DirectoryServices.ActiveDirectorySecurityInheritance]::All)
         $acl.AddAuditRule($rule)
     }
     Set-Acl -Path $path -AclObject $acl
