@@ -67,6 +67,19 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 
 Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
+## DNS servers
+
+`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dns`, for the DNS Server Audit log: zones and records created, changed and deleted, delivered every 5 minutes. A host without the DNS Server role has no such log and would report it unreadable (event 101), so domain controllers alone join this one.
+
+A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
+
+1. Create an AD security group, for example `HyperI WEF DNS servers`, and add the server's computer account.
+2. Run `Install-HyperiWecServer.ps1 -DnsServerGroup 'HyperI WEF DNS servers'` on each collector.
+3. Restart the server, or run `klist -li 0x3e7 purge` on it, so its Kerberos ticket carries the new group.
+4. On the server, `Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 5` shows event 100 for `hyperi-wef-dns`.
+
+The DNS Server Audit log records changes made through the DNS server. A record written straight into AD over LDAP doesn't appear in it.
+
 ## Kerberos or HTTPS
 
 Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiHubIdentity.ps1` creates. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.

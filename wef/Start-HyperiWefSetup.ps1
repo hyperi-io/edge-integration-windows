@@ -38,6 +38,7 @@ $Tabs = @(
             }
             @{ Name = 'LogSizeGB'; Kind = 'Number'; Label = 'ForwardedEvents log size (GB)'; Default = 4; Minimum = 1; Maximum = 1024 }
             @{ Name = 'ReadExistingEvents'; Kind = 'Switch'; Label = 'Hosts also send the matching events they already hold' }
+            @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'AD group of DNS servers that are not domain controllers. Domain controllers always send DNS audit events' }
         )
     }
     @{

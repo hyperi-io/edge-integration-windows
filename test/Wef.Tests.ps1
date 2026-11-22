@@ -174,12 +174,21 @@ Describe 'Install-HyperiWecServer' {
     ) {
         $folder = Join-Path $TestDrive "single-$Mode"
         & $script:Installer -DeliveryMode $Mode -ContentFormat Events -SubscriptionPath $folder | Out-Null
-        @(Get-ChildItem -LiteralPath $folder -Filter *.xml).Count | Should -Be 1
+        @(Get-ChildItem -LiteralPath $folder -Filter *.xml).Count | Should -Be 2
         $written = Get-Written -Folder $folder -Id 'hyperi-wef'
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-subscription.xml') -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
         $written.Root.ConfigurationMode | Should -Be $Mode
         $written.Root.ContentFormat | Should -Be 'Events'
+    }
+
+    It 'sends the DNS Server Audit log from domain controllers and the DNS server group only' {
+        $folder = Join-Path $TestDrive 'dns'
+        & $script:Installer -DnsServerGroup 'S-1-5-21-1-2-3-1234' -SubscriptionPath $folder | Out-Null
+        $dns = Get-Written -Folder $folder -Id 'hyperi-wef-dns'
+        $dns.Query.QueryList.Query.Path | Should -Be 'Microsoft-Windows-DNSServer/Audit'
+        $dns.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
+        $dns.Root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)'
     }
 }
 

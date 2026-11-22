@@ -7,7 +7,10 @@ Configures this server, or the servers in -ComputerName over WinRM. On each it
 starts the Windows Event Collector service, makes sure WinRM listens on HTTP
 5985 with its firewall rule on, lets the collector service share WinRM's URLs,
 sizes the ForwardedEvents log, and creates source-initiated subscriptions from
-a wef/ event selection for Domain Computers and Domain Controllers. Hosts
+a wef/ event selection for Domain Computers and Domain Controllers. A third
+subscription, hyperi-wef-dns, carries the DNS Server Audit log (zone and record
+changes) from Domain Controllers and -DnsServerGroup only, because a host with
+no DNS Server role lacks the log and would report it unreadable. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
 
@@ -43,6 +46,10 @@ as HyperCollector 2.x did. Normal batches for 15 minutes.
 RenderedText sends each event's message text. Events sends the binary form,
 about half the size, with no message text.
 
+.PARAMETER DnsServerGroup
+An AD group, by name or SID, of DNS servers that are not domain controllers, to
+join hyperi-wef-dns beside the domain controllers.
+
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
 
@@ -68,6 +75,8 @@ param(
     [ValidateSet('RenderedText', 'Events')]
     [string]$ContentFormat = 'RenderedText',
 
+    [string]$DnsServerGroup,
+
     [string]$SubscriptionPath
 )
 
@@ -92,12 +101,12 @@ function Get-QueryText {
 }
 
 function Get-SubscriptionXml {
-    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing)
+    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing, [string]$Allowed = 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)')
     # Custom mode sets the batch time and heartbeat, which Microsoft says should match.
     $delivery = if ($Mode -eq 'Custom') {
         "<Delivery Mode=`"Push`"><Batching><MaxLatencyTime>$Latency</MaxLatencyTime></Batching><PushSettings><Heartbeat Interval=`"$Latency`"/></PushSettings></Delivery>"
     }
-    # Domain Computers (DC) and Domain Controllers (DD) may read the subscription.
+    # DC is Domain Computers and DD Domain Controllers.
     @"
 <Subscription xmlns="http://schemas.microsoft.com/2006/03/windows/events/subscription">
   <SubscriptionId>$Id</SubscriptionId>
@@ -116,7 +125,7 @@ $Query
   <Locale Language="en-US"/>
   <LogFile>ForwardedEvents</LogFile>
   <AllowedSourceNonDomainComputers></AllowedSourceNonDomainComputers>
-  <AllowedSourceDomainComputers>O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)</AllowedSourceDomainComputers>
+  <AllowedSourceDomainComputers>$Allowed</AllowedSourceDomainComputers>
 </Subscription>
 "@
 }
@@ -133,6 +142,13 @@ switch ($DeliveryMode) {
     }
     default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
 }
+$dnsAllowed = 'O:NSG:NSD:(A;;GA;;;DD)'
+if ($DnsServerGroup) {
+    $sid = if ($DnsServerGroup -match '^S-1-') { $DnsServerGroup } else { ([Security.Principal.NTAccount]$DnsServerGroup).Translate([Security.Principal.SecurityIdentifier]).Value }
+    $dnsAllowed += "(A;;GA;;;$sid)"
+}
+$dnsQuery = '<QueryList><Query Id="0" Path="Microsoft-Windows-DNSServer/Audit"><Select Path="Microsoft-Windows-DNSServer/Audit">*</Select></Query></QueryList>'
+$subscriptions['hyperi-wef-dns'] = Get-SubscriptionXml -Id 'hyperi-wef-dns' -Query $dnsQuery -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Allowed $dnsAllowed
 
 if ($SubscriptionPath) {
     New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null
