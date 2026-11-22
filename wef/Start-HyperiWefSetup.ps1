@@ -476,16 +476,15 @@ $modeBar.AutoSize = $true
 $modeBar.Padding = New-Object Windows.Forms.Padding(12, 10, 12, 6)
 $modeLabel = New-Object Windows.Forms.Label
 $modeLabel.Text = 'Collector'
-$modeLabel.AutoSize = $true
 $modeLabel.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.75)
-$modeLabel.Margin = New-Object Windows.Forms.Padding(0, 4, 16, 0)
 $modeChoice = Get-ChoicePanel -Options ([ordered]@{ Windows = 'Windows Server (Windows Event Collector)'; Linux = 'EdgeStream Hub or other' }) -Default 'Windows'
 $modeChoice.Name = 'Mode'
-# Line the label's baseline up with the radio buttons' text: AutoSize radio text sits centred in the button.
-function Get-Ascent { param([Drawing.Font]$Font) $Font.GetHeight() * $Font.FontFamily.GetCellAscent($Font.Style) / $Font.FontFamily.GetLineSpacing($Font.Style) }
+# Same top and height as the radio buttons, text centred in both, so the baselines line up.
 $firstRadio = $modeChoice.Controls[0]
-$radioBaseline = $modeChoice.Margin.Top + $firstRadio.Margin.Top + ($firstRadio.PreferredSize.Height - $firstRadio.Font.Height) / 2 + (Get-Ascent $firstRadio.Font)
-$modeLabel.Margin = New-Object Windows.Forms.Padding(0, [int][Math]::Round($radioBaseline - (Get-Ascent $modeLabel.Font)), 16, 0)
+$modeLabel.AutoSize = $false
+$modeLabel.TextAlign = 'MiddleLeft'
+$modeLabel.Size = New-Object Drawing.Size($modeLabel.PreferredWidth, $firstRadio.PreferredSize.Height)
+$modeLabel.Margin = New-Object Windows.Forms.Padding(0, ($modeChoice.Margin.Top + $firstRadio.Margin.Top), 16, 0)
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
 
 $needs = New-Object Windows.Forms.FlowLayoutPanel
