@@ -1,0 +1,47 @@
+# The WEF setup app
+
+`wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs nothing beyond the Windows PowerShell 5.1 that Windows ships.
+
+Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
+
+Note: the GPO tab creates the two GPOs unlinked. Linking them to an OU is your change-board step, outside the app.
+
+## Steps
+
+1. Open an elevated Windows PowerShell on the admin workstation and run:
+
+   ```powershell
+   .\wef\Start-HyperiWefSetup.ps1
+   ```
+
+2. Choose the collector type. **Windows Server** sets up a Windows Event Collector. **EdgeStream Hub or other** sets up the Kerberos identity a Linux collector needs. The **This computer** line checks what the app needs here: red names a module to install, and its output gives the install command.
+
+   ![Collector choice and prerequisites](images/setup-app/windows-header.png)
+
+3. On **Windows collector**, tick the collector servers, or type their names. Pick the event selection and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef.md#dns-servers).
+
+   ![Windows collector tab](images/setup-app/1-windows-windows-collector-fields.png)
+
+4. Click **Run** with **Preview only** ticked, and read what would change on each server. Untick it and run again to apply.
+
+   ![Windows collector output](images/setup-app/1-windows-windows-collector-output.png)
+
+5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers.
+
+   ![Group policy tab](images/setup-app/2-windows-group-policy-fields.png)
+
+6. Run it. Red **Failed** lines name what the pre-flight checks found and how to fix it, and nothing is created until they pass.
+
+   ![Group policy output](images/setup-app/2-windows-group-policy-output.png)
+
+7. On **Flow test**, name a pilot host. `localhost` runs the test on this computer, for a workstation with WinRM off. The test proves events reach the collector before any GPO is linked, then restores the pilot.
+
+   ![Flow test tab](images/setup-app/3-windows-flow-test-fields.png)
+
+8. On **Check**, pick **Before rollout** to check from here, **Windows collectors** to check the collectors, or **After rollout** on an endpoint the GPOs reached. Checks change nothing.
+
+   ![Check tab](images/setup-app/4-windows-check-fields.png)
+
+For a Linux collector, choose **EdgeStream Hub or other** at step 2. The first tab becomes **Linux collector identity**: give the collector's FQDN, and the app creates its AD account, SPNs and keytab for the collector's admin. Steps 5 to 8 are the same.
+
+![Linux collector identity tab](images/setup-app/5-linux-linux-collector-identity-fields.png)
