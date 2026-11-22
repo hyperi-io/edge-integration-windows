@@ -433,7 +433,7 @@ function Get-Prerequisite {
 
 $form = New-Object Windows.Forms.Form
 $form.Text = 'HyperI WEF setup'
-$form.Size = New-Object Drawing.Size(980, 940)
+$form.Size = New-Object Drawing.Size(980, 970)
 $form.MinimumSize = New-Object Drawing.Size(780, 640)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $Font
