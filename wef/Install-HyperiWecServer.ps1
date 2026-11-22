@@ -287,7 +287,7 @@ $configure = {
                 $key.DeleteValue($stale, $false)
                 $key.Dispose()
             }
-            Format-Step "Subscription $stale" "${verb}Remove, replaced by this delivery mode"
+            Format-Step "Subscription $stale" "${verb}Remove, not in this level and mode"
         }
         if ($state) { $state.Dispose() }
     }
