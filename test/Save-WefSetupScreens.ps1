@@ -3,7 +3,8 @@
 Save a picture of each tab of Start-HyperiWefSetup.ps1 for both collector types, before and after a preview run.
 
 .PARAMETER OutputFolder
-Where the PNG files go.
+Where the PNG files go. Crops for the docs go in its crops folder: the header bars,
+each tab's fields, and the output after each run.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
@@ -13,12 +14,16 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 function Save-Window {
-    # Copies the window from the screen, because DrawToBitmap leaves rich text boxes blank.
-    param($Form, [string]$Path)
+    # Copies the window, or the screen area of the given controls, because DrawToBitmap leaves rich text boxes blank.
+    param($Form, [string]$Path, [Windows.Forms.Control[]]$Control)
     $Form.Activate()
     $Form.Refresh()
     [Windows.Forms.Application]::DoEvents()
     $bounds = $Form.Bounds
+    if ($Control) {
+        $bounds = $Control[0].RectangleToScreen($Control[0].ClientRectangle)
+        foreach ($item in $Control) { $bounds = [Drawing.Rectangle]::Union($bounds, $item.RectangleToScreen($item.ClientRectangle)) }
+    }
     $bitmap = New-Object Drawing.Bitmap($bounds.Width, $bounds.Height)
     $graphics = [Drawing.Graphics]::FromImage($bitmap)
     try {
@@ -33,6 +38,8 @@ function Save-Window {
 }
 
 New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
+$crops = Join-Path $OutputFolder 'crops'
+New-Item -ItemType Directory -Path $crops -Force | Out-Null
 $form = & (Join-Path $PSScriptRoot '..\wef\Start-HyperiWefSetup.ps1') -NoShow
 $form.TopMost = $true
 $form.Show()
@@ -48,8 +55,11 @@ try {
             $slug = "$shot-$($mode.ToLowerInvariant())-" + ($page.Text -replace '[^A-Za-z]+', '-').ToLowerInvariant()
             foreach ($fqdn in $page.Controls.Find('Fqdn', $true)) { $fqdn.Text = 'wec.example.com' }
             Save-Window -Form $form -Path (Join-Path $OutputFolder "$slug.png")
+            if ($i -eq 0) { Save-Window -Form $form -Path (Join-Path $crops "$($mode.ToLowerInvariant())-header.png") -Control @($form.Controls.Find('ModeBar', $true)[0], $form.Controls.Find('Needs', $true)[0]) }
+            Save-Window -Form $form -Path (Join-Path $crops "$slug-fields.png") -Control @($page.Controls.Find('Content', $true)[0])
             $page.Controls.Find('Run', $true)[0].PerformClick()
             Save-Window -Form $form -Path (Join-Path $OutputFolder "$slug-run.png")
+            Save-Window -Form $form -Path (Join-Path $crops "$slug-output.png") -Control @($form.Controls.Find('Output', $true)[0])
         }
     }
 }
