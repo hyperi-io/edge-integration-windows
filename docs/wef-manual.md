@@ -14,8 +14,6 @@ The audit policy GPO turns on the Security events the event selection forwards. 
 4. Go to Security Settings, Local Policies, Security Options, and enable "Audit: Force audit policy subcategory settings (Windows Vista or later) to override audit policy category settings". Without it, a legacy category setting elsewhere can switch the subcategories back off.
 5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup, choose the PowerShell Scripts tab and add `wef/Set-HyperiRunKeyAudit.ps1`. It adds Run and RunOnce write auditing without changing who can use those keys. Don't use Security Settings, Registry for this: it replaces each key's whole permission list.
 
-On domain controllers, DCSync is only logged once the domain root carries an audit entry for the replication rights. In Active Directory Users and Computers, with Advanced Features on, open the domain's properties, then Security, Advanced, Auditing. Add a Success entry for Everyone covering "Replicating Directory Changes", "Replicating Directory Changes All" and "Replicating Directory Changes In Filtered Set".
-
 The WEF client GPO points hosts at the collector and lets them read the logs they forward.
 
 1. Create a GPO named `HyperI WEF client`. Do not link it yet.
@@ -23,8 +21,19 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 3. Under Preferences, Control Panel Settings, Local Users and Groups, add a Local Group: action Update, group `Event Log Readers (built-in)`, member `NT AUTHORITY\NETWORK SERVICE`. It keeps the group's other members. Restricted Groups fails here with error 1332, because it can't map NETWORK SERVICE back to its SID.
 4. Under Security Settings, System Services, set Windows Remote Management (WS-Management) to Automatic.
 5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational` and `Microsoft-Windows-LSA/Operational`. Windows ships them off.
+6. In the same Registry branch, set `ChannelAccess` (String) on `Microsoft-Windows-SMBClient/Operational` to `O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)`. Windows ships that log for Administrators to read, and this adds Event Log Readers. Type the value by hand: Set-GPPrefRegistryValue drops its last bracket.
 
 The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.
+
+## Domain controllers
+
+Domain controllers need three audit settings in AD, all from Active Directory Users and Computers with Advanced Features on, under the domain's Security, Advanced, Auditing.
+
+- DCSync (4662): a Success entry for Everyone covering "Replicating Directory Changes", "Replicating Directory Changes All" and "Replicating Directory Changes In Filtered Set".
+- Directory changes (5136, 5139, 5141): a Success entry for Everyone on descendant user, group, computer and managed service account objects, with every right except List contents, Read permissions and Read all properties.
+- Creation (5137): a Success entry for Everyone, applying to this object and all descendants, for creating and deleting each of those object classes.
+
+Add NETWORK SERVICE to Event Log Readers in the Builtin container too. The client GPO's local-group item doesn't apply on a DC.
 
 ## A Windows collector
 
@@ -78,7 +87,7 @@ Link both GPOs one stage at a time. Right-click each OU, choose "Link an Existin
 4. Workstations on the local network.
 5. Workstations across the WAN and on the internet.
 
-Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership. Domain controllers have no local groups, so the client GPO can't add the member there. Add NETWORK SERVICE to Event Log Readers in the Builtin container in Active Directory Users and Computers first.
+Hosts pick the GPOs up within about 90 minutes, or straight away with `gpupdate /force`. Restart each host once, so NETWORK SERVICE gets its Event Log Readers membership. On domain controllers, add the member by hand first, see [Domain controllers](#domain-controllers).
 
 To check a host, open Event Viewer on it at, Applications and Services Logs, Microsoft, Windows, Eventlog-ForwardingPlugin, Operational, or run:
 

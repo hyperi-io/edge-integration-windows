@@ -7,7 +7,7 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 | Script | Run on | Does |
 |---|---|---|
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. |
-| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` adds the domain-root audit entry DCSync needs, and `-DomainControllerReaders` lets domain controllers forward. |
+| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
@@ -37,7 +37,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 2. Create the GPOs, pointing the client GPO at the collector:
 
    ```powershell
-   .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -DomainControllerReaders
+   .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -AuditDirectoryChanges -DomainControllerReaders
    ```
 
    Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart.
@@ -51,7 +51,9 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
 
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode and LSA Operational logs, which Windows ships off and the subscription reads. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
+## What the GPOs set
+
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode and LSA Operational logs, which Windows ships off and the subscription reads. It lets Event Log Readers read SMBClient Operational, which Windows ships for Administrators to read. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
@@ -63,7 +65,7 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon isn't installed, or NETWORK SERVICE isn't in Event Log Readers until the restart. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## Kerberos or HTTPS
 
