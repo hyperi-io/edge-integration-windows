@@ -75,7 +75,7 @@ Each level logs everything the level below it does, and `test_heavier_level_logs
 | DNS query (22) | `targeted` tier | `standard` tier | `full` tier |
 | Executable written (29) | include rules | as low | as low |
 
-DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only, so a DNS server's query log is a separate source.
+DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
 
 | DNS tier | Logs |
 |---|---|
