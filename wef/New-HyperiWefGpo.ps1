@@ -79,7 +79,7 @@ $ChannelAccess = [ordered]@{
     'Microsoft-Windows-CAPI2/Operational'     = 'O:BAG:SYD:(A;;0x7;;;BA)(A;;0x2;;;AU)(A;;0x1;;;S-1-5-32-573)'
 }
 # Object classes whose changes Defender for Identity audits. A class the schema lacks is skipped.
-$AuditedClasses = @('user', 'group', 'computer', 'msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount')
+$AuditedClasses = @('user', 'group', 'computer', 'msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount', 'dnsNode')
 $DisabledChannels = @('Microsoft-Windows-CAPI2/Operational', 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational')
 $ServicesExtension = '[{91FBB303-0CD5-4055-BF42-E512A681B325}{CC5746A9-9B74-4BE6-AE2C-6BE21F01D18A}]'
 $LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
@@ -181,22 +181,32 @@ if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'A
 }
 
 if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory changes')) {
-    $path = "AD:\$($domain.DistinguishedName)"
-    $acl = Get-Acl -Path $path -Audit
     $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
     # Every right bar the read ones, as Defender for Identity's Full control minus List contents, Read permissions and Read all properties.
     $rights = [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild, Self, WriteProperty, DeleteTree, ExtendedRight, Delete, WriteDacl, WriteOwner'
-    $schema = (Get-ADRootDSE -Server $server).schemaNamingContext
+    $rootDse = Get-ADRootDSE -Server $server
+    $guids = [ordered]@{}
     foreach ($class in $AuditedClasses) {
-        $found = Get-ADObject -Server $server -SearchBase $schema -Filter "lDAPDisplayName -eq '$class'" -Properties schemaIDGUID
-        if (-not $found) { continue }
-        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, $rights, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, [guid]$found.schemaIDGUID)
-        $acl.AddAuditRule($rule)
-        # Creation (5137) is logged from the parent container's entry, so every container audits creating and deleting the class.
-        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, [guid]$found.schemaIDGUID, [DirectoryServices.ActiveDirectorySecurityInheritance]::All)
-        $acl.AddAuditRule($rule)
+        $found = Get-ADObject -Server $server -SearchBase $rootDse.schemaNamingContext -Filter "lDAPDisplayName -eq '$class'" -Properties schemaIDGUID
+        if ($found) { $guids[$class] = [guid]$found.schemaIDGUID }
     }
-    Set-Acl -Path $path -AclObject $acl
+    $addRules = {
+        param($Path, [string[]]$Classes)
+        $acl = Get-Acl -Path $Path -Audit
+        foreach ($class in $Classes) {
+            if (-not $guids.Contains($class)) { continue }
+            $acl.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, $rights, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $guids[$class])))
+            # Creation (5137) is logged from the parent container's entry, so every container audits creating and deleting the class.
+            $acl.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, $guids[$class], [DirectoryServices.ActiveDirectorySecurityInheritance]::All)))
+        }
+        Set-Acl -Path $Path -AclObject $acl
+    }
+    & $addRules "AD:\$($domain.DistinguishedName)" $AuditedClasses
+    # AD-integrated zones live in the DNS application partitions, which the domain root's entries don't reach.
+    foreach ($partition in @($rootDse.namingContexts | Where-Object { $_ -match '^DC=(DomainDnsZones|ForestDnsZones),' })) {
+        $zones = "CN=MicrosoftDNS,$partition"
+        if (Get-ADObject -Server $server -Filter "distinguishedName -eq '$zones'" -SearchBase $partition -ErrorAction SilentlyContinue) { & $addRules "AD:\$zones" @('dnsNode') }
+    }
 }
 
 if ($DomainControllerReaders -and $PSCmdlet.ShouldProcess("Event Log Readers in $($domain.DNSRoot)", 'Add NETWORK SERVICE')) {

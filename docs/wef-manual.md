@@ -27,11 +27,12 @@ The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and
 
 ## Domain controllers
 
-Domain controllers need three audit settings in AD, all from Active Directory Users and Computers with Advanced Features on, under the domain's Security, Advanced, Auditing.
+Domain controllers need four audit settings in AD. The first three go on the domain in Active Directory Users and Computers with Advanced Features on, under Security, Advanced, Auditing.
 
 - DCSync (4662): a Success entry for Everyone covering "Replicating Directory Changes", "Replicating Directory Changes All" and "Replicating Directory Changes In Filtered Set".
 - Directory changes (5136, 5139, 5141): a Success entry for Everyone on descendant user, group, computer and managed service account objects, with every right except List contents, Read permissions and Read all properties.
 - Creation (5137): a Success entry for Everyone, applying to this object and all descendants, for creating and deleting each of those object classes.
+- DNS records in AD-integrated zones: the same two entries for the `dnsNode` class on `CN=MicrosoftDNS` in the DomainDnsZones and ForestDnsZones partitions (ADSI Edit), because entries on the domain don't reach those partitions.
 
 Add NETWORK SERVICE to Event Log Readers in the Builtin container too. The client GPO's local-group item doesn't apply on a DC.
 
