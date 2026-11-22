@@ -78,7 +78,7 @@ A DNS server that isn't a domain controller can't hold AD-integrated zones, only
 3. Restart the server, or run `klist -li 0x3e7 purge` on it, so its Kerberos ticket carries the new group.
 4. On the server, `Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 5` shows event 100 for `hyperi-wef-dns`.
 
-The DNS Server Audit log records changes made through the DNS server. A record written straight into AD over LDAP doesn't appear in it.
+The DNS Server Audit log records changes made through the DNS server. A record written straight into AD over LDAP doesn't appear in it, so `New-HyperiWefGpo.ps1 -AuditDirectoryChanges` also audits DNS records in AD-integrated zones: such a write logs 5137 in the Security log. Each record change made through the DNS server logs 3 to 5 of 5136 and 5137 as well.
 
 ## Kerberos or HTTPS
 
