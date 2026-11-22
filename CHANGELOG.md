@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.21](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.20...v2.7.21) (2026-11-22)
+
+### Bug Fixes
+
+* **wef:** audit direct DNS writes to AD ([bb175dd](https://github.com/hyperi-io/edge-integration-windows/commit/bb175ddf927125999d7ef0f95c5b6fb4ab95dccf))
+
 ## [2.7.20](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.19...v2.7.20) (2026-11-22)
 
 ### Bug Fixes
