@@ -17,7 +17,7 @@ Where each 2.x part went:
 
 | In HyperCollector 2.x | Here | Status |
 |---|---|---|
-| WEF event selections, default and basic | `wef/hyperi-wef-subscription.xml` and `wef/hyperi-wef-subscription-basic.xml`, with domain controller auditing added | Migrated |
+| WEF event selections, default and basic | `wef/hyperi-wef-queries.xml`, generated into the low, medium and high levels and the dc overlay, with domain controller auditing added | Migrated |
 | Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
 | Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron, the ACSC and the 2.x config, plus DNS tiers and overlays. See [Sysmon](sysmon.md) | Migrated |
 | Sysmon deploy script and bundled `Sysmon64.exe` | `sysmon/Install-HyperiSysmon.ps1`, which downloads Sysmon from Microsoft and never ships it, deployed by Configuration Manager, Intune or Ansible. See [Deploying](deploying.md) | Migrated |

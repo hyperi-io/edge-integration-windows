@@ -7,10 +7,11 @@ Configures this server, or the servers in -ComputerName over WinRM. On each it
 starts the Windows Event Collector service, makes sure WinRM listens on HTTP
 5985 with its firewall rule on, lets the collector service share WinRM's URLs,
 sizes the ForwardedEvents log, and creates source-initiated subscriptions from
-a wef/ event selection for Domain Computers and Domain Controllers. A third
-subscription, hyperi-wef-dns, carries the DNS Server Audit log (zone and record
-changes) from Domain Controllers and -DnsServerGroup only, because a host with
-no DNS Server role lacks the log and would report it unreadable. Hosts
+a wef/ event selection level for Domain Computers and Domain Controllers. A
+third subscription, hyperi-wef-dc, carries the dc overlay from Domain
+Controllers and -DnsServerGroup only: Kerberos, directory changes and the DNS
+Server Audit log, which a host with no DNS Server role lacks and would report
+unreadable. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
 
@@ -26,8 +27,8 @@ A second run changes only what differs. Each result names the server it ran on.
 .PARAMETER ComputerName
 Collector servers to configure over WinRM. Empty means this server.
 
-.PARAMETER Selection
-Full is wef/hyperi-wef-subscription.xml. Basic is wef/hyperi-wef-subscription-basic.xml.
+.PARAMETER Level
+low, medium or high: wef/hyperi-wef-<level>.xml. Each level holds the one below.
 
 .PARAMETER LogSizeGB
 The ForwardedEvents log's maximum size.
@@ -48,7 +49,7 @@ about half the size, with no message text.
 
 .PARAMETER DnsServerGroup
 An AD group, by name or SID, of DNS servers that are not domain controllers, to
-join hyperi-wef-dns beside the domain controllers.
+join hyperi-wef-dc beside the domain controllers.
 
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
@@ -61,8 +62,8 @@ Write the subscription XML files into this folder and change nothing else.
 param(
     [string[]]$ComputerName,
 
-    [ValidateSet('Full', 'Basic')]
-    [string]$Selection = 'Full',
+    [ValidateSet('low', 'medium', 'high')]
+    [string]$Level = 'medium',
 
     [ValidateRange(1, 1024)]
     [int]$LogSizeGB = 4,
@@ -83,25 +84,24 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-$names = @{ Full = 'hyperi-wef'; Basic = 'hyperi-wef-basic' }
-$files = @{ Full = 'hyperi-wef-subscription.xml'; Basic = 'hyperi-wef-subscription-basic.xml' }
-$name = $names[$Selection]
-
-[xml]$selection = Get-Content -LiteralPath (Join-Path $PSScriptRoot $files[$Selection]) -Raw -Encoding UTF8
+$name = 'hyperi-wef'
+$file = "hyperi-wef-$($Level.ToLowerInvariant()).xml"
+[xml]$selection = Get-Content -LiteralPath (Join-Path $PSScriptRoot $file) -Raw -Encoding UTF8
+[xml]$dcOverlay = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-wef-overlay-dc.xml') -Raw -Encoding UTF8
 $latency = @{ Urgent = 300000; Bulk = 7200000 }
 
 function Get-QueryText {
-    # The QueryList holding the given queries, for a subscription's CDATA section.
-    param([object[]]$Queries)
-    $list = $selection.CreateElement('QueryList')
+    # The QueryList holding the given queries of one selection file, for a subscription's CDATA section.
+    param([xml]$Document, [object[]]$Queries)
+    $list = $Document.CreateElement('QueryList')
     foreach ($query in $Queries) { [void]$list.AppendChild($query.Clone()) }
     $text = $list.OuterXml
-    if ($text.Contains(']]>')) { throw "$($files[$Selection]) holds ]]>, which ends the subscription's CDATA section" }
+    if ($text.Contains(']]>')) { throw "A wef/ selection holds ]]>, which ends the subscription's CDATA section" }
     return $text
 }
 
 function Get-SubscriptionXml {
-    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing, [string]$Allowed = 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)')
+    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing, [string]$Source = $file, [string]$Allowed = 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)')
     # Custom mode sets the batch time and heartbeat, which Microsoft says should match.
     $delivery = if ($Mode -eq 'Custom') {
         "<Delivery Mode=`"Push`"><Batching><MaxLatencyTime>$Latency</MaxLatencyTime></Batching><PushSettings><Heartbeat Interval=`"$Latency`"/></PushSettings></Delivery>"
@@ -111,7 +111,7 @@ function Get-SubscriptionXml {
 <Subscription xmlns="http://schemas.microsoft.com/2006/03/windows/events/subscription">
   <SubscriptionId>$Id</SubscriptionId>
   <SubscriptionType>SourceInitiated</SubscriptionType>
-  <Description>HyperI WEF event selection: $($files[$Selection])</Description>
+  <Description>HyperI WEF event selection: $Source</Description>
   <Enabled>true</Enabled>
   <Uri>http://schemas.microsoft.com/wbem/wsman/1/windows/EventLog</Uri>
   <ConfigurationMode>$Mode</ConfigurationMode>
@@ -137,18 +137,18 @@ $bulk = @($queries | Where-Object { $urgent -notcontains $_ })
 $subscriptions = [ordered]@{}
 switch ($DeliveryMode) {
     'Split' {
-        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents
-        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents
+        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $selection $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents
+        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents
     }
-    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
+    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
 }
-$dnsAllowed = 'O:NSG:NSD:(A;;GA;;;DD)'
+$dcAllowed = 'O:NSG:NSD:(A;;GA;;;DD)'
 if ($DnsServerGroup) {
     $sid = if ($DnsServerGroup -match '^S-1-') { $DnsServerGroup } else { ([Security.Principal.NTAccount]$DnsServerGroup).Translate([Security.Principal.SecurityIdentifier]).Value }
-    $dnsAllowed += "(A;;GA;;;$sid)"
+    $dcAllowed += "(A;;GA;;;$sid)"
 }
-$dnsQuery = '<QueryList><Query Id="0" Path="Microsoft-Windows-DNSServer/Audit"><Select Path="Microsoft-Windows-DNSServer/Audit">*</Select></Query></QueryList>'
-$subscriptions['hyperi-wef-dns'] = Get-SubscriptionXml -Id 'hyperi-wef-dns' -Query $dnsQuery -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Allowed $dnsAllowed
+$dcQueries = @($dcOverlay.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
+$subscriptions["$name-dc"] = Get-SubscriptionXml -Id "$name-dc" -Query (Get-QueryText $dcOverlay $dcQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Source 'hyperi-wef-overlay-dc.xml' -Allowed $dcAllowed
 
 if ($SubscriptionPath) {
     New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null

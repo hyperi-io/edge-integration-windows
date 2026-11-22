@@ -16,7 +16,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 1. Set up the collector. On a Windows collector:
 
    ```powershell
-   .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -Selection Full -LogSizeGB 8
+   .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -Level medium -LogSizeGB 8
    .\Test-HyperiWefSetup.ps1 -Stage Collector
    ```
 
@@ -69,14 +69,14 @@ Event 104 means the host reached the subscription manager, and event 100 that it
 
 ## DNS servers
 
-`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dns`, for the DNS Server Audit log: zones and records created, changed and deleted, delivered every 5 minutes. A host without the DNS Server role has no such log and would report it unreadable (event 101), so domain controllers alone join this one.
+`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory changes and the DNS Server Audit log (zones and records created, changed and deleted), delivered every 5 minutes. A host without the DNS Server role has no such log and would report it unreadable (event 101), so domain controllers alone join this one.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 
 1. Create an AD security group, for example `HyperI WEF DNS servers`, and add the server's computer account.
 2. Run `Install-HyperiWecServer.ps1 -DnsServerGroup 'HyperI WEF DNS servers'` on each collector.
 3. Restart the server, or run `klist -li 0x3e7 purge` on it, so its Kerberos ticket carries the new group.
-4. On the server, `Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 5` shows event 100 for `hyperi-wef-dns`.
+4. On the server, `Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 5` shows event 100 for `hyperi-wef-dc`.
 
 The DNS Server Audit log records changes made through the DNS server. A record written straight into AD over LDAP doesn't appear in it, so `New-HyperiWefGpo.ps1 -AuditDirectoryChanges` also audits DNS records in AD-integrated zones: such a write logs 5137 in the Security log. Each record change made through the DNS server logs 3 to 5 of 5136 and 5137 as well.
 
@@ -91,5 +91,7 @@ Hosts outside a domain, or a collector that asks for it, use HTTPS with client c
 On Windows Server 2019 and later with over 3.5 GB of memory, WinRM and the collector service run in separate processes. The collector then receives nothing until both WinRM URLs, 5985 and 5986, grant the collector service, and hosts log event 105 with error 2150859027 ([Microsoft's article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/events-not-forwarded-by-windows-server-collector)). Server 2016 and earlier run both services in one process by default. `Install-HyperiWecServer.ps1` grants it on every version, and `Test-HyperiWefSetup.ps1 -Stage Collector` reports whether the processes are separate and fails when the grant is missing.
 
 ## Delivery and format
+
+The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi-wef-low.xml`, `-medium.xml` (the default) and `-high.xml`, each holding the one below. `-Level` picks one. The source is `wef/hyperi-wef-queries.xml`, each query tagged with its level or the dc overlay, and `test/wef_build.py` generates the level files from it.
 
 `Install-HyperiWecServer.ps1` splits the selection the way Microsoft advises for large estates ([performance article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/configure-eventlog-forwarding-performance)). Queries marked `<!-- urgent -->` in `wef/` go in `hyperi-wef-urgent`, delivered every 5 minutes. The rest go in `hyperi-wef`, delivered every 2 hours. `-DeliveryMode MinLatency` puts everything in one subscription delivered within 30 seconds, as HyperCollector 2.x did, which suits a few hundred hosts. `-ContentFormat Events` sends events without their message text, at about half the size.

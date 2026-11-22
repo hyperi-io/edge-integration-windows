@@ -33,8 +33,8 @@ $Tabs = @(
         Intro  = 'Configures the ticked servers over WinRM, or this computer when none is ticked. Needs administrator rights on each.'
         Fields = @(
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'Tick servers, or type more names separated by commas' }
-            @{ Name = 'Selection'; Kind = 'Choice'; Label = 'Event selection'; Default = 'Full'
-                Options = [ordered]@{ Full = 'Full'; Basic = 'Basic, fewer events' }
+            @{ Name = 'Level'; Kind = 'Choice'; Label = 'Event level'; Default = 'medium'
+                Options = [ordered]@{ low = 'Low'; medium = 'Medium'; high = 'High' }
             }
             @{ Name = 'LogSizeGB'; Kind = 'Number'; Label = 'ForwardedEvents log size (GB)'; Default = 4; Minimum = 1; Maximum = 1024 }
             @{ Name = 'ReadExistingEvents'; Kind = 'Switch'; Label = 'Hosts also send the matching events they already hold' }

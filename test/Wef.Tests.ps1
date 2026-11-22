@@ -143,12 +143,13 @@ Describe 'Install-HyperiWecServer' {
         }
     }
 
-    It 'splits the <Selection> selection into an urgent and a bulk subscription' -ForEach @(
-        @{ Selection = 'Full'; File = 'hyperi-wef-subscription.xml'; Name = 'hyperi-wef' }
-        @{ Selection = 'Basic'; File = 'hyperi-wef-subscription-basic.xml'; Name = 'hyperi-wef-basic' }
+    It 'splits the <Level> level into an urgent and a bulk subscription' -ForEach @(
+        @{ Level = 'low'; File = 'hyperi-wef-low.xml'; Name = 'hyperi-wef' }
+        @{ Level = 'medium'; File = 'hyperi-wef-medium.xml'; Name = 'hyperi-wef' }
+        @{ Level = 'high'; File = 'hyperi-wef-high.xml'; Name = 'hyperi-wef' }
     ) {
-        $folder = Join-Path $TestDrive "split-$Name"
-        & $script:Installer -Selection $Selection -SubscriptionPath $folder | Out-Null
+        $folder = Join-Path $TestDrive "split-$Level"
+        & $script:Installer -Level $Level -SubscriptionPath $folder | Out-Null
         $urgent = Get-Written -Folder $folder -Id "$Name-urgent"
         $bulk = Get-Written -Folder $folder -Id $Name
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
@@ -176,17 +177,19 @@ Describe 'Install-HyperiWecServer' {
         & $script:Installer -DeliveryMode $Mode -ContentFormat Events -SubscriptionPath $folder | Out-Null
         @(Get-ChildItem -LiteralPath $folder -Filter *.xml).Count | Should -Be 2
         $written = Get-Written -Folder $folder -Id 'hyperi-wef'
-        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-subscription.xml') -Raw
+        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-medium.xml') -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
         $written.Root.ConfigurationMode | Should -Be $Mode
         $written.Root.ContentFormat | Should -Be 'Events'
     }
 
-    It 'sends the DNS Server Audit log from domain controllers and the DNS server group only' {
-        $folder = Join-Path $TestDrive 'dns'
+    It 'sends the dc overlay from domain controllers and the DNS server group only' {
+        $folder = Join-Path $TestDrive 'dc'
         & $script:Installer -DnsServerGroup 'S-1-5-21-1-2-3-1234' -SubscriptionPath $folder | Out-Null
-        $dns = Get-Written -Folder $folder -Id 'hyperi-wef-dns'
-        $dns.Query.QueryList.Query.Path | Should -Be 'Microsoft-Windows-DNSServer/Audit'
+        $dns = Get-Written -Folder $folder -Id 'hyperi-wef-dc'
+        [xml]$overlay = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-overlay-dc.xml') -Raw
+        $dns.Ids.Count | Should -Be @($overlay.QueryList.Query).Count
+        $dns.Query.QueryList.Query.Path | Should -Contain 'Microsoft-Windows-DNSServer/Audit'
         $dns.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
         $dns.Root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)'
     }
