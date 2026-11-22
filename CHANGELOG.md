@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.20](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.19...v2.7.20) (2026-11-22)
+
+### Bug Fixes
+
+* **wef:** rename second collector option and align Collector label ([ef28b14](https://github.com/hyperi-io/edge-integration-windows/commit/ef28b1409f138d85ff6138ca3cab006b7816ef48))
+
 ## [2.7.19](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.18...v2.7.19) (2026-11-22)
 
 ### Bug Fixes
