@@ -63,7 +63,7 @@ $Tabs = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
             @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain root, for DCSync' }
-            @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group and computer changes on the domain root (5136-5141)' }
+            @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD (5136-5141)' }
             @{ Name = 'DomainControllerReaders'; Kind = 'Switch'; Label = 'Let domain controllers forward: add NETWORK SERVICE to the domain''s Event Log Readers' }
             @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks, to stage before the collector is reachable' }
         )
@@ -471,6 +471,7 @@ $subtitle.Location = New-Object Drawing.Point(20, 70)
 $banner.Controls.Add($subtitle)
 
 $modeBar = New-Object Windows.Forms.FlowLayoutPanel
+$modeBar.Name = 'ModeBar'
 $modeBar.Dock = 'Top'
 $modeBar.AutoSize = $true
 $modeBar.Padding = New-Object Windows.Forms.Padding(12, 10, 12, 6)
@@ -490,6 +491,7 @@ $modeLabel.Padding = New-Object Windows.Forms.Padding(0, [int][Math]::Round(4 * 
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
 
 $needs = New-Object Windows.Forms.FlowLayoutPanel
+$needs.Name = 'Needs'
 $needs.Dock = 'Top'
 $needs.AutoSize = $true
 $needs.Padding = New-Object Windows.Forms.Padding(12, 0, 12, 6)
@@ -516,6 +518,7 @@ foreach ($item in (Get-Prerequisite)) {
 }
 
 $output = New-Object Windows.Forms.RichTextBox
+$output.Name = 'Output'
 $output.ReadOnly = $true
 $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
