@@ -56,6 +56,11 @@ Write the subscription XML files into this folder and change nothing else.
 
 .EXAMPLE
 .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -LogSizeGB 8
+
+.NOTES
+A PowerShell port of the WEC server screen of the C# WEF wizard in DFE/XDR 2.1
+(https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
+build or install. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]

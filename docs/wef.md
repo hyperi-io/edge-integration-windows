@@ -2,7 +2,7 @@
 
 Hosts push their events to a Windows Event Collector (WEC) with Windows Event Forwarding (WEF), set up by group policy. Nothing listens on the host. The collector is a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF.
 
-The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Windows 10, 11 and Server 2016 onwards (Server 2012 R2 needs WMF 5.1), and `wef\Start-HyperiWefSetup.ps1` opens a window over them ([step by step](wef-setup-app.md)). They are ported from the WEF wizard of XDR 2.0 and 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard). By hand: [Setting up WEF by hand](wef-manual.md).
+The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Windows 10, 11 and Server 2016 onwards (Server 2012 R2 needs WMF 5.1), and `wef\Start-HyperiWefSetup.ps1` opens a window over them ([step by step](wef-setup-app.md)). They port the C# WEF wizard of DFE/XDR 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard) to PowerShell, so they run anywhere with nothing to install, see [why](architecture.md#why-its-built-this-way). By hand: [Setting up WEF by hand](wef-manual.md).
 
 | Script | Run on | Does |
 |---|---|---|
