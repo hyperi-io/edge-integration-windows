@@ -85,13 +85,21 @@ The DNS Server Audit log records changes made through the DNS server. A record w
 The medium level forwards AD CS events (4868 to 4898) and the high level forwards AD FS security audits. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
 
 - On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events.
-- On each AD FS server, open AD FS Management, Edit Federation Service Properties, Events, and tick Success audits and Failure audits. The AD FS service account needs the "Generate security audits" user right ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)).
+- On each AD FS server, check that Success audits and Failure audits are ticked, under AD FS Management, Edit Federation Service Properties, Events. `(Get-AdfsProperties).LogLevel` lists them as SuccessAudits and FailureAudits, and Server 2022 sets both by default. AD FS also needs the "Generate security audits" user right, which setup grants to NT SERVICE\adfssrv ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)). A sign-in then logs 1202, and a wrong password 1203.
 
 ## Kerberos or HTTPS
 
 Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiHubIdentity.ps1` creates. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
 
-Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value becomes `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Each host needs a machine certificate with Client Authentication from that CA, and NETWORK SERVICE needs read access to its private key. Issuing those certificates is your PKI's job, not these scripts'. A Windows collector also needs a server certificate for its FQDN, an HTTPS listener, certificate authentication turned on in WinRM and a certificate mapping, and `ClientAuthTrustMode=2` when an intermediate CA issues the host certificates ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)). `Install-HyperiWecServer.ps1` sets up Kerberos only. A collector reached through a CNAME or a load balancer needs its `http/` and `host/` SPNs on that name as well.
+Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value becomes `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Issuing the certificates is your PKI's job, and `Install-HyperiWecServer.ps1` sets up Kerberos only, so a Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
+
+1. Give each host a machine certificate with Client Authentication from the CA, the Computer template for example. In certlm.msc, under the certificate's All Tasks, Manage Private Keys, give NETWORK SERVICE Read.
+2. Give the collector a certificate for its FQDN with Server Authentication, an HTTPS listener on it, and an inbound firewall rule for TCP 5986.
+3. Turn on certificate authentication (`Set-Item WSMan:\localhost\Service\Auth\Certificate $true`) and map the CA's certificates to a local account in Administrators (`New-Item WSMan:\localhost\ClientCertificate -Issuer <CA thumbprint> -Subject * -URI * -Credential <account>`).
+4. Make each subscription accept certificates: `TransportName` HTTPS, and an `AllowedSourceNonDomainComputers` block listing the CA's thumbprint under `AllowedIssuerCAList` and the hosts' names under `AllowedSubjectList`, `*.example.com` for example.
+5. Where an intermediate CA issues the host certificates, set `ClientAuthTrustMode=2` too.
+
+A collector reached through a CNAME or a load balancer needs its `http/` and `host/` SPNs on that name as well.
 
 ## Windows Server 2019 and later
 

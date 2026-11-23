@@ -98,6 +98,24 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
         if rule.tag == "Select"
     ]
     assert len(selects) == len(set(selects)), "a Select appears twice"
+    # A select on event ids alone owns those ids on its channel. A provider or
+    # EventData filter narrows a select, so those may overlap.
+    owner: dict[tuple[str | None, int], str | None] = {}
+    for query in root:
+        for rule in query:
+            text = rule.text or ""
+            if rule.tag != "Select" or "Provider" in text or "EventData" in text:
+                continue
+            ids = {int(n) for n in re.findall(r"EventID\s*=\s*(\d+)", text)}
+            ranges = re.findall(r"EventID\s*>=\s*(\d+) and EventID\s*<=\s*(\d+)", text)
+            for low, high in ranges:
+                ids.update(range(int(low), int(high) + 1))
+            for event in ids:
+                key = (rule.get("Path"), event)
+                first = owner.setdefault(key, query.get("Id"))
+                assert first == query.get("Id"), (
+                    f"{key} in queries {first} and {query.get('Id')}"
+                )
 
 
 def query_ids(path: Path) -> set[str]:
