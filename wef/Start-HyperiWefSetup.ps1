@@ -14,6 +14,12 @@ Preview runs with -WhatIf and is on by default.
 
 .PARAMETER NoShow
 Build the window and return it without showing it.
+
+.NOTES
+A PowerShell port of the C# WEF wizard in DFE/XDR 2.1 (https://github.com/hyperi-io/edge-wef-wizard),
+a WPF app on .NET Framework 4.6.1. This window runs in Windows PowerShell 5.1 with nothing to build
+or install, and gives up the wizard's styling and its OU browser, which linked the GPOs.
+Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 [CmdletBinding()]

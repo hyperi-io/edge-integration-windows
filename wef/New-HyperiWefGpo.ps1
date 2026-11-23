@@ -42,6 +42,11 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reacha
 
 .EXAMPLE
 .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
+
+.NOTES
+A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF wizard in DFE/XDR 2.1
+(https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
+build or install. Unlike the wizard, it never links the GPOs. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]

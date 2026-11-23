@@ -50,6 +50,6 @@ cd .. && test/.venv/bin/ansible-lint
 | hyperi-io/edge-integration-linux | The Linux sibling. Shares the README structure and the agents banner, whose hash a test checks in both |
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
 | hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/` |
-| hyperi-io/edge-wef-wizard | The 2.x WEF wizard these scripts were ported from |
+| hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
 | olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv` and the ledger brought up to date |

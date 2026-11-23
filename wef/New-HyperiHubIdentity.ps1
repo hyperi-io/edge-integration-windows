@@ -30,6 +30,11 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reacha
 
 .EXAMPLE
 .\New-HyperiHubIdentity.ps1 -HubFqdn hub.example.com -KeytabPath .\hosts-wec.keytab
+
+.NOTES
+A PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in DFE/XDR 2.1
+(https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
+build or install. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]

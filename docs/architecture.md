@@ -70,7 +70,7 @@ flowchart LR
 - Agentless first. Nobody running IT infrastructure wants another agent, so Windows' own logging and forwarding carry everything they can.
 - Sysmon is downloaded, never bundled, because the Sysinternals licence does not allow redistribution.
 - The configs are a ledgered merge, not a copy of one public config, so every kept and dropped rule has a recorded reason.
-- The setup is PowerShell 5.1, which every supported host has, with a window over the same scripts rather than a separate GUI codebase.
+- The WEF setup is a PowerShell port of the C# WEF wizard in DFE/XDR 2.1 and HyperCollector 2.x (https://github.com/hyperi-io/edge-wef-wizard). The wizard is a WPF app on .NET Framework 4.6.1, built in Visual Studio and shipped with its NuGet libraries. The port runs in the Windows PowerShell 5.1 every supported host has, so there is nothing to build, sign or install, and each step can be read before it runs. It gives up a little: the wizard's styled window, and its OU browser, which linked the GPOs. Linking stays with your change process.
 
 ## Diagram map
 
