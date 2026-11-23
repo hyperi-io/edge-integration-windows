@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+import wef_build
+
 WEF = Path(__file__).parent.parent / "wef"
 SELECTIONS = sorted(WEF.glob("*.xml"))
 AUDIT_POLICY = WEF / "hyperi-windows-audit-policy.csv"
@@ -96,3 +98,48 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
         if rule.tag == "Select"
     ]
     assert len(selects) == len(set(selects)), "a Select appears twice"
+
+
+def query_ids(path: Path) -> set[str]:
+    return {query.get("Id") or "" for query in ET.parse(path).getroot()}
+
+
+def test_level_files_match_the_source() -> None:
+    for path, text in wef_build.outputs().items():
+        assert path.read_text(encoding="utf-8") == text, (
+            f"{path.name}: run test/wef_build.py"
+        )
+
+
+def test_every_source_query_has_a_level_or_overlay() -> None:
+    names = {name for _, name, _ in wef_build.queries()}
+    assert names <= {*wef_build.LEVELS, *wef_build.OVERLAYS}
+
+
+def test_an_untagged_query_fails_the_build(tmp_path: Path) -> None:
+    source = tmp_path / "queries.xml"
+    source.write_text(
+        '<QueryList>\n  <Query Id="0" Path="System">\n'
+        '    <Select Path="System">*</Select>\n  </Query>\n</QueryList>\n',
+        encoding="utf-8",
+    )
+    original = wef_build.SOURCE
+    wef_build.SOURCE = source
+    try:
+        with pytest.raises(ValueError, match="untagged"):
+            wef_build.queries()
+    finally:
+        wef_build.SOURCE = original
+
+
+@pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])
+def test_each_level_holds_the_one_below(lower: str, higher: str) -> None:
+    below = query_ids(WEF / f"hyperi-wef-{lower}.xml")
+    above = query_ids(WEF / f"hyperi-wef-{higher}.xml")
+    assert below < above
+
+
+def test_the_flow_test_marker_is_in_every_level() -> None:
+    low = ET.parse(WEF / "hyperi-wef-low.xml").getroot()
+    selects = " ".join((rule.text or "") for query in low for rule in query)
+    assert "HyperI-WEF-Test" in selects

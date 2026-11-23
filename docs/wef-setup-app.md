@@ -18,7 +18,7 @@ Note: the GPO tab creates the two GPOs unlinked. Linking them to an OU is your c
 
    ![Collector choice and prerequisites](images/setup-app/windows-header.png)
 
-3. On **Windows collector**, tick the collector servers, or type their names. Pick the event selection and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef.md#dns-servers).
+3. On **Windows collector**, tick the collector servers, or type their names. Pick the event level, see [Delivery and format](wef.md#delivery-and-format), and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef.md#dns-servers).
 
    ![Windows collector tab](images/setup-app/1-windows-windows-collector-fields.png)
 
