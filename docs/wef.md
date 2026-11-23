@@ -80,6 +80,13 @@ A DNS server that isn't a domain controller can't hold AD-integrated zones, only
 
 The DNS Server Audit log records changes made through the DNS server. A record written straight into AD over LDAP doesn't appear in it, so `New-HyperiWefGpo.ps1 -AuditDirectoryChanges` also audits DNS records in AD-integrated zones: such a write logs 5137 in the Security log. Each record change made through the DNS server logs 3 to 5 of 5136 and 5137 as well.
 
+## Certificate and federation servers
+
+The medium level forwards AD CS events (4868 to 4898) and the high level forwards AD FS security audits. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
+
+- On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events.
+- On each AD FS server, open AD FS Management, Edit Federation Service Properties, Events, and tick Success audits and Failure audits. The AD FS service account needs the "Generate security audits" user right ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)).
+
 ## Kerberos or HTTPS
 
 Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiHubIdentity.ps1` creates. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
