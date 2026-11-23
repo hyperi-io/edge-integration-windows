@@ -142,8 +142,9 @@ $bulk = @($queries | Where-Object { $urgent -notcontains $_ })
 $subscriptions = [ordered]@{}
 switch ($DeliveryMode) {
     'Split' {
-        $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $selection $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents
-        $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents
+        # A subscription with no queries fails on every host (event 102, error 15001), so an empty half is left out.
+        if ($urgent) { $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $selection $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents }
+        if ($bulk) { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents }
     }
     default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
 }
