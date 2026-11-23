@@ -151,7 +151,7 @@ Describe 'Install-HyperiWecServer' {
         $folder = Join-Path $TestDrive "split-$Level"
         & $script:Installer -Level $Level -SubscriptionPath $folder | Out-Null
         # A host can't create a subscription with no queries (event 102, error 15001), so none is written.
-        foreach ($file in Get-ChildItem -LiteralPath $folder -Filter *.xml) { @((Get-Written -Folder $folder -Id $file.BaseName).Ids).Count | Should -BeGreaterThan 0 }
+        foreach ($subscriptionFile in Get-ChildItem -LiteralPath $folder -Filter *.xml) { @((Get-Written -Folder $folder -Id $subscriptionFile.BaseName).Ids).Count | Should -BeGreaterThan 0 }
         $urgent = Get-Written -Folder $folder -Id "$Name-urgent"
         $bulk = if (Test-Path -LiteralPath (Join-Path $folder "$Name.xml")) { Get-Written -Folder $folder -Id $Name }
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
