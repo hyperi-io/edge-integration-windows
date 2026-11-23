@@ -108,7 +108,8 @@ function Add-MachineSetting {
     $folder = Get-GpoFolder -Gpo $Gpo
     $path = Join-Path $folder "Machine\$RelativePath"
     New-Item -ItemType Directory -Path (Split-Path $path) -Force | Out-Null
-    Set-Content -LiteralPath $path -Value $Content -Encoding $Encoding
+    # One closing line break: the Group Policy editor rejects an audit.csv that ends in a blank line.
+    Set-Content -LiteralPath $path -Value ($Content.TrimEnd("`r", "`n") + "`r`n") -Encoding $Encoding -NoNewline
 
     $object = Get-ADObject -Server $server -Identity "CN={$($Gpo.Id)},CN=Policies,CN=System,$($domain.DistinguishedName)" -Properties gPCMachineExtensionNames, versionNumber
     $names = [string]$object.gPCMachineExtensionNames
