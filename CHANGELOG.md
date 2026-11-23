@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.24](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.23...v2.7.24) (2026-11-23)
+
+### Bug Fixes
+
+* **wef:** add manual screenshots and fix GPO file endings ([a9d020d](https://github.com/hyperi-io/edge-integration-windows/commit/a9d020dde0c36416181d2fe2c5972fc47c4118db))
+
 ## [2.7.23](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.22...v2.7.23) (2026-11-23)
 
 ### Bug Fixes
