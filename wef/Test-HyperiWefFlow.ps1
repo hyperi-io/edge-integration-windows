@@ -78,16 +78,31 @@ function Invoke-Pilot {
     else { Invoke-Command -ComputerName $PilotHost -ScriptBlock $Step -ArgumentList $Arguments }
 }
 
+function Get-PilotWinRMStart {
+    # When the pilot's WinRM process started, or null where WinRM shares its process and the time says nothing about a restart.
+    Invoke-Pilot {
+        $id = (Get-CimInstance -ClassName Win32_Service -Filter "Name='WinRM'").ProcessId
+        if (@(Get-CimInstance -ClassName Win32_Service -Filter "ProcessId=$id").Count -eq 1) { (Get-Process -Id $id).StartTime }
+    }
+}
+
 function Invoke-PilotWinRMRestart {
-    # The forwarding client reads its policy when WinRM starts. Restarting WinRM drops a remote session, so a detached process does it there.
+    # The forwarding client reads its policy when WinRM starts. Restarting WinRM drops a remote session, and WinRM ends the
+    # session's child processes with it, so WMI starts the restart outside the session.
     if ($local) { Restart-Service -Name WinRM -Force; return }
-    Invoke-Pilot { Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 2; Restart-Service -Name WinRM -Force' }
+    $before = Get-PilotWinRMStart
+    Invoke-Pilot { Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell.exe -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Restart-Service -Name WinRM -Force"' } | Out-Null }
     Start-Sleep -Seconds 5
     for ($try = 0; $try -lt 30; $try++) {
-        try { Test-WSMan -ComputerName $PilotHost -ErrorAction Stop | Out-Null; return }
-        catch { Start-Sleep -Seconds 2 }
+        try {
+            Test-WSMan -ComputerName $PilotHost -ErrorAction Stop | Out-Null
+            $after = Get-PilotWinRMStart
+        }
+        catch { Start-Sleep -Seconds 2; continue }
+        if (-not $before -or $after -gt $before) { return }
+        Start-Sleep -Seconds 2
     }
-    throw "WinRM on $PilotHost did not come back after the restart."
+    throw "WinRM on $PilotHost did not restart."
 }
 
 try { $pilotName = Invoke-Pilot { [Environment]::MachineName } }
