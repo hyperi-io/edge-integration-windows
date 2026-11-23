@@ -95,6 +95,7 @@ A collector that doesn't run Windows needs an AD account and a keytab to accept 
    ```
 
 4. Restrict the keytab file to Administrators, and give it to the collector's admin. Running ktpass again issues a new key, and the collector then needs the new keytab.
+5. On the collector, set the principal it accepts as to `host/wec.example.com@EXAMPLE.COM`, the one entry in the keytab. A collector set to the `http/` name finds no key for it.
 
 If `setspn -Q host/wec.example.com` or `setspn -Q http/wec.example.com` shows the SPN on another account, remove it there first with `setspn -D`. Otherwise Kerberos fails for both.
 
