@@ -150,14 +150,17 @@ Describe 'Install-HyperiWecServer' {
     ) {
         $folder = Join-Path $TestDrive "split-$Level"
         & $script:Installer -Level $Level -SubscriptionPath $folder | Out-Null
+        # A host can't create a subscription with no queries (event 102, error 15001), so none is written.
+        foreach ($file in Get-ChildItem -LiteralPath $folder -Filter *.xml) { @((Get-Written -Folder $folder -Id $file.BaseName).Ids).Count | Should -BeGreaterThan 0 }
         $urgent = Get-Written -Folder $folder -Id "$Name-urgent"
-        $bulk = Get-Written -Folder $folder -Id $Name
+        $bulk = if (Test-Path -LiteralPath (Join-Path $folder "$Name.xml")) { Get-Written -Folder $folder -Id $Name }
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef $File) -Raw
         $all = @($source.QueryList.Query | ForEach-Object { $_.Id })
-        (@($urgent.Ids) + @($bulk.Ids) | Sort-Object { [int]$_ }) | Should -Be ($all | Sort-Object { [int]$_ })
-        @($urgent.Ids | Where-Object { $bulk.Ids -contains $_ }) | Should -BeNullOrEmpty
+        $bulkIds = if ($bulk) { @($bulk.Ids) } else { @() }
+        (@($urgent.Ids) + $bulkIds | Sort-Object { [int]$_ }) | Should -Be ($all | Sort-Object { [int]$_ })
+        @($urgent.Ids | Where-Object { $bulkIds -contains $_ }) | Should -BeNullOrEmpty
         $urgent.Query.OuterXml | Should -Match "HyperI-WEF-Test"
-        foreach ($written in @(@{ Item = $urgent; Latency = '300000' }, @{ Item = $bulk; Latency = '7200000' })) {
+        foreach ($written in @(@{ Item = $urgent; Latency = '300000' }, @{ Item = $bulk; Latency = '7200000' } | Where-Object { $_.Item })) {
             $root = $written.Item.Root
             $root.SubscriptionType | Should -Be 'SourceInitiated'
             $root.ConfigurationMode | Should -Be 'Custom'
