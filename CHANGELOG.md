@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.30](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.29...v2.7.30) (2026-11-24)
+
+### Bug Fixes
+
+* **wef:** add webserver and sql event overlays ([dd78880](https://github.com/hyperi-io/edge-integration-windows/commit/dd78880877d233245776e1746b57345822f71bd5))
+
 ## [2.7.29](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.28...v2.7.29) (2026-11-24)
 
 ### Bug Fixes
