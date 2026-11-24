@@ -44,9 +44,9 @@ $Tabs = @(
             }
             @{ Name = 'LogSizeGB'; Kind = 'Number'; Label = 'ForwardedEvents log size (GB)'; Default = 4; Minimum = 1; Maximum = 1024 }
             @{ Name = 'ReadExistingEvents'; Kind = 'Switch'; Label = 'Hosts also send the matching events they already hold' }
-            @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'AD group of DNS servers that are not domain controllers. Domain controllers always send DNS audit events' }
-            @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group'; Hint = 'AD group of IIS servers to send the webserver overlay' }
-            @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group'; Hint = 'AD group of SQL Server hosts to send the sql overlay' }
+            @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'DNS servers that are not domain controllers' }
+            @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group' }
+            @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group' }
         )
     }
     @{
@@ -532,7 +532,7 @@ $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
 $output.Font = New-Object Drawing.Font('Consolas', 9)
 $output.Dock = 'Bottom'
-$output.Height = 200
+$output.Height = 170
 
 $outputLabel = New-Object Windows.Forms.Label
 $outputLabel.Text = 'Output'
