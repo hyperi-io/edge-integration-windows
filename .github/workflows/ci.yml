@@ -1,8 +1,8 @@
 name: ci
 
-# GitHub-hosted unless GH_RUNNER_MODE=self-hosted (hyperi-ci's variable).
-# A fork PR runs its own copy of this file, so the fork PR approval policy,
-# not the fork test below, keeps forks off the self-hosted runners.
+# A private repo runs on the org's self-hosted runners, a public one on
+# GitHub-hosted. A fork PR runs its own copy of this file, so the fork PR
+# approval policy, not the fork test below, keeps forks off self-hosted.
 
 on:
   pull_request:
@@ -16,7 +16,7 @@ permissions:
 jobs:
   lint:
     name: lint
-    runs-on: ${{ (vars.GH_RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && (vars.GH_RUNNER_PYTHON || vars.GH_RUNNER_DEFAULT) || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event.repository.private && !github.event.pull_request.head.repo.fork) && (vars.GH_RUNNER_PYTHON || vars.GH_RUNNER_DEFAULT || 'arc-vanilla-4x8') || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
