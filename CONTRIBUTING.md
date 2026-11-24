@@ -30,7 +30,7 @@ uv run --locked --group lint ruff check .
 cd .. && test/.venv/bin/ansible-lint
 ```
 
-`render` after any module or `selection.csv` change, or `test_reference_is_current` fails. The PowerShell side runs only in CI: PSScriptAnalyzer and Pester on windows-2025, which install Sysmon, fire detections and read the events back. A dispatched run (`gh workflow run ci.yml --ref <branch>`) also runs the bench and photographs the setup window. The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
+`render` after any module or `selection.csv` change, or `test_reference_is_current` fails. The PowerShell side runs only in CI: PSScriptAnalyzer and Pester on windows-2025, which install Sysmon, fire detections and read the events back. They run when `sysmon/`, `wef/` or a `.ps1` changes. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window. The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
 
 ### What tends to bite
 
