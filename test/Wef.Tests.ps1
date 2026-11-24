@@ -22,7 +22,8 @@ Describe 'Start-HyperiWefSetup' {
         @($tabs.TabPages | ForEach-Object { $_.Text }) | Should -Be $Titles
     }
 
-    It 'fits every <Mode> tab without scrolling' -ForEach @(
+    # Needs a desktop session at 1080 high. An ssh session has no desktop to measure against.
+    It 'fits every <Mode> tab without scrolling' -Tag 'Desktop' -ForEach @(
         @{ Mode = 'Windows' }
         @{ Mode = 'Linux' }
     ) {

@@ -81,7 +81,10 @@ BeforeDiscovery {
             Fires   = 'low', 'medium', 'high'
             Trigger = {
                 param($t)
-                $path = Join-Path ([Environment]::GetFolderPath('Startup')) "$($t.Marker).bat"
+                # GetFolderPath('Startup') is empty in an ssh session, which loads no shell folders.
+                $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
+                New-Item -ItemType Directory -Force -Path $startup | Out-Null
+                $path = Join-Path $startup "$($t.Marker).bat"
                 Set-Content -LiteralPath $path -Value 'rem probe'
                 Remove-Item -LiteralPath $path
             }
@@ -172,7 +175,13 @@ BeforeDiscovery {
             Name    = 'any other network connection: curl.exe to port 443'
             EventId = 3
             Fires   = @('high')
-            Trigger = { & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 10 https://1.1.1.1/ }
+            Trigger = {
+                # Sysmon logs a completed connection only, so a host with no egress fails here, by name.
+                $connect = & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 10 -w '%{time_connect}' https://1.1.1.1/
+                if ([double]::Parse($connect, [Globalization.CultureInfo]::InvariantCulture) -eq 0) {
+                    throw "no TCP connection to 1.1.1.1:443 (curl exit $LASTEXITCODE)"
+                }
+            }
             Match   = { param($t) $t.Event.Image -like '*\curl.exe' -and $t.Event.DestinationIp -eq '1.1.1.1' }
         }
         @{
