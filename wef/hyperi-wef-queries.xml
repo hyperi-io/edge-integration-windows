@@ -1,4 +1,4 @@
-<!-- Every WEF query, each tagged with its level (low, medium, high) or overlay (dc). -->
+<!-- Every WEF query, each tagged with its level (low, medium, high) or overlay (dc, webserver, sql). -->
 <!-- test/wef_build.py generates the level and overlay files from it. Built on Microsoft's WEF best-practice subscription queries. -->
 
 <QueryList>
@@ -375,5 +375,39 @@
     <!-- level: high -->
     <!-- AD FS security audits: token issued and failed (1200/1201), credentials validated and failed (1202/1203), password changes and sign-outs. Needs AD FS success and failure audits on -->
     <Select Path="Security">*[System[Provider[@Name='AD FS Auditing']]]</Select>
+  </Query>
+  <Query Id="68" Path="Application">
+    <!-- overlay: webserver -->
+    <!-- urgent -->
+    <!-- IIS: ASP.NET ViewState verification failed (1316). Reason "Viewstate was invalid" is the signed-payload shape of machine-key code injection -->
+    <Select Path="Application">*[System[Provider[@Name='ASP.NET 4.0.30319.0' or @Name='ASP.NET 2.0.50727.0'] and (EventID=1316)]]</Select>
+  </Query>
+  <Query Id="69" Path="Application">
+    <!-- overlay: webserver -->
+    <!-- IIS: ASP.NET unhandled exception (1309), which deserialization and injection attempts raise -->
+    <Select Path="Application">*[System[Provider[@Name='ASP.NET 4.0.30319.0' or @Name='ASP.NET 2.0.50727.0'] and (EventID=1309)]]</Select>
+  </Query>
+  <Query Id="70" Path="System">
+    <!-- overlay: webserver -->
+    <!-- IIS: worker process crashed (5009, 5011) or hung (5010), and the pool disabled after repeated crashes (5002) -->
+    <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-WAS'] and (EventID=5002 or EventID=5009 or EventID=5010 or EventID=5011)]]</Select>
+  </Query>
+  <Query Id="71" Path="Microsoft-IIS-Configuration/Operational">
+    <!-- overlay: webserver -->
+    <!-- urgent -->
+    <!-- IIS: configuration changed through IIS Manager, appcmd or PowerShell (29), such as a module or handler added. Windows ships the log off -->
+    <Select Path="Microsoft-IIS-Configuration/Operational">*[System[(EventID=29)]]</Select>
+  </Query>
+  <Query Id="72" Path="Application">
+    <!-- overlay: sql -->
+    <!-- urgent -->
+    <!-- SQL Server: login failed (18456), sp_configure option changed such as xp_cmdshell (15457), xp_cmdshell blocked (15281). By id alone: the provider is the instance name -->
+    <Select Path="Application">*[System[(EventID=18456 or EventID=15457 or EventID=15281)]]</Select>
+  </Query>
+  <Query Id="73" Path="Application">
+    <!-- overlay: sql -->
+    <!-- SQL Server Audit records (33205), written to Application or Security by the audit's target -->
+    <Select Path="Application">*[System[(EventID=33205)]]</Select>
+    <Select Path="Security">*[System[(EventID=33205)]]</Select>
   </Query>
 </QueryList>
