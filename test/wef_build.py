@@ -1,7 +1,7 @@
 """Generate the WEF level and overlay selections from wef/hyperi-wef-queries.xml.
 
 Each source query is tagged `<!-- level: low|medium|high -->` or
-`<!-- overlay: dc -->`. A level file holds its own queries and every lower
+`<!-- overlay: dc|webserver|sql -->`. A level file holds its own queries and every lower
 level's. An overlay file holds its own queries alone. With --check, exit 1 when a
 committed file differs from what the source generates.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 WEF = Path(__file__).parent.parent / "wef"
 SOURCE = WEF / "hyperi-wef-queries.xml"
 LEVELS = ["low", "medium", "high"]
-OVERLAYS = ["dc"]
+OVERLAYS = ["dc", "webserver", "sql"]
 QUERY = re.compile(r"  <Query Id=\"\d+\".*?</Query>\n", re.DOTALL)
 TAG = re.compile(r"\n\s*<!-- (level|overlay): (\w+) -->")
 

@@ -186,15 +186,27 @@ Describe 'Install-HyperiWecServer' {
         $written.Root.ContentFormat | Should -Be 'Events'
     }
 
-    It 'sends the dc overlay from domain controllers and the DNS server group only' {
-        $folder = Join-Path $TestDrive 'dc'
-        & $script:Installer -DnsServerGroup 'S-1-5-21-1-2-3-1234' -SubscriptionPath $folder | Out-Null
-        $dns = Get-Written -Folder $folder -Id 'hyperi-wef-dc'
-        [xml]$overlay = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-overlay-dc.xml') -Raw
-        $dns.Ids.Count | Should -Be @($overlay.QueryList.Query).Count
-        $dns.Query.QueryList.Query.Path | Should -Contain 'Microsoft-Windows-DNSServer/Audit'
-        $dns.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
-        $dns.Root.AllowedSourceDomainComputers | Should -Be 'O:NSG:NSD:(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)'
+    It 'sends the <Overlay> overlay to <Allowed> only' -ForEach @(
+        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+    ) {
+        $folder = Join-Path $TestDrive $Overlay
+        $group = @{ $Parameter = 'S-1-5-21-1-2-3-1234' }
+        & $script:Installer @group -SubscriptionPath $folder | Out-Null
+        $written = Get-Written -Folder $folder -Id "hyperi-wef-$Overlay"
+        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-overlay-$Overlay.xml") -Raw
+        $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
+        $written.Query.QueryList.Query.Path | Should -Contain $Path
+        $written.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
+        $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
+    }
+
+    It 'leaves out the webserver and sql overlays without their groups' {
+        $folder = Join-Path $TestDrive 'no-groups'
+        & $script:Installer -SubscriptionPath $folder | Out-Null
+        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-webserver.xml') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-sql.xml') | Should -BeFalse
     }
 }
 

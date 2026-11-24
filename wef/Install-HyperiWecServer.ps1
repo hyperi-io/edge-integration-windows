@@ -11,7 +11,8 @@ a wef/ event selection level for Domain Computers and Domain Controllers. A
 third subscription, hyperi-wef-dc, carries the dc overlay from Domain
 Controllers and -DnsServerGroup only: Kerberos, directory changes and the DNS
 Server Audit log, which a host with no DNS Server role lacks and would report
-unreadable. Hosts
+unreadable. -WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
+hyperi-wef-sql, the webserver and sql overlays, for that group's hosts. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
 
@@ -45,11 +46,20 @@ as HyperCollector 2.x did. Normal batches for 15 minutes.
 
 .PARAMETER ContentFormat
 RenderedText sends each event's message text. Events sends the binary form,
-about half the size, with no message text.
+about 60% of the size, with no message text.
 
 .PARAMETER DnsServerGroup
 An AD group, by name or SID, of DNS servers that are not domain controllers, to
 join hyperi-wef-dc beside the domain controllers.
+
+.PARAMETER WebServerGroup
+An AD group, by name or SID, of IIS servers, sent the webserver overlay in
+hyperi-wef-webserver. Each needs its IIS-Configuration Operational log on and
+readable by Event Log Readers: docs/wef.md, Web and SQL servers.
+
+.PARAMETER SqlServerGroup
+An AD group, by name or SID, of SQL Server hosts, sent the sql overlay in
+hyperi-wef-sql.
 
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
@@ -83,6 +93,10 @@ param(
 
     [string]$DnsServerGroup,
 
+    [string]$WebServerGroup,
+
+    [string]$SqlServerGroup,
+
     [string]$SubscriptionPath
 )
 
@@ -92,7 +106,6 @@ $ErrorActionPreference = 'Stop'
 $name = 'hyperi-wef'
 $file = "hyperi-wef-$($Level.ToLowerInvariant()).xml"
 [xml]$selection = Get-Content -LiteralPath (Join-Path $PSScriptRoot $file) -Raw -Encoding UTF8
-[xml]$dcOverlay = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-wef-overlay-dc.xml') -Raw -Encoding UTF8
 $latency = @{ Urgent = 300000; Bulk = 7200000 }
 
 function Get-QueryText {
@@ -148,13 +161,23 @@ switch ($DeliveryMode) {
     }
     default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
 }
-$dcAllowed = 'O:NSG:NSD:(A;;GA;;;DD)'
-if ($DnsServerGroup) {
-    $sid = if ($DnsServerGroup -match '^S-1-') { $DnsServerGroup } else { ([Security.Principal.NTAccount]$DnsServerGroup).Translate([Security.Principal.SecurityIdentifier]).Value }
-    $dcAllowed += "(A;;GA;;;$sid)"
+function Get-GroupAce {
+    param([string]$Group)
+    $sid = if ($Group -match '^S-1-') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
+    return "(A;;GA;;;$sid)"
 }
-$dcQueries = @($dcOverlay.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
-$subscriptions["$name-dc"] = Get-SubscriptionXml -Id "$name-dc" -Query (Get-QueryText $dcOverlay $dcQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Source 'hyperi-wef-overlay-dc.xml' -Allowed $dcAllowed
+
+# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101).
+$overlays = [ordered]@{ dc = '(A;;GA;;;DD)' }
+if ($DnsServerGroup) { $overlays.dc += Get-GroupAce $DnsServerGroup }
+if ($WebServerGroup) { $overlays.webserver = Get-GroupAce $WebServerGroup }
+if ($SqlServerGroup) { $overlays.sql = Get-GroupAce $SqlServerGroup }
+foreach ($overlay in $overlays.Keys) {
+    $source = "hyperi-wef-overlay-$overlay.xml"
+    [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot $source) -Raw -Encoding UTF8
+    $overlayQueries = @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
+    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
+}
 
 if ($SubscriptionPath) {
     New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null
