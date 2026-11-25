@@ -25,13 +25,16 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install the lint toolchain
         working-directory: test
-        run: uv sync --locked --group lint
+        # ansible-lint warns when its own venv is missing from PATH.
+        run: |
+          uv sync --locked --group lint
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: ruff and ty
         working-directory: test
         run: |
-          .venv/bin/ruff format --check .
-          .venv/bin/ruff check .
-          .venv/bin/ty check .
+          ruff format --check .
+          ruff check .
+          ty check .
       - name: Sysmon configs current, each level holding the one below
         working-directory: test
         run: uv run --locked --group lint pytest test_sysmon.py --tb=short
@@ -39,8 +42,8 @@ jobs:
         working-directory: test
         run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
       - name: shellcheck
-        run: test/.venv/bin/shellcheck build-zip.sh
+        run: shellcheck build-zip.sh
       - name: ansible-lint
-        run: test/.venv/bin/ansible-lint
+        run: ansible-lint
       - name: actionlint
-        run: test/.venv/bin/actionlint
+        run: actionlint
