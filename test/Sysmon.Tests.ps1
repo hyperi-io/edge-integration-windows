@@ -176,13 +176,19 @@ BeforeDiscovery {
             EventId = 3
             Fires   = @('high')
             Trigger = {
+                param($t)
                 # Sysmon logs a completed connection only, so a host with no egress fails here, by name.
-                $connect = & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 10 -w '%{time_connect}' https://1.1.1.1/
+                $out = Join-Path $env:TEMP "$($t.Marker).txt"
+                $curl = Start-Process -FilePath "$env:SystemRoot\System32\curl.exe" -ArgumentList '-s', '-o', 'NUL', '-m', '10', '-w', '%{time_connect}', 'https://1.1.1.1/' -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out
+                $connect = Get-Content -LiteralPath $out -Raw
+                Remove-Item -LiteralPath $out
                 if ([double]::Parse($connect, [Globalization.CultureInfo]::InvariantCulture) -eq 0) {
-                    throw "no TCP connection to 1.1.1.1:443 (curl exit $LASTEXITCODE)"
+                    throw "no TCP connection to 1.1.1.1:443 (curl exit $($curl.ExitCode))"
                 }
+                $t.CurlId = $curl.Id
             }
-            Match   = { param($t) $t.Event.Image -like '*\curl.exe' -and $t.Event.DestinationIp -eq '1.1.1.1' }
+            # By process ID: Sysmon logs the connection after curl exits and can then name the image '<unknown process>'.
+            Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
         }
         @{
             Name    = 'named pipe with a RemCom name'
