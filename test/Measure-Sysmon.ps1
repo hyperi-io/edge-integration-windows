@@ -62,10 +62,23 @@ function Get-SysmonCpu {
     return 0
 }
 
+function Wait-SysmonIdle {
+    # A fresh install keeps Sysmon busy for seconds, which would be counted against the first level.
+    $deadline = (Get-Date).AddSeconds(60)
+    $last = Get-SysmonCpu
+    do {
+        Start-Sleep -Seconds 2
+        $now = Get-SysmonCpu
+        $busy = ($now - $last) -gt 50
+        $last = $now
+    } while ($busy -and (Get-Date) -lt $deadline)
+}
+
 function Measure-Run {
     param([string]$Name, [int]$Count, [int]$Round)
 
     if (Get-WinEvent -ListLog $log -ErrorAction SilentlyContinue) { & wevtutil.exe cl $log }
+    Wait-SysmonIdle
     $cpu = Get-SysmonCpu
     $since = Get-Date
     $clock = [Diagnostics.Stopwatch]::StartNew()
