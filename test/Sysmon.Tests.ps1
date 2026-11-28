@@ -218,12 +218,28 @@ BeforeAll {
         # Returns the fields of the first matching event logged since a time, or $null.
         param([int]$Id, [datetime]$Since, [scriptblock]$Match, [hashtable]$Test, [int]$WaitSeconds)
 
+        # Get-WinEvent formats messages, which maps Sysmon64.exe into this process until GC and blocks a reinstall.
+        $xpath = "*[System[EventID=$Id and TimeCreated[@SystemTime>='$($Since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))']]]"
+        $query = New-Object Diagnostics.Eventing.Reader.EventLogQuery($script:Log, 'LogName', $xpath)
         $deadline = (Get-Date).AddSeconds($WaitSeconds)
         do {
-            $filter = @{ LogName = $script:Log; Id = $Id; StartTime = $Since }
-            foreach ($record in @(Get-WinEvent -FilterHashtable $filter -ErrorAction SilentlyContinue)) {
+            $records = @()
+            try {
+                $reader = New-Object Diagnostics.Eventing.Reader.EventLogReader($query)
+                try {
+                    while ($null -ne ($record = $reader.ReadEvent())) {
+                        try { $records += [xml]$record.ToXml() } finally { $record.Dispose() }
+                    }
+                }
+                finally { $reader.Dispose() }
+            }
+            catch {
+                # The log is missing until Sysmon's first install registers it.
+                if ($_.Exception.GetBaseException() -isnot [Diagnostics.Eventing.Reader.EventLogNotFoundException]) { throw }
+            }
+            foreach ($xml in $records) {
                 $fields = @{}
-                foreach ($data in ([xml]$record.ToXml()).Event.EventData.Data) {
+                foreach ($data in $xml.Event.EventData.Data) {
                     $fields[$data.Name] = $data.'#text'
                 }
                 if (& $Match (@{ Event = $fields } + $Test)) { return $fields }
