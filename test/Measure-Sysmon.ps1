@@ -62,23 +62,10 @@ function Get-SysmonCpu {
     return 0
 }
 
-function Wait-SysmonIdle {
-    # A fresh install keeps Sysmon busy for seconds, which would be counted against the first level.
-    $deadline = (Get-Date).AddSeconds(60)
-    $last = Get-SysmonCpu
-    do {
-        Start-Sleep -Seconds 2
-        $now = Get-SysmonCpu
-        $busy = ($now - $last) -gt 50
-        $last = $now
-    } while ($busy -and (Get-Date) -lt $deadline)
-}
-
 function Measure-Run {
     param([string]$Name, [int]$Count, [int]$Round)
 
     if (Get-WinEvent -ListLog $log -ErrorAction SilentlyContinue) { & wevtutil.exe cl $log }
-    Wait-SysmonIdle
     $cpu = Get-SysmonCpu
     $since = Get-Date
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -109,7 +96,9 @@ for ($round = 1; $round -le $Repeat; $round++) {
     & $installer -Uninstall | Out-Null
     $results += Measure-Run -Name 'off' -Count $Count -Round $round
     foreach ($level in $Levels) {
-        & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
+        $installed = (& $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula).Action -eq 'Installed'
+        # A freshly installed Sysmon spends more CPU on its first workload, which would be counted against this level.
+        if ($installed) { Invoke-Workload -Count $Count }
         $results += Measure-Run -Name $level -Count $Count -Round $round
     }
 }
