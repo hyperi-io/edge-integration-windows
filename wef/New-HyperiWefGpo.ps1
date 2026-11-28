@@ -9,8 +9,10 @@ Set-HyperiRunKeyAudit.ps1 at startup to audit writes to the Run keys. "<Prefix> 
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
 start automatically and starts it. It turns on the CAPI2, DriverFrameworks-UserMode and LSA
-Operational logs the subscription reads. Hosts pick up the group change and the logs at their next restart. Neither GPO opens a listener or a firewall port: the client
-connects out.
+Operational logs the subscription reads, and lets Event Log Readers read the
+SMBClient and CAPI2 Operational logs. Hosts pick up the group change and the
+logs at their next restart. Neither GPO opens a listener or a firewall port:
+the client connects out.
 
 Link them with New-GPLink once they have been checked. Run on a host with the
 GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.

@@ -4,33 +4,27 @@
     <RuleGroup name="" groupRelation="or">
       <PipeEvent onmatch="exclude">
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\chrome.sync.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\chrome.sync.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\crashpad_</PipeName>
         </Rule>
       </PipeEvent>

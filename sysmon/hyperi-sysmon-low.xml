@@ -71,12 +71,10 @@
         <GrantedAccess>0x101000</GrantedAccess>
         <SourceImage condition="is">C:\Program Files\Adobe\Adobe Creative Cloud Experience\libs\node.exe</SourceImage>
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files\</SourceImage>
-          <SourceImage condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
         </Rule>
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files (x86)\</SourceImage>
-          <SourceImage condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
         </Rule>
         <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</SourceImage>
@@ -91,12 +89,10 @@
           <SourceImage condition="end with">\metricbeat.exe</SourceImage>
         </Rule>
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files\</SourceImage>
-          <SourceImage condition="end with">\FireEye\xagt\xagt.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files\FireEye\xagt\xagt.exe</SourceImage>
         </Rule>
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files (x86)\</SourceImage>
-          <SourceImage condition="end with">\FireEye\xagt\xagt.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files (x86)\FireEye\xagt\xagt.exe</SourceImage>
         </Rule>
       </ProcessAccess>
     </RuleGroup>
@@ -901,9 +897,7 @@
         <Image condition="is">C:\Program Files\Windows Defender\MsMpEng.exe</Image>
         <Image condition="is">C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe</Image>
         <Image condition="is">C:\Program Files\Microsoft Application Virtualization\Client\AppVClient.exe</Image>
-        <!--COMMENT:    Taken from SwiftOnSecurity sysmonconfig, see notes below -->
-        <!--COMMENT:	Remove low-information noise. Often these hide a procress recreating an empty key and do not hide the values created subsequently.-->
-        <!--NOTE:	A lot of noise can be removed by excluding CreateKey events, which are largely innocuous-->
+        <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. -->
         <EventType condition="is">CreateKey</EventType>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->
@@ -1807,20 +1801,16 @@
         <!--Microsoft Sentinel SIEM agent, based on MOM - thanks d4ph1l -->
         <Image condition="is">C:\Program Files\Qlik\Sense\Engine\Engine.exe</Image>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\FireEye\xagt\xagt.exe</Image>
+          <Image condition="is">C:\Program Files\FireEye\xagt\xagt.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\FireEye\xagt\xagt.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\FireEye\xagt\xagt.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Qualys\QualysAgent\QualysAgent.exe</Image>
+          <Image condition="is">C:\Program Files\Qualys\QualysAgent\QualysAgent.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Qualys\QualysAgent\QualysAgent.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Qualys\QualysAgent\QualysAgent.exe</Image>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files\SplunkUniversalForwarder\bin\splunkd.exe</Image>
@@ -1868,55 +1858,45 @@
           <Image condition="is">C:\Program Files (x86)\Trend Micro\OfficeScan\PCCSRV\web\service\OfcLogReceiverSvc.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Common Files\Adobe\ARM\1.0\AdobeARM.exe</Image>
+          <Image condition="is">C:\Program Files\Common Files\Adobe\ARM\1.0\AdobeARM.exe</Image>
           <PipeName condition="begin with">\32B6B37A-4A7D-4e00-95F2-</PipeName>
           <PipeName condition="end with">thsnYaVieBoda</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Common Files\Adobe\ARM\1.0\AdobeARM.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\AdobeARM.exe</Image>
           <PipeName condition="begin with">\32B6B37A-4A7D-4e00-95F2-</PipeName>
           <PipeName condition="end with">thsnYaVieBoda</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+          <Image condition="is">C:\Program Files\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
           <PipeName condition="begin with">\com.adobe.reader.rna.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
           <PipeName condition="begin with">\com.adobe.reader.rna.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+          <Image condition="is">C:\Program Files\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
           <PipeName condition="begin with">\mojo</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
           <PipeName condition="begin with">\mojo</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</Image>
+          <Image condition="is">C:\Program Files\Common Files\Adobe\AdobeGCClient\AGMService.exe</Image>
           <PipeName condition="begin with">\gc_pipe_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Common Files\Adobe\AdobeGCClient\AGMService.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGMService.exe</Image>
           <PipeName condition="begin with">\gc_pipe_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
+          <Image condition="is">C:\Program Files\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
           <PipeName condition="begin with">\uv\</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
           <PipeName condition="begin with">\uv\</PipeName>
         </Rule>
         <Rule groupRelation="and">
@@ -1930,13 +1910,11 @@
           <PipeName condition="begin with">\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Google\Chrome\Application\chrome.exe</Image>
+          <Image condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</Image>
           <PipeName condition="begin with">\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Google\Chrome\Application\chrome.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
           <PipeName condition="begin with">\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
@@ -1950,73 +1928,59 @@
           <PipeName condition="begin with">\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\chrome.sync.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\chrome.sync.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe</Image>
           <PipeName condition="begin with">\LOCAL\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\cubeb-pipe-</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\cubeb-pipe-</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\chrome.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\chrome.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\gecko-crash-server-pipe.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\gecko-crash-server-pipe.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <Image condition="is">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
           <PipeName condition="is">\MsFteWds</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <Image condition="is">C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
           <PipeName condition="is">\MsFteWds</PipeName>
         </Rule>
       </PipeEvent>
@@ -2220,8 +2184,11 @@
         <!--Microsoft:Windows: Software Protection Service-->
         <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
         <!--Microsoft:Windows: Don't care about sandboxed processes-->
-        <ParentCommandLine condition="begin with">%%SystemRoot%%\system32\csrss.exe ObjectDirectory=\Windows</ParentCommandLine>
-        <!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution-->
+        <Rule groupRelation="and">
+          <!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution. Any process can claim csrss's command line, so the parent image is checked too-->
+          <ParentImage condition="is">C:\Windows\System32\csrss.exe</ParentImage>
+          <ParentCommandLine condition="begin with">%%SystemRoot%%\system32\csrss.exe ObjectDirectory=\Windows</ParentCommandLine>
+        </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files\Mozilla Firefox\plugin-container.exe</Image>
           <CommandLine condition="begin with">&#34;C:\Program Files\Mozilla Firefox\plugin-container.exe&#34; --channel</CommandLine>
@@ -2273,11 +2240,9 @@
         <Image condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe</Image>
         <Image condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe</Image>
         <Image condition="is">C:\Windows\Microsoft.Net\Framework64\v3.0\WPF\PresentationFontCache.exe</Image>
-        <Image condition="is">C:\Windows\Microsoft.Net\Framework64\v3.0\WPF\PresentationFontCache.exe</Image>
         <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe</ParentImage>
         <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\ngentask.exe</ParentImage>
         <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe</ParentImage>
-        <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngentask.exe</ParentImage>
         <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngentask.exe</ParentImage>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>

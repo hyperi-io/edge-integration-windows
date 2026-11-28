@@ -1,6 +1,9 @@
 <#
-Builds the WEF setup window without showing it, and checks it matches the scripts it runs.
+Builds the WEF setup window without showing it, checks it matches the scripts it runs, and
+runs the setup scripts. Run elevated on a disposable host: it turns on registry auditing, adds
+audit entries to the Run keys, starts the collector service and changes the WinRM URL ACLs.
 #>
+#Requires -RunAsAdministrator
 
 BeforeAll {
     $script:Wef = Join-Path $PSScriptRoot '..\wef'
@@ -81,6 +84,11 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
     }
 
+    It 'only warns about the GroupPolicy module when no GPO is made' {
+        $result = & $script:Checker -Stage Preflight -HubFqdn 'hub.example.com'
+        ($result | Where-Object { $_.Check -eq 'GroupPolicy module' }).Result | Should -BeIn 'Pass', 'Warn'
+    }
+
     It 'passes the audit policy file' {
         $result = & $script:Checker -Stage Preflight
         ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass'
@@ -89,6 +97,7 @@ Describe 'Test-HyperiWefSetup' {
     It 'reports every host check on a host with no WEF GPO' {
         $result = @(& $script:Checker -Stage Host)
         $result.Check | Should -Contain 'Forwarding'
+        $result.Check | Should -Contain 'Event Log Readers'
         ($result | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail'
     }
 }
@@ -203,6 +212,12 @@ Describe 'Install-HyperiWecServer' {
         $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
     }
 
+    It 'writes no subscription file under -WhatIf' {
+        $folder = Join-Path $TestDrive 'whatif'
+        & $script:Installer -SubscriptionPath $folder -WhatIf | Out-Null
+        Test-Path -LiteralPath $folder | Should -BeFalse
+    }
+
     It 'leaves out the webserver and sql overlays without their groups' {
         $folder = Join-Path $TestDrive 'no-groups'
         & $script:Installer -SubscriptionPath $folder | Out-Null
@@ -214,6 +229,11 @@ Describe 'Install-HyperiWecServer' {
 Describe 'Collector on Windows Server 2019 and later' {
     # The runner has over 3.5 GB of memory, so WinRM and Wecsvc run in separate processes there.
     BeforeAll {
+        # No listener and no LocalAccountTokenFilterPolicy, so setup runs WinRM quick config on a host as Windows ships.
+        $script:Policy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+        Remove-ItemProperty -Path $script:Policy -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue
+        Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+        Stop-Service -Name WinRM -Force -ErrorAction SilentlyContinue
         $script:Setup = @(& (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false)
         $script:Checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector)
     }
@@ -230,8 +250,21 @@ Describe 'Collector on Windows Server 2019 and later' {
     }
 
     It 'names the server on every setup result' {
-        $script:Setup.Server | Should -Not -Contain $null
+        $script:Setup | Should -Not -BeNullOrEmpty
         $script:Setup | ForEach-Object { $_.Server | Should -Be $env:COMPUTERNAME }
+    }
+
+    It 'adds the HTTP listener and leaves LocalAccountTokenFilterPolicy unset' {
+        ($script:Setup | Where-Object { $_.Step -eq 'WinRM listener' }).Action | Should -BeLike 'Start WinRM*' -Because ($script:Setup | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+        @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' | Where-Object { $_.PSChildName -like '*+HTTP' }) | Should -Not -BeNullOrEmpty
+        (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
+    }
+
+    It 'passes a subscription only while it is active' {
+        foreach ($check in @($script:Checks | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })) {
+            $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
+            $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
+        }
     }
 }
 
@@ -239,6 +272,29 @@ Describe 'Channel access for WEF' {
     It 'lets Event Log Readers read <_>' -ForEach 'Security', 'System', 'Application' {
         $access = (& wevtutil.exe gl $_ | Select-String 'channelAccess:').ToString()
         $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+    }
+}
+
+Describe 'New-HyperiHubIdentity' {
+    # Stand-ins for the ActiveDirectory module: a first run, where the account doesn't exist yet.
+    BeforeAll {
+        function global:Get-ADDomain { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com'; NetBIOSName = 'EXAMPLE' } }
+        function global:Get-ADObject { }
+        function global:Get-ADUser { }
+        function global:New-ADUser { throw 'New-ADUser ran under -WhatIf' }
+        function global:Set-ADUser { throw 'Set-ADUser ran under -WhatIf' }
+    }
+
+    AfterAll {
+        foreach ($name in 'Get-ADDomain', 'Get-ADObject', 'Get-ADUser', 'New-ADUser', 'Set-ADUser') { Remove-Item -Path "Function:\global:$name" }
+    }
+
+    It 'previews a first run under -WhatIf and changes nothing' {
+        $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
+        $result = & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'Hub.Example.com' -KeytabPath $keytab -SkipPreflight -WhatIf
+        $result.Principal | Should -Be 'host/hub.example.com@EXAMPLE.COM'
+        $result.Spns | Should -Be 'host/hub.example.com', 'http/hub.example.com'
+        Test-Path -LiteralPath $keytab | Should -BeFalse
     }
 }
 

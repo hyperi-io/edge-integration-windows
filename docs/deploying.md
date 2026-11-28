@@ -20,7 +20,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiSysmon.p
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -Overlay dc,webserver -AcceptEula"
 ```
 
-Both exit 0 on success and 1 on any failure, and neither needs a restart. `-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off.
+Both exit 0 on success and 1 on any failure. Neither needs a restart, bar a first turn-on of Windows' built-in Sysmon. Its log appears at the next restart, which the output's `RestartNeeded` says. Where the feature is on but its `sysmon.exe` isn't there yet, the script stops and asks for a restart and a second run. `-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off.
 
 ## Configuration Manager and Intune
 

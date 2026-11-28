@@ -54,7 +54,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-Windows 11 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
+Windows 11 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
 It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
@@ -104,7 +104,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 | medium | 11,625 | 1,656 | 904 |
 | high | 11,992 | 2,359 | 1,324 |
 
-Low used more CPU than medium in every round. It has the most filter conditions (2,638, against medium's 2,557), and Sysmon tests each event against them, so the level sets what is logged, not what Sysmon spends. One host and one workload, so read these as relative, not as a sizing guide.
+Low used more CPU than medium in every round. It has the most filter conditions of the three ([`sysmon/hyperi-sysmon-low.xml`](../sysmon/hyperi-sysmon-low.xml)), and Sysmon tests each event against them, so the level sets what is logged, not what Sysmon spends. One host and one workload, so read these as relative, not as a sizing guide.
 
 ## Where the rules come from
 
@@ -114,7 +114,7 @@ The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-
 |---|---|
 | `sysmon/selection.csv` | Each module, which levels take it, and why. |
 | `sysmon/ledger.csv` | Each Nextron and ACSC rule, kept or dropped, and why. |
-| `sysmon/modules/` | HyperI modules. Each names the module it adapts. |
+| `sysmon/modules/` | HyperI modules. Each says what it logs, or names the module it adapts. |
 
 The level configs are generated. Edit a module or `selection.csv`, then run `uv run --locked python sysmon_build.py render` in `test/`. A config that is out of date fails the tests.
 

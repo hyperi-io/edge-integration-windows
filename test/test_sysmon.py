@@ -146,8 +146,7 @@ def test_ledger_decisions_are_complete() -> None:
     for row in sysmon_build.ledger():
         where = f"{row.source} {row.rule}"
         assert row.decision in ("keep", "drop"), f"{where}: undecided ({row.decision})"
-        if row.decision != "pending":
-            assert row.reason, f"{where}: a decision with no reason"
+        assert row.reason, f"{where}: a decision with no reason"
 
 
 IMAGE_FIELDS = frozenset(
@@ -193,11 +192,42 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
 def test_no_exclusion_trusts_a_lolbas_binary(
     rendered: dict[str, Path], level: str
 ) -> None:
-    # Exclusions made only of image conditions. One with another field, such as a
-    # command line or a target, is judged in sysmon/selection.csv instead.
-    lolbas = sysmon_build.lolbas_paths()
+    root = ET.parse(rendered[level]).getroot()
+    assert trusted_lolbas(root, sysmon_build.lolbas_paths()) == []
+
+
+# Any installer can make a folder here that ordinary users can write to.
+SHARED_ROOTS = frozenset(
+    {"c:\\", "c:\\program files\\", "c:\\program files (x86)\\", "c:\\programdata\\"}
+)
+
+
+@pytest.mark.parametrize(
+    "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
+)
+def test_no_exclusion_anchors_an_image_at_a_shared_root(
+    rendered: dict[str, Path], level: str
+) -> None:
+    found = [
+        f"{event.tag} {node.tag}: {node.text}"
+        for event in ET.parse(rendered[level]).getroot().iter()
+        if event.get("onmatch") == "exclude"
+        for node in event.iter()
+        if node.tag in IMAGE_FIELDS
+        and node.get("condition") == "begin with"
+        and (node.text or "").strip().lower() in SHARED_ROOTS
+    ]
+    assert found == []
+
+
+def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]:
+    """Return each exclusion made only of image conditions that matches a LOLBAS path.
+
+    One with another field, such as a command line or a target, is judged in
+    sysmon/selection.csv instead.
+    """
     found = []
-    for node in ET.parse(rendered[level]).getroot().iter():
+    for node in root.iter():
         if node.get("onmatch") != "exclude":
             continue
         for child in node:
@@ -213,7 +243,62 @@ def test_no_exclusion_trusts_a_lolbas_binary(
                 ]
                 if images and (all(hits) if and_rule else any(hits)):
                     found.append(f"{node.tag}: {name} at {path}")
-    assert found == []
+    return found
+
+
+CERTUTIL = [("Certutil.exe", r"C:\Windows\System32\certutil.exe")]
+
+
+@pytest.mark.parametrize(
+    ("exclusion", "trusted"),
+    [
+        ('<Image condition="is">C:\\Windows\\System32\\certutil.exe</Image>', True),
+        ('<Image condition="begin with">C:\\Windows\\</Image>', True),
+        ('<Image condition="image">certutil.exe</Image>', True),
+        ('<Image condition="is">C:\\Program Files\\Vendor\\a.exe</Image>', False),
+        (
+            '<Rule groupRelation="and"><Image condition="begin with">C:\\Windows\\'
+            '</Image><CommandLine condition="is">x</CommandLine></Rule>',
+            False,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="begin with">C:\\Windows\\'
+            '</Image><ParentImage condition="is">C:\\x.exe</ParentImage></Rule>',
+            False,
+        ),
+    ],
+)
+def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
+    exclusion: str, trusted: bool
+) -> None:
+    root = ET.fromstring(
+        f'<ProcessCreate onmatch="exclude">{exclusion}</ProcessCreate>'
+    )
+    assert bool(trusted_lolbas(root, CERTUTIL)) is trusted
+
+
+@pytest.mark.parametrize(
+    ("condition", "value", "path", "matches"),
+    [
+        ("is", "C:\\A\\b.exe", "c:\\a\\B.EXE", True),
+        ("is", "C:\\A\\b.exe", "C:\\A\\b.exe.bak", False),
+        ("image", "b.exe", "C:\\A\\b.exe", True),
+        ("image", "b.exe", "C:\\A\\xb.exe", False),
+        ("begin with", "C:\\A\\", "C:\\A\\b.exe", True),
+        ("begin with", "C:\\A\\", "C:\\AB\\b.exe", False),
+        ("end with", "\\b.exe", "C:\\A\\b.exe", True),
+        ("is any", "C:\\x.exe;C:\\A\\b.exe", "C:\\A\\b.exe", True),
+        ("is any", "C:\\x.exe;C:\\y.exe", "C:\\A\\b.exe", False),
+        ("contains", "\\A\\", "C:\\A\\b.exe", True),
+        ("is", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
+        ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),
+    ],
+)
+def test_condition_matches(
+    condition: str, value: str, path: str, matches: bool
+) -> None:
+    assert condition_matches(condition, value, path) is matches
 
 
 # The Sysmon event each SigmaHQ Windows log source category reads, and the

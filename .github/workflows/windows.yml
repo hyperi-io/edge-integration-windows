@@ -70,7 +70,7 @@ jobs:
   bench:
     name: bench
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ github.event.repository.private && vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
     timeout-minutes: 45
     defaults:
       run:
@@ -96,7 +96,7 @@ jobs:
   gui:
     name: gui
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ github.event.repository.private && vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
     timeout-minutes: 10
     defaults:
       run:

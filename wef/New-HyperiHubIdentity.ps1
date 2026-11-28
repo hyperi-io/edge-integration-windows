@@ -56,6 +56,10 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+# Resolved against PowerShell's location, and checked before anything in AD changes.
+$KeytabPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($KeytabPath)
+if (-not (Test-Path -LiteralPath (Split-Path -Parent $KeytabPath) -PathType Container)) { throw "The folder for $KeytabPath does not exist." }
+
 if (-not $SkipPreflight) {
     $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -HubFqdn $HubFqdn -AccountName $AccountName | Where-Object { $_.Result -eq 'Fail' })
     if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
@@ -97,24 +101,44 @@ if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES only')) {
     Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES128, AES256
 }
 
-if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPath")) {
-    $ErrorActionPreference = 'Continue'
-    $output = & ktpass.exe /princ $principal /mapuser $AccountName '+rndPass' /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL '+Answer' /target $server /out $KeytabPath 2>&1 | ForEach-Object { "$_" }
-    $exit = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    if ($exit -ne 0 -or -not (Test-Path -LiteralPath $KeytabPath)) { throw "ktpass exited $exit`n$($output -join "`n")" }
-
-    # The keytab holds the account's key, so only SYSTEM and Administrators may read it.
-    $acl = New-Object Security.AccessControl.FileSecurity
-    $acl.SetAccessRuleProtection($true, $false)
+function New-AdminOnlySecurity {
+    # SYSTEM and Administrators only, owned by Administrators, nothing inherited.
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds a security descriptor in memory.')]
+    param([Security.AccessControl.FileSystemSecurity]$Security, [Security.AccessControl.InheritanceFlags]$Inherit = 'None')
+    $administrators = New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
+    $Security.SetAccessRuleProtection($true, $false)
+    $Security.SetOwner($administrators)
     foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
-        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($sid)), 'FullControl', 'Allow')))
+        $Security.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier($sid)), 'FullControl', $Inherit, 'None', 'Allow')))
     }
-    Set-Acl -LiteralPath $KeytabPath -AclObject $acl
+    return $Security
+}
+
+if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPath")) {
+    # ktpass gives the keytab its folder's permissions, so it writes into a new folder no one else can open.
+    $target = $KeytabPath
+    $stage = Join-Path (Split-Path -Parent $target) ".hyperi-keytab-$([guid]::NewGuid().ToString('N'))"
+    $folderSecurity = New-AdminOnlySecurity (New-Object Security.AccessControl.DirectorySecurity) 'ContainerInherit, ObjectInherit'
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { [void][IO.Directory]::CreateDirectory($stage, $folderSecurity) }
+    else { [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]$stage, $folderSecurity) }
+    try {
+        $staged = Join-Path $stage 'hosts-wec.keytab'
+        $ErrorActionPreference = 'Continue'
+        $output = & ktpass.exe /princ $principal /mapuser $AccountName '+rndPass' /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL '+Answer' /target $server /out $staged 2>&1 | ForEach-Object { "$_" }
+        $exit = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($exit -ne 0 -or -not (Test-Path -LiteralPath $staged)) { throw "ktpass exited $exit`n$($output -join "`n")" }
+        Set-Acl -LiteralPath $staged -AclObject (New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity))
+        # A file someone else left at the path keeps its owner, so it is replaced, never written over.
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
+        Move-Item -LiteralPath $staged -Destination $target
+    }
+    finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 # Tickets for http/ use the account's key, so the host/ keytab decrypts them as well.
-$registered = (Get-ADUser -Server $server -Identity $AccountName -Properties servicePrincipalName).servicePrincipalName
+$current = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties servicePrincipalName
+$registered = if ($current) { @($current.servicePrincipalName) } else { @() }
 if ($registered -notcontains $httpSpn -and $PSCmdlet.ShouldProcess($httpSpn, "Add SPN to $AccountName")) {
     Set-ADUser -Server $server -Identity $AccountName -ServicePrincipalNames @{ Add = $httpSpn }
 }

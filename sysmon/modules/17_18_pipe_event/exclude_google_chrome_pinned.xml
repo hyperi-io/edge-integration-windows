@@ -14,13 +14,11 @@
           <PipeName condition="begin with">\crashpad_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Google\Chrome\Application\chrome.exe</Image>
+          <Image condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</Image>
           <PipeName condition="begin with">\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Google\Chrome\Application\chrome.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
           <PipeName condition="begin with">\mojo.</PipeName>
         </Rule>
         <Rule groupRelation="and">

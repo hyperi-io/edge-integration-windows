@@ -163,7 +163,7 @@ switch ($DeliveryMode) {
 }
 function Get-GroupAce {
     param([string]$Group)
-    $sid = if ($Group -match '^S-1-') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
+    $sid = if ($Group -match '^S-1-\d+(-\d+)+$') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
     return "(A;;GA;;;$sid)"
 }
 
@@ -180,11 +180,13 @@ foreach ($overlay in $overlays.Keys) {
 }
 
 if ($SubscriptionPath) {
-    New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null
     foreach ($id in $subscriptions.Keys) {
-        $file = Join-Path $SubscriptionPath "$id.xml"
-        [IO.File]::WriteAllText($file, $subscriptions[$id], (New-Object Text.UTF8Encoding($false)))
-        [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'Subscription file'; Action = "Written to $file" }
+        $outFile = Join-Path $SubscriptionPath "$id.xml"
+        if ($PSCmdlet.ShouldProcess($outFile, 'Write subscription file')) {
+            New-Item -ItemType Directory -Path $SubscriptionPath -Force | Out-Null
+            [IO.File]::WriteAllText($outFile, $subscriptions[$id], (New-Object Text.UTF8Encoding($false)))
+            [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'Subscription file'; Action = "Written to $outFile" }
+        }
     }
     return
 }
@@ -220,7 +222,20 @@ $configure = {
     $listener = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' })
     if ($listener -and $winrm.Status -eq 'Running') { Format-Step 'WinRM listener' 'Unchanged' }
     else {
-        if (-not $Preview) { Set-WSManQuickConfig -Force | Out-Null }
+        if (-not $Preview) {
+            # Quick config also sets LocalAccountTokenFilterPolicy to 1, giving local admins full rights remotely, so it is put back.
+            $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+            $system = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
+            $filter = $system.GetValue('LocalAccountTokenFilterPolicy', $null)
+            # Client Windows refuses quick config while any network is Public. The firewall rules below are set per profile.
+            try { Set-WSManQuickConfig -Force -SkipNetworkProfileCheck | Out-Null }
+            finally {
+                if ($null -eq $filter) { $system.DeleteValue('LocalAccountTokenFilterPolicy', $false) }
+                else { $system.SetValue('LocalAccountTokenFilterPolicy', $filter, 'DWord') }
+                $system.Dispose()
+                $machine.Dispose()
+            }
+        }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
 

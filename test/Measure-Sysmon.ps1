@@ -77,7 +77,8 @@ function Measure-Run {
     # read for the life of the process, so the next round's install could not replace the binary.
     $events = @(Start-Job -ScriptBlock {
             try { Get-WinEvent -FilterHashtable @{ LogName = $using:log; StartTime = $using:since } -ErrorAction Stop | Select-Object -Property Id }
-            catch { Write-Verbose 'No Sysmon channel while Sysmon is off.' }
+            # With Sysmon off there is no channel to read.
+            catch { if ($using:Name -ne 'off') { throw } }
         } | Receive-Job -Wait -AutoRemoveJob)
     $byId = $events | Group-Object -Property Id | Sort-Object { [int]$_.Name } | ForEach-Object { "$($_.Name):$($_.Count)" }
     [pscustomobject]@{
