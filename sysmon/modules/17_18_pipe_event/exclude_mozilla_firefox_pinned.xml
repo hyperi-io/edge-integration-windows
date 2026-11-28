@@ -4,33 +4,27 @@
     <RuleGroup name="" groupRelation="or">
       <PipeEvent onmatch="exclude">
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\cubeb-pipe-</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\cubeb-pipe-</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\chrome.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\chrome.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\gecko-crash-server-pipe.</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files (x86)\</Image>
-          <Image condition="end with">\Mozilla Firefox\firefox.exe</Image>
+          <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
           <PipeName condition="begin with">\gecko-crash-server-pipe.</PipeName>
         </Rule>
       </PipeEvent>

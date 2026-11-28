@@ -4,12 +4,10 @@
     <RuleGroup name="" groupRelation="or">
       <ProcessAccess onmatch="exclude">
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files\</SourceImage>
-          <SourceImage condition="end with">\FireEye\xagt\xagt.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files\FireEye\xagt\xagt.exe</SourceImage>
         </Rule>
         <Rule groupRelation="and">
-          <SourceImage condition="begin with">C:\Program Files (x86)\</SourceImage>
-          <SourceImage condition="end with">\FireEye\xagt\xagt.exe</SourceImage>
+          <SourceImage condition="is">C:\Program Files (x86)\FireEye\xagt\xagt.exe</SourceImage>
         </Rule>
       </ProcessAccess>
     </RuleGroup>

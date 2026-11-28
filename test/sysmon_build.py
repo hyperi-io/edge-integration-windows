@@ -78,7 +78,7 @@ class Decision:
     Attributes:
         source: The pinned source the rule comes from.
         rule: The rule.
-        decision: `pending`, `keep` or `drop`.
+        decision: `keep` or `drop`.
         reason: Why, for `keep` and `drop`.
     """
 
@@ -151,6 +151,32 @@ def checkout(name: str) -> Path:
     return path
 
 
+def _fetch(url: str, path: Path, sha256: str, *, executable: bool = False) -> Path:
+    """Return path, downloading url there first if absent, checked against sha256.
+
+    A download is checked before it enters the cache, so a bad one is not kept.
+
+    Raises:
+        RuntimeError: If the sha256 of the file differs from the pin.
+    """
+    if path.exists():
+        data = path.read_bytes()
+    else:
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
+            data = response.read()
+    found = hashlib.sha256(data).hexdigest()
+    if found != sha256:
+        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {sha256}")
+    if not path.exists():
+        CACHE.mkdir(exist_ok=True)
+        staging = path.with_suffix(".part")
+        staging.write_bytes(data)
+        if executable:
+            staging.chmod(0o755)
+        staging.rename(path)
+    return path
+
+
 def tool() -> Path:
     """Return the merge tool for this platform, checked against its pinned sha256.
 
@@ -163,22 +189,8 @@ def tool() -> Path:
     wanted = pin()["tool_sha256"].get(key)
     if wanted is None:
         raise RuntimeError(f"sysmon/sources.toml pins no merge tool for {key}")
-    path = CACHE / f"{pin()['release']}-{key}"
-    if not path.exists():
-        CACHE.mkdir(exist_ok=True)
-        url = (
-            f"{pin()['repo']}/releases/download/{pin()['release']}/sysmon-modular-{key}"
-        )
-        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
-            data = response.read()
-        staging = path.with_suffix(".part")
-        staging.write_bytes(data)
-        staging.chmod(0o755)
-        staging.rename(path)
-    found = hashlib.sha256(path.read_bytes()).hexdigest()
-    if found != wanted:
-        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {wanted}")
-    return path
+    url = f"{pin()['repo']}/releases/download/{pin()['release']}/sysmon-modular-{key}"
+    return _fetch(url, CACHE / f"{pin()['release']}-{key}", wanted, executable=True)
 
 
 def selection() -> list[Module]:
@@ -204,24 +216,11 @@ def source_config(name: str) -> Path:
     """
     with (SYSMON / "sources.toml").open("rb") as handle:
         source = tomllib.load(handle)[name]
-    path = CACHE / f"{name}-{source['commit'][:12]}.xml"
-    if not path.exists():
-        CACHE.mkdir(exist_ok=True)
-        raw = source["repo"].replace(
-            "https://github.com/", "https://raw.githubusercontent.com/"
-        )
-        url = f"{raw}/{source['commit']}/{source['path']}"
-        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
-            data = response.read()
-        staging = path.with_suffix(".part")
-        staging.write_bytes(data)
-        staging.rename(path)
-    found = hashlib.sha256(path.read_bytes()).hexdigest()
-    if found != source["sha256"]:
-        raise RuntimeError(
-            f"{path} has sha256 {found}, and the pin is {source['sha256']}"
-        )
-    return path
+    raw = source["repo"].replace(
+        "https://github.com/", "https://raw.githubusercontent.com/"
+    )
+    url = f"{raw}/{source['commit']}/{source['path']}"
+    return _fetch(url, CACHE / f"{name}-{source['commit'][:12]}.xml", source["sha256"])
 
 
 def _text(element: ET.Element) -> str:
@@ -439,7 +438,7 @@ def dns_reference(tier: str) -> Path:
 
 
 def main() -> None:
-    """Rewrite the committed config of every level."""
+    """Rewrite the committed configs: every level, DNS tier and overlay."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["render"])
     parser.parse_args()

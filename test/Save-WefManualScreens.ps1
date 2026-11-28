@@ -464,7 +464,9 @@ function Invoke-Screen {
 
 $selected = $Only
 New-Item -ItemType Directory -Path $OutputFolder -Force | Out-Null
-Remove-Item -Path (Join-Path $OutputFolder '*') -Force -ErrorAction SilentlyContinue
+# A full run replaces the screens and log. -Only replaces just the screens it names.
+$stale = if ($selected) { $selected | ForEach-Object { "$_.png" } } else { '*.png', 'log.txt' }
+foreach ($file in $stale) { Remove-Item -Path (Join-Path $OutputFolder $file) -Force -ErrorAction SilentlyContinue }
 [HyperI.Native]::ShowWindow([HyperI.Native]::GetConsoleWindow(), 0) | Out-Null
 Write-CaptureLog "user $env:USERDOMAIN\$env:USERNAME"
 

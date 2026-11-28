@@ -19,7 +19,7 @@ the two services run in separate processes, the default on Windows Server 2019
 and later with over 3.5 GB of memory), and the HyperI subscription exists with
 the hosts that have connected.
 
-Each check returns Check, Result (Pass, Warn or Fail) and Detail.
+Each check returns Check, Result (Pass, Warn or Fail) and Detail. -Stage Collector adds Server.
 
 .PARAMETER Stage
 Preflight, Host or Collector.
@@ -82,8 +82,11 @@ function Test-Preflight {
         GroupPolicy     = 'Server: Install-WindowsFeature GPMC. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0'
         ActiveDirectory = 'Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0'
     }
+    # The hub identity alone, -HubFqdn with no -SubscriptionManager, creates no GPO.
+    $gpoNeeded = $SubscriptionManager -or -not $HubFqdn
     foreach ($module in $tools.Keys) {
         if (Get-Module -ListAvailable -Name $module) { New-Check "$module module" Pass 'Installed' }
+        elseif ($module -eq 'GroupPolicy' -and -not $gpoNeeded) { New-Check "$module module" Warn "Not installed, and New-HyperiWefGpo.ps1 needs it. $($tools[$module])" }
         else { New-Check "$module module" Fail "Not installed. $($tools[$module])" }
     }
 
@@ -154,7 +157,13 @@ function Test-Endpoint {
         $missing = 'NETWORK SERVICE is not in the domain''s built-in Event Log Readers group, which domain controllers use, so their Security and Sysmon logs cannot be forwarded. New-HyperiWefGpo.ps1 -DomainControllerReaders adds it.'
     }
     else {
-        $isMember = @(Get-LocalGroupMember -SID 'S-1-5-32-573' -ErrorAction SilentlyContinue | Where-Object { $_.SID.Value -eq 'S-1-5-20' }).Count -gt 0
+        # ADSI, because Get-LocalGroupMember throws in 5.1 when the group holds a deleted account.
+        $groupName = ([Security.Principal.SecurityIdentifier]'S-1-5-32-573').Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
+        $members = @(([ADSI]"WinNT://./$groupName,group").psbase.Invoke('Members') | ForEach-Object {
+                $bytes = $_.GetType().InvokeMember('objectSid', 'GetProperty', $null, $_, $null)
+                (New-Object Security.Principal.SecurityIdentifier($bytes, 0)).Value
+            })
+        $isMember = $members -contains 'S-1-5-20'
         $missing = 'NETWORK SERVICE is not a member, so the Security and Sysmon logs cannot be forwarded. Restart after the GPO applies.'
     }
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
@@ -200,8 +209,9 @@ $testCollector = {
     $subscriptions = @(& wecutil.exe es 2>$null | Where-Object { $_ -like 'hyperi-wef*' })
     if (-not $subscriptions) { New-Check 'Subscription' Fail 'No hyperi-wef subscription. Run Install-HyperiWecServer.ps1.' }
     foreach ($name in $subscriptions) {
-        $status = @(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1)
-        New-Check "Subscription $name" Pass "$("$status".Trim()). wecutil gr $name lists the hosts that connected."
+        $status = "$(@(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1))".Trim()
+        if ($status -match 'RunTimeStatus:\s*Active') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
+        else { New-Check "Subscription $name" Fail "$status. wecutil gr $name gives the error, and Install-HyperiWecServer.ps1 retries an inactive one." }
     }
 }
 

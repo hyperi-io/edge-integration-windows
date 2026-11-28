@@ -232,6 +232,20 @@ BeforeAll {
         } while ((Get-Date) -lt $deadline)
         return $null
     }
+
+    function Install-Sysmon {
+        # sysmon -c returns before the service applies the rules, which it logs as event 16.
+        param([hashtable]$Arguments)
+        $since = (Get-Date).AddSeconds(-1)
+        $result = & $script:Installer @Arguments -AcceptEula
+        if ($result.Action -ne 'Unchanged') {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $match = { param($t) "$($t.Event.ConfigurationFileHash)" -match $t.Hash }
+            $applied = Get-SysmonEvent -Id 16 -Since $since -Match $match -Test @{ Hash = $result.ConfigHash } -WaitSeconds 30
+            Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): $(if ($applied) { "after $($clock.ElapsedMilliseconds) ms" } else { 'not seen in 30 s' })"
+        }
+        return $result
+    }
 }
 
 Describe 'Install-HyperiSysmon' {
@@ -239,13 +253,23 @@ Describe 'Install-HyperiSysmon' {
         { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') } |
             Should -Throw '*-AcceptEula*'
     }
+
+    It 'previews under -WhatIf, changes nothing and leaves no staging folder' {
+        $temp = Join-Path $env:SystemRoot 'Temp'
+        $before = @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count
+        $service = [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'")
+        $result = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AcceptEula -WhatIf
+        $result.Action | Should -Be 'Unchanged'
+        @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count | Should -Be $before
+        [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'") | Should -Be $service
+    }
 }
 
 Describe 'level <_>' -ForEach $Levels {
     BeforeAll {
         $script:Level = $_
         $script:Config = Join-Path $script:Sysmon "hyperi-sysmon-$_.xml"
-        $script:Applied = & $script:Installer -ConfigPath $script:Config -AcceptEula
+        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config }
     }
 
     It 'loads the config' {
@@ -282,7 +306,7 @@ Describe 'level <_>' -ForEach $Levels {
 Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
     BeforeAll {
         $script:Tier = $_
-        $applied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml') -DnsTier $_ -AcceptEula
+        $applied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml'); DnsTier = $_ }
         $script:TierApplied = $applied
     }
 
@@ -311,7 +335,7 @@ Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
 
 Describe 'domain controller overlay at low' {
     BeforeAll {
-        $script:OverlayApplied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AcceptEula
+        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = 'dc' }
     }
 
     It 'loads the composed config' {
@@ -343,7 +367,7 @@ Describe '<Name> overlay at low' -ForEach @(
     @{ Name = 'sql'; Parent = 'sqlservr.exe' }
 ) {
     BeforeAll {
-        $script:OverlayApplied = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay $Name -AcceptEula
+        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = $Name }
         # A copy of cmd.exe under the server's image name stands in for the server.
         $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path $script:Folder | Out-Null
@@ -448,6 +472,17 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
     It 'installs Sysmon from the folder' {
         $script:FromFolder.Action | Should -Be 'Installed'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -Not -BeNullOrEmpty
+    }
+
+    It 'refuses another Microsoft program named Sysmon64.exe' {
+        $impostor = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        New-Item -ItemType Directory -Path $impostor | Out-Null
+        try {
+            Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Destination (Join-Path $impostor 'Sysmon64.exe')
+            { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml') -SysmonSource $impostor -AcceptEula } | Should -Throw '*not Sysinternals Sysmon*'
+            (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'").PathName | Should -BeLike '*\Sysmon64.exe*'
+        }
+        finally { Remove-Item -LiteralPath $impostor -Recurse -Force }
     }
 }
 

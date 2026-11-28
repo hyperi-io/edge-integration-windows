@@ -22,7 +22,10 @@
 				<Image condition="is">C:\Windows\SysWOW64\wermgr.exe</Image>				<!--Microsoft:Windows:Windows error reporting/telemetry-->
 				<Image condition="is">C:\Windows\system32\sppsvc.exe</Image>				<!--Microsoft:Windows: Software Protection Service-->
 				<IntegrityLevel condition="is">AppContainer</IntegrityLevel>				<!--Microsoft:Windows: Don't care about sandboxed processes-->
-				<ParentCommandLine condition="begin with">%%SystemRoot%%\system32\csrss.exe ObjectDirectory=\Windows</ParentCommandLine>				<!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution-->
+				<Rule groupRelation="and">				<!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution. Any process can claim csrss's command line, so the parent image is checked too-->
+				  <ParentImage condition="is">C:\Windows\System32\csrss.exe</ParentImage>
+				  <ParentCommandLine condition="begin with">%%SystemRoot%%\system32\csrss.exe ObjectDirectory=\Windows</ParentCommandLine>
+				</Rule>
 			</ProcessCreate>
 		</RuleGroup>
 	</EventFiltering>

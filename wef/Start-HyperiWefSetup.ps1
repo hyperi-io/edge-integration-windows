@@ -420,7 +420,7 @@ function Get-DeployedGpo {
     try {
         Import-Module GroupPolicy -ErrorAction Stop
         $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite them." }
+        if ($found) { return "Already in AD: $($found -join ', '). With that prefix the script stops rather than overwrite them." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }
@@ -494,7 +494,7 @@ $modeLabel.AutoSize = $false
 $modeLabel.TextAlign = 'MiddleLeft'
 $modeLabel.Size = New-Object Drawing.Size($modeLabel.PreferredWidth, $firstRadio.PreferredSize.Height)
 $modeLabel.Margin = New-Object Windows.Forms.Padding(0, ($modeChoice.Margin.Top + $firstRadio.Margin.Top), 16, 0)
-# A radio button draws its text 2 px below centre at 96 DPI, measured in the CI screenshots. Top padding moves centred text half its size.
+# A radio button draws its text 2 px below centre at 96 DPI. Top padding moves centred text half its size.
 $modeLabel.Padding = New-Object Windows.Forms.Padding(0, [int][Math]::Round(4 * $form.DeviceDpi / 96), 0, 0)
 $modeBar.Controls.AddRange(@($modeLabel, $modeChoice))
 

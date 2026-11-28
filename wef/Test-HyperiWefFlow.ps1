@@ -6,7 +6,7 @@ Prove events reach a collector before the WEF client GPO is linked, using one pi
 Run from an admin host. Over WinRM, it gives the pilot host a temporary
 subscription manager value (HyperI-FlowTest) and restarts WinRM so the
 forwarding client reads it. It waits for the pilot to reach the collector
-(Forwarding event 104 or 100), writes a marker event, and looks for that marker
+(Forwarding event 104 or 100, a Warn on 101 and a Fail on 105), writes a marker event, and looks for that marker
 in the collector's ForwardedEvents. Whatever happens, it then removes the value
 and the marker's event source and restarts WinRM again, so the pilot ends as it
 started. No GPO is created, linked or changed.

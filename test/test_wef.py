@@ -134,20 +134,30 @@ def test_every_source_query_has_a_level_or_overlay() -> None:
     assert names <= {*wef_build.LEVELS, *wef_build.OVERLAYS}
 
 
-def test_an_untagged_query_fails_the_build(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("query", "error"),
+    [
+        ('  <Query Id="0" Path="System">\n', "untagged"),
+        (
+            '  <Query Id="0" Path="System">\n    <!-- level: low -->\n'
+            "    <!-- level: high -->\n",
+            "tagged twice",
+        ),
+        ('  <Query Path="System" Id="0">\n    <!-- level: low -->\n', "queries read"),
+    ],
+)
+def test_a_malformed_query_fails_the_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, query: str, error: str
+) -> None:
     source = tmp_path / "queries.xml"
     source.write_text(
-        '<QueryList>\n  <Query Id="0" Path="System">\n'
-        '    <Select Path="System">*</Select>\n  </Query>\n</QueryList>\n',
+        f'<QueryList>\n{query}    <Select Path="System">*</Select>\n  </Query>\n'
+        "</QueryList>\n",
         encoding="utf-8",
     )
-    original = wef_build.SOURCE
-    wef_build.SOURCE = source
-    try:
-        with pytest.raises(ValueError, match="untagged"):
-            wef_build.queries()
-    finally:
-        wef_build.SOURCE = original
+    monkeypatch.setattr(wef_build, "SOURCE", source)
+    with pytest.raises(ValueError, match=error):
+        wef_build.queries()
 
 
 @pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])

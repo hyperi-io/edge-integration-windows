@@ -23,14 +23,22 @@ def queries() -> list[tuple[str, str, str]]:
     """Return each source query as (kind, name, block), its tag line removed.
 
     Raises:
-        ValueError: If a query has no level or overlay tag.
+        ValueError: If a query is not in the shape QUERY reads, or has no tag or two.
     """
+    text = SOURCE.read_text(encoding="utf-8")
+    blocks = QUERY.findall(text)
+    if len(blocks) != text.count("<Query "):
+        raise ValueError(f"{len(blocks)} of {text.count('<Query ')} queries read")
     found = []
-    for block in QUERY.findall(SOURCE.read_text(encoding="utf-8")):
-        tag = TAG.search(block)
-        if tag is None:
-            raise ValueError(f"untagged query: {block.splitlines()[0].strip()}")
-        found.append((tag.group(1), tag.group(2), TAG.sub("", block, count=1)))
+    for block in blocks:
+        tags = TAG.findall(block)
+        first = block.splitlines()[0].strip()
+        if not tags:
+            raise ValueError(f"untagged query: {first}")
+        if len(tags) > 1:
+            raise ValueError(f"query tagged twice: {first}")
+        kind, name = tags[0]
+        found.append((kind, name, TAG.sub("", block)))
     return found
 
 

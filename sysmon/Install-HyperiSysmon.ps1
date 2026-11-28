@@ -24,8 +24,8 @@ download URL.
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
 suspicious processes and of tunnelling and paste services), standard (every
-lookup bar safe names and pinned Chrome and Firefox) or full (every lookup bar
-safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
+lookup bar safe names and lookups by Chrome, Firefox, SentinelOne and Windows
+Search at their install paths) or full (every lookup bar safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
 .PARAMETER Overlay
 Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
@@ -49,8 +49,9 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, and RestartNeeded, true while the Sysmon log is not there yet. Where Windows' built-in Sysmon is running, the script loads the
-config into it and neither downloads nor replaces Sysmon.
+now loaded, and RestartNeeded, true while the Sysmon log is not there yet.
+Where Windows' built-in Sysmon is running, the script loads the config into it
+and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
 ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
 deployment tools to detect the install by.
@@ -99,7 +100,9 @@ $StateKey = 'SOFTWARE\HyperI\Sysmon'
 $MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
 
 function Get-SysmonExecutableName {
-    if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { return 'Sysmon64a.exe' }
+    # A 32-bit PowerShell sees x86 in PROCESSOR_ARCHITECTURE and the machine's own in PROCESSOR_ARCHITEW6432.
+    $machine = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    if ($machine -eq 'ARM64') { return 'Sysmon64a.exe' }
     if ([Environment]::Is64BitOperatingSystem) { return 'Sysmon64.exe' }
     return 'Sysmon.exe'
 }
@@ -117,7 +120,9 @@ function New-StagingDirectory {
         $security.AddAccessRule($rule)
     }
     $path = Join-Path (Join-Path $env:SystemRoot 'Temp') ('hyperi-sysmon-' + [IO.Path]::GetRandomFileName())
-    [void][IO.Directory]::CreateDirectory($path, $security)
+    # Created with its permissions in one step. PowerShell 7 has the same call as an extension method.
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { [void][IO.Directory]::CreateDirectory($path, $security) }
+    else { [void][IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]$path, $security) }
     return $path
 }
 
@@ -136,15 +141,15 @@ function Copy-SysmonSource {
     }
     $target = Join-Path $Staging $Name
     if ((Get-Item -LiteralPath $Source).PSIsContainer) {
-        Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $target
+        Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $target -WhatIf:$false
     }
     elseif ([IO.Path]::GetExtension($Source) -eq '.zip') {
         $unpacked = Join-Path $Staging 'unpacked'
-        Expand-Archive -LiteralPath $Source -DestinationPath $unpacked -Force
-        Copy-Item -LiteralPath (Join-Path $unpacked $Name) -Destination $target
+        Expand-Archive -LiteralPath $Source -DestinationPath $unpacked -Force -WhatIf:$false
+        Copy-Item -LiteralPath (Join-Path $unpacked $Name) -Destination $target -WhatIf:$false
     }
     else {
-        Copy-Item -LiteralPath $Source -Destination $target
+        Copy-Item -LiteralPath $Source -Destination $target -WhatIf:$false
     }
     return $target
 }
@@ -226,6 +231,9 @@ function Assert-MicrosoftSigned {
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
         throw "$Path is not validly signed by Microsoft (status $($signature.Status))."
     }
+    # Any Microsoft-signed program could be renamed Sysmon64.exe. Both Sysmons, Windows' and Sysinternals', carry this name.
+    $product = (Get-Item -LiteralPath $Path).VersionInfo.ProductName
+    if ($product -ne 'Sysinternals Sysmon') { throw "$Path is $product, not Sysinternals Sysmon." }
     $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
     [void]$chain.Build($signature.SignerCertificate)
     $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Thumbprint
@@ -388,7 +396,8 @@ $staging = New-StagingDirectory
 $locks = @()
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
-    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config
+    # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
@@ -403,14 +412,15 @@ try {
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
         catch { throw "This Windows has no built-in Sysmon to turn on. It comes with Windows 11 and Windows Server 2025 updates from 2026.`n$_" }
         $builtIn = Get-BuiltInSysmonPath
+        if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }
     if ($UseBuiltIn -and $installed -and -not $installed.BuiltIn -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall, for the built-in Sysmon')) {
         Assert-MicrosoftSigned -Path $installed.Path
         Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
         $installed = $null
     }
-    $useBuiltIn = $builtIn -and -not ($installed -and -not $installed.BuiltIn)
-    if ($useBuiltIn -and -not $installed) {
+    $builtInSelected = $builtIn -and -not ($installed -and -not $installed.BuiltIn)
+    if ($builtInSelected -and -not $installed) {
         $source = $builtIn
         Assert-MicrosoftSigned -Path $source
         $sourceVersion = Get-FileVersion -Path $source
@@ -467,5 +477,5 @@ try {
 }
 finally {
     foreach ($lock in $locks) { $lock.Dispose() }
-    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue -WhatIf:$false
 }

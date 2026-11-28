@@ -61,12 +61,14 @@ Add NETWORK SERVICE to Event Log Readers in the Builtin container too. The clien
 On a domain member server, at an elevated prompt:
 
 1. Start the collector service, delayed automatic: `wecutil qc /q`.
-2. Check WinRM listens on HTTP: `winrm enumerate winrm/config/listener`. If it doesn't, run `winrm quickconfig -q`. Make sure the "Windows Remote Management (HTTP-In)" firewall rule is on.
-3. Let the collector service share WinRM's URL. Without it, hosts connect and the collector receives nothing:
+2. Check WinRM listens on HTTP: `winrm enumerate winrm/config/listener`. If it doesn't, run `winrm quickconfig -q`. Make sure the "Windows Remote Management (HTTP-In)" firewall rule is on. Quick config also sets `LocalAccountTokenFilterPolicy` to 1, which gives local administrator accounts full rights over the network. Note what `reg query HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System /v LocalAccountTokenFilterPolicy` shows before, and put it back after: `reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System /v LocalAccountTokenFilterPolicy /t REG_DWORD /d <old value> /f`, or `reg delete HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System /v LocalAccountTokenFilterPolicy /f` where it showed nothing.
+3. Let the collector service share WinRM's URLs, HTTP and HTTPS. Without it, hosts connect and the collector receives nothing:
 
    ```console
    netsh http delete urlacl url=http://+:5985/wsman/
    netsh http add urlacl url=http://+:5985/wsman/ sddl=D:(A;;GX;;;S-1-5-80-569256582-2953403351-2909559716-1301513147-412116970)(A;;GX;;;S-1-5-80-4059739203-877974739-1245631912-527174227-2996563517)
+   netsh http delete urlacl url=https://+:5986/wsman/
+   netsh http add urlacl url=https://+:5986/wsman/ sddl=D:(A;;GX;;;S-1-5-80-569256582-2953403351-2909559716-1301513147-412116970)(A;;GX;;;S-1-5-80-4059739203-877974739-1245631912-527174227-2996563517)
    ```
 
 4. Size the log the events land in: `wevtutil set-log ForwardedEvents /enabled:true /maxsize:4294967296` for 4 GB.
