@@ -2,6 +2,10 @@
 
 Windows endpoint audit with Sysmon and Windows Event Forwarding for EdgeStream Hub.
 
+![edge-integration-windows installing Sysmon with a tuned config, running again with nothing changed, then five Sysmon events](https://hyperi.io/wp-content/uploads/capture/edge-integration-windows.adede2bd.gif)
+
+More at <https://hyperi.io/open-source/edge-integration-windows/>.
+
 > **Agents are a last resort.** Nobody running IT infrastructure wants yet another agent on every host. So we collect in this order, and drop to the next only where the one before cannot reach:
 >
 > 1. Agentless: what the platform already sends, set up centrally. Windows Event Forwarding, syslog.
