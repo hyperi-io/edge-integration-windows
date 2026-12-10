@@ -1,7 +1,6 @@
 name: windows
 
 # Runs only when the files it tests change: Windows minutes are billed.
-# A GH_RUNNER_WINDOWS self-hosted runner must be reset after each job.
 
 on:
   pull_request:
@@ -33,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.private && format('["{0}"]', vars.GH_RUNNER_WINDOWS || 'windows-2025') || '["windows-2025", "windows-2022"]') }}
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
     defaults:
       run:
         # Windows PowerShell 5.1, the version every supported host has.
@@ -70,7 +69,7 @@ jobs:
   bench:
     name: bench
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ github.event.repository.private && vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
     timeout-minutes: 45
     defaults:
       run:
@@ -96,7 +95,7 @@ jobs:
   gui:
     name: gui
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ github.event.repository.private && vars.GH_RUNNER_WINDOWS || 'windows-2025' }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
     timeout-minutes: 10
     defaults:
       run:
