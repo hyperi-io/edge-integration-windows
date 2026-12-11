@@ -2,6 +2,8 @@
 
 This guide covers this repository, which is licensed Apache-2.0 or MIT as its LICENSE file says.
 
+Open a pull request against `main`. A `fix:` merge releases the next 2.x patch, and `docs:`, `test:` and `chore:` merges release nothing. CI runs the checks below, and both the Linux and the Windows jobs must pass.
+
 ## Issues
 
 - Pick the form that fits: bug report, feature request or task. A maintainer triages it, so leave labels alone.
