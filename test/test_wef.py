@@ -120,7 +120,7 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
 
 @pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)
 def test_no_filter_names_an_account(path: Path) -> None:
-    # Windows translates built-in account names, and a SID is the same in every language.
+    # Windows translates built-in account names. A SID is the same in every language.
     names = re.findall(
         r'@Name="\w*(?:User|Group|Account)Name"\]\s*!?=\s*"[^"]*"',
         path.read_text(encoding="utf-8"),
