@@ -12,7 +12,7 @@ New-StubService ProofWriterSvc
 New-StubService ProofOtherSvc
 $virtualSid = ((& sc.exe showsid ProofWriterSvc) -join ' ' | Select-String 'S-1-5-80[-\d]+').Matches.Value
 function Invoke-AsVirtual([string]$Name, [string]$Code) {
-    Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Privilege SeChangeNotifyPrivilege -Code $Code
+    Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Code $Code
 }
 function Invoke-AsJob([string]$Code) { Invoke-As -User $job.Name -Password $job.Password -Logon S4U -LogonType 2 -Code $Code }
 

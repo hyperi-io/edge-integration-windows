@@ -25,6 +25,25 @@ public static class Native {
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern bool LogonUserW(string user, string domain, string password, int type, int provider, out IntPtr token);
 
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool LookupPrivilegeValueW(string system, string name, out long id);
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct OnePrivilege { public int Count; public long Id; public uint Attributes; }
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref OnePrivilege state, int size, IntPtr previous, IntPtr length);
+
+    // Removed (4) can't be undone for the life of the process, unlike disabled.
+    public static string RemovePrivilege(string name) {
+        IntPtr token; long id;
+        if (!OpenProcessToken((IntPtr)(-1), 0x28, out token) || !LookupPrivilegeValueW(null, name, out id)) return "failed (" + Marshal.GetLastWin32Error() + ")";
+        OnePrivilege state = new OnePrivilege { Count = 1, Id = id, Attributes = 4 };
+        AdjustTokenPrivileges(token, false, ref state, 0, IntPtr.Zero, IntPtr.Zero);
+        int error = Marshal.GetLastWin32Error();
+        CloseHandle(token);
+        return error == 0 ? "removed" : "failed (" + error + ")";
+    }
     public static string Logon(string user, string domain, int type) {
         IntPtr token;
         if (!LogonUserW(user, domain, null, type, 0, out token)) return "refused (" + Marshal.GetLastWin32Error() + ")";

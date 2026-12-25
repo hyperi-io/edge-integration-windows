@@ -14,7 +14,7 @@ $user = & $who /user /fo csv /nh | ConvertFrom-Csv -Header Name, Sid
 "$($user.Name) $($user.Sid) | " + ((& $who /priv /fo csv /nh | ConvertFrom-Csv -Header Name, Text, State | ForEach-Object { "$($_.Name)=$($_.State)" }) -join '; ') + ' | ' + ((& $who /groups /fo csv /nh | ConvertFrom-Csv -Header Name, Type, Sid, Attr | Where-Object { $_.Name -match 'Level|TASK|SERVICE|Admin|LOCAL' } | ForEach-Object Name) -join '; ')
 '@
 function Invoke-AsVirtual([string]$Name, [string]$Code, [string]$Path, [switch]$NoWait) {
-    Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Privilege $privilege -Code $Code -Path $Path -NoWait:$NoWait
+    Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Code $Code -Path $Path -NoWait:$NoWait
 }
 
 Write-Section 'A disabled service holds the name'
@@ -25,14 +25,17 @@ New-StubService ProofOther
 'only SeChangeNotifyPrivilege: ' + (Invoke-As -User $account -LogonType 5 -Code $identity -Privilege $privilege)
 foreach ($type in 'None', 'Unrestricted') { "ProcessTokenSidType ${type}: " + (Invoke-As -User $account -LogonType 5 -Code $identity -SidType $type) }
 
+'privilege removed by the job itself: ' + (Invoke-AsVirtual ProofSvc ('[Native]::RemovePrivilege("SeImpersonatePrivilege")' + "`r`n" + $identity))
+
 Write-Section 'What Task Scheduler stored'
+& icacls.exe C:\Windows\System32\Tasks
 Invoke-AsVirtual ProofSvc $identity -Path '\ProofStored'
 (& schtasks.exe /Query /TN '\ProofStored' /XML) -join "`n"
 & icacls.exe C:\Windows\System32\Tasks\ProofStored
 'task access list: ' + $script:Scheduler.GetFolder('\').GetTask('ProofStored').GetSecurityDescriptor(7)
 
 Write-Section 'Registered by SYSTEM with the cmdlet, from XML alone'
-$xml = New-TaskXml -User $accountSid -Privilege $privilege -Command 'C:\Windows\System32\reg.exe' -Arguments 'query HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
+$xml = New-TaskXml -User $accountSid -Command 'C:\Windows\System32\reg.exe' -Arguments 'query HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
 [IO.File]::WriteAllText("$script:Root\system.xml", $xml, [Text.Encoding]::Unicode)
 Invoke-As -User 'S-1-5-18' -LogonType 5 -Code @'
 Register-ScheduledTask -TaskName ProofSystem -Xml (Get-Content -Raw C:\proof\system.xml) | Out-Null
@@ -76,6 +79,7 @@ foreach ($type in 0, 2, 5) { "  register a task as the account, logon type ${typ
 '-- NETWORK SERVICE'; Invoke-AsNetworkService $attempt
 '-- another virtual account, default privileges'; Invoke-As -User 'NT SERVICE\ProofOther' -LogonType 5 -Code $attempt
 '-- plain user, batch'; Invoke-AsUser $plain $attempt
+'the held task after all of those: ' + $script:Scheduler.GetFolder('\').GetTask('ProofHeld').Definition.Actions.Item(1).Path
 '-- the account itself'; Invoke-AsVirtual ProofSvc $attempt
 '-- the same local account, for its own process'; Invoke-As -User $local.Name -Password $local.Password -Logon S4U -LogonType 2 -Code $attempt
 "environment key loaded while the task runs: $(Test-Path "Registry::HKEY_USERS\$accountSid\Environment")"
@@ -117,9 +121,10 @@ $tail = '[IO.File]::WriteAllText("C:\proof\out\variant.txt", (ConvertTo-Json @(1
 $start = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\proof'
 foreach ($variant in @('no change', "$system\powershell.exe", "$start\plain.ps1"),
     @('script sets PSModulePath on its first line', "$system\powershell.exe", "$start\reset.ps1"),
+    @('LOCAL SERVICE, only SeChangeNotifyPrivilege, no change', "$system\powershell.exe", "$start\plain.ps1", 'SeChangeNotifyPrivilege'),
     @('cmd.exe sets PSModulePath to the system folder', 'C:\Windows\System32\cmd.exe', "/d /c `"set PSModulePath=$system\Modules&$system\powershell.exe $start\plain.ps1`"")) {
     Remove-Item "$script:Out\variant.txt" -ErrorAction SilentlyContinue
-    $task = Register-Proof -Path '\ProofVariant' -User 'S-1-5-19' -LogonType 5 -Xml (New-TaskXml -User 'S-1-5-19' -Command $variant[1] -Arguments $variant[2])
+    $task = Register-Proof -Path '\ProofVariant' -User 'S-1-5-19' -LogonType 5 -Xml (New-TaskXml -User 'S-1-5-19' -Command $variant[1] -Arguments $variant[2] -Privilege $variant[3])
     $task.Run($null) | Out-Null
     "$($variant[0]): result $(Wait-Proof $task), ConvertTo-Json gave $(Get-Content "$script:Out\variant.txt" -ErrorAction SilentlyContinue)"
 }
