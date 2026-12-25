@@ -39,14 +39,8 @@ Describe 'the shared test cases' {
             $want = if ($i -lt $case['records'].Count) { ConvertTo-JsonText -Value $case['records'][$i] -Sorted } else { 'no record' }
             $got = if ($i -lt $given.Records.Count) { ConvertTo-JsonText -Value $given.Records[$i] -Sorted } else { 'no record' }
             $got | Should -BeExactly $want -Because "record $($i + 1) of $($case['records'].Count)"
+            $got.Length | Should -BeLessOrEqual 7000
         }
         ConvertTo-JsonText -Value $given.State -Sorted | Should -BeExactly (ConvertTo-JsonText -Value $case['state_after'] -Sorted) -Because 'the state it leaves'
-    }
-
-    It 'keeps every record of <Name> under 7,000 bytes' -TestCases $Cases {
-        $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText($Path)) -MaxDepth 32
-        foreach ($record in (Invoke-Judge -Scan $case -Shared $script:SharedDocument).Records) {
-            (ConvertTo-JsonText -Value $record).Length | Should -BeLessOrEqual 7000
-        }
     }
 }

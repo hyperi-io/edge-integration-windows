@@ -461,24 +461,27 @@ function Find-Entry {
     return "RSA-$(($fits | Measure-Object -Maximum).Maximum)"
 }
 
+function Get-KnownName {
+    # The IANA name of one entry of a profile, which can't be a name nothing knows.
+    param([hashtable]$Index, [string]$Axis, [string]$Name)
+    $found = Find-Name -Index $Index -Axis $Axis -Name $Name
+    if ($null -eq $found) { Deny-Document -Code 'profile_error' -Message "${Axis}: $(ConvertTo-CleanText -Value $Name -Limit $MaxName) is not a known name" }
+    return $found
+}
+
 function Read-Axis {
     # One axis of a profile with every name looked up.
     param([string]$Key, $Value, [hashtable]$Index)
-    $known = {
-        param([string]$Name)
-        $found = Find-Name -Index $Index -Axis $Key -Name $Name
-        if ($null -eq $found) { Deny-Document -Code 'profile_error' -Message "${Key}: $(ConvertTo-CleanText -Value $Name -Limit $MaxName) is not a known name" }
-        return $found
-    }
+    $names = @{ Index = $Index; Axis = $Key }
     $body = if ($Value -is [Collections.IDictionary]) { $Value } else { @{ allow = $Value } }
     $until = @(foreach ($entry in (ConvertTo-List -Value (Get-Field -Table $body -Name 'until'))) {
-            [pscustomobject]@{ Name = (& $known $entry['name']); Day = (ConvertTo-Day -Text $entry['date']) }
+            [pscustomobject]@{ Name = (Get-KnownName @names -Name $entry['name']); Day = (ConvertTo-Day -Text $entry['date']) }
         })
     $require = @(foreach ($entry in (ConvertTo-List -Value (Get-Field -Table $body -Name 'require'))) {
-            if ($entry -is [Collections.IDictionary]) { [pscustomobject]@{ Name = (& $known $entry['name']); Day = (ConvertTo-Day -Text $entry['from']) } }
-            else { [pscustomobject]@{ Name = (& $known $entry); Day = $null } }
+            if ($entry -is [Collections.IDictionary]) { [pscustomobject]@{ Name = (Get-KnownName @names -Name $entry['name']); Day = (ConvertTo-Day -Text $entry['from']) } }
+            else { [pscustomobject]@{ Name = (Get-KnownName @names -Name $entry); Day = $null } }
         })
-    $allow = @(foreach ($name in (ConvertTo-List -Value (Get-Field -Table $body -Name 'allow'))) { & $known $name })
+    $allow = @(foreach ($name in (ConvertTo-List -Value (Get-Field -Table $body -Name 'allow'))) { Get-KnownName @names -Name $name })
     return [pscustomobject]@{ Allow = $allow; Until = $until; Require = $require }
 }
 
