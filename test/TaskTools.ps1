@@ -1,5 +1,7 @@
 # Shared helpers: register a task from XML, run it, return what it wrote.
 
+# The runner sets Stop, and a native program writing to stderr then ends the script.
+$ErrorActionPreference = 'Continue'
 $script:Root = 'C:\proof'
 $script:Out = "$script:Root\out"
 
@@ -122,7 +124,7 @@ function Invoke-As {
         -Arguments "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file"
     try { $task = Register-Proof -Path $Path -Xml $xml -User $User -Password $Password -LogonType $LogonType }
     catch { return "NOT REGISTERED: $(Get-Reason $_)" }
-    try { $task.Run([Type]::Missing) | Out-Null } catch { return "NOT STARTED: $(Get-Reason $_)" }
+    try { $task.Run($null) | Out-Null } catch { return "NOT STARTED: $(Get-Reason $_)" }
     if ($NoWait) { return $output }
     $result = Wait-Proof $task
     if (Test-Path $output) { Get-Content -Encoding UTF8 $output } else { "NO OUTPUT, LastTaskResult $result" }

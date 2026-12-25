@@ -7,8 +7,7 @@ $plain = New-ProofUser 'proofplain'
 $job = New-ProofUser 'proofjob'
 $reader = New-ProofUser 'proofreader'
 Add-LocalGroupMember -SID S-1-5-32-573 -Member $reader.Name
-$job.Password = $null; $job.Secure = $null
-function Invoke-AsJob([string]$Code) { Invoke-As -User $job.Name -Logon S4U -LogonType 2 -Code $Code }
+function Invoke-AsJob([string]$Code) { Invoke-As -User $job.Name -Password $job.Password -Logon S4U -LogonType 2 -Code $Code }
 
 $logs = 'HKLM\SYSTEM\CurrentControlSet\Services\EventLog'
 $taskName = '\ProofWriter'
@@ -94,13 +93,16 @@ $own = New-TaskXml -User $plain.Name -Logon Password -SidType Unrestricted -Comm
 
 Write-Section 'One string, unnamed and whole'
 $record = '{"a":"100% %1 %%5 <x> & \"q\" \\ ' + [char]0x00E9 + '","b":"line1\nline2","pad":"PAD"}'
-foreach ($length in 200, 8000, 30000, 31839, 31840, 32700) {
+$number = 100
+foreach ($length in 200, 30000, 31000, 31500, 31700, 31800, 31839, 32000, 32700) {
+    $number++
     $text = $record.Replace('PAD', 'x' * ($length - $record.Length + 3))
-    $sent = [Native]::Report('ProofClassicSrc', 20, $text)
-    Start-Sleep -Milliseconds 500
-    $event20 = Get-WinEvent -LogName ProofClassic -MaxEvents 1
-    if ($sent -ne 'WRITTEN' -or $event20.Id -ne 20) { "$length characters: $sent"; continue }
-    $data = @(([xml]$event20.ToXml()).Event.EventData.ChildNodes)
+    $sent = [Native]::Report('ProofClassicSrc', $number, $text)
+    $deadline = (Get-Date).AddSeconds(4)
+    do { Start-Sleep -Milliseconds 300; $found = Get-WinEvent -FilterHashtable @{ LogName = 'ProofClassic'; Id = $number } -ErrorAction SilentlyContinue }
+    while (-not $found -and (Get-Date) -lt $deadline)
+    if (-not $found) { "$length characters: API says $sent, NOT IN THE LOG"; continue }
+    $data = @(([xml]$found.ToXml()).Event.EventData.ChildNodes)
     "$length characters: $sent, EventData children $($data.Count), element $($data[0].LocalName), attributes $($data[0].Attributes.Count), length back $($data[0].InnerText.Length), same text $($data[0].InnerText -ceq $text)"
 }
 'Write-EventLog as the job account: ' + (Invoke-AsJob 'try { Write-EventLog -LogName ProofClassic -Source ProofClassicSrc -EventId 21 -Message "from the cmdlet" -ErrorAction Stop; "WRITTEN" } catch { "failed: " + $_.Exception.Message }')

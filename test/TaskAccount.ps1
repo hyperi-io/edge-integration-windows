@@ -41,6 +41,9 @@ foreach ($name in 'NT TASK\ProofOwn', $taskSid) {
         "[$name] logon type $($pair[0]), password $($shown): " + ((Invoke-As -Path '\ProofOwn' -User $name -LogonType $pair[0] -Password $pair[1] -Code $identity) -join ' | ')
     }
 }
+'-- the same once a task of that name exists'
+Invoke-AsLocalService -Path '\ProofOwn' -SidType Unrestricted -Code '"ran as $env:USERNAME"'
+foreach ($name in 'NT TASK\ProofOwn', $taskSid) { foreach ($logon in 0, 2, 5) { "[$name] logon type ${logon}: " + ((Invoke-As -Path '\ProofOwn' -User $name -LogonType $logon -Code $identity) -join ' | ') } }
 'schtasks: ' + ((& schtasks.exe /Create /F /TN '\ProofOwn' /RU 'NT TASK\ProofOwn' /SC HOURLY /TR 'C:\Windows\System32\whoami.exe' 2>&1) -join ' ')
 
 Write-Section 'A virtual account, NT SERVICE\<name>, as a principal'
@@ -66,20 +69,20 @@ foreach ($type in 'None', 'Unrestricted') {
     Invoke-AsUser $job $identity -SidType $type
 }
 $passwordless = New-ProofUser 'proofs4u'
-$passwordless.Password = $null; $passwordless.Secure = $null
-"-- S4U logon, registered with no password, SID $($passwordless.Sid)"
-Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code $identity
+'-- S4U logon, an administrator registers it with no password: ' + ((Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code $identity) -join ' | ')
+"-- S4U logon, password given at registration only, SID $($passwordless.Sid)"
+Invoke-As -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code $identity
 "after: $(Get-BatchRight)"
 '-- S4U logon, ProcessTokenSidType Unrestricted'
-Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code $identity -SidType Unrestricted
+Invoke-As -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code $identity -SidType Unrestricted
 '-- S4U logon, only SeChangeNotifyPrivilege'
-Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code $identity -Privilege SeChangeNotifyPrivilege
+Invoke-As -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code $identity -Privilege SeChangeNotifyPrivilege
 
 Write-Section 'Stored passwords forbidden (DisableDomainCreds = 1)'
 $lsa = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
 Set-ItemProperty $lsa DisableDomainCreds 1
 'password task: ' + ((Invoke-AsUser $job '"ran as $env:USERNAME"') -join ' | ')
-'s4u task: ' + ((Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code '"ran as $env:USERNAME"') -join ' | ')
+'s4u task: ' + ((Invoke-As -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code '"ran as $env:USERNAME"') -join ' | ')
 Set-ItemProperty $lsa DisableDomainCreds 0
 
 Write-Section 'Setup run by SYSTEM, as a startup script would'
@@ -102,7 +105,7 @@ $targets = [ordered]@{
     'ls-default'      = { Invoke-AsLocalService -NoWait -Code $sleep.Replace('LABEL', 'ls-default') }
     'ls-none'         = { Invoke-AsLocalService -NoWait -Code $sleep.Replace('LABEL', 'ls-none') -SidType None }
     'ls-unrestricted' = { Invoke-AsLocalService -NoWait -Code $sleep.Replace('LABEL', 'ls-unrestricted') -SidType Unrestricted }
-    's4u'             = { Invoke-As -NoWait -User $passwordless.Name -Logon S4U -LogonType 2 -Code $sleep.Replace('LABEL', 's4u') }
+    's4u'             = { Invoke-As -NoWait -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code $sleep.Replace('LABEL', 's4u') }
 }
 foreach ($target in $targets.Values) { & $target | Out-Null }
 $deadline = (Get-Date).AddSeconds(25)
@@ -118,7 +121,7 @@ foreach ($file in Get-ChildItem C:\proof\out\pid-*.txt) {
 '-- from another LOCAL SERVICE task, no task SID'; Invoke-AsLocalService -Code $open -SidType None
 '-- from a NETWORK SERVICE task'; Invoke-AsNetworkService $open
 '-- from a plain user'; Invoke-AsUser $plain $open
-'-- from another task of the same local account'; Invoke-As -User $passwordless.Name -Logon S4U -LogonType 2 -Code $open
+'-- from another task of the same local account'; Invoke-As -User $passwordless.Name -Password $passwordless.Password -Logon S4U -LogonType 2 -Code $open
 
 Write-Section 'Who can write the account environment, HKU\<SID>\Environment'
 $write = @'
@@ -151,7 +154,7 @@ function Show-Planted([string]$Label, [string]$Command, [string]$Arguments) {
     $since = Get-Date
     $xml = New-TaskXml -User 'S-1-5-19' -Command $Command -Arguments $Arguments
     $task = Register-Proof -Path '\ProofPlanted' -Xml $xml -User 'S-1-5-19' -LogonType 5
-    $task.Run([Type]::Missing) | Out-Null
+    $task.Run($null) | Out-Null
     "-- $Label (result $(Wait-Proof $task))"
     Get-Content "$script:Out\env.txt" -ErrorAction SilentlyContinue
     'planted modules loaded: ' + ((Get-ChildItem "$script:Out\marker-*.txt" -ErrorAction SilentlyContinue).Name -join ', ')
