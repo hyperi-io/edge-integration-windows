@@ -1,0 +1,55 @@
+name: tls
+
+# Apart from windows.yml, as these tests need no Sysmon install.
+
+on:
+  pull_request:
+    paths: &tested
+      - "tls/**"
+      - "compliance/**"
+      - "test/Tls.Tests.ps1"
+      - "PSScriptAnalyzerSettings.psd1"
+      - ".github/workflows/tls.yml"
+  push:
+    branches: [main, feat/tls-compliance]
+    paths: *tested
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tls:
+    name: tls (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+    defaults:
+      run:
+        # Windows PowerShell 5.1, the version every supported host has.
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PSScriptAnalyzer
+        run: |
+          $found = 'tls', 'test/Tls.Tests.ps1' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 }
+          $found | Format-Table -AutoSize -Wrap
+          if ($found) { exit 1 }
+      - name: Judge every shared test case
+        if: ${{ !cancelled() }}
+        run: |
+          Import-Module Pester -MinimumVersion 5.5.0
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'test/Tls.Tests.ps1'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config

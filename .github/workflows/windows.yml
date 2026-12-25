@@ -8,6 +8,7 @@ on:
       - "sysmon/**"
       - "wef/**"
       - "test/**.ps1"
+      - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/windows.yml"
   push:
