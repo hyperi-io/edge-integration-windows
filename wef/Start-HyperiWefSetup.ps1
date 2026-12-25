@@ -73,6 +73,7 @@ $Tabs = @(
             @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain root, for DCSync' }
             @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD (5136-5141)' }
             @{ Name = 'DomainControllerReaders'; Kind = 'Switch'; Label = 'Let domain controllers forward: add NETWORK SERVICE to the domain''s Event Log Readers' }
+            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Add a third GPO that reports each host''s TLS settings hourly' }
             @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks, to stage before the collector is reachable' }
         )
     }
@@ -419,7 +420,7 @@ function Get-DeployedGpo {
     param([string]$Prefix)
     try {
         Import-Module GroupPolicy -ErrorAction Stop
-        $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client" } | ForEach-Object { $_.DisplayName })
+        $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
         if ($found) { return "Already in AD: $($found -join ', '). With that prefix the script stops rather than overwrite them." }
         return "No $Prefix GPOs in AD yet."
     }

@@ -69,7 +69,7 @@ $MaxPart = 150
 $MaxValues = 512
 $MaxFileBytes = 4MB
 $VersionPattern = '\A[0-9]{1,9}(\.[0-9]{1,9}){0,7}\z'
-$NamePattern = '^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$'
+$NamePattern = '^[A-Za-z0-9][A-Za-z0-9 ._+/-]{0,63}$'
 $PlainWords = @('yes', 'no', 'on', 'off', 'true', 'false', 'enabled', 'disabled', 'none')
 
 # The registry keys a scan reads.
@@ -267,8 +267,9 @@ function ConvertTo-UtcTime {
 # Schemas
 
 function Test-Text {
+    # A schema's $ is the end of the text. In .NET it also comes before a last newline.
     param($Value, [string]$Pattern)
-    return $Value -is [string] -and [regex]::IsMatch($Value, $Pattern)
+    return $Value -is [string] -and [regex]::IsMatch($Value, $Pattern.Replace('$', '\z'))
 }
 
 function Test-WholeNumber {
@@ -516,12 +517,22 @@ function Get-NameIndex {
     return $index
 }
 
+function Get-RsaSize {
+    # The size in an RSA key's name, or 0 for any other name.
+    param([string]$Name)
+    if ((ConvertTo-NameKey -Name $Name) -cmatch '\Arsa_([1-9][0-9]{2,4})\z') { return [int]$Matches[1] }
+    return 0
+}
+
 function Find-Name {
     # The IANA name for any spelling of it, or nothing.
     param([hashtable]$Index, [string]$Axis, [string]$Name)
     if ($Name -cmatch '[^\x00-\x7F]') { return $null }
     $key = ConvertTo-NameKey -Name $Name
-    if ($Axis -ceq 'certificates' -and $key -cmatch '\Arsa_([0-9]{3,5})\z') { return "RSA-$($Matches[1])" }
+    if ($Axis -ceq 'certificates') {
+        $bits = Get-RsaSize -Name $Name
+        if ($bits) { return "RSA-$bits" }
+    }
     return $Index[$Axis][$key]
 }
 
@@ -539,11 +550,9 @@ function Find-Entry {
     # The entry that takes a name, an RSA entry taking its size or larger.
     param([string]$Name, [object[]]$Entries)
     if ($Entries -ccontains $Name) { return $Name }
-    if (-not $Name.StartsWith('RSA-', [StringComparison]::Ordinal)) { return $null }
-    $size = [int]$Name.Substring(4)
-    $fits = @(foreach ($entry in $Entries) {
-            if ($entry.StartsWith('RSA-', [StringComparison]::Ordinal) -and [int]$entry.Substring(4) -le $size) { [int]$entry.Substring(4) }
-        })
+    $bits = Get-RsaSize -Name $Name
+    if (-not $bits) { return $null }
+    $fits = @(foreach ($entry in $Entries) { $size = Get-RsaSize -Name $entry; if ($size -and $size -le $bits) { $size } })
     if ($fits.Count -eq 0) { return $null }
     return "RSA-$(($fits | Measure-Object -Maximum).Maximum)"
 }
@@ -768,12 +777,19 @@ function Compare-Version {
     return 0
 }
 
+function ConvertTo-Word {
+    # A check's values as JSON writes them, a text without its quotes.
+    param($Value)
+    $words = @(foreach ($item in (ConvertTo-List -Value $Value)) { if ($item -is [bool]) { ([string]$item).ToLowerInvariant() } else { [string]$item } })
+    return , $words
+}
+
 function Get-ShownValue {
     # A value, or words in its place where it could be a secret.
     param([string]$Value, [Collections.IDictionary]$Check)
     $kind = (Get-KeyName -Table $Check['want'])[0]
     if ($kind -ceq 'present') { return 'present' }
-    $listed = @((ConvertTo-List -Value $Check['want'][$kind]) | ForEach-Object { ([string]$_).ToLowerInvariant() }) + $PlainWords
+    $listed = @((ConvertTo-Word -Value $Check['want'][$kind]) | ForEach-Object { $_.ToLowerInvariant() }) + $PlainWords
     $reader = (Get-KeyName -Table $Check['read'])[0]
     if ('package', 'file', 'service' -ccontains $reader -or $listed -ccontains $Value.ToLowerInvariant()) { return $Value }
     if ($kind -ceq 'at_least' -and $Value -cmatch $VersionPattern) { return $Value }
@@ -787,8 +803,8 @@ function Measure-ValueFact {
     $wanted = $Check['want'][$kind]
     $asked = switch ($kind) {
         'present' { if ($wanted) { 'present' } else { 'absent' } }
-        'one_of' { Join-Name -Items (ConvertTo-List -Value $wanted) }
-        'none_of' { 'none of ' + (Join-Name -Items (ConvertTo-List -Value $wanted)) }
+        'one_of' { Join-Name -Items (ConvertTo-Word -Value $wanted) }
+        'none_of' { 'none of ' + (Join-Name -Items (ConvertTo-Word -Value $wanted)) }
         'at_least' { "at least $wanted" }
     }
     $why = Get-UnreadableCode -Fact $Fact
@@ -804,7 +820,7 @@ function Measure-ValueFact {
         $wrong = $outside.Count -gt 0
     }
     else {
-        $listed = @((ConvertTo-List -Value $wanted) | ForEach-Object { ([string]$_).ToLowerInvariant() })
+        $listed = @((ConvertTo-Word -Value $wanted) | ForEach-Object { $_.ToLowerInvariant() })
         $outside = @($values | Where-Object { ($listed -ccontains $_.ToLowerInvariant()) -eq ($kind -ceq 'none_of') })
         $wrong = $outside.Count -gt 0
     }
@@ -898,8 +914,8 @@ function Format-Refusal {
     param([Collections.IDictionary]$Scan)
     $counts = [ordered]@{ checks = 0 }
     foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
-    $why = "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])"
-    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail (ConvertTo-CleanText -Value $why -Limit $MaxDetail)
+    $why = ConvertTo-CleanText -Value "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])" -Limit $MaxDetail
+    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail $why
     $reference = [ordered]@{ name = ''; version = ''; hash = '' }
     $record = Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $false -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $why"
     $record['report']['checker_hash'] = ''
@@ -946,10 +962,11 @@ function Invoke-Judge {
     foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
     $siteChecks = $Scan.Contains('checks')
     $document = Get-Field -Table $Scan -Name 'profile' -Default ([ordered]@{ schema = 1; name = $Scan['set']; version = '0' })
+    $known = $document -isnot [string] -or $Shared['profiles'].Contains($document)
     if ($document -is [string]) { $document = Get-Field -Table $Shared['profiles'] -Name $document -Default ([ordered]@{ name = $document }) }
     try {
         if ($Problem) { Deny-Document -Code 'profile_error' -Message $Problem }
-        if (-not $document.Contains('schema')) { Deny-Document -Code 'profile_error' -Message 'this reporter has no profile of that name' }
+        if (-not $known) { Deny-Document -Code 'profile_error' -Message 'this reporter has no profile of that name' }
         $reporting = Read-Profile -Document $document -BuiltIn $Shared['profiles'] -SharedNames $Shared['names']
         if ($siteChecks) { $checks = Read-SiteCheck -Rows $Scan['checks'] }
         else {

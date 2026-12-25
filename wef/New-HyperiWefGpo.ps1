@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Create the HyperI audit policy GPO and WEF client GPO, unlinked.
+Create the HyperI audit policy GPO, WEF client GPO and TLS check GPO, unlinked.
 
 .DESCRIPTION
 "<Prefix> audit policy" applies hyperi-windows-audit-policy.csv, forces
@@ -11,8 +11,13 @@ Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
 start automatically and starts it. It turns on the CAPI2, DriverFrameworks-UserMode and LSA
 Operational logs the subscription reads, and lets Event Log Readers read the
 SMBClient and CAPI2 Operational logs. Hosts pick up the group change and the
-logs at their next restart. Neither GPO opens a listener or a firewall port:
+logs at their next restart. No GPO opens a listener or a firewall port:
 the client connects out.
+
+-TlsCheck adds "<Prefix> TLS check", which runs Install-HyperiTlsCheck.ps1 at
+startup to book the hourly TLS check. On its own it creates that GPO alone.
+Unlinking it leaves the check in place: Install-HyperiTlsCheck.ps1 -Uninstall
+removes it from a host.
 
 Link them with New-GPLink once they have been checked. Run on a host with the
 GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
@@ -39,11 +44,23 @@ Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
 which domain controllers use because they have no local groups. It is live on
 every DC at its next WinRM restart, before any GPO is linked.
 
+.PARAMETER TlsCheck
+Create the TLS check GPO, beside the other two or alone.
+
+.PARAMETER TlsProfileName
+The built-in profile the TLS check uses, cnsa2 or cnsa2-strict.
+
+.PARAMETER TlsProfilePath
+A profile of your own as JSON, in place of -TlsProfileName.
+
 .PARAMETER SkipPreflight
 Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reachable.
 
 .EXAMPLE
 .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
+
+.EXAMPLE
+.\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfileName cnsa2-strict
 
 .NOTES
 A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF wizard in DFE/XDR 2.1
@@ -51,27 +68,41 @@ A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF w
 build or install. Unlike the wizard, it never links the GPOs. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Wef')]
 param(
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'Wef')]
     [ValidatePattern('^Server=https?://')]
     [string]$SubscriptionManager,
 
     [string]$Prefix = 'HyperI',
 
+    [Parameter(ParameterSetName = 'Wef')]
     [switch]$AuditReplication,
 
+    [Parameter(ParameterSetName = 'Wef')]
     [switch]$AuditDirectoryChanges,
 
+    [Parameter(ParameterSetName = 'Wef')]
     [switch]$DomainControllerReaders,
 
+    [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(Mandatory, ParameterSetName = 'Tls')]
+    [switch]$TlsCheck,
+
+    [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
+    [string]$TlsProfileName = 'cnsa2',
+
+    [string]$TlsProfilePath,
+
+    [Parameter(ParameterSetName = 'Wef')]
     [switch]$SkipPreflight
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-if (-not $SkipPreflight) {
+$wef = $PSCmdlet.ParameterSetName -eq 'Wef'
+if ($wef -and -not $SkipPreflight) {
     $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })
     if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
 }
@@ -131,11 +162,18 @@ function Format-SecurityTemplate {
 
 $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
-foreach ($name in $auditName, $clientName) {
+$tlsName = "$Prefix TLS check"
+$names = @(if ($wef) { $auditName; $clientName }; if ($TlsCheck) { $tlsName })
+$tlsFiles = [ordered]@{}
+if ($TlsCheck) {
+    foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\$leaf")).ProviderPath }
+    if ($TlsProfilePath) { $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath }
+}
+foreach ($name in $names) {
     if (Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue) { throw "A GPO named '$name' already exists. Remove or rename it first." }
 }
 
-if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
+if ($wef -and $PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
     $audit = New-GPO -Server $server -Name $auditName -Comment 'Advanced audit policy for Windows Event Forwarding. From edge-integration-windows.'
     $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
     Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
@@ -148,7 +186,7 @@ if ($PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
     Add-MachineSetting -Gpo $audit -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Set-HyperiRunKeyAudit.ps1`r`n0Parameters=`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
-if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
+if ($wef -and $PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
     # A preferences service item sets WinRM to automatic through the service manager and starts it at refresh.
@@ -175,6 +213,15 @@ if ($PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
 </Groups>
 "@
     Add-MachineSetting -Gpo $client -RelativePath 'Preferences\Groups\Groups.xml' -Content $groups -Encoding UTF8 -Extensions $LocalGroupsExtension
+}
+
+if ($TlsCheck -and $PSCmdlet.ShouldProcess($tlsName, 'Create GPO')) {
+    $tls = New-GPO -Server $server -Name $tlsName -Comment 'Hourly TLS check, reported to the HyperI-Compliance log. From edge-integration-windows.'
+    $startup = Join-Path (Get-GpoFolder -Gpo $tls) 'Machine\Scripts\Startup'
+    New-Item -ItemType Directory -Path $startup -Force | Out-Null
+    # Copied byte for byte, as the check compares the hash of its lists.
+    foreach ($leaf in $tlsFiles.Keys) { Copy-Item -LiteralPath $tlsFiles[$leaf] -Destination (Join-Path $startup $leaf) }
+    Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=-ProfileName $TlsProfileName`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
 if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory replication rights')) {
@@ -223,6 +270,6 @@ if ($DomainControllerReaders -and $PSCmdlet.ShouldProcess("Event Log Readers in 
     if (-not @($readers.Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' })) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
 }
 
-foreach ($name in $auditName, $clientName) {
+foreach ($name in $names) {
     Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue | Select-Object DisplayName, Id, GpoStatus
 }
