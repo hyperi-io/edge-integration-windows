@@ -158,42 +158,83 @@ Describe 'this host' {
 
 Describe 'a run' {
     BeforeAll {
-        $script:Folder = 'C:\Program Files\HyperI-Test\TlsCheck'
+        $script:Folder = 'C:\Program Files\HyperI\TlsCheck'
         $script:Log = 'HyperI-Compliance'
-        New-Item -ItemType Directory -Path $script:Folder | Out-Null
-        Copy-Item -LiteralPath $script:CheckPath, (Join-Path $PSScriptRoot '..\compliance\compliance.json') -Destination $script:Folder
-        New-EventLog -LogName $script:Log -Source $script:Log
-        New-Item -Path "HKLM:\$StateKey" -Force | Out-Null
+        $script:Installer = Join-Path $PSScriptRoot '..\tls\Install-HyperiTlsCheck.ps1'
+        $script:Scheduler = New-Object -ComObject Schedule.Service
+        $script:Scheduler.Connect()
 
+        function Get-NewEvent {
+            # The events after a record number, oldest first.
+            param([long]$After)
+            return @(Get-WinEvent -LogName $script:Log -ErrorAction SilentlyContinue | Where-Object { $_.RecordId -gt $After } | Sort-Object RecordId)
+        }
+        function Format-Run {
+            param([object[]]$Events, [int]$Code)
+            return [pscustomobject]@{ Code = $Code; Events = @($Events); Records = @($Events | Where-Object { $_ } | ForEach-Object { ConvertFrom-JsonText -Text $_.Properties[0].Value }) }
+        }
         function Invoke-Run {
-            # One run in a process of its own, with its exit code and the events it wrote, oldest first.
-            param([string[]]$With = @())
-            $before = @(Get-WinEvent -LogName $script:Log -ErrorAction SilentlyContinue).Count
-            $said = & "$PSHOME\powershell.exe" -NoProfile -NonInteractive -File "$script:Folder\Invoke-HyperiTlsCheck.ps1" @With 2>&1
-            $code = $LASTEXITCODE
-            $events = @(Get-WinEvent -LogName $script:Log -ErrorAction SilentlyContinue | Sort-Object RecordId | Select-Object -Skip $before)
-            return [pscustomobject]@{
-                Code    = $code
-                Said    = @($said | ForEach-Object { "$_" })
-                Events  = $events
-                Records = @($events | ForEach-Object { ConvertFrom-JsonText -Text $_.Properties[0].Value })
-            }
+            # One run of the booked task under its own account, with its exit code and the events it wrote.
+            $last = @(Get-NewEvent -After 0)
+            $after = if ($last.Count) { $last[-1].RecordId } else { 0 }
+            $running = $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Run($null)
+            $deadline = [datetime]::Now.AddSeconds(60)
+            # Refresh fails once the run is over.
+            try { while ([datetime]::Now -lt $deadline) { $running.Refresh(); Start-Sleep -Milliseconds 100 } } catch { Write-Debug "$_" }
+            Start-Sleep -Milliseconds 300
+            return Format-Run -Events (Get-NewEvent -After $after) -Code $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').LastTaskResult
         }
         function Get-Short {
             param($Run)
             return @($Run.Records | ForEach-Object { if ($_['class_uid'] -eq 6002) { "product $($_['activity_id'])" } else { "$($_['compliance']['control']) $($_['report']['reason'])" } }) -join ', '
         }
-        $script:First = Invoke-Run
+        $script:Installed = & $script:Installer
+        $script:First = Format-Run -Events (Get-NewEvent -After 0) -Code $script:Installed.LastResult
     }
 
     AfterAll {
-        Remove-EventLog -LogName $script:Log
-        Remove-Item -Path "HKLM:\$StateKey" -Recurse
-        Remove-Item -LiteralPath (Split-Path $script:Folder) -Recurse -Force
+        $removed = & $script:Installer -Uninstall
+        $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
+        if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
+    }
+
+    It 'installs once, and changes nothing the second time' {
+        $script:Installed.Action | Should -BeExactly 'Installed'
+        $script:Installed.LastResult | Should -Be 0
+        $again = & $script:Installer
+        $again.Action | Should -BeExactly 'Unchanged'
+        $again.Changed | Should -BeNullOrEmpty
+    }
+
+    It 'runs as an account of its own that has no rights' {
+        $task = ([xml]$script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Xml).Task
+        $sid = ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value
+        $task.Principals.Principal.UserId | Should -BeExactly $sid
+        (Get-CimInstance Win32_Service -Filter "Name='HyperITlsCheck'").StartMode | Should -BeExactly 'Disabled'
+        Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.SID -eq $sid } | Should -BeNullOrEmpty
+    }
+
+    It 'lets administrators alone change the service that holds the account' {
+        # Change the config, start, delete, and write the access list or the owner.
+        $change = 0x000D0012 -bor 0x50000000
+        $sddl = (& "$([Environment]::SystemDirectory)\sc.exe" sdshow HyperITlsCheck) -join ''
+        @(Get-UntrustedSid -Sddl "O:BA$sddl" -Mask $change -Trusted $AdminSids) | Should -BeNullOrEmpty
+        $key = (Get-Acl 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck').Sddl
+        @(Get-UntrustedSid -Sddl $key -Mask $KeyWriteMask -Trusted $AdminSids) | Should -BeNullOrEmpty
+    }
+
+    It 'opens nothing another account could connect to, and starts nothing' {
+        $text = [IO.File]::ReadAllText($script:CheckPath)
+        $text | Should -Not -Match 'Pipe|Socket|Listener|ComObject|Process\]|Start-Process|Invoke-Expression|DllImport|Add-Type (?!-AssemblyName System\.Web\.Extensions)'
+    }
+
+    It 'lets its account and administrators alone write its log' {
+        $list = New-Object Security.AccessControl.RawSecurityDescriptor((Get-WinEvent -ListLog $script:Log).SecurityDescriptor)
+        $sid = ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value
+        $list.DiscretionaryAcl | Where-Object { $_.AccessMask -band 2 } | ForEach-Object { $_.SecurityIdentifier.Value } | Sort-Object | Should -Be ('S-1-5-18', 'S-1-5-32-544', $sid | Sort-Object)
     }
 
     It 'sends the product and every result at start' {
-        $script:First.Said | Should -BeNullOrEmpty
         $script:First.Code | Should -Be 0
         Get-Short -Run $script:First | Should -BeExactly 'product 3, tls.versions start, tls.ciphers start, tls.groups start, tls.signatures start, tls.summary start'
     }
@@ -233,15 +274,16 @@ Describe 'a run' {
     }
 
     It 'prints the records and writes nothing with -Show' {
-        $run = Invoke-Run -With '-Show'
-        $run.Events.Count | Should -Be 0
-        (ConvertFrom-JsonText -Text $run.Said[-1])['compliance']['control'] | Should -BeExactly 'tls.summary'
+        $before = @(Get-NewEvent -After 0).Count
+        $said = @(& "$script:Folder\Invoke-HyperiTlsCheck.ps1" -Show)
+        @(Get-NewEvent -After 0).Count | Should -Be $before
+        (ConvertFrom-JsonText -Text $said[-1])['compliance']['control'] | Should -BeExactly 'tls.summary'
     }
 
     It 'takes profile.json, and says so when it is <Why>' -TestCases @(
         @{ Why = 'one that extends a built-in'; Text = '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}'; Name = 'ours'; Detail = '' }
-        @{ Why = 'not JSON'; Text = 'password: hunter2'; Name = 'profile.json'; Detail = 'is not a JSON object' }
-        @{ Why = 'a list'; Text = '[1]'; Name = 'profile.json'; Detail = 'is not a JSON object' }
+        @{ Why = 'not JSON'; Text = 'password: hunter2'; Name = 'profile.json'; Detail = 'C:\Program Files\HyperI\TlsCheck\profile.json is not a JSON object' }
+        @{ Why = 'a list'; Text = '[1]'; Name = 'profile.json'; Detail = 'C:\Program Files\HyperI\TlsCheck\profile.json is not a JSON object' }
         @{ Why = 'one with a key nothing knows'; Text = '{"schema":1,"name":"ours","version":"7","run":"calc"}'; Name = 'ours'; Detail = 'run is not a key of a profile' }
     ) {
         $path = "$script:Folder\profile.json"
@@ -258,6 +300,7 @@ Describe 'a run' {
         @{ What = 'the lists'; Leaf = 'compliance.json' }
         @{ What = 'its folder'; Leaf = '.' }
         @{ What = 'the folder above'; Leaf = '..' }
+        @{ What = 'its task'; Leaf = '..\..\..\Windows\System32\Tasks\HyperI\TlsCheck' }
     ) {
         $path = [IO.Path]::GetFullPath("$script:Folder\$Leaf")
         $before = Get-Acl -LiteralPath $path
@@ -272,6 +315,8 @@ Describe 'a run' {
         $run.Records[0]['compliance']['status_code'] | Should -BeExactly 'untrusted'
         $run.Records[0]['severity_id'] | Should -Be 4
         $run.Records[0]['report']['checks'] | Should -Be 0
+        $run.Records[0]['compliance']['status_detail'] | Should -BeExactly "$path can be changed by an account that is not an administrator"
+        $run.Records[0]['profile']['name'], $run.Records[0]['report']['checker_hash'], $run.Records[0]['report']['reason'] | Should -Be '', '', 'interval'
     }
 
     It 'checks nothing with lists from another version' {
@@ -281,7 +326,7 @@ Describe 'a run' {
         try { $run = Invoke-Run }
         finally { [IO.File]::WriteAllText($path, $text) }
         $run.Code | Should -Be 1
-        $run.Records[0]['compliance']['status_detail'] | Should -BeExactly 'compliance.json is not the one this version came with'
+        $run.Records[0]['compliance']['status_detail'] | Should -BeExactly 'C:\Program Files\HyperI\TlsCheck\compliance.json is not the one this version came with'
     }
 
     It 'starts again with state that is <Why>' -TestCases @(
@@ -301,5 +346,33 @@ Describe 'a run' {
         $run = Invoke-Run
         Get-Short -Run $run | Should -BeExactly 'product 99, tls.summary interval'
         $run.Records[0]['message'] | Should -Match '\Aedge-integration-windows \S+ by HyperI is running, https://hyperi\.io/'
+    }
+
+    It 'does nothing where hyperi-agent runs, and <Then> where its service is <State>' -TestCases @(
+        @{ State = 'on'; Start = 2; Then = 'sends nothing'; Want = '' }
+        @{ State = 'disabled'; Start = 4; Then = 'reports'; Want = 'tls.summary interval' }
+    ) {
+        $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperIAgent'
+        New-Item -Path $key | Out-Null
+        try {
+            New-ItemProperty -Path $key -Name 'Start' -Value $Start -PropertyType DWord | Out-Null
+            $run = Invoke-Run
+        }
+        finally { Remove-Item -Path $key }
+        $run.Code | Should -Be 0
+        Get-Short -Run $run | Should -BeExactly $Want
+    }
+
+    It 'takes a new profile and interval, then goes back' {
+        $own = Join-Path $TestDrive 'ours.json'
+        [IO.File]::WriteAllText($own, '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}')
+        $after = @(Get-NewEvent -After 0)[-1].RecordId
+        $changed = & $script:Installer -ProfilePath $own -IntervalMinutes 30
+        $changed.Action | Should -BeExactly 'Updated'
+        $changed.Changed | Should -Be 'profile.json', 'task'
+        $summary = (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]
+        $summary['profile']['name'], $summary['report']['interval_secs'] | Should -Be 'ours', 1800
+        (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 }

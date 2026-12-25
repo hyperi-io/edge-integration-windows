@@ -10,7 +10,8 @@ start, once a day and when it changes. In between, a run writes its summary alon
 
 It changes no setting, opens no connection and starts no program. Install-HyperiTlsCheck.ps1 books it
 hourly. A run checks nothing, says so and exits with 1 when an account that is not an administrator can
-change the script, a file beside it or a folder above it.
+change the script, its task, a file beside it or a folder above it. It does nothing where hyperi-agent
+runs, which reports the host itself.
 
 A profile.json beside the script takes the place of -ProfileName.
 
@@ -98,10 +99,19 @@ $ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A\$Format.*', '0.0
 $SetTitle = 'TLS compliance'
 $LogName = 'HyperI-Compliance'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
+$TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
+$AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
+$ServiceDisabled = 4
 $ListsHash = 'f1d8909420c8cafd6f973465c8991473dcd22f0987aa52db7b9eb67f61e9135c'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
-$LooseWords = 'can be changed by an account that is not an administrator'
+# Why something the check runs on can't be trusted.
+$TrustWords = @{
+    writable = 'can be changed by an account that is not an administrator'
+    link     = 'is a link'
+    unread   = 'could not be looked at'
+    replaced = 'is not the one this version came with'
+}
 # Write, add to, delete, or change the attributes, access list or owner.
 $FileWriteMask = 0x500D0156
 # In a folder further up, only what could replace the folder below it: any user may add a folder to a disk's root.
@@ -883,6 +893,19 @@ function Format-Summary {
     return $record
 }
 
+function Format-Refusal {
+    # The one record of a run that checked nothing, as others can change what it runs on. It repeats nothing it could not trust: no profile, no hash, no state.
+    param([Collections.IDictionary]$Scan)
+    $counts = [ordered]@{ checks = 0 }
+    foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
+    $why = "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])"
+    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail (ConvertTo-CleanText -Value $why -Limit $MaxDetail)
+    $reference = [ordered]@{ name = ''; version = ''; hash = '' }
+    $record = Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $false -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $why"
+    $record['report']['checker_hash'] = ''
+    return $record
+}
+
 function Get-JudgedFact {
     # Each target and check once, with its worst fact and the verdict on it.
     param([object[]]$Facts, [Collections.IDictionary]$Checks, $Reporting, [datetime]$Today)
@@ -913,6 +936,7 @@ function Invoke-Judge {
     It reads nothing and runs nothing. Problem says why a site's own profile could not be read.
     #>
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')
+    if ($Scan.Contains('untrusted')) { return [pscustomobject]@{ Records = @(Format-Refusal -Scan $Scan); State = Get-Field -Table $Scan -Name 'state' } }
     $now = ConvertTo-UtcTime -Text $Scan['now']
     $before = Get-Field -Table $Scan -Name 'state'
     if (-not (Test-State -Value $before -Now $now)) { $before = $null }
@@ -1164,55 +1188,73 @@ function Get-SchannelFact {
 
 # The job
 
-function Get-FileProblem {
-    # Why a path can't be trusted, or nothing. Every folder on the way has to be a real one that administrators alone can change.
-    param([string]$Path)
-    if (-not (Test-CheckPath -Value $Path) -or -not $Path.Contains(':')) { return 'is not a full path on a local disk' }
-    if ((New-Object IO.DriveInfo($Path.Substring(0, 1))).DriveType -ne [IO.DriveType]::Fixed) { return 'is not on a fixed disk' }
+function Get-Distrust {
+    # The first place on the way to a path that can't be trusted and why, or nothing. Each folder has to be a real one that administrators alone can change.
+    param([string]$Path, [int]$FolderMask = $FileWriteMask)
+    if (-not (Test-CheckPath -Value $Path) -or -not $Path.Contains(':')) { return @{ path = $Path; why = 'unread' } }
+    if ((New-Object IO.DriveInfo($Path.Substring(0, 1))).DriveType -ne [IO.DriveType]::Fixed) { return @{ path = $Path; why = 'unread' } }
     $folder = New-Object IO.DirectoryInfo((Split-Path -Path $Path -Parent))
-    $mask = $FileWriteMask
+    $mask = $FolderMask
     while ($null -ne $folder) {
-        if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "is below $($folder.FullName), which is a link" }
-        $sddl = $folder.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
-        if (@(Get-UntrustedSid -Sddl $sddl -Mask $mask -Trusted $AdminSids).Count) { return "is below $($folder.FullName), which $LooseWords" }
+        try {
+            if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { return @{ path = $folder.FullName; why = 'link' } }
+            $sddl = $folder.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
+        }
+        catch { return @{ path = $folder.FullName; why = 'unread' } }
+        if (@(Get-UntrustedSid -Sddl $sddl -Mask $mask -Trusted $AdminSids).Count) { return @{ path = $folder.FullName; why = 'writable' } }
         $folder = $folder.Parent
         $mask = $FolderAboveMask
     }
-    return ''
 }
 
 function Read-TrustedFile {
     # A file's text and hash. What was opened is what is checked, so a swap in between gains nothing.
     param([string]$Path)
-    $result = [pscustomobject]@{ Text = ''; Hash = ''; Problem = Get-FileProblem -Path $Path }
-    if ($result.Problem) { return $result }
+    $result = [pscustomobject]@{ Text = ''; Hash = ''; Distrust = Get-Distrust -Path $Path }
+    if ($result.Distrust) { return $result }
     $stream = $null
+    $why = ''
     try {
-        if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) { $result.Problem = 'is a link'; return $result }
-        $stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-        $sddl = $stream.GetAccessControl().GetSecurityDescriptorSddlForm($AclSections)
-        if (@(Get-UntrustedSid -Sddl $sddl -Mask $FileWriteMask -Trusted $AdminSids).Count) { $result.Problem = $LooseWords; return $result }
-        if ($stream.Length -gt $MaxFileBytes) { $result.Problem = 'is over 4 MiB'; return $result }
-        $sha = [Security.Cryptography.SHA256]::Create()
-        try { $result.Hash = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant() }
-        finally { $sha.Dispose() }
-        $stream.Position = 0
-        $result.Text = (New-Object IO.StreamReader($stream, (New-Object Text.UTF8Encoding($false, $true)))).ReadToEnd()
+        if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) { $why = 'link' }
+        else {
+            $stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            $sddl = $stream.GetAccessControl().GetSecurityDescriptorSddlForm($AclSections)
+            if (@(Get-UntrustedSid -Sddl $sddl -Mask $FileWriteMask -Trusted $AdminSids).Count) { $why = 'writable' }
+            elseif ($stream.Length -gt $MaxFileBytes) { $why = 'unread' }
+            else {
+                $sha = [Security.Cryptography.SHA256]::Create()
+                try { $result.Hash = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant() }
+                finally { $sha.Dispose() }
+                $stream.Position = 0
+                $result.Text = (New-Object IO.StreamReader($stream, (New-Object Text.UTF8Encoding($false, $true)))).ReadToEnd()
+            }
+        }
     }
-    catch { $result.Problem = "can't be read" }
+    catch { $why = 'unread' }
     finally { if ($null -ne $stream) { $stream.Dispose() } }
+    if ($why) { $result.Distrust = @{ path = $Path; why = $why } }
     return $result
+}
+
+function Get-TaskDistrust {
+    # Why the booked task can't be trusted, or nothing. Windows lets any account add a task to a folder, so the folders are held to less.
+    $distrust = Get-Distrust -Path $TaskFile -FolderMask $FolderAboveMask
+    if ($distrust) { return $distrust }
+    try { $sddl = [IO.File]::GetAccessControl($TaskFile, $AclSections).GetSecurityDescriptorSddlForm($AclSections) }
+    catch { return @{ path = $TaskFile; why = 'unread' } }
+    if (@(Get-UntrustedSid -Sddl $sddl -Mask $FileWriteMask -Trusted $AdminSids).Count) { return @{ path = $TaskFile; why = 'writable' } }
 }
 
 function Read-SiteProfile {
     # A site's own profile. A mistake is named, never the text it is in.
     param([string]$Path)
+    $result = [pscustomobject]@{ Document = $null; Problem = '' }
     $file = Read-TrustedFile -Path $Path
-    if ($file.Problem) { return [pscustomobject]@{ Document = $null; Problem = $file.Problem } }
-    try { $document = ConvertFrom-JsonText -Text $file.Text }
-    catch { $document = $null }
-    if ($document -isnot [Collections.IDictionary]) { return [pscustomobject]@{ Document = $null; Problem = 'is not a JSON object' } }
-    return [pscustomobject]@{ Document = $document; Problem = '' }
+    if ($file.Distrust) { $result.Problem = "$Path $($TrustWords[$file.Distrust['why']])"; return $result }
+    try { $result.Document = ConvertFrom-JsonText -Text $file.Text }
+    catch { $result.Document = $null }
+    if ($result.Document -isnot [Collections.IDictionary]) { $result.Problem = "$Path is not a JSON object" }
+    return $result
 }
 
 function Get-BootTime {
@@ -1294,16 +1336,6 @@ function Get-ProductRecord {
     }
 }
 
-function Get-RefusalRecord {
-    # The one record of a run that checked nothing, as something it runs on can be changed by others.
-    param([Collections.IDictionary]$Scan, [string]$ProfileName, [bool]$Start, [string]$Why)
-    $counts = [ordered]@{ checks = 0 }
-    foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
-    $reference = [ordered]@{ name = ConvertTo-CleanText -Value $ProfileName -Limit $MaxName; version = ''; hash = '' }
-    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail (ConvertTo-CleanText -Value $Why -Limit $MaxDetail)
-    return Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $Start -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $Why"
-}
-
 function Write-Record {
     # One event a record, with the record as its only text.
     param([object[]]$Records)
@@ -1316,7 +1348,7 @@ function Write-Record {
 
 function Invoke-TlsCheck {
     # One run: what to send, and the state to keep once it is sent.
-    param([string]$ScriptPath, [string]$ProfileName, [int]$IntervalSeconds)
+    param([string]$ScriptPath, [string]$ProfileName, [int]$IntervalSeconds, [switch]$Booked)
     $now = [datetime]::UtcNow
     $windows = Get-WindowsVersion
     $before = Read-JobState -Name 'tls'
@@ -1330,7 +1362,7 @@ function Invoke-TlsCheck {
         boot          = $boot
         interval_secs = $IntervalSeconds
         scan_uid      = [guid]::NewGuid().ToString()
-        checker_hash  = '0' * 64
+        checker_hash  = ''
         product       = [ordered]@{ name = $ProductName; version = $ProductVersion }
         device        = $device
         profile       = $ProfileName
@@ -1340,15 +1372,15 @@ function Invoke-TlsCheck {
     $folder = Split-Path -Path $ScriptPath -Parent
     $program = Read-TrustedFile -Path $ScriptPath
     $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
-    $why = ''
-    if ($program.Problem) { $why = "$ScriptPath $($program.Problem)" }
-    elseif ($lists.Problem) { $why = "compliance.json $($lists.Problem)" }
-    elseif ($lists.Hash -cne $ListsHash) { $why = 'compliance.json is not the one this version came with' }
-    if ($program.Hash) { $scan['checker_hash'] = $program.Hash }
-    if ($why) {
-        $record = Get-RefusalRecord -Scan $scan -ProfileName $ProfileName -Start ($known -cnotcontains $boot) -Why $why
-        return [pscustomobject]@{ Records = @($record); State = @{}; Refused = $why }
+    $distrust = $program.Distrust
+    if (-not $distrust) { $distrust = $lists.Distrust }
+    if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'replaced' } }
+    if (-not $distrust -and $Booked) { $distrust = Get-TaskDistrust }
+    if ($distrust) {
+        $scan['untrusted'] = $distrust
+        return [pscustomobject]@{ Records = (Invoke-Judge -Scan $scan -Shared @{}).Records; State = @{}; Refused = $true }
     }
+    $scan['checker_hash'] = $program.Hash
     $shared = ConvertFrom-JsonText -Text $lists.Text
     $problem = ''
     $own = Join-Path -Path $folder -ChildPath 'profile.json'
@@ -1367,10 +1399,14 @@ function Invoke-TlsCheck {
         $records = @($product.Record) + $records
         $state['product'] = $product.State
     }
-    return [pscustomobject]@{ Records = $records; State = $state; Refused = '' }
+    return [pscustomobject]@{ Records = $records; State = $state; Refused = $false }
 }
 
-$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $ProfileName -IntervalSeconds $IntervalSeconds
+# Where hyperi-agent runs, it reports this host.
+$agent = Read-MachineValue -Path $AgentKey -Name 'Start'
+if ($agent.Set -and $agent.Value -ne $ServiceDisabled -and -not $Show) { exit 0 }
+
+$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $ProfileName -IntervalSeconds $IntervalSeconds -Booked:(-not $Show)
 if ($Show) {
     foreach ($record in $run.Records) { ConvertTo-JsonText -Value $record }
 }
