@@ -110,7 +110,7 @@ To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1
 
 ## What stops misuse
 
-A task that runs on every host is what malware looks for. Taking this one over needs an administrator, and gives them nothing they didn't have.
+Only these accounts can change each part:
 
 | Part | Written by |
 |---|---|

@@ -428,8 +428,10 @@ Describe 'a run' {
 
     It 'prints every record and writes nothing with -Show' {
         $before = @(Get-NewEvent -After 0).Count
+        $saved = Get-ItemProperty "HKLM:\$StateKey" | Select-Object -Property boot, product, tls | ConvertTo-Json
         $said = @(& "$script:Folder\Invoke-HyperiTlsCheck.ps1" -Show)
         @(Get-NewEvent -After 0).Count | Should -Be $before
+        Get-ItemProperty "HKLM:\$StateKey" | Select-Object -Property boot, product, tls | ConvertTo-Json | Should -BeExactly $saved
         # Every record, as a first run sends, whatever the last run found.
         $said.Count | Should -Be 6
         (ConvertFrom-JsonText -Text $said[-1])['report']['reason'] | Should -BeExactly 'start'
@@ -526,7 +528,7 @@ Describe 'a run' {
     }
 
     It 'starts again after a restart' {
-        # Kept whole, the first run's id goes into every saved result. The second then has a start of its own.
+        # With no time added the check keeps the planted id, which the saved results don't have. An hour added reads as a restart.
         $kept = ConvertFrom-JsonText -Text (Get-ItemProperty "HKLM:\$StateKey").boot
         $kept['id'] = '2020-01-01T00:00:00Z'
         foreach ($late in 0, 3600) {

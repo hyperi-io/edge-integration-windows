@@ -83,6 +83,10 @@ def test_the_shared_lists_are_one_release() -> None:
         found = {path.stem: read(path) for path in (folder / name).glob("*.yaml")}
         assert as_text(lists[name]) == found, name
 
+    script = (ROOT / "tls" / "Invoke-HyperiTlsCheck.ps1").read_text(encoding="utf-8")
+    digest = hashlib.sha256((folder / "compliance.json").read_bytes()).hexdigest()
+    assert f"$ListsHash = '{digest}'" in script, "update $ListsHash with the copy"
+
 
 # The "agents are a last resort" banner is the same text in edge-integration-windows,
 # edge-integration-linux, edge-integration-macos and hyperi-agent. Change all four

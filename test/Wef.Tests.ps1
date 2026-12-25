@@ -236,16 +236,18 @@ Describe 'New-HyperiWefGpo -TlsCheck' {
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
         $commands = @{
-            'Get-ADDomain' = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = $env:COMPUTERNAME; DistinguishedName = 'DC=example,DC=com' } }
-            'Get-GPO'      = { $GpoStandIn.Made[$args[3]] }
-            'New-GPO'      = {
+            'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = $env:COMPUTERNAME; DistinguishedName = 'DC=example,DC=com' } }
+            'Get-GPO'                  = { $GpoStandIn.Made[$args[3]] }
+            'New-GPO'                  = {
                 $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled' }
                 $GpoStandIn.Made[$args[3]] = $made
                 $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
                 $made
             }
-            'Get-ADObject' = { $GpoStandIn.Object }
-            'Set-ADObject' = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
+            'Get-ADObject'             = { $GpoStandIn.Object }
+            'Set-GPRegistryValue'      = {}
+            'Set-GPPrefRegistryValue'  = {}
+            'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
         $script:GpoScript = Join-Path $script:Wef 'New-HyperiWefGpo.ps1'
@@ -274,6 +276,11 @@ Describe 'New-HyperiWefGpo -TlsCheck' {
         # What Group Policy starts, with -WhatIf, so a file or a name that is wrong stops it here.
         $start = "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\Install-HyperiTlsCheck.ps1`" $($line -replace '\A0Parameters=') -WhatIf"
         (Start-Process -FilePath powershell.exe -ArgumentList $start -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0
+    }
+
+    It 'makes it beside the other two' {
+        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -TlsCheck -Prefix 'Three'
+        $made.DisplayName | Should -Be 'Three audit policy', 'Three WEF client', 'Three TLS check'
     }
 
     It 'makes no GPO for <What>' -ForEach @(
