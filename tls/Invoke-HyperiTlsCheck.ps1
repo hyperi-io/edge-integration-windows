@@ -68,6 +68,8 @@ $MaxText = 800
 # A list inside a detail, which leaves room for the words around it.
 $MaxPart = 150
 $MaxValues = 512
+# Seconds the clock can move between two runs before that reads as a restart. The first run is a minute after a start, so two starts are further apart.
+$BootSlack = 30
 # The text of a list from the registry, checked before it is split.
 $MaxListText = 64KB
 $MaxFileBytes = 4MB
@@ -104,7 +106,7 @@ $JobAccount = 'NT SERVICE\HyperITlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = 'a45cd00c441ab4a89df9db8766903ada4420f86d384c99d553d501468f61a24b'
+$ListsHash = 'b2059411f63979dd97ea4569dc96e7ca3547669689ecf89d9d450f67e9f3bcc9'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $TimePattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
@@ -776,8 +778,18 @@ function Format-Refusal {
     return $record
 }
 
+function Test-Worse {
+    # Whether a verdict counts over another on the same target and check. A not_set is the least of the unknowns, and the first date the worst of the warnings.
+    param($Verdict, $Than)
+    $ahead = $Worse.IndexOf($Verdict.Result) - $Worse.IndexOf($Than.Result)
+    if ($ahead) { return $ahead -gt 0 }
+    if (($Verdict.Code -ceq 'not_set') -ne ($Than.Code -ceq 'not_set')) { return $Than.Code -ceq 'not_set' }
+    if (-not $Verdict.Until -or -not $Than.Until) { return $Than.Until -and -not $Verdict.Until }
+    return [string]::CompareOrdinal($Verdict.Until, $Than.Until) -lt 0
+}
+
 function Get-JudgedFact {
-    # Each target and check once, with its worst fact and the verdict on it.
+    # Each target and check once, with its worst fact, the verdict on it and the values of every fact.
     param([object[]]$Facts, [Collections.IDictionary]$Checks, $Reporting, [datetime]$Today)
     $tested = @{}
     foreach ($fact in $Facts) { if ($fact['method'] -ceq 'live') { $tested["$($fact['target']['id'])/$($fact['check'])"] = $fact } }
@@ -788,9 +800,13 @@ function Get-JudgedFact {
         $key = "$($fact['target']['id'])/$($fact['check'])"
         $axis = $check['want']['profile']
         $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today
-        if (-not $worst.Contains($key) -or $Worse.IndexOf($verdict.Result) -gt $Worse.IndexOf($worst[$key].Verdict.Result)) {
-            $worst[$key] = [pscustomobject]@{ Key = $key; Fact = $fact; Check = $check; Verdict = $verdict }
+        $values = @($verdict.Values)
+        # An empty line between two facts, so a value that moves from one to the other is a change.
+        if ($worst.Contains($key)) { $values = @($worst[$key].Values) + '' + $values }
+        if (-not $worst.Contains($key) -or (Test-Worse -Verdict $verdict -Than $worst[$key].Verdict)) {
+            $worst[$key] = [pscustomobject]@{ Key = $key; Fact = $fact; Check = $check; Verdict = $verdict; Values = @() }
         }
+        $worst[$key].Values = $values
     }
     $judged = @(foreach ($item in $worst.get_Values()) { $item })
     return , $judged
@@ -807,7 +823,9 @@ function Invoke-Judge {
     #>
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')
     if ($Scan.Contains('untrusted')) {
-        $why = "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])"
+        # A long path is cut, never the reason.
+        $words = $TrustWords[$Scan['untrusted']['why']]
+        $why = "$(ConvertTo-CleanText -Value $Scan['untrusted']['path'] -Limit ($MaxDetail - $words.Length - 1)) $words"
         return [pscustomobject]@{ Records = @(Format-Refusal -Scan $Scan -Code 'untrusted' -Why $why); State = Get-Field -Table $Scan -Name 'state' }
     }
     $now = ConvertTo-UtcTime -Text $Scan['now']
@@ -854,7 +872,7 @@ function Invoke-Judge {
         $result = [ordered]@{
             status_id   = $StatusIds[$verdict.Result]
             status_code = $verdict.Code
-            seen        = Get-Sha256 -Text ($verdict.Values -join "`n")
+            seen        = Get-Sha256 -Text ($item.Values -join "`n")
             name        = ConvertTo-CleanText -Value $target['name']
             kind        = $target['kind']
         }
@@ -1130,12 +1148,16 @@ function Read-SiteProfile {
 }
 
 function Get-Boot {
-    # When this host started, which stays the same text until it starts again. Uptime tells that by falling, as a time worked out from the clock drifts by minutes over months.
-    param($Before, [datetime]$Now)
-    $up = [long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency)
-    $known = (Test-KeySet -Value $Before -Required 'id', 'up' -Allowed 'id', 'up') -and (Test-Text -Value $Before['id'] -Pattern $TimePattern) -and (Test-WholeNumber -Value $Before['up'])
-    $id = if ($known -and $up -ge $Before['up']) { $Before['id'] } else { Format-Time -Time $Now.AddSeconds(-$up) }
-    return [ordered]@{ id = $id; up = $up }
+    # When this host started, which stays the same text until it starts again. A restart is an uptime the time since the last run doesn't explain, as a start worked out from the clock drifts by minutes over months.
+    param($Before, [datetime]$Now, [long]$Up)
+    $known = (Test-KeySet -Value $Before -Required 'id', 'up', 'at' -Allowed 'id', 'up', 'at') -and (Test-Text -Value $Before['id'] -Pattern $TimePattern) -and (Test-WholeNumber -Value $Before['up']) -and (Test-Text -Value $Before['at'] -Pattern $TimePattern)
+    $same = $false
+    if ($known) {
+        try { $same = [Math]::Abs(($Now - (ConvertTo-UtcTime -Text $Before['at'])).TotalSeconds + $Before['up'] - $Up) -le $BootSlack }
+        catch { Write-Debug "Its time is no date: $_" }
+    }
+    $id = if ($same) { $Before['id'] } else { Format-Time -Time $Now.AddSeconds(-$Up) }
+    return [ordered]@{ id = $id; up = $Up; at = Format-Time -Time $Now }
 }
 
 function Read-JobState {
@@ -1222,7 +1244,7 @@ function Invoke-TlsCheck {
     $windows = Get-WindowsVersion
     $before = Read-JobState -Name 'tls'
     $productBefore = Read-JobState -Name 'product'
-    $boot = Get-Boot -Before (Read-JobState -Name 'boot') -Now $now
+    $boot = Get-Boot -Before (Read-JobState -Name 'boot') -Now $now -Up ([long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency))
     $device = Get-Device -Windows $windows
     $scan = [ordered]@{
         set           = 'tls'

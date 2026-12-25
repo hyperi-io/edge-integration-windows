@@ -21,7 +21,8 @@ A profile of your own as JSON, which takes the place of -ProfileName.
 How often the check runs.
 
 .PARAMETER Uninstall
-Remove the task, the service, the files, the saved results and the log with its records.
+Remove the task, the service, the files, the saved results and the log with its records. Windows holds the account's user folder
+until a restart, so run it again after one to delete that too.
 
 .EXAMPLE
 .\Install-HyperiTlsCheck.ps1
@@ -165,27 +166,18 @@ if ($Uninstall) {
         try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
         $changes.Add('task')
     }
-    if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
-        # Windows made the account a user folder at its first run. Its name goes with the service, so the folder goes first.
-        $sid = ([Security.Principal.NTAccount]"NT SERVICE\$ServiceName").Translate([Security.Principal.SecurityIdentifier])
-        $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
-        # Windows unloads it a moment after the last run.
-        $deadline = [datetime]::Now.AddSeconds($RunSeconds)
-        while ($userFolder -and $userFolder.Loaded -and -not $WhatIfPreference -and [datetime]::Now -lt $deadline) {
-            Start-Sleep -Seconds 1
-            $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
+        Invoke-ServiceControl -Arguments 'delete', $ServiceName
+        $changes.Add('service')
+    }
+    # Windows made the account a user folder at its first run, and holds it until a restart.
+    $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "LocalPath LIKE '%$ServiceName'" | Where-Object { $_.LocalPath -eq (Join-Path $env:SystemRoot "ServiceProfiles\$ServiceName") }
+    if ($userFolder -and $PSCmdlet.ShouldProcess($userFolder.LocalPath, 'Delete user folder')) {
+        try {
+            Remove-CimInstance -InputObject $userFolder
+            $changes.Add('user folder')
         }
-        if ($userFolder -and $PSCmdlet.ShouldProcess($userFolder.LocalPath, 'Delete user folder')) {
-            try {
-                Remove-CimInstance -InputObject $userFolder
-                $changes.Add('user folder')
-            }
-            catch { Write-Warning "$($userFolder.LocalPath) stays: $($_.Exception.Message) Delete it after a restart, in System Properties, User Profiles." }
-        }
-        if ($PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
-            Invoke-ServiceControl -Arguments 'delete', $ServiceName
-            $changes.Add('service')
-        }
+        catch { Write-Warning "$($userFolder.LocalPath) stays until you run this again after a restart: $($_.Exception.Message)" }
     }
     if ((Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Delete')) {
         Remove-Item -LiteralPath $ProgramFolder -Recurse -Force

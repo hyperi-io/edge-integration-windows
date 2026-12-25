@@ -136,12 +136,19 @@ Describe 'a list in the registry' {
 }
 
 Describe 'when a host started' {
-    It 'stays the same while uptime grows, and changes when it falls' {
-        $now = [datetime]::UtcNow
-        $first = Get-Boot -Before $null -Now $now
-        (Get-Boot -Before $first -Now $now.AddDays(3))['id'] | Should -BeExactly $first['id']
-        (Get-Boot -Before ([ordered]@{ id = '2020-01-01T00:00:00Z'; up = $first['up'] + 9999 }) -Now $now)['id'] | Should -BeExactly $first['id']
-        (Get-Boot -Before ([ordered]@{ id = 'x'; up = 1 }) -Now $now)['id'] | Should -BeExactly $first['id']
+    It 'is <What> with <Why>' -TestCases @(
+        @{ Why = 'an uptime that grew with the clock'; What = 'the same'; Up = 3675; At = '2026-12-25T01:00:00Z' }
+        @{ Why = 'a clock 20 seconds out'; What = 'the same'; Up = 3695; At = '2026-12-25T01:00:00Z' }
+        @{ Why = 'an uptime that fell'; What = 'new'; Up = 70; At = '2026-12-25T01:00:00Z' }
+        @{ Why = 'a second start soon after, with a longer uptime'; What = 'new'; Up = 80; At = '2026-12-25T00:01:40Z' }
+        @{ Why = 'a saved time that is no date'; What = 'new'; Up = 3700; At = '2026-12-25T01:00:00Z'; Saved = '2026-13-01T00:00:00Z' }
+    ) {
+        $savedAt = Get-Variable -Name Saved -ValueOnly -ErrorAction SilentlyContinue
+        if (-not $savedAt) { $savedAt = '2026-12-25T00:00:00Z' }
+        $before = [ordered]@{ id = '2026-12-24T23:58:45Z'; up = 75; at = $savedAt }
+        $boot = Get-Boot -Before $before -Now (ConvertTo-UtcTime -Text $At) -Up $Up
+        ($boot['id'] -ceq $before['id']) | Should -Be ($What -eq 'the same')
+        $boot['up'], $boot['at'] | Should -Be $Up, $At
     }
 }
 
@@ -267,9 +274,11 @@ Describe 'a run' {
     }
 
     AfterAll {
-        $sid = Get-CheckSid
-        $removed = & $script:Installer -Uninstall
-        $left = @(Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'" | ForEach-Object { $_.LocalPath }) + @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
+        $removed = & $script:Installer -Uninstall -WarningVariable warned
+        # Windows holds the account's user folder until a restart, which a test can't do.
+        $folderLeft = Test-Path -LiteralPath "$env:SystemRoot\ServiceProfiles\HyperITlsCheck"
+        if ($folderLeft -and "$warned" -notlike '*HyperITlsCheck stays until you run this again after a restart*') { throw 'Uninstall left a user folder and did not say so' }
+        $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
         if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
     }
 
@@ -497,9 +506,12 @@ Describe 'a run' {
     }
 
     It 'starts again after a restart' {
-        # The last start a host had, first with an uptime this one is past, then with one it isn't.
-        foreach ($up in 0, 2000000000) {
-            Set-ItemProperty -Path "HKLM:\$StateKey" -Name 'boot' -Value "{`"id`":`"2020-01-01T00:00:00Z`",`"up`":$up}"
+        # Kept whole, the first run's id goes into every saved result. The second then has a start of its own.
+        $kept = ConvertFrom-JsonText -Text (Get-ItemProperty "HKLM:\$StateKey").boot
+        $kept['id'] = '2020-01-01T00:00:00Z'
+        foreach ($late in 0, 3600) {
+            $kept['up'] = $kept['up'] + $late
+            Set-ItemProperty -Path "HKLM:\$StateKey" -Name 'boot' -Value (ConvertTo-JsonText -Value $kept)
             Get-Short -Run (Invoke-Run) | Should -BeLike 'product 3, tls.versions start, *, tls.summary start'
         }
         Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.summary interval'
@@ -583,8 +595,8 @@ Describe 'a run' {
             $again = & $script:Installer
         }
         finally { Unblock-File -LiteralPath $source }
-        # The task goes in again too, as its last run failed.
-        $again.Changed | Should -Be $name, 'task'
+        # After a failed run the task goes in again too.
+        $again.Changed | Should -Be $(if ($Marked -eq 'installed') { $name, 'task' } else { $name })
         $again.LastResult | Should -Be 0
         Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }

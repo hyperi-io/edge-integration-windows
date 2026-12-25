@@ -44,8 +44,8 @@ It returns `Action` `Installed` and `LastResult` 0, and the log holds the first 
 |---|---|
 | `-ProfileName` | `cnsa2`, the default, or `cnsa2-strict` |
 | `-ProfilePath` | A profile of your own, in place of `-ProfileName` |
-| `-IntervalMinutes` | How often it runs, 60 by default |
-| `-Uninstall` | Removes the task, its account, files, results and log |
+| `-IntervalMinutes` | How often it runs, 60 by default. The GPO always books 60 |
+| `-Uninstall` | Removes the task, its account, files, results and log. Run it again after a restart to delete the account's user folder, which Windows holds until then |
 | `-WhatIf` | Shows what it would do |
 
 For a domain, create a GPO that runs the installer at startup:
