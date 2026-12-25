@@ -102,7 +102,7 @@ $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = '7881fb17cf1d19b6f805d80249973894521401b0c329218c6c71d91306aa07fa'
+$ListsHash = 'a45cd00c441ab4a89df9db8766903ada4420f86d384c99d553d501468f61a24b'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
 # Why something the check runs on can't be trusted.
@@ -876,11 +876,21 @@ function Format-Record {
     }
 }
 
-function Format-CheckRecord {
-    # One check on one target. Lost says the last scan could still tell, which makes an unknown matter as much as a failure.
-    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [Collections.IDictionary]$Check, [Collections.IDictionary]$Target, [string]$Method, [string]$Reason, $Verdict, [bool]$Lost)
+function Get-Severity {
+    # Lost says the last scan could still tell, which makes an unknown matter as much as a failure. A not_set never does, as a Windows update can give it on every host at once.
+    param([Collections.IDictionary]$Check, $Verdict, [bool]$Lost)
     $failed = $Severities[(Get-Field -Table $Check -Name 'severity' -Default 'high')]
-    $severity = switch ($Verdict.Result) { 'fail' { $failed } 'warn' { 2 } 'unknown' { if ($Lost) { $failed } else { 2 } } default { 1 } }
+    switch ($Verdict.Result) {
+        'fail' { return $failed }
+        'warn' { return 2 }
+        'unknown' { if ($Lost -and $Verdict.Code -cne 'not_set') { return $failed } else { return 2 } }
+    }
+    return 1
+}
+
+function Format-CheckRecord {
+    # One check on one target.
+    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [Collections.IDictionary]$Check, [Collections.IDictionary]$Target, [string]$Method, [string]$Reason, $Verdict, [int]$Severity = 1)
     $lead = "$($Target['name']), $($Check['title']): "
     $said = switch ($Verdict.Result) {
         'pass' { "${lead}meets $($Reference['name'])" }
@@ -889,7 +899,7 @@ function Format-CheckRecord {
         'unknown' { "${lead}could not be checked ($($Verdict.Detail))" }
         'other' { if ($Verdict.Code -ceq 'removed') { "${lead}is no longer checked" } else { "${lead}does not apply ($($Verdict.Detail))" } }
     }
-    $record = Format-Record -Scan $Scan -Reference $Reference -Target $Target['id'] -Control $Check['id'] -Title $Check['title'] -Reason $Reason -Verdict $Verdict -Severity $severity -Said $said
+    $record = Format-Record -Scan $Scan -Reference $Reference -Target $Target['id'] -Control $Check['id'] -Title $Check['title'] -Reason $Reason -Verdict $Verdict -Severity $Severity -Said $said
     $shown = [ordered]@{}
     foreach ($key in 'id', 'name', 'kind', 'version', 'path', 'role') { $shown[$key] = ConvertTo-CleanText -Value (Get-Field -Table $Target -Name $key -Default '') }
     $record['target'] = $shown
@@ -898,12 +908,10 @@ function Format-CheckRecord {
 }
 
 function Format-Summary {
-    # The record that closes the scan.
-    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Title, [bool]$Start, $Verdict, [Collections.IDictionary]$Counts, [string]$Said)
-    $severity = switch ($Verdict.Result) { 'pass' { 1 } 'other' { 1 } 'fail' { 4 } default { 2 } }
-    if ('profile_error', 'checks_error', 'untrusted' -ccontains $Verdict.Code) { $severity = 4 }
+    # The record that closes the scan, or says why there was none.
+    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Title, [bool]$Start, $Verdict, [Collections.IDictionary]$Counts, [string]$Said, [int]$Severity = 4)
     $reason = if ($Start) { 'start' } else { 'interval' }
-    $record = Format-Record -Scan $Scan -Reference $Reference -Target 'summary' -Control "$($Scan['set']).summary" -Title "$Title summary" -Reason $reason -Verdict $Verdict -Severity $severity -Said $Said
+    $record = Format-Record -Scan $Scan -Reference $Reference -Target 'summary' -Control "$($Scan['set']).summary" -Title "$Title summary" -Reason $reason -Verdict $Verdict -Severity $Severity -Said $Said
     $record['report']['interval_secs'] = $Scan['interval_secs']
     foreach ($key in (Get-KeyName -Table $Counts)) { $record['report'][$key] = $Counts[$key] }
     return $record
@@ -994,6 +1002,7 @@ function Invoke-Judge {
     $sent = New-Object 'Collections.Generic.List[object]'
     $results = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
     $worst = 'other'
+    $highest = 1
     foreach ($item in (Get-JudgedFact -Facts $Scan['facts'] -Checks $checks -Reporting $reporting -Today $now.Date)) {
         $verdict = $item.Verdict
         $target = $item.Fact['target']
@@ -1009,6 +1018,8 @@ function Invoke-Judge {
         }
         $results[$item.Key] = $result
         $was = Get-Field -Table $old -Name $item.Key -Default @{}
+        $severity = Get-Severity -Check $item.Check -Verdict $verdict -Lost ((Get-Field -Table $was -Name 'status_id' -Default 0) -ne 0)
+        $highest = [Math]::Max($highest, $severity)
         $reason = if ($start) { 'start' } elseif ($daily) { 'daily' } else { '' }
         if (-not $start) {
             foreach ($key in 'status_id', 'status_code', 'seen') {
@@ -1016,8 +1027,7 @@ function Invoke-Judge {
             }
         }
         if ($reason) {
-            $lost = (Get-Field -Table $was -Name 'status_id' -Default 0) -ne 0
-            $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $item.Check -Target $target -Method $item.Fact['method'] -Reason $reason -Verdict $verdict -Lost $lost))
+            $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $item.Check -Target $target -Method $item.Fact['method'] -Reason $reason -Verdict $verdict -Severity $severity))
         }
     }
     foreach ($row in (Get-KeyName -Table $old)) {
@@ -1026,12 +1036,12 @@ function Invoke-Judge {
         $gone = [ordered]@{ id = $targetId; name = $old[$row]['name']; kind = $old[$row]['kind'] }
         $check = Get-Field -Table $checks -Name $checkId -Default ([ordered]@{ id = $checkId; title = $checkId })
         $verdict = Get-Verdict -Result 'other' -Code 'removed' -Detail 'it is no longer there to check'
-        $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $check -Target $gone -Method '' -Reason $(if ($start) { 'start' } else { 'change' }) -Verdict $verdict -Lost $false))
+        $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $check -Target $gone -Method '' -Reason $(if ($start) { 'start' } else { 'change' }) -Verdict $verdict))
     }
     $about = if ($siteChecks) { $title } else { "$title, $($reporting.Name)" }
     $said = "${about}: $($counts['checks']) checked, $($counts['passed']) passed, $($counts['warned']) warned, $($counts['failed']) failed, $($counts['unreadable']) could not be checked, $($counts['not_in_use']) not applicable"
     $closing = switch ($worst) { 'pass' { 'met' } 'other' { 'none_apply' } default { $worst } }
-    $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict (Get-Verdict -Result $worst -Code $closing) -Counts $counts -Said $said
+    $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict (Get-Verdict -Result $worst -Code $closing) -Counts $counts -Said $said -Severity $highest
     $sent.Add($summary)
     $full = if ($start -or $daily) { $summary['time'] } else { $before['full'] }
     $state = [ordered]@{ schema = 1; boot = $Scan['boot']; full = $full; results = $results }
