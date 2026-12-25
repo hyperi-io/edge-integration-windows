@@ -57,21 +57,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           $ErrorActionPreference = 'Continue'
-          $roots = 'SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL', 'SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local\SSL', 'SOFTWARE\Policies\Microsoft\Cryptography', 'SYSTEM\CurrentControlSet\Control\Lsa\FipsAlgorithmPolicy'
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Format-List ProductName, CurrentBuildNumber, UBR, DisplayVersion, InstallationType
-          foreach ($root in $roots) {
+          foreach ($root in 'SYSTEM\CurrentControlSet\Control\Cryptography\Providers\Microsoft SSL Protocol Provider', 'SYSTEM\CurrentControlSet\Control\Cryptography\ECCParameters') {
               foreach ($key in @(Get-Item "HKLM:\$root") + @(Get-ChildItem "HKLM:\$root" -Recurse)) {
                   "KEY $($key.Name) :: $((Get-Acl $key.PSPath).Sddl)"
                   foreach ($name in $key.GetValueNames()) { "  $name [$($key.GetValueKind($name))] = $(@($key.GetValue($name)) -join ', ')" }
               }
           }
-          "CURVES " + ((Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Cryptography\ECCParameters').PSChildName -join ', ')
-          "ENABLED CURVES " + ((Get-TlsEccCurve) -join ', ')
-          "ENABLED SUITES " + ((Get-TlsCipherSuite).Name -join ', ')
-          "MACHINE $((Get-Acl 'HKLM:\SOFTWARE\Microsoft\Cryptography').Sddl)"
-          "CONTROL $((Get-Acl 'HKLM:\SYSTEM\CurrentControlSet\Control').Sddl)"
-          "PROVIDERS $((Get-Acl 'HKLM:\SYSTEM\CurrentControlSet\Control\SecurityProviders').Sddl)"
-          "SYSTEM $((Get-Acl 'HKLM:\SYSTEM').Sddl)"
-          "SOFTWARE $((Get-Acl 'HKLM:\SOFTWARE').Sddl)"
-          "POLICIES $((Get-Acl 'HKLM:\SOFTWARE\Policies').Sddl) $((Get-Acl 'HKLM:\SOFTWARE\Policies\Microsoft').Sddl)"
-          "PROGRAMFILES $((Get-Acl 'C:\Program Files').Sddl) $((Get-Acl 'C:\').Sddl) $((Get-Acl 'C:\ProgramData').Sddl)"
+          foreach ($path in 'Cryptography', 'Cryptography\Configuration', 'Cryptography\Configuration\Local') { "ACL $path $((Get-Acl "HKLM:\SYSTEM\CurrentControlSet\Control\$path").Sddl)" }
+          certutil.exe -displayEccCurve
+          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Format-List ProductName, CurrentBuildNumber, UBR, DisplayVersion, InstallationType
