@@ -393,7 +393,7 @@ function Get-ServerPicker {
     $list = New-Object Windows.Forms.CheckedListBox
     $list.Name = 'List'
     $list.CheckOnClick = $true
-    $list.Height = 84
+    $list.Height = 48
     $list.Dock = 'Fill'
     $list.IntegralHeight = $false
     foreach ($item in (Get-Suggestion -Source 'Servers')) { [void]$list.Items.Add($item) }

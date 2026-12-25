@@ -22,3 +22,6 @@
 
 # git archive writes the release's version into the script.
 /tls/Invoke-HyperiTlsCheck.ps1 export-subst
+
+# Copied by git archive from a hyperi-agent release, where it is written and reviewed.
+/compliance/** linguist-generated

@@ -393,10 +393,15 @@ function Test-CheckRead {
     $body = $Value[$kinds[0]]
     switch ($kinds[0]) {
         'setting' {
-            if (-not (Test-KeySet -Value $body -Required 'file', 'format', 'key' -Allowed 'file', 'format', 'section', 'key', 'default')) { return $false }
+            # A service stands in for the file and its format.
+            $byService = $body -is [Collections.IDictionary] -and $body.Contains('service')
+            $where = if ($byService) { @('service') } else { @('file', 'format') }
+            if (-not (Test-KeySet -Value $body -Required ($where + 'key') -Allowed ($where + 'section', 'key', 'default'))) { return $false }
             if ($body.Contains('section') -and -not (Test-Text -Value $body['section'] -Pattern '^[ -~]{1,128}$')) { return $false }
             if ($body.Contains('default') -and -not (Test-CheckValue -Value $body['default'])) { return $false }
-            return (Test-CheckPath -Value $body['file']) -and (Test-Text -Value $body['format'] -Pattern '^(ini|key-value|words|json|yaml)$') -and (Test-Text -Value $body['key'] -Pattern '^[ -~]{1,128}$')
+            if (-not (Test-Text -Value $body['key'] -Pattern '^[ -~]{1,128}$')) { return $false }
+            if ($byService) { return Test-Text -Value $body['service'] -Pattern '^[a-z0-9][a-z0-9-]{0,62}$' }
+            return (Test-CheckPath -Value $body['file']) -and (Test-Text -Value $body['format'] -Pattern '^(ini|key-value|words|json|yaml)$')
         }
         'registry' {
             if (-not (Test-KeySet -Value $body -Required 'key', 'value' -Allowed 'key', 'value', 'default')) { return $false }
