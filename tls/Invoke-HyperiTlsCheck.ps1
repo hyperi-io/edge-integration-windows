@@ -102,7 +102,7 @@ $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = 'f1d8909420c8cafd6f973465c8991473dcd22f0987aa52db7b9eb67f61e9135c'
+$ListsHash = '7881fb17cf1d19b6f805d80249973894521401b0c329218c6c71d91306aa07fa'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
 # Why something the check runs on can't be trusted.
@@ -110,7 +110,7 @@ $TrustWords = @{
     writable = 'can be changed by an account that is not an administrator'
     link     = 'is a link'
     unread   = 'could not be looked at'
-    replaced = 'is not the one this version came with'
+    mismatch = 'is not the one this version came with'
 }
 # Write, add to, delete, or change the attributes, access list or owner.
 $FileWriteMask = 0x500D0156
@@ -1391,7 +1391,7 @@ function Invoke-TlsCheck {
     $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
     $distrust = $program.Distrust
     if (-not $distrust) { $distrust = $lists.Distrust }
-    if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'replaced' } }
+    if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'mismatch' } }
     if (-not $distrust -and $Booked) { $distrust = Get-TaskDistrust }
     if ($distrust) {
         $scan['untrusted'] = $distrust
