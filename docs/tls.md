@@ -54,11 +54,11 @@ For a domain, create a GPO that runs the installer at startup:
 ..\wef\New-HyperiWefGpo.ps1 -TlsCheck
 ```
 
-`-TlsProfileName` picks the other built-in profile, and `-TlsProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time, and hosts install the check at their next restart. For an update, copy the release's two `tls` scripts and `compliance.json` over the ones in the GPO's `Machine\Scripts\Startup` folder. Your profile goes there too, as `profile.json`. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+`-TlsProfileName` picks the other built-in profile, and `-TlsProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time, and hosts install the check at their next restart. For an update, copy the release's two `tls` scripts and `compliance.json` over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
 To remove it, unlink the GPO first, as a startup puts the check back. Then run `Install-HyperiTlsCheck.ps1 -Uninstall` on each host.
 
-To see what a host would report, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none.
+To see what a host would report, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-ProfileName cnsa2-strict` to try the other built-in profile.
 
 ## What it reads
 
@@ -71,9 +71,9 @@ Each check covers what Windows' TLS library, Schannel, would use on this host:
 | `tls.groups` | Key exchange groups |
 | `tls.signatures` | Signature algorithms |
 
-A policy wins over a local setting, as it does in Schannel. An unset version takes the default Microsoft publishes for that Windows build. Where Microsoft hasn't published one, the result is unknown and says so.
+A policy wins over a local setting, as it does in Schannel. An unset version takes the default Microsoft publishes for that Windows build. Where Microsoft hasn't published one, the result is unknown and says so. `Enabled` set to 0 or `DisabledByDefault` set to 1 turns a version off, whatever the other says. On Windows Server 2022 and 2025 an application that asks for the version by name is refused in both cases.
 
-These are the settings an application gets when it sets none. It doesn't cover an application with its own TLS settings or library, such as Java or OpenSSL. Certificates aren't read, and it makes no test connection.
+These are the settings an application gets when it sets none. It doesn't cover an application with its own TLS settings or library, such as Java or OpenSSL. Certificates aren't read, and it makes no test connection. The older `SCHANNEL\Ciphers`, `Hashes` and `KeyExchangeAlgorithms` keys aren't read either: a cipher turned off there still shows. Microsoft's way is the cipher suite order, which is read.
 
 ## Profiles
 
@@ -92,7 +92,7 @@ A site's own profile is JSON. This one adds two things to `cnsa2`, each with an 
 }
 ```
 
-New guidance is a changed profile, with no change to the script. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that names the bad key. Every key is described in the [shared format](../compliance/README.md#profiles).
+New guidance is a changed profile: edit your own, or take the release that updates the built-in ones. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that names the bad key. Every key is described in the [shared format](../compliance/README.md#profiles).
 
 ## What it sends
 
@@ -104,7 +104,7 @@ The log has three kinds of record:
 | Summary, with the counts | 2003 | Every run |
 | Product and its version | 6002 | At start and daily |
 
-An unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout [compliance/README.md](../compliance/README.md) describes. `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver when a host has gone quiet.
+An unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout [compliance/README.md](../compliance/README.md) describes. `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver when a host has gone quiet. Alert on that, as a host where the check was removed sends no goodbye.
 
 To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host without the check reports that log unreadable, as [event 101](wef.md#checking-a-host), and its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
 
@@ -121,7 +121,7 @@ A task that runs on every host is what malware looks for. Taking this one over n
 - The account is `NT SERVICE\HyperITlsCheck`. It has no password, isn't an administrator, and no other program runs as it. A disabled service of the same name holds it and never starts.
 - Each run looks at the script, its lists, its task and every folder above them. Where another account could change one, it compares no settings, sends one summary with `status_code` `untrusted` and exits with 1.
 - It opens no connection, pipe or port, starts no program and holds no secret. A value in a profile is compared, never run.
-- The [Sysmon configs](sysmon.md) log a change to its files, results, log or service.
+- The script can't vouch for itself: one that was replaced can say anything. The [Sysmon configs](sysmon.md) log a file added to, replaced in or deleted from its folder, and a change to its results, log or service. Each record has the hash of the script and its lists, to compare with the release's.
 
 One risk is accepted. Windows gives every service account the right to impersonate a client that connects to it (`SeImpersonatePrivilege`), and Task Scheduler rejects a task that drops it, with error 0x80041316. The script accepts no connections, so it has no client to impersonate. [SECURITY.md](../SECURITY.md#the-tls-check) lists what to report.
 

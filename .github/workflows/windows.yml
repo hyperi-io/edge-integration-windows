@@ -7,6 +7,7 @@ on:
     paths: &tested
       - "sysmon/**"
       - "wef/**"
+      - "tls/**"
       - "test/**.ps1"
       - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"

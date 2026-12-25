@@ -28,6 +28,7 @@ Print the records and write nothing.
 & 'C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1' -Show
 #>
 #Requires -Version 5.1
+#Requires -PSEdition Desktop
 [CmdletBinding()]
 param(
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
@@ -67,10 +68,10 @@ $MaxText = 800
 # A list inside a detail, which leaves room for the words around it.
 $MaxPart = 150
 $MaxValues = 512
+# The text of a list from the registry, checked before it is split.
+$MaxListText = 64KB
 $MaxFileBytes = 4MB
-$VersionPattern = '\A[0-9]{1,9}(\.[0-9]{1,9}){0,7}\z'
 $NamePattern = '^[A-Za-z0-9][A-Za-z0-9 ._+/-]{0,63}$'
-$PlainWords = @('yes', 'no', 'on', 'off', 'true', 'false', 'enabled', 'disabled', 'none')
 
 # The registry keys a scan reads.
 $SchannelKey = 'SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
@@ -99,11 +100,13 @@ $ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A\$Format.*', '0.0
 $SetTitle = 'TLS compliance'
 $LogName = 'HyperI-Compliance'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
+$JobAccount = 'NT SERVICE\HyperITlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
 $ListsHash = 'a45cd00c441ab4a89df9db8766903ada4420f86d384c99d553d501468f61a24b'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
+$TimePattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
 # Why something the check runs on can't be trusted.
 $TrustWords = @{
@@ -259,6 +262,11 @@ function Format-Day {
     return $Day.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 }
 
+function Format-Time {
+    param([datetime]$Time)
+    return $Time.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
+}
+
 function ConvertTo-UtcTime {
     param([string]$Text)
     return [DateTimeOffset]::Parse($Text, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime
@@ -372,100 +380,11 @@ function Get-ProfileProblem {
     return $null
 }
 
-function Test-CheckValue {
+function Test-FullPath {
+    # A full path on a drive, with no share, stream, device name or step up.
     param($Value)
-    return $Value -is [bool] -or (Test-WholeNumber -Value $Value) -or (Test-Text -Value $Value -Pattern '^[ -~]{0,256}$')
-}
-
-function Test-CheckPath {
-    # A full path on this host, with no share, stream, device name or step up.
-    param($Value)
-    if ((Test-Text -Value $Value -Pattern '^/[ -~]{1,254}$') -and $Value -cnotmatch '//|/\.\.?(/|$)') { return $true }
     $devices = '\\\\|\\\.\.?(\\|$)|\\([Cc][Oo][Nn]|[Pp][Rr][Nn]|[Aa][Uu][Xx]|[Nn][Uu][Ll]|[Cc][Oo][Mm][0-9]|[Ll][Pp][Tt][0-9])([ .\\]|$)'
     return (Test-Text -Value $Value -Pattern '^[A-Za-z]:\\[ -.0-9;-~]{1,250}$') -and $Value -cnotmatch $devices
-}
-
-function Test-CheckRead {
-    param($Value)
-    if (-not (Test-KeySet -Value $Value -Required @() -Allowed 'setting', 'registry', 'package', 'file', 'service')) { return $false }
-    $kinds = Get-KeyName -Table $Value
-    if ($kinds.Count -ne 1) { return $false }
-    $body = $Value[$kinds[0]]
-    switch ($kinds[0]) {
-        'setting' {
-            # A service stands in for the file and its format.
-            $byService = $body -is [Collections.IDictionary] -and $body.Contains('service')
-            $where = if ($byService) { @('service') } else { @('file', 'format') }
-            if (-not (Test-KeySet -Value $body -Required ($where + 'key') -Allowed ($where + 'section', 'key', 'default'))) { return $false }
-            if ($body.Contains('section') -and -not (Test-Text -Value $body['section'] -Pattern '^[ -~]{1,128}$')) { return $false }
-            if ($body.Contains('default') -and -not (Test-CheckValue -Value $body['default'])) { return $false }
-            if (-not (Test-Text -Value $body['key'] -Pattern '^[ -~]{1,128}$')) { return $false }
-            if ($byService) { return Test-Text -Value $body['service'] -Pattern '^[a-z0-9][a-z0-9-]{0,62}$' }
-            return (Test-CheckPath -Value $body['file']) -and (Test-Text -Value $body['format'] -Pattern '^(ini|key-value|words|json|yaml)$')
-        }
-        'registry' {
-            if (-not (Test-KeySet -Value $body -Required 'key', 'value' -Allowed 'key', 'value', 'default')) { return $false }
-            if ($body.Contains('default') -and -not (Test-CheckValue -Value $body['default'])) { return $false }
-            return (Test-Text -Value $body['key'] -Pattern '^HKLM\\(SOFTWARE|SYSTEM)\\[ -~]{1,240}$') -and (Test-Text -Value $body['value'] -Pattern '^[ -~]{1,128}$')
-        }
-        'package' {
-            return (Test-KeySet -Value $body -Required 'name' -Allowed 'name') -and (Test-Text -Value $body['name'] -Pattern '^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,127}$')
-        }
-        'file' {
-            return (Test-KeySet -Value $body -Required 'path', 'property' -Allowed 'path', 'property') -and (Test-CheckPath -Value $body['path']) -and (Test-Text -Value $body['property'] -Pattern '^(owner|group|mode)$')
-        }
-        'service' {
-            return (Test-KeySet -Value $body -Required 'name', 'property' -Allowed 'name', 'property') -and (Test-Text -Value $body['name'] -Pattern '^[A-Za-z0-9][A-Za-z0-9@._-]{0,127}$') -and (Test-Text -Value $body['property'] -Pattern '^(running|enabled)$')
-        }
-    }
-    return $false
-}
-
-function Test-CheckWant {
-    param($Value)
-    if (-not (Test-KeySet -Value $Value -Required @() -Allowed 'profile', 'one_of', 'none_of', 'at_least', 'present')) { return $false }
-    $kinds = Get-KeyName -Table $Value
-    if ($kinds.Count -ne 1) { return $false }
-    $wanted = $Value[$kinds[0]]
-    switch ($kinds[0]) {
-        'profile' { return $wanted -is [string] -and $Axes -ccontains $wanted }
-        'at_least' { return Test-Text -Value $wanted -Pattern '^[0-9]{1,9}(\.[0-9]{1,9}){0,7}$' }
-        'present' { return $wanted -is [bool] }
-    }
-    if ($wanted -isnot [object[]]) { return Test-CheckValue -Value $wanted }
-    if ($wanted.Length -lt 1 -or $wanted.Length -gt 64) { return $false }
-    foreach ($item in $wanted) { if (-not (Test-CheckValue -Value $item)) { return $false } }
-    return $true
-}
-
-function Test-CheckDocument {
-    param($Value)
-    if (-not (Test-KeySet -Value $Value -Required 'id', 'title', 'want' -Allowed 'id', 'title', 'severity', 'target', 'read', 'want')) { return $false }
-    if (-not (Test-Text -Value $Value['id'] -Pattern '^[a-z][a-z0-9-]{0,31}\.[a-z0-9][a-z0-9-]{0,63}$')) { return $false }
-    foreach ($key in 'title', 'target') {
-        if ($Value.Contains($key) -and -not (Test-Text -Value $Value[$key] -Pattern '^[A-Za-z0-9][ -~]{0,79}$')) { return $false }
-    }
-    if ($Value.Contains('severity') -and -not (Test-Text -Value $Value['severity'] -Pattern '^(low|medium|high|critical)$')) { return $false }
-    if ($Value.Contains('read') -and -not (Test-CheckRead -Value $Value['read'])) { return $false }
-    return Test-CheckWant -Value $Value['want']
-}
-
-function Read-SiteCheck {
-    # A site's checks by id. One mistake stops them all.
-    param([object[]]$Rows)
-    if ($Rows.Length -gt 200) { Deny-Document -Code 'checks_error' -Message 'the file is not valid' }
-    for ($i = 0; $i -lt $Rows.Length; $i++) {
-        if (-not (Test-CheckDocument -Value $Rows[$i])) { Deny-Document -Code 'checks_error' -Message "check $($i + 1) is not valid" }
-    }
-    $checks = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
-    foreach ($check in $Rows) {
-        $id = $check['id']
-        if (-not $id.StartsWith('site.', [StringComparison]::Ordinal) -or -not $check.Contains('read')) { Deny-Document -Code 'checks_error' -Message "$id is not a site's own check" }
-        if ($check['want'].Contains('profile')) { Deny-Document -Code 'checks_error' -Message "$id asks for a profile" }
-        if ($checks.Contains($id)) { Deny-Document -Code 'checks_error' -Message "$id is there twice" }
-        $checks[$id] = $check
-    }
-    return $checks
 }
 
 function Test-State {
@@ -474,7 +393,7 @@ function Test-State {
     if (-not (Test-KeySet -Value $Value -Required 'schema', 'boot', 'full', 'results' -Allowed 'schema', 'boot', 'full', 'results')) { return $false }
     if (-not (Test-WholeNumber -Value $Value['schema']) -or $Value['schema'] -ne 1) { return $false }
     if (-not (Test-Text -Value $Value['boot'] -Pattern '^[!-~]{1,64}$')) { return $false }
-    if (-not (Test-Text -Value $Value['full'] -Pattern '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z')) { return $false }
+    if (-not (Test-Text -Value $Value['full'] -Pattern $TimePattern)) { return $false }
     $results = $Value['results']
     if ($results -isnot [Collections.IDictionary]) { return $false }
     $rows = Get-KeyName -Table $results
@@ -769,84 +688,6 @@ function Measure-AxisFact {
     return $verdict
 }
 
-function Compare-Version {
-    # Less than, equal to or more than 0, as the first dotted version is to the second. 1.0 and 1.0.0 are equal.
-    param([string]$Left, [string]$Right)
-    $a = @($Left.Split('.') | ForEach-Object { [int]$_ })
-    $b = @($Right.Split('.') | ForEach-Object { [int]$_ })
-    for ($i = 0; $i -lt [Math]::Max($a.Count, $b.Count); $i++) {
-        $x = if ($i -lt $a.Count) { $a[$i] } else { 0 }
-        $y = if ($i -lt $b.Count) { $b[$i] } else { 0 }
-        if ($x -ne $y) { return $x - $y }
-    }
-    return 0
-}
-
-function ConvertTo-Word {
-    # A check's values as JSON writes them, a text without its quotes.
-    param($Value)
-    $words = @(foreach ($item in (ConvertTo-List -Value $Value)) { if ($item -is [bool]) { ([string]$item).ToLowerInvariant() } else { [string]$item } })
-    return , $words
-}
-
-function Get-ShownValue {
-    # A value, or words in its place where it could be a secret.
-    param([string]$Value, [Collections.IDictionary]$Check)
-    $kind = (Get-KeyName -Table $Check['want'])[0]
-    if ($kind -ceq 'present') { return 'present' }
-    $listed = @((ConvertTo-Word -Value $Check['want'][$kind]) | ForEach-Object { $_.ToLowerInvariant() }) + $PlainWords
-    $reader = (Get-KeyName -Table $Check['read'])[0]
-    if ('package', 'file', 'service' -ccontains $reader -or $listed -ccontains $Value.ToLowerInvariant()) { return $Value }
-    if ($kind -ceq 'at_least' -and $Value -cmatch $VersionPattern) { return $Value }
-    return 'a value not shown'
-}
-
-function Measure-ValueFact {
-    # Judges a fact that is not about TLS against what its check wants.
-    param([Collections.IDictionary]$Fact, [Collections.IDictionary]$Check)
-    $kind = (Get-KeyName -Table $Check['want'])[0]
-    $wanted = $Check['want'][$kind]
-    $asked = switch ($kind) {
-        'present' { if ($wanted) { 'present' } else { 'absent' } }
-        'one_of' { Join-Name -Items (ConvertTo-Word -Value $wanted) }
-        'none_of' { 'none of ' + (Join-Name -Items (ConvertTo-Word -Value $wanted)) }
-        'at_least' { "at least $wanted" }
-    }
-    $why = Get-UnreadableCode -Fact $Fact
-    if ($null -eq $why -and $kind -cne 'present' -and @($Fact['values']).Count -eq 0) { $why = 'not_set' }
-    if ($null -ne $why) { return Get-Verdict -Result 'unknown' -Code $why -Detail $UnreadableReasons[$why] -Wanted $asked }
-    $values = @(foreach ($value in $Fact['values']) { ConvertTo-CleanText -Value $value })
-    $odd = @()
-    $outside = @()
-    if ($kind -ceq 'present') { $wrong = ($values.Count -gt 0) -ne $wanted }
-    elseif ($kind -ceq 'at_least') {
-        $odd = @($values | Where-Object { $_ -cnotmatch $VersionPattern })
-        $outside = @($values | Where-Object { $_ -cmatch $VersionPattern -and (Compare-Version -Left $_ -Right $wanted) -lt 0 })
-        $wrong = $outside.Count -gt 0
-    }
-    else {
-        $listed = @((ConvertTo-Word -Value $wanted) | ForEach-Object { $_.ToLowerInvariant() })
-        $outside = @($values | Where-Object { ($listed -ccontains $_.ToLowerInvariant()) -eq ($kind -ceq 'none_of') })
-        $wrong = $outside.Count -gt 0
-    }
-    $said = Select-Unique -Items @($values | ForEach-Object { Get-ShownValue -Value $_ -Check $Check })
-    if ($said.Count -eq 0) { $said = @('absent') }
-    $verdict = Get-Verdict -Result 'pass' -Code 'met' -Found (Join-Name -Items $said) -Wanted $asked
-    $verdict.Values = $values
-    if ($wrong) {
-        $verdict.Result = 'fail'
-        $verdict.Code = 'not_allowed'
-        $verdict.Outside = Join-Name -Items (Select-Unique -Items @($outside | ForEach-Object { Get-ShownValue -Value $_ -Check $Check }))
-        $verdict.Detail = "found $(Join-Name -Items $said -Limit $MaxPart), wanted $(Join-Name -Items @($asked) -Limit $MaxPart)"
-    }
-    elseif ($odd.Count) {
-        $verdict.Result = 'unknown'
-        $verdict.Code = 'unrecognized'
-        $verdict.Detail = 'its value is not a plain version number'
-    }
-    return $verdict
-}
-
 # Records
 
 function Format-Record {
@@ -862,7 +703,7 @@ function Format-Record {
         class_name   = 'Compliance Finding'
         class_uid    = 2003
         type_uid     = 200300 + $activity
-        time         = (ConvertTo-UtcTime -Text $Scan['now']).ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+        time         = Format-Time -Time (ConvertTo-UtcTime -Text $Scan['now'])
         severity_id  = $Severity
         message      = ConvertTo-CleanText -Value $Said -Limit $MaxText
         metadata     = [ordered]@{ version = '1.10.0'; product = $product }
@@ -923,14 +764,14 @@ function Format-Summary {
 }
 
 function Format-Refusal {
-    # The one record of a run that checked nothing, as others can change what it runs on. It repeats nothing it could not trust: no profile, no hash, no state.
-    param([Collections.IDictionary]$Scan)
+    # The one record of a run that checked nothing. It repeats nothing it could not trust: no profile, no hash, no state.
+    param([Collections.IDictionary]$Scan, [string]$Code, [string]$Why)
     $counts = [ordered]@{ checks = 0 }
     foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
-    $why = ConvertTo-CleanText -Value "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])" -Limit $MaxDetail
-    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail $why
+    $said = ConvertTo-CleanText -Value $Why -Limit $MaxDetail
+    $verdict = Get-Verdict -Result 'unknown' -Code $Code -Detail $said
     $reference = [ordered]@{ name = ''; version = ''; hash = '' }
-    $record = Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $false -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $why"
+    $record = Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $false -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $said"
     $record['report']['checker_hash'] = ''
     return $record
 }
@@ -945,8 +786,8 @@ function Get-JudgedFact {
         if ($fact['method'] -ceq 'live') { continue }
         $check = $Checks[$fact['check']]
         $key = "$($fact['target']['id'])/$($fact['check'])"
-        $axis = Get-Field -Table $check['want'] -Name 'profile'
-        $verdict = if ($axis) { Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today } else { Measure-ValueFact -Fact $fact -Check $check }
+        $axis = $check['want']['profile']
+        $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today
         if (-not $worst.Contains($key) -or $Worse.IndexOf($verdict.Result) -gt $Worse.IndexOf($worst[$key].Verdict.Result)) {
             $worst[$key] = [pscustomobject]@{ Key = $key; Fact = $fact; Check = $check; Verdict = $verdict }
         }
@@ -965,7 +806,10 @@ function Invoke-Judge {
     It reads nothing and runs nothing. Problem says why a site's own profile could not be read.
     #>
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')
-    if ($Scan.Contains('untrusted')) { return [pscustomobject]@{ Records = @(Format-Refusal -Scan $Scan); State = Get-Field -Table $Scan -Name 'state' } }
+    if ($Scan.Contains('untrusted')) {
+        $why = "$($Scan['untrusted']['path']) $($TrustWords[$Scan['untrusted']['why']])"
+        return [pscustomobject]@{ Records = @(Format-Refusal -Scan $Scan -Code 'untrusted' -Why $why); State = Get-Field -Table $Scan -Name 'state' }
+    }
     $now = ConvertTo-UtcTime -Text $Scan['now']
     $before = Get-Field -Table $Scan -Name 'state'
     if (-not (Test-State -Value $before -Now $now)) { $before = $null }
@@ -973,7 +817,6 @@ function Invoke-Judge {
     $title = Get-Field -Table $Shared['checks']['sets'] -Name $Scan['set'] -Default $Scan['set']
     $counts = [ordered]@{ checks = 0 }
     foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
-    $siteChecks = $Scan.Contains('checks')
     $document = Get-Field -Table $Scan -Name 'profile' -Default ([ordered]@{ schema = 1; name = $Scan['set']; version = '0' })
     $known = $document -isnot [string] -or $Shared['profiles'].Contains($document)
     if ($document -is [string]) { $document = Get-Field -Table $Shared['profiles'] -Name $document -Default ([ordered]@{ name = $document }) }
@@ -981,11 +824,6 @@ function Invoke-Judge {
         if ($Problem) { Deny-Document -Code 'profile_error' -Message $Problem }
         if (-not $known) { Deny-Document -Code 'profile_error' -Message 'this reporter has no profile of that name' }
         $reporting = Read-Profile -Document $document -BuiltIn $Shared['profiles'] -SharedNames $Shared['names']
-        if ($siteChecks) { $checks = Read-SiteCheck -Rows $Scan['checks'] }
-        else {
-            $checks = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
-            foreach ($check in $Shared['checks']['checks']) { $checks[$check['id']] = $check }
-        }
     }
     catch {
         $code = $_.Exception.Data['code']
@@ -993,15 +831,14 @@ function Invoke-Judge {
         $why = $_.Exception.Message
         $label = ConvertTo-CleanText -Value (Get-Field -Table $document -Name 'name' -Default '') -Limit $MaxName
         $version = Get-Field -Table $document -Name 'version' -Default ''
-        $what = "profile $label"
-        if ($code -ceq 'checks_error') { $label = $title; $version = ''; $what = 'the check file' }
         $reference = [ordered]@{ name = $label; version = ConvertTo-CleanText -Value $version -Limit 32; hash = '' }
         $verdict = Get-Verdict -Result 'unknown' -Code $code -Detail (ConvertTo-CleanText -Value $why -Limit $MaxDetail)
-        $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict $verdict -Counts $counts -Said "${title}: nothing was checked, as $what can't be used ($why)"
+        $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict $verdict -Counts $counts -Said "${title}: nothing was checked, as profile $label can't be used ($why)"
         return [pscustomobject]@{ Records = @($summary); State = $before }
     }
     $reference = [ordered]@{ name = $reporting.Name; version = $reporting.Version; hash = Get-ProfileHash -Reporting $reporting }
-    if ($siteChecks) { $reference = [ordered]@{ name = $title; version = ''; hash = $Scan['checks_hash'] } }
+    $checks = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
+    foreach ($check in $Shared['checks']['checks']) { $checks[$check['id']] = $check }
     $old = if ($null -ne $before) { $before['results'] } else { @{} }
     $daily = -not $start -and ($now - (ConvertTo-UtcTime -Text $before['full'])).TotalHours -ge 24
     $sent = New-Object 'Collections.Generic.List[object]'
@@ -1043,8 +880,7 @@ function Invoke-Judge {
         $verdict = Get-Verdict -Result 'other' -Code 'removed' -Detail 'it is no longer there to check'
         $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $check -Target $gone -Method '' -Reason $(if ($start) { 'start' } else { 'change' }) -Verdict $verdict))
     }
-    $about = if ($siteChecks) { $title } else { "$title, $($reporting.Name)" }
-    $said = "${about}: $($counts['checks']) checked, $($counts['passed']) passed, $($counts['warned']) warned, $($counts['failed']) failed, $($counts['unreadable']) could not be checked, $($counts['not_in_use']) not applicable"
+    $said = "$title, $($reporting.Name): $($counts['checks']) checked, $($counts['passed']) passed, $($counts['warned']) warned, $($counts['failed']) failed, $($counts['unreadable']) could not be checked, $($counts['not_in_use']) not applicable"
     $closing = switch ($worst) { 'pass' { 'met' } 'other' { 'none_apply' } default { $worst } }
     $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict (Get-Verdict -Result $worst -Code $closing) -Counts $counts -Said $said -Severity $highest
     $sent.Add($summary)
@@ -1132,21 +968,24 @@ function Get-VersionDefault {
 }
 
 function Get-VersionFact {
-    # The versions one side can use. Enabled = 0 turns one off whatever an application asks for.
-    param([Collections.IDictionary]$Target, [int]$Build, [Collections.IDictionary]$Enabled)
+    # The versions one side can use. Enabled = 0 or DisabledByDefault = 1 turns one off, whatever the other says and whatever an application asks for.
+    param([Collections.IDictionary]$Target, [int]$Build, [Collections.IDictionary]$Settings)
     $say = @{ Target = $Target; Check = 'tls.versions'; Method = 'default' }
     $defaults = Get-VersionDefault -Build $Build
     $names = Get-KeyName -Table $defaults
     $values = @()
     $unknown = $names.Count -eq 0
     foreach ($name in $names) {
-        $read = $Enabled[$name]
         $on = $defaults[$name]
-        if ($read.Problem) { return Format-Fact @say -Key 'unreadable' -Value $read.Problem }
-        if ($read.Set) {
+        foreach ($setting in 'Enabled', 'DisabledByDefault') {
+            $read = $Settings["$name $setting"]
+            if ($read.Problem) { return Format-Fact @say -Key 'unreadable' -Value $read.Problem }
+            if (-not $read.Set) { continue }
             if ($read.Value -isnot [int]) { return Format-Fact @say -Key 'unreadable' -Value 'error' }
-            $on = $read.Value -ne 0
             $say['Method'] = 'registry'
+            if ($setting -ceq 'Enabled') { $on = $read.Value -ne 0 }
+            elseif ($read.Value -ne 0) { $on = $false }
+            elseif (-not $Settings["$name Enabled"].Set) { $on = $true }
         }
         if ($null -eq $on) { $unknown = $true }
         elseif ($on) { $values += $name }
@@ -1180,6 +1019,7 @@ function Get-ListFact {
     $say = @{ Target = Get-SchannelTarget -Names $Names -Version $Version -Path $path; Check = $Check; Method = 'registry' }
     if ($read.Problem) { return Format-Fact @say -Key 'unreadable' -Value $read.Problem }
     if (-not $read.Set) { return Format-Fact @say -Key 'unreadable' -Value 'not_set' }
+    if (($read.Value -join ',').Length -gt $MaxListText) { return Format-Fact @say -Key 'unreadable' -Value 'too_large' }
     $values = Split-NameList -Value $read.Value
     if ($null -eq $values) { return Format-Fact @say -Key 'unreadable' -Value 'error' }
     return Format-Fact @say -Key 'values' -Value $values -Available $Available
@@ -1190,7 +1030,7 @@ function Get-WindowsVersion {
     $read = @{}
     foreach ($name in 'UBR', 'ProductName', 'DisplayVersion') { $read[$name] = (Read-MachineValue -Path $WindowsKey -Name $name).Value }
     $build = [Environment]::OSVersion.Version.Build
-    $name = if ([string]$read['ProductName'] -match '\AWindows (Server )?\w+( R2)?') { $Matches[0] } else { 'Windows' }
+    $name = if ([string]$read['ProductName'] -match '\AWindows (Server )?[\w.]+( R2)?') { $Matches[0] } else { 'Windows' }
     if ($name -notlike 'Windows Server*') {
         if ($build -ge 22000) { $name = 'Windows 11' }
         $name = "$name $($read['DisplayVersion'])".Trim()
@@ -1203,12 +1043,12 @@ function Get-SchannelFact {
     param([Collections.IDictionary]$Names, $Windows)
     $say = @{ Names = $Names; Version = $Windows.Version }
     foreach ($role in 'Server', 'Client') {
-        $enabled = @{}
+        $settings = @{}
         foreach ($name in (Get-KeyName -Table (Get-VersionDefault -Build $Windows.Build))) {
-            $enabled[$name] = Read-MachineValue -Path "$SchannelKey\Protocols\$name\$role" -Name 'Enabled'
+            foreach ($setting in 'Enabled', 'DisabledByDefault') { $settings["$name $setting"] = Read-MachineValue -Path "$SchannelKey\Protocols\$name\$role" -Name $setting }
         }
         $target = Get-SchannelTarget @say -Path $SchannelKey -Role $role.ToLowerInvariant()
-        Get-VersionFact -Target $target -Build $Windows.Build -Enabled $enabled
+        Get-VersionFact -Target $target -Build $Windows.Build -Settings $settings
     }
     $suites = Split-NameList -Value (Read-MachineValue -Path $ProviderKey -Name 'Functions').Value
     # Later builds gain groups in updates, so no group there is out of the version's reach.
@@ -1223,7 +1063,7 @@ function Get-SchannelFact {
 function Get-Distrust {
     # The first place on the way to a path that can't be trusted and why, or nothing. Each folder has to be a real one that administrators alone can change.
     param([string]$Path, [int]$FolderMask = $FileWriteMask)
-    if (-not (Test-CheckPath -Value $Path) -or -not $Path.Contains(':')) { return @{ path = $Path; why = 'unread' } }
+    if (-not (Test-FullPath -Value $Path)) { return @{ path = $Path; why = 'unread' } }
     if ((New-Object IO.DriveInfo($Path.Substring(0, 1))).DriveType -ne [IO.DriveType]::Fixed) { return @{ path = $Path; why = 'unread' } }
     $folder = New-Object IO.DirectoryInfo((Split-Path -Path $Path -Parent))
     $mask = $FolderMask
@@ -1289,25 +1129,21 @@ function Read-SiteProfile {
     return $result
 }
 
-function Get-BootTime {
-    # When the host started, by its own clock. A clock that was set since moves it, so a difference under two minutes keeps the old one.
-    param([string[]]$Before, [datetime]$Now)
-    $up = [TimeSpan]::FromSeconds([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency)
-    $boot = $Now - $up
-    $styles = [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
-    foreach ($text in $Before) {
-        $known = [datetime]::MinValue
-        $read = [datetime]::TryParseExact($text, $TimeFormat, [Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$known)
-        if ($read -and [Math]::Abs(($boot - $known).TotalSeconds) -lt 120) { return $text }
-    }
-    return $boot.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
+function Get-Boot {
+    # When this host started, which stays the same text until it starts again. Uptime tells that by falling, as a time worked out from the clock drifts by minutes over months.
+    param($Before, [datetime]$Now)
+    $up = [long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency)
+    $known = (Test-KeySet -Value $Before -Required 'id', 'up' -Allowed 'id', 'up') -and (Test-Text -Value $Before['id'] -Pattern $TimePattern) -and (Test-WholeNumber -Value $Before['up'])
+    $id = if ($known -and $up -ge $Before['up']) { $Before['id'] } else { Format-Time -Time $Now.AddSeconds(-$up) }
+    return [ordered]@{ id = $id; up = $up }
 }
 
 function Read-JobState {
-    # What the last run left under one name. Anything others could write, or that can't be read, counts as none.
+    # What the last run left under one name. Anything an account but the check's could write, or that can't be read, counts as none.
     param([string]$Name)
-    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    $read = Read-MachineValue -Path $StateKey -Name $Name -AlsoTrusted $me
+    try { $account = ([Security.Principal.NTAccount]$JobAccount).Translate([Security.Principal.SecurityIdentifier]).Value }
+    catch { return $null }
+    $read = Read-MachineValue -Path $StateKey -Name $Name -AlsoTrusted $account
     if (-not $read.Set -or $read.Value -isnot [string]) { return $null }
     try { return ConvertFrom-JsonText -Text $read.Value }
     catch { return $null }
@@ -1355,12 +1191,13 @@ function Format-ProductRecord {
 function Get-ProductRecord {
     # The product record when one is due, and what to keep once it is sent.
     param([Collections.IDictionary]$Device, [string]$Version, [datetime]$Now, [string]$Boot, $Before)
-    $time = $Now.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
-    $known = (Test-KeySet -Value $Before -Required 'boot', 'sent', 'version' -Allowed 'boot', 'sent', 'version') -and (Test-Text -Value $Before['sent'] -Pattern '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z')
+    $time = Format-Time -Time $Now
+    $known = (Test-KeySet -Value $Before -Required 'boot', 'sent', 'version' -Allowed 'boot', 'sent', 'version') -and (Test-Text -Value $Before['sent'] -Pattern $TimePattern)
     $start = -not $known -or $Before['boot'] -cne $Boot -or $Before['version'] -cne $Version
     if (-not $start) {
-        $age = $Now - (ConvertTo-UtcTime -Text $Before['sent'])
-        if ($age.TotalHours -ge 0 -and $age.TotalHours -lt 24) { return $null }
+        # A time that is no date counts as none sent.
+        try { $age = ($Now - (ConvertTo-UtcTime -Text $Before['sent'])).TotalHours } catch { $age = -1 }
+        if ($age -ge 0 -and $age -lt 24) { return $null }
     }
     return [pscustomobject]@{
         Record = Format-ProductRecord -Device $Device -Version $Version -Time $time -Start $start
@@ -1385,13 +1222,12 @@ function Invoke-TlsCheck {
     $windows = Get-WindowsVersion
     $before = Read-JobState -Name 'tls'
     $productBefore = Read-JobState -Name 'product'
-    $known = @(foreach ($state in $before, $productBefore) { if ($state -is [Collections.IDictionary]) { [string](Get-Field -Table $state -Name 'boot') } })
-    $boot = Get-BootTime -Before $known -Now $now
+    $boot = Get-Boot -Before (Read-JobState -Name 'boot') -Now $now
     $device = Get-Device -Windows $windows
     $scan = [ordered]@{
         set           = 'tls'
-        now           = $now.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
-        boot          = $boot
+        now           = Format-Time -Time $now
+        boot          = $boot['id']
         interval_secs = $IntervalSeconds
         scan_uid      = [guid]::NewGuid().ToString()
         checker_hash  = ''
@@ -1401,37 +1237,44 @@ function Invoke-TlsCheck {
         facts         = @()
         state         = $before
     }
-    $folder = Split-Path -Path $ScriptPath -Parent
-    $program = Read-TrustedFile -Path $ScriptPath
-    $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
-    $distrust = $program.Distrust
-    if (-not $distrust) { $distrust = $lists.Distrust }
-    if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'mismatch' } }
-    if (-not $distrust -and $Booked) { $distrust = Get-TaskDistrust }
-    if ($distrust) {
-        $scan['untrusted'] = $distrust
-        return [pscustomobject]@{ Records = (Invoke-Judge -Scan $scan -Shared @{}).Records; State = @{}; Refused = $true }
+    try {
+        $folder = Split-Path -Path $ScriptPath -Parent
+        $program = Read-TrustedFile -Path $ScriptPath
+        $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
+        $distrust = $program.Distrust
+        if (-not $distrust) { $distrust = $lists.Distrust }
+        if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'mismatch' } }
+        if (-not $distrust -and $Booked) { $distrust = Get-TaskDistrust }
+        if ($distrust) {
+            $scan['untrusted'] = $distrust
+            return [pscustomobject]@{ Records = (Invoke-Judge -Scan $scan -Shared @{}).Records; State = @{}; Failed = $true }
+        }
+        $scan['checker_hash'] = $program.Hash
+        $shared = ConvertFrom-JsonText -Text $lists.Text
+        $problem = ''
+        $own = Join-Path -Path $folder -ChildPath 'profile.json'
+        if ([IO.File]::Exists($own)) {
+            $read = Read-SiteProfile -Path $own
+            $scan['profile'] = if ($read.Problem) { 'profile.json' } else { $read.Document }
+            $problem = $read.Problem
+        }
+        $scan['facts'] = @(Get-SchannelFact -Names $shared['checks']['targets'] -Windows $windows)
+        $given = Invoke-Judge -Scan $scan -Shared $shared -Problem $problem
+        $state = @{ boot = $boot }
+        if ($null -ne $given.State) { $state['tls'] = $given.State }
+        $records = @($given.Records)
+        $product = Get-ProductRecord -Device $device -Version $ProductVersion -Now $now -Boot $boot['id'] -Before $productBefore
+        if ($null -ne $product) {
+            $records = @($product.Record) + $records
+            $state['product'] = $product.State
+        }
+        return [pscustomobject]@{ Records = $records; State = $state; Failed = $records[-1]['compliance']['status_code'] -ceq 'profile_error' }
     }
-    $scan['checker_hash'] = $program.Hash
-    $shared = ConvertFrom-JsonText -Text $lists.Text
-    $problem = ''
-    $own = Join-Path -Path $folder -ChildPath 'profile.json'
-    if ([IO.File]::Exists($own)) {
-        $read = Read-SiteProfile -Path $own
-        $scan['profile'] = if ($read.Problem) { 'profile.json' } else { $read.Document }
-        $problem = $read.Problem
+    catch {
+        # Its text could hold a value it read, so it goes to the console and never in a record.
+        Write-Warning "Line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
+        return [pscustomobject]@{ Records = @(Format-Refusal -Scan $scan -Code 'error' -Why 'it stopped with an error'); State = @{}; Failed = $true }
     }
-    $scan['facts'] = @(Get-SchannelFact -Names $shared['checks']['targets'] -Windows $windows)
-    $given = Invoke-Judge -Scan $scan -Shared $shared -Problem $problem
-    $state = @{}
-    if ($null -ne $given.State) { $state['tls'] = $given.State }
-    $records = @($given.Records)
-    $product = Get-ProductRecord -Device $device -Version $ProductVersion -Now $now -Boot $boot -Before $productBefore
-    if ($null -ne $product) {
-        $records = @($product.Record) + $records
-        $state['product'] = $product.State
-    }
-    return [pscustomobject]@{ Records = $records; State = $state; Refused = $false }
 }
 
 # Where hyperi-agent runs, it reports this host.
@@ -1446,4 +1289,4 @@ else {
     Write-Record -Records $run.Records
     foreach ($name in $run.State.get_Keys()) { Save-JobState -Name $name -Value $run.State[$name] }
 }
-if ($run.Refused) { exit 1 }
+if ($run.Failed) { exit 1 }

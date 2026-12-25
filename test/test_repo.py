@@ -1,12 +1,16 @@
-"""No Windows binary is tracked.
+"""What the repo may track, and what its release zip has.
 
 The Sysinternals licence does not allow publishing Sysmon for others to copy,
 so an installer or driver must never reach the repo or the release zip.
 """
 
 import hashlib
+import json
 import subprocess
 from pathlib import Path
+
+import pytest
+import yaml
 
 ROOT = Path(__file__).parent.parent
 BINARY_SUFFIXES = {".exe", ".msi", ".msu", ".cab", ".dll", ".sys"}
@@ -33,6 +37,51 @@ def test_no_windows_binary_is_tracked() -> None:
     # Executables, DLLs and drivers start with the MZ header, whatever their name.
     headed = [p for p in files if p.is_file() and p.read_bytes()[:2] == b"MZ"]
     assert named + headed == []
+
+
+@pytest.mark.parametrize(
+    ("path", "attribute", "value"),
+    [
+        ("tls/Invoke-HyperiTlsCheck.ps1", "export-subst", "set"),
+        ("tls/Invoke-HyperiTlsCheck.ps1", "export-ignore", "unspecified"),
+        ("compliance/compliance.json", "export-ignore", "unspecified"),
+        ("compliance/README.md", "linguist-generated", "set"),
+        ("compliance/cases", "export-ignore", "set"),
+        ("compliance/config-cases", "export-ignore", "set"),
+        ("compliance/services", "export-ignore", "set"),
+        ("compliance/defaults", "export-ignore", "set"),
+        ("test", "export-ignore", "set"),
+    ],
+)
+def test_the_release_zip_attributes(path: str, attribute: str, value: str) -> None:
+    said = subprocess.run(
+        ["git", "check-attr", attribute, "--", path],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ).stdout
+    assert said == f"{path}: {attribute}: {value}\n"
+
+
+def test_the_shared_lists_are_one_release() -> None:
+    folder = ROOT / "compliance"
+    lists = json.loads((folder / "compliance.json").read_text(encoding="utf-8"))
+
+    def read(path: Path) -> object:
+        # BaseLoader keeps a date and a number as text, so both sides go through it.
+        return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)  # noqa: S506
+
+    def as_text(value: object) -> object:
+        return yaml.load(json.dumps(value), Loader=yaml.BaseLoader)  # noqa: S506
+
+    for name in ("names", "checks"):
+        assert as_text(lists[name]) == read(folder / f"{name}.yaml"), name
+    for name in ("profiles", "defaults", "services"):
+        found = {path.stem: read(path) for path in (folder / name).glob("*.yaml")}
+        assert as_text(lists[name]) == found, name
 
 
 # The "agents are a last resort" banner is the same text in edge-integration-windows,

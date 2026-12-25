@@ -67,7 +67,7 @@ $Tabs = @(
         Title  = 'Group policy'
         Script = 'New-HyperiWefGpo.ps1'
         Modes  = @('Windows', 'Linux')
-        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, unlinked. Linking them is your change-board step.'
+        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, and the TLS check GPO if you tick it, unlinked. Linking them is your change-board step.'
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
@@ -422,7 +422,7 @@ function Get-DeployedGpo {
     try {
         Import-Module GroupPolicy -ErrorAction Stop
         $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). With that prefix the script stops rather than overwrite them." }
+        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite one it was asked to create." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }

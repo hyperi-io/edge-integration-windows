@@ -39,7 +39,7 @@ flowchart LR
 2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
 3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
 4. Each host connects out to the hub, reads its subscription, and pushes the Sysmon and Security events the subscription selects.
-5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log the same subscription selects.
+5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log of its own. The collector script adds a subscription for that log when it's run with `-TlsCheck`.
 
 ## Components
 

@@ -85,18 +85,20 @@ The example inventory reaches hosts over OpenSSH, which Windows Server 2019 and 
 
 ## TLS check
 
-The [TLS check](tls.md) is a package of its own: the `tls` folder with `compliance.json` from the `compliance` folder copied into it, and your `profile.json` if you have one. The install and uninstall commands, run as SYSTEM:
+The [TLS check](tls.md) is a package of its own: the `tls` folder with `compliance.json` from the `compliance` folder copied into it, and your `profile.json` if you have one. Add `-ProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
 
 ```console
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1 -Uninstall
 ```
 
-Both exit 0 on success and 1 on a failure, with no restart. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy:
+Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
 
 ```powershell
-$file = 'C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1'
-if ((Get-FileHash $file -ErrorAction SilentlyContinue).Hash -eq '<hash>') { 'Installed' }
+$folder = 'C:\Program Files\HyperI\TlsCheck'
+$task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
+if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
+    $task.State -in 'Ready', 'Running' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600') { 'Installed' }
 ```
 
 `(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `profile.json` the same way, or a changed profile isn't deployed. The Ansible role doesn't install the check.

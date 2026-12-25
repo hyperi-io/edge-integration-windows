@@ -228,6 +228,71 @@ Describe 'Install-HyperiWecServer' {
     }
 }
 
+Describe 'New-HyperiWefGpo -TlsCheck' {
+    BeforeAll {
+        # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
+        $GpoStandIn = @{ Made = @{}; Object = $null }
+        $share = Join-Path $TestDrive 'sysvol'
+        New-Item -ItemType Directory -Path $share | Out-Null
+        New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
+        $commands = @{
+            'Get-ADDomain' = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = $env:COMPUTERNAME; DistinguishedName = 'DC=example,DC=com' } }
+            'Get-GPO'      = { $GpoStandIn.Made[$args[3]] }
+            'New-GPO'      = {
+                $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled' }
+                $GpoStandIn.Made[$args[3]] = $made
+                $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
+                $made
+            }
+            'Get-ADObject' = { $GpoStandIn.Object }
+            'Set-ADObject' = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
+        }
+        foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
+        $script:GpoScript = Join-Path $script:Wef 'New-HyperiWefGpo.ps1'
+        $script:Own = Join-Path $TestDrive 'our profile.json'
+        Set-Content -LiteralPath $script:Own -Value '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}'
+        Set-Content -LiteralPath $script:Own -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+    }
+
+    AfterAll { Remove-SmbShare -Name 'SYSVOL' -Force }
+
+    It 'makes one GPO with <What>, which a host can run' -ForEach @(
+        @{ What = 'a built-in profile'; Prefix = 'BuiltIn'; Given = @{ TlsProfileName = 'cnsa2-strict' }; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1' }
+        @{ What = 'a profile of your own'; Prefix = 'Own'; Given = $null; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1', 'profile.json' }
+    ) {
+        if (-not $Given) { $Given = @{ TlsProfilePath = $script:Own } }
+        $made = & $script:GpoScript -TlsCheck -Prefix $Prefix @Given
+        $made.DisplayName | Should -Be "$Prefix TLS check"
+        $folder = "\\$env:COMPUTERNAME\SYSVOL\$env:COMPUTERNAME\Policies\{$($made.Id)}\Machine\Scripts"
+        $found = Get-ChildItem -LiteralPath "$folder\Startup"
+        $found.Name | Sort-Object | Should -Be ($Files | Sort-Object)
+        $found | ForEach-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue } | Should -BeNullOrEmpty
+        $GpoStandIn.Object.versionNumber | Should -Be 1
+        $GpoStandIn.Object.gPCMachineExtensionNames | Should -BeLike '*{42B5FAAE-6536-11D2-AE5A-0000F87571E3}*'
+        $line = Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -like '0Parameters=*' }
+        $line | Should -Be $(if ($Files -contains 'profile.json') { "0Parameters=-ProfilePath `"$folder\Startup\profile.json`"" } else { '0Parameters=-ProfileName cnsa2-strict' })
+        # What Group Policy starts, with -WhatIf, so a file or a name that is wrong stops it here.
+        $start = "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\Install-HyperiTlsCheck.ps1`" $($line -replace '\A0Parameters=') -WhatIf"
+        (Start-Process -FilePath powershell.exe -ArgumentList $start -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0
+    }
+
+    It 'makes no GPO for <What>' -ForEach @(
+        @{ What = 'a profile name it does not have'; Given = @{ TlsCheck = $true; TlsProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile that is not a JSON object'; Given = @{ TlsCheck = $true }; Text = '[1]'; Said = '*is not a JSON object*' }
+        @{ What = 'a profile that is not JSON'; Given = @{ TlsCheck = $true }; Text = '{'; Said = '*is not a JSON object*' }
+        @{ What = 'a profile without -TlsCheck'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsProfileName = 'cnsa2' }; Said = '*need -TlsCheck*' }
+    ) {
+        $asked = $Given.Clone()
+        if ($Text) {
+            $asked['TlsProfilePath'] = Join-Path $TestDrive 'broken.json'
+            Set-Content -LiteralPath $asked['TlsProfilePath'] -Value $Text
+        }
+        $before = $GpoStandIn.Made.Count
+        { & $script:GpoScript @asked } | Should -Throw $Said
+        $GpoStandIn.Made.Count | Should -Be $before
+    }
+}
+
 Describe 'Collector on Windows Server 2019 and later' {
     # The runner has over 3.5 GB of memory, so WinRM and Wecsvc run in separate processes there.
     BeforeAll {

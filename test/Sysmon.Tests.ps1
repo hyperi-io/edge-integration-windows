@@ -78,6 +78,20 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).json" }
         }
         @{
+            Name    = 'file deleted beside the TLS check'
+            EventId = 26
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $folder = 'C:\Program Files\HyperI\TlsCheck'
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                $path = Join-Path $folder "$($t.Marker).json"
+                Set-Content -LiteralPath $path -Value '{}'
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).json" }
+        }
+        @{
             Name    = 'saved results of the TLS check changed by an administrator'
             EventId = 13
             Fires   = 'low', 'medium', 'high'
@@ -349,6 +363,36 @@ Describe 'level <_>' -ForEach $Levels {
             $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Test $test -WaitSeconds 6
             $found | Should -BeNullOrEmpty -Because "level $($script:Level) should not log event $EventId"
         }
+    }
+}
+
+Describe 'the hourly TLS check' {
+    BeforeAll {
+        $script:TlsInstaller = Join-Path $PSScriptRoot '..\tls\Install-HyperiTlsCheck.ps1'
+        $script:Key = 'HKLM:\SOFTWARE\HyperI\TlsCheck'
+        Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-high.xml') } | Out-Null
+        & $script:TlsInstaller | Out-Null
+    }
+
+    AfterAll { & $script:TlsInstaller -Uninstall | Out-Null }
+
+    It 'saves its results unlogged, and an administrator changes them logged' {
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $before = (Get-ItemProperty $script:Key).boot
+        $scheduler = New-Object -ComObject Schedule.Service
+        $scheduler.Connect()
+        # The installer's own writes come before this, so they can't match.
+        Start-Sleep -Seconds 2
+        $since = Get-Date
+        [void]$scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Run($null)
+        $deadline = (Get-Date).AddSeconds(60)
+        while ((Get-ItemProperty $script:Key).boot -eq $before -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        (Get-ItemProperty $script:Key).boot | Should -Not -Be $before
+        Set-ItemProperty -Path $script:Key -Name $marker -Value 'x'
+        Remove-ItemProperty -Path $script:Key -Name $marker
+        # The administrator's write comes last, so once it is in the log the check's would be too.
+        Get-SysmonEvent -Id 13 -Since $since -Match { param($t) $t.Event.TargetObject -like "*\TlsCheck\$($t.Marker)" } -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+        Get-SysmonEvent -Id 13 -Since $since -Match { param($t) $t.Event.TargetObject -like '*\TlsCheck\boot' } -Test @{} -WaitSeconds 1 | Should -BeNullOrEmpty
     }
 }
 

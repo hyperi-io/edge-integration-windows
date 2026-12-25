@@ -102,6 +102,23 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $wef = $PSCmdlet.ParameterSetName -eq 'Wef'
+$repo = Split-Path $PSScriptRoot -Parent
+$tlsFiles = [ordered]@{}
+if ($TlsCheck) {
+    foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $repo $leaf)).ProviderPath }
+    # A mistake here would otherwise show up as a failed startup script on every host.
+    if ($TlsProfilePath) {
+        $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath
+        $own = try { ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($tlsFiles['profile.json'])) } catch { $null }
+        if ($own -isnot [Management.Automation.PSCustomObject]) { throw "$TlsProfilePath is not a JSON object." }
+    }
+    else {
+        $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($tlsFiles['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })
+        if ($builtIn -cnotcontains $TlsProfileName) { throw "No built-in profile is named $TlsProfileName. There is $($builtIn -join ' and ')." }
+    }
+}
+elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
+
 if ($wef -and -not $SkipPreflight) {
     $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })
     if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
@@ -164,11 +181,6 @@ $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
 $tlsName = "$Prefix TLS check"
 $names = @(if ($wef) { $auditName; $clientName }; if ($TlsCheck) { $tlsName })
-$tlsFiles = [ordered]@{}
-if ($TlsCheck) {
-    foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\$leaf")).ProviderPath }
-    if ($TlsProfilePath) { $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath }
-}
 foreach ($name in $names) {
     if (Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue) { throw "A GPO named '$name' already exists. Remove or rename it first." }
 }
@@ -224,7 +236,9 @@ if ($TlsCheck -and $PSCmdlet.ShouldProcess($tlsName, 'Create GPO')) {
         Copy-Item -LiteralPath $tlsFiles[$leaf] -Destination (Join-Path $startup $leaf)
         Unblock-File -LiteralPath (Join-Path $startup $leaf)
     }
-    Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=-ProfileName $TlsProfileName`r`n" -Encoding Unicode -Extensions $ScriptsExtension
+    # The domain's name in the path, so each host reads the profile from the DC it runs the script from.
+    $given = if ($TlsProfilePath) { "-ProfilePath `"\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\{$($tls.Id)}\Machine\Scripts\Startup\profile.json`"" } else { "-ProfileName $TlsProfileName" }
+    Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=$given`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
 if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory replication rights')) {

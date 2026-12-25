@@ -17,6 +17,8 @@
 /test            export-ignore
 /compliance/cases export-ignore
 /compliance/config-cases export-ignore
+/compliance/services export-ignore
+/compliance/defaults export-ignore
 /PSScriptAnalyzerSettings.psd1 export-ignore
 /.ansible-lint   export-ignore
 

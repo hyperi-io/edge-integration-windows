@@ -262,6 +262,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "pytest" },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
@@ -274,7 +275,10 @@ lint = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pytest", specifier = ">=9.2" }]
+requires-dist = [
+    { name = "pytest", specifier = ">=9.2" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
+]
 
 [package.metadata.requires-dev]
 lint = [

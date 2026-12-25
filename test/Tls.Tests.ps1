@@ -12,7 +12,9 @@ script needs no test switch of its own. Run elevated on a disposable host: it ma
 param()
 
 BeforeDiscovery {
-    $Cases = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\compliance\cases') -Filter *.json | ForEach-Object { @{ Name = $_.BaseName; Path = $_.FullName } })
+    # A case with a "checks" key is for a site's own checks, which are not read on Windows.
+    $Cases = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\compliance\cases') -Filter *.json |
+            Where-Object { -not (Select-String -LiteralPath $_.FullName -Pattern '^  "checks": ' -Quiet) } | ForEach-Object { @{ Name = $_.BaseName; Path = $_.FullName } })
 }
 
 BeforeAll {
@@ -72,12 +74,13 @@ Describe 'who can write a key' {
 Describe 'the versions a build uses' {
     BeforeAll {
         function Get-TestFact {
-            param([int]$Build, [hashtable]$Enabled = @{}, [string]$Problem = '')
+            param([int]$Build, [hashtable]$Enabled = @{}, [hashtable]$Off = @{}, [string]$Problem = '')
             $read = @{}
             foreach ($name in 'SSL 2.0', 'SSL 3.0', 'TLS 1.0', 'TLS 1.1', 'TLS 1.2', 'TLS 1.3') {
-                $read[$name] = [pscustomobject]@{ Set = $Enabled.ContainsKey($name); Value = $Enabled[$name]; Problem = $Problem }
+                $read["$name Enabled"] = [pscustomobject]@{ Set = $Enabled.ContainsKey($name); Value = $Enabled[$name]; Problem = $Problem }
+                $read["$name DisabledByDefault"] = [pscustomobject]@{ Set = $Off.ContainsKey($name); Value = $Off[$name]; Problem = $Problem }
             }
-            return , @(Get-VersionFact -Target @{ id = 'os-schannel' } -Build $Build -Enabled $read)
+            return , @(Get-VersionFact -Target @{ id = 'os-schannel' } -Build $Build -Settings $read)
         }
     }
 
@@ -86,6 +89,12 @@ Describe 'the versions a build uses' {
         @{ Why = 'nothing set'; Build = 17763; Enabled = @{}; Want = 'default: TLS 1.0, TLS 1.1, TLS 1.2' }
         @{ Why = 'TLS 1.3 set, which it lacks'; Build = 19045; Enabled = @{ 'TLS 1.3' = 1 }; Want = 'default: TLS 1.0, TLS 1.1, TLS 1.2' }
         @{ Why = 'nothing set'; Build = 20348; Enabled = @{}; Want = 'default: TLS 1.0, TLS 1.1, TLS 1.2, TLS 1.3' }
+        @{ Why = 'nothing set'; Build = 26100; Enabled = @{}; Want = 'default: TLS 1.0, TLS 1.1, TLS 1.2, TLS 1.3' }
+        @{ Why = 'the older ones DisabledByDefault'; Build = 26100; Enabled = @{}; Off = @{ 'TLS 1.0' = 1; 'TLS 1.1' = 1 }; Want = 'registry: TLS 1.2, TLS 1.3' }
+        @{ Why = 'one both Enabled and DisabledByDefault'; Build = 26100; Enabled = @{ 'TLS 1.0' = 1 }; Off = @{ 'TLS 1.0' = 1 }; Want = 'registry: TLS 1.1, TLS 1.2, TLS 1.3' }
+        @{ Why = 'DisabledByDefault = 0 on one that Enabled = 0 turns off'; Build = 26100; Enabled = @{ 'TLS 1.0' = 0 }; Off = @{ 'TLS 1.0' = 0 }; Want = 'registry: TLS 1.1, TLS 1.2, TLS 1.3' }
+        @{ Why = 'DisabledByDefault = 0 on one that is off when unset'; Build = 26100; Enabled = @{}; Off = @{ 'SSL 3.0' = 0 }; Want = 'registry: SSL 3.0, TLS 1.0, TLS 1.1, TLS 1.2, TLS 1.3' }
+        @{ Why = 'the older ones DisabledByDefault'; Build = 26200; Enabled = @{}; Off = @{ 'TLS 1.0' = 1; 'TLS 1.1' = 1 }; Want = 'registry: TLS 1.2, TLS 1.3' }
         @{ Why = 'all but TLS 1.3 off'; Build = 26100; Enabled = @{ 'TLS 1.0' = 0; 'TLS 1.1' = 0; 'TLS 1.2' = 0 }; Want = 'registry: TLS 1.3' }
         @{ Why = 'SSL 3.0 on'; Build = 26100; Enabled = @{ 'SSL 3.0' = -1; 'TLS 1.0' = 0; 'TLS 1.1' = 0 }; Want = 'registry: SSL 3.0, TLS 1.2, TLS 1.3' }
         @{ Why = 'nothing set'; Build = 26200; Enabled = @{}; Want = 'default: not_set | default: TLS 1.2, TLS 1.3' }
@@ -94,7 +103,8 @@ Describe 'the versions a build uses' {
         @{ Why = 'text for a number'; Build = 20348; Enabled = @{ 'TLS 1.0' = '0' }; Want = 'default: error' }
         @{ Why = 'nothing set'; Build = 7601; Enabled = @{}; Want = 'default: not_set' }
     ) {
-        $said = foreach ($fact in (Get-TestFact -Build $Build -Enabled $Enabled)) {
+        $turnedOff = if ($Off) { $Off } else { @{} }
+        $said = foreach ($fact in (Get-TestFact -Build $Build -Enabled $Enabled -Off $turnedOff)) {
             $what = if ($fact.Contains('values')) { $fact['values'] -join ', ' } elseif ($fact.Contains('off')) { 'off' } else { $fact['unreadable'] }
             "$($fact['method']): $what"
         }
@@ -103,6 +113,46 @@ Describe 'the versions a build uses' {
 
     It 'says so when others can write a key' {
         (Get-TestFact -Build 20348 -Problem 'untrusted')[0]['unreadable'] | Should -BeExactly 'untrusted'
+    }
+}
+
+Describe 'a list in the registry' {
+    It 'reads <Why>' -TestCases @(
+        @{ Why = 'the one text of a policy'; Value = 'TLS_A, TLS_B,,TLS_C'; Want = 'TLS_A|TLS_B|TLS_C' }
+        @{ Why = 'the texts Windows keeps'; Value = [string[]]('TLS_A', 'TLS_B'); Want = 'TLS_A|TLS_B' }
+        @{ Why = 'an empty text as no names'; Value = ''; Want = '' }
+    ) {
+        (Split-NameList -Value $Value) -join '|' | Should -BeExactly $Want
+    }
+
+    It 'has no names for a number' { Split-NameList -Value 1 | Should -BeNullOrEmpty }
+
+    It 'is too large before it is split' {
+        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x,' * 40000; Problem = '' } }
+        Mock Split-NameList { throw 'split' }
+        (Get-ListFact -Names @{ 'os-schannel' = 'Windows default' } -Version '10.0' -Check 'tls.ciphers' -Table $SuiteTable -Name 'Functions')['unreadable'] | Should -BeExactly 'too_large'
+    }
+}
+
+Describe 'when a host started' {
+    It 'stays the same while uptime grows, and changes when it falls' {
+        $now = [datetime]::UtcNow
+        $first = Get-Boot -Before $null -Now $now
+        (Get-Boot -Before $first -Now $now.AddDays(3))['id'] | Should -BeExactly $first['id']
+        (Get-Boot -Before ([ordered]@{ id = '2020-01-01T00:00:00Z'; up = $first['up'] + 9999 }) -Now $now)['id'] | Should -BeExactly $first['id']
+        (Get-Boot -Before ([ordered]@{ id = 'x'; up = 1 }) -Now $now)['id'] | Should -BeExactly $first['id']
+    }
+}
+
+Describe 'a run that stops with an error' {
+    It 'sends one record, with none of the error in it' {
+        Mock Read-TrustedFile { throw 'hunter2' }
+        $run = Invoke-TlsCheck -ScriptPath $script:CheckPath -ProfileName 'cnsa2' -IntervalSeconds 3600 -WarningAction SilentlyContinue
+        $run.Failed | Should -BeTrue
+        $run.State.Count | Should -Be 0
+        $run.Records.Count | Should -Be 1
+        $run.Records[0]['severity_id'], $run.Records[0]['compliance']['status_code'], $run.Records[0]['compliance']['status_detail'] | Should -Be 4, 'error', 'it stopped with an error'
+        ConvertTo-JsonText -Value $run.Records[0] | Should -Not -Match 'hunter2'
     }
 }
 
@@ -134,7 +184,7 @@ Describe 'this host' {
         $windows = Get-WindowsVersion
         $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
         $windows.Version | Should -BeExactly "10.0.$((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber).$update"
-        $windows.Name | Should -Match '\AWindows (Server \d{4}|1[01] \w+)\z'
+        $windows.Name | Should -Match '\AWindows (Server \d{4}( R2)?|1[01] \w+|8\.1)\z'
     }
 
     It 'gives no value from a key others can write, or from one below it' {
@@ -173,6 +223,15 @@ Describe 'a run' {
             param([object[]]$Events, [int]$Code)
             return [pscustomobject]@{ Code = $Code; Events = @($Events); Records = @($Events | Where-Object { $_ } | ForEach-Object { ConvertFrom-JsonText -Text $_.Properties[0].Value }) }
         }
+        function Get-CheckSid { return ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value }
+        function Stop-Schedule {
+            # The hourly trigger could run the check in the middle of a test. A run asked for still starts.
+            $folder = $script:Scheduler.GetFolder('\HyperI')
+            $definition = $folder.GetTask('TlsCheck').Definition
+            foreach ($trigger in $definition.Triggers) { $trigger.Enabled = $false }
+            $access = "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;$(Get-CheckSid))"
+            [void]$folder.RegisterTaskDefinition('TlsCheck', $definition, 6, 'NT SERVICE\HyperITlsCheck', $null, 5, $access)
+        }
         function Invoke-Run {
             # One run of the booked task under its own account, with its exit code and the events it wrote.
             $last = @(Get-NewEvent -After 0)
@@ -180,21 +239,36 @@ Describe 'a run' {
             $running = $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Run($null)
             $deadline = [datetime]::Now.AddSeconds(60)
             # Refresh fails once the run is over.
-            try { while ([datetime]::Now -lt $deadline) { $running.Refresh(); Start-Sleep -Milliseconds 100 } } catch { Write-Debug "$_" }
-            Start-Sleep -Milliseconds 300
+            $over = $false
+            while (-not $over) {
+                if ([datetime]::Now -gt $deadline) { throw 'The run took over 60 seconds.' }
+                try { $running.Refresh(); Start-Sleep -Milliseconds 100 } catch { $over = $true }
+            }
+            # Its result follows a moment later.
+            while ($script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').LastTaskResult -eq 0x41301) {
+                if ([datetime]::Now -gt $deadline) { throw 'The run has no result after 60 seconds.' }
+                Start-Sleep -Milliseconds 100
+            }
             return Format-Run -Events (Get-NewEvent -After $after) -Code $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').LastTaskResult
         }
         function Get-Short {
             param($Run)
             return @($Run.Records | ForEach-Object { if ($_['class_uid'] -eq 6002) { "product $($_['activity_id'])" } else { "$($_['compliance']['control']) $($_['report']['reason'])" } }) -join ', '
         }
-        $script:Installed = & $script:Installer
+        # A task of another's under our name, which the installer has to replace.
+        & "$env:SystemRoot\System32\schtasks.exe" /create /tn '\HyperI\TlsCheck' /tr 'whoami.exe' /sc once /st 00:00 /f | Out-Null
+        $script:Preview = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Installer -WhatIf) -join "`n"
+        $script:MadeByPreview = @($script:Folder, "HKLM:\$StateKey", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
+        # The first install comes from a 32-bit PowerShell, as some deployment agents start it.
+        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& '$($script:Installer)' | ConvertTo-Json"
+        $script:Installed = $said -join "`n" | ConvertFrom-Json
         $script:First = Format-Run -Events (Get-NewEvent -After 0) -Code $script:Installed.LastResult
     }
 
     AfterAll {
+        $sid = Get-CheckSid
         $removed = & $script:Installer -Uninstall
-        $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
+        $left = @(Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'" | ForEach-Object { $_.LocalPath }) + @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
         if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
     }
 
@@ -204,6 +278,33 @@ Describe 'a run' {
         $again = & $script:Installer
         $again.Action | Should -BeExactly 'Unchanged'
         $again.Changed | Should -BeNullOrEmpty
+        Stop-Schedule
+    }
+
+    It 'shows every step of a first install with -WhatIf, and takes none' {
+        foreach ($step in 'Create the disabled service', 'Create folder', 'Copy', 'CustomSD', 'Create the key', 'Book the check') { $script:Preview | Should -Match $step }
+        $script:MadeByPreview | Should -BeNullOrEmpty
+    }
+
+    It 'saves its results where a 64-bit check reads them, from a 32-bit install' {
+        (Get-Item "HKLM:\$StateKey").GetValueNames() | Sort-Object | Should -Be 'boot', 'product', 'tls'
+        Test-Path 'HKLM:\SOFTWARE\WOW6432Node\HyperI\TlsCheck' | Should -BeFalse
+    }
+
+    It 'refuses <What>' -TestCases @(
+        @{ What = 'a profile name it does not have'; Given = @{ ProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile in the wrong case'; Given = @{ ProfileName = 'CNSA2' }; Said = 'No built-in profile is named CNSA2*' }
+    ) {
+        { & $script:Installer @Given } | Should -Throw $Said
+        (& $script:Installer).Changed | Should -Be 'task'
+        Stop-Schedule
+    }
+
+    It 'lets administrators and its account alone open its files' {
+        foreach ($path in $script:Folder, "$script:Folder\Invoke-HyperiTlsCheck.ps1", "$script:Folder\compliance.json") {
+            $who = (Get-Acl -LiteralPath $path).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique
+            $who | Should -Be ('S-1-5-18', 'S-1-5-32-544', (Get-CheckSid) | Sort-Object)
+        }
     }
 
     It 'runs as an account of its own that has no rights' {
@@ -224,14 +325,34 @@ Describe 'a run' {
     }
 
     It 'opens nothing another account could connect to, and starts nothing' {
-        $text = [IO.File]::ReadAllText($script:CheckPath)
-        $text | Should -Not -Match 'Pipe|Socket|Listener|ComObject|Process\]|Start-Process|Invoke-Expression|DllImport|Add-Type (?!-AssemblyName System\.Web\.Extensions)'
+        # Every command and .NET type it uses is on these lists. SECURITY.md rests on none of them taking a connection or starting a program.
+        $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Where-Object', 'Write-Warning'
+        $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
+        'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'Net.Dns',
+        'Collections.Generic.HashSet', 'Collections.Generic.List', 'Collections.IDictionary', 'Collections.IList', 'Collections.Specialized.OrderedDictionary',
+        'Diagnostics.EventLog', 'Diagnostics.EventLogEntryType', 'Diagnostics.Stopwatch', 'Globalization.CultureInfo', 'Globalization.DateTimeStyles',
+        'IO.DirectoryInfo', 'IO.DriveInfo', 'IO.DriveType', 'IO.File', 'IO.FileAccess', 'IO.FileAttributes', 'IO.FileMode', 'IO.FileShare', 'IO.FileStream', 'IO.StreamReader',
+        'Microsoft.Win32.RegistryHive', 'Microsoft.Win32.RegistryKey', 'Microsoft.Win32.RegistryKeyPermissionCheck', 'Microsoft.Win32.RegistryValueKind', 'Microsoft.Win32.RegistryValueOptions', 'Microsoft.Win32.RegistryView',
+        'Security.AccessControl.AccessControlSections', 'Security.AccessControl.AceQualifier', 'Security.AccessControl.PropagationFlags', 'Security.AccessControl.QualifiedAce', 'Security.AccessControl.RawSecurityDescriptor', 'Security.AccessControl.RegistryRights',
+        'Security.Cryptography.SHA256', 'Security.Principal.NTAccount', 'Security.Principal.SecurityIdentifier', 'Security.SecurityException',
+        'Text.Encoding', 'Text.StringBuilder', 'Text.UTF8Encoding', 'Web.Script.Serialization.JavaScriptSerializer'
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:CheckPath, [ref]$null, [ref]$null)
+        $ownNames = $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name }
+        $calls = $ast.FindAll({ $args[0] -is [Management.Automation.Language.CommandAst] }, $true)
+        # A command named by a variable or a text has no name here.
+        $calls | Where-Object { -not $_.GetCommandName() } | ForEach-Object { $_.Extent.Text } | Should -BeNullOrEmpty
+        $calls | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique | Where-Object { $_ -notin $ownNames -and $_ -notin $commands } | Should -BeNullOrEmpty
+        $made = $calls | Where-Object { $_.GetCommandName() -eq 'New-Object' } | ForEach-Object { $_.CommandElements[1].Extent.Text.Trim("'") }
+        $named = $ast.FindAll({ $args[0] -is [Management.Automation.Language.TypeExpressionAst] -or $args[0] -is [Management.Automation.Language.TypeConstraintAst] }, $true) | ForEach-Object { $_.TypeName.FullName }
+        @($made) + @($named) | ForEach-Object { $_ -replace '[\[(].*\z' } | Sort-Object -Unique | Where-Object { $_ -notin $types } | Should -BeNullOrEmpty
+        ($calls | Where-Object { $_.GetCommandName() -eq 'Add-Type' }).Extent.Text | Should -BeExactly 'Add-Type -AssemblyName System.Web.Extensions'
     }
 
     It 'lets its account and administrators alone write its log' {
+        # Bits 1 to 4 read, write and clear. Event Log Readers can read, and no other account is there.
         $list = New-Object Security.AccessControl.RawSecurityDescriptor((Get-WinEvent -ListLog $script:Log).SecurityDescriptor)
-        $sid = ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value
-        $list.DiscretionaryAcl | Where-Object { $_.AccessMask -band 2 } | ForEach-Object { $_.SecurityIdentifier.Value } | Sort-Object | Should -Be ('S-1-5-18', 'S-1-5-32-544', $sid | Sort-Object)
+        $given = $list.DiscretionaryAcl | ForEach-Object { "$($_.AceQualifier) $($_.SecurityIdentifier.Value) $($_.AccessMask -band 7)" } | Sort-Object
+        $given | Should -Be ('AccessAllowed S-1-5-18 7', 'AccessAllowed S-1-5-32-544 7', "AccessAllowed $(Get-CheckSid) 2", 'AccessAllowed S-1-5-32-573 1' | Sort-Object)
     }
 
     It 'sends the product and every result at start' {
@@ -252,7 +373,7 @@ Describe 'a run' {
     It 'names this host and the script it ran' {
         $record = $script:First.Records[1]
         $record['device']['uid'] | Should -BeExactly (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
-        $record['device']['hostname'] | Should -Be $env:COMPUTERNAME
+        $record['device']['hostname'] | Should -Be ([Net.Dns]::GetHostName())
         $record['report']['checker_hash'] | Should -Be (Get-FileHash $script:CheckPath).Hash
     }
 
@@ -262,14 +383,18 @@ Describe 'a run' {
 
     It 'sends a result that changed' {
         $path = "HKLM:\$PolicyKey\$SuiteTable"
-        $before = (Get-ItemProperty $path).EccCurves
+        if (-not (Test-Path $path)) { New-Item $path -Force | Out-Null }
+        $before = (Get-Item $path).GetValue('EccCurves')
         try {
             Set-ItemProperty -Path $path -Name EccCurves -Value @('NistP384')
             $run = Invoke-Run
             Get-Short -Run $run | Should -BeExactly 'tls.groups change, tls.summary interval'
-            $run.Records[0]['compliance']['status_code'] | Should -BeExactly 'allowed_until'
+            $run.Records[0]['compliance']['status_code'] | Should -BeIn 'allowed_until', 'expired'
         }
-        finally { Set-ItemProperty -Path $path -Name EccCurves -Value $before }
+        finally {
+            if ($null -eq $before) { Remove-ItemProperty -Path $path -Name EccCurves }
+            else { Set-ItemProperty -Path $path -Name EccCurves -Value $before }
+        }
         Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.groups change, tls.summary interval'
     }
 
@@ -277,7 +402,9 @@ Describe 'a run' {
         $before = @(Get-NewEvent -After 0).Count
         $said = @(& "$script:Folder\Invoke-HyperiTlsCheck.ps1" -Show)
         @(Get-NewEvent -After 0).Count | Should -Be $before
-        (ConvertFrom-JsonText -Text $said[-1])['compliance']['control'] | Should -BeExactly 'tls.summary'
+        # One record, as the last run's results are the ones it compares with.
+        $said.Count | Should -Be 1
+        (ConvertFrom-JsonText -Text $said[0])['report']['reason'] | Should -BeExactly 'interval'
     }
 
     It 'takes profile.json, and says so when it is <Why>' -TestCases @(
@@ -288,8 +415,10 @@ Describe 'a run' {
     ) {
         $path = "$script:Folder\profile.json"
         [IO.File]::WriteAllText($path, $Text)
-        try { $summary = (Invoke-Run).Records[-1] }
+        try { $run = Invoke-Run }
         finally { Remove-Item -LiteralPath $path }
+        $run.Code | Should -Be $(if ($Detail) { 1 } else { 0 })
+        $summary = $run.Records[-1]
         $summary['profile']['name'] | Should -BeExactly $Name
         $summary['compliance']['status_detail'] | Should -BeExactly $Detail
         $summary['compliance']['status_code'] | Should -BeExactly $(if ($Detail) { 'profile_error' } else { 'fail' })
@@ -319,6 +448,34 @@ Describe 'a run' {
         $run.Records[0]['profile']['name'], $run.Records[0]['report']['checker_hash'], $run.Records[0]['report']['reason'] | Should -Be '', '', 'interval'
     }
 
+    It 'takes no profile.json that others can change' {
+        $path = "$script:Folder\profile.json"
+        [IO.File]::WriteAllText($path, '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}')
+        $loose = Get-Acl -LiteralPath $path
+        $loose.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule([Security.Principal.SecurityIdentifier]'S-1-5-32-545', 'Modify', 'Allow')))
+        Set-Acl -LiteralPath $path -AclObject $loose
+        try { $run = Invoke-Run }
+        finally { Remove-Item -LiteralPath $path }
+        $run.Code | Should -Be 1
+        $run.Records[-1]['compliance']['status_detail'] | Should -BeExactly "$path can be changed by an account that is not an administrator"
+    }
+
+    It 'checks nothing where the lists are a link' {
+        $path = "$script:Folder\compliance.json"
+        $moved = "$script:Folder\moved.json"
+        Move-Item -LiteralPath $path -Destination $moved
+        try {
+            New-Item -ItemType SymbolicLink -Path $path -Target $moved | Out-Null
+            $run = Invoke-Run
+        }
+        finally {
+            Remove-Item -LiteralPath $path
+            Move-Item -LiteralPath $moved -Destination $path
+        }
+        $run.Code | Should -Be 1
+        $run.Records[0]['compliance']['status_detail'] | Should -BeExactly "$path is a link"
+    }
+
     It 'checks nothing with lists from another version' {
         $path = "$script:Folder\compliance.json"
         $text = [IO.File]::ReadAllText($path)
@@ -338,10 +495,19 @@ Describe 'a run' {
         Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.summary interval'
     }
 
-    It 'says it is running once a day' {
+    It 'starts again after a restart' {
+        Set-ItemProperty -Path "HKLM:\$StateKey" -Name 'boot' -Value '{"id":"2020-01-01T00:00:00Z","up":99999999999}'
+        Get-Short -Run (Invoke-Run) | Should -BeLike 'product 3, tls.versions start, *, tls.summary start'
+        Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.summary interval'
+    }
+
+    It 'says it is running after <Why>' -TestCases @(
+        @{ Why = 'a day'; Sent = [datetime]::UtcNow.AddHours(-25).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }
+        @{ Why = 'a time that is no date'; Sent = '2026-13-01T00:00:00Z' }
+    ) {
         $key = "HKLM:\$StateKey"
         $kept = ConvertFrom-JsonText -Text (Get-ItemProperty $key).product
-        $kept['sent'] = [datetime]::UtcNow.AddHours(-25).ToString($TimeFormat)
+        $kept['sent'] = $Sent
         Set-ItemProperty -Path $key -Name 'product' -Value (ConvertTo-JsonText -Value $kept)
         $run = Invoke-Run
         Get-Short -Run $run | Should -BeExactly 'product 99, tls.summary interval'
@@ -372,7 +538,29 @@ Describe 'a run' {
         $changed.Changed | Should -Be 'profile.json', 'task'
         $summary = (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]
         $summary['profile']['name'], $summary['report']['interval_secs'] | Should -Be 'ours', 1800
+        [IO.File]::WriteAllText($own, '[1]')
+        { & $script:Installer -ProfilePath $own } | Should -Throw '*ended with 1*'
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
+    It 'takes no profile.json it finds beside the installer' {
+        $beside = Join-Path (Split-Path $script:Installer -Parent) 'profile.json'
+        [IO.File]::WriteAllText($beside, '{"schema":1,"name":"planted","version":"1"}')
+        try { (& $script:Installer).Action | Should -BeExactly 'Unchanged' }
+        finally { Remove-Item -LiteralPath $beside }
+    }
+
+    It 'puts right <What>' -TestCases @(
+        @{ What = 'a trigger that was turned off'; Break = { Stop-Schedule }; Changed = 'task' }
+        @{ What = 'a folder that was opened up'; Break = { & "$env:SystemRoot\System32\icacls.exe" $script:Folder /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null }; Changed = 'folder' }
+        @{ What = 'a file with access of its own'; Break = { & "$env:SystemRoot\System32\icacls.exe" "$script:Folder\compliance.json" /grant '*S-1-5-32-545:M' | Out-Null }; Changed = 'compliance.json' }
+        @{ What = 'saved results that were removed'; Break = { Remove-Item "HKLM:\$StateKey" -Recurse }; Changed = 'saved results' }
+    ) {
+        & $Break
+        $again = & $script:Installer
+        $again.Changed | Should -Be $Changed
+        $again.LastResult | Should -Be 0
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 

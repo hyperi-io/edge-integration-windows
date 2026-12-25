@@ -9,14 +9,13 @@ A disabled service of that name holds the account and never starts. The check wr
 HyperI-Compliance, that its account and administrators alone can write and Event Log Readers can read.
 
 A second run changes only what differs, so a startup script or a deployment tool can run it each time.
-Needs administrator rights.
+It fails when the check it booked can't run. Needs administrator rights.
 
 .PARAMETER ProfileName
 A built-in profile, cnsa2 or cnsa2-strict.
 
 .PARAMETER ProfilePath
-A profile of your own as JSON, which takes the place of -ProfileName. A profile.json beside this script
-is used when this is left out.
+A profile of your own as JSON, which takes the place of -ProfileName.
 
 .PARAMETER IntervalMinutes
 How often the check runs.
@@ -31,6 +30,7 @@ Remove the task, the service, the files, the saved results and the log with its 
 .\Install-HyperiTlsCheck.ps1 -ProfilePath .\our-tls-profile.json
 #>
 #Requires -Version 5.1
+#Requires -PSEdition Desktop
 #Requires -RunAsAdministrator
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
 param(
@@ -56,20 +56,25 @@ $ServiceName = 'HyperITlsCheck'
 $LogName = 'HyperI-Compliance'
 $ProgramFolder = 'C:\Program Files\HyperI\TlsCheck'
 $ScriptName = 'Invoke-HyperiTlsCheck.ps1'
-$StateKey = 'HKLM:\SOFTWARE\HyperI\TlsCheck'
+$StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $LogKey = "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\$LogName"
 $TaskFolder = '\HyperI'
 $TaskName = 'TlsCheck'
 $System32 = [Environment]::SystemDirectory
 $MessageFile = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll'
 $LogBytes = 4MB
-# Task Scheduler's own numbers: create or update, and log on as a service account.
+# Task Scheduler's own numbers: create or update, log on as a service account, and a task's states and results.
 $CreateOrUpdate = 6
 $LogonServiceAccount = 5
+$Queued = 2
+$Running = 4
 $NotRunYet = 0x41303
 $StillRunning = 0x41301
+$RunSeconds = 60
 
 $changes = New-Object 'Collections.Generic.List[string]'
+# The 64-bit view, so a 32-bit PowerShell, as some deployment agents start, writes where the check reads.
+$machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
 
 function Invoke-ServiceControl {
     param([string[]]$Arguments)
@@ -81,21 +86,36 @@ function Get-JobTask {
     # The booked task, or nothing.
     param($Scheduler)
     try { return $Scheduler.GetFolder($TaskFolder).GetTask($TaskName) }
-    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException], [Runtime.InteropServices.COMException] { return $null }
+    catch { Write-Verbose "No task to read: $_" }
 }
 
-function Update-File {
+function Get-AccessText {
+    # An access list as text. Windows adds the AI flag to one it has stored.
+    param($Security)
+    return $Security.GetSecurityDescriptorSddlForm('Access') -replace '\AD:PAI', 'D:P'
+}
+
+function Set-FolderAccess {
+    # The check's account can read, and no other account that is not an administrator can even open a file: one held open would stop every run.
     [CmdletBinding(SupportsShouldProcess)]
-    param([string]$Source, [string]$Name)
-    $target = Join-Path $ProgramFolder $Name
-    # A copy keeps the mark of a download, and the task's execution policy rejects a marked script.
-    $marked = (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target -Stream Zone.Identifier -ErrorAction SilentlyContinue)
-    if ((Test-Path -LiteralPath $target) -and -not $marked -and (Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $Source).Hash) { return }
-    if ($PSCmdlet.ShouldProcess($target, 'Copy')) {
-        Copy-Item -LiteralPath $Source -Destination $target -Force
-        Unblock-File -LiteralPath $target
-        $changes.Add($Name)
+    param([string]$Sid)
+    $wanted = New-Object Security.AccessControl.DirectorySecurity
+    $wanted.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;$Sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
+    if ((Test-Path -LiteralPath $ProgramFolder) -and (Get-AccessText -Security (Get-Acl -LiteralPath $ProgramFolder)) -eq (Get-AccessText -Security $wanted)) { return }
+    if ($PSCmdlet.ShouldProcess($ProgramFolder, 'Create folder and limit who can open it')) {
+        New-Item -ItemType Directory -Path $ProgramFolder -Force | Out-Null
+        Set-Acl -LiteralPath $ProgramFolder -AclObject $wanted
+        $changes.Add('folder')
     }
+}
+
+function Test-Current {
+    # Whether an installed file is the one to install, with no access of its own and no mark of a download, which the task's execution policy rejects.
+    param([string]$Source, [string]$Target)
+    if (-not (Test-Path -LiteralPath $Target)) { return $false }
+    if (Get-Item -LiteralPath $Target -Stream Zone.Identifier -ErrorAction SilentlyContinue) { return $false }
+    if ((Get-Acl -LiteralPath $Target).Access | Where-Object { -not $_.IsInherited }) { return $false }
+    return (Get-FileHash -LiteralPath $Target).Hash -eq (Get-FileHash -LiteralPath $Source).Hash
 }
 
 function Set-RegistryText {
@@ -110,6 +130,21 @@ function Set-RegistryText {
     }
 }
 
+function Test-Booked {
+    # Whether the booked task is the one to book and its last run ended well. Anything it can't read, such as a task another account made, is not.
+    param($Task, [string]$Sid, [string]$Command, [string]$Arguments)
+    if (-not $Task) { return $false }
+    try {
+        $booked = ([xml]$Task.Xml).Task
+        $action = $booked.Actions.Exec
+        $minutes = [Xml.XmlConvert]::ToTimeSpan($booked.Triggers.TimeTrigger.Repetition.Interval).TotalMinutes
+        $triggers = @($Task.Definition.Triggers | Where-Object { $_.Enabled }).Count
+        return $Task.Enabled -and $triggers -eq 2 -and $minutes -eq $IntervalMinutes -and $Task.LastTaskResult -in 0, $NotRunYet, $StillRunning -and
+        $booked.Principals.Principal.UserId -eq $Sid -and $action.Command -eq $Command -and $action.Arguments -eq $Arguments
+    }
+    catch { return $false }
+}
+
 $scheduler = New-Object -ComObject Schedule.Service
 $scheduler.Connect()
 
@@ -122,15 +157,29 @@ if ($Uninstall) {
         try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
         $changes.Add('task')
     }
-    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
-        Invoke-ServiceControl -Arguments 'delete', $ServiceName
-        $changes.Add('service')
-    }
-    foreach ($path in $ProgramFolder, $StateKey) {
-        if ((Test-Path -LiteralPath $path) -and $PSCmdlet.ShouldProcess($path, 'Delete')) {
-            Remove-Item -LiteralPath $path -Recurse -Force
-            $changes.Add($path)
+    if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
+        # Windows made the account a user folder at its first run. Its name goes with the service, so the folder goes first.
+        $sid = ([Security.Principal.NTAccount]"NT SERVICE\$ServiceName").Translate([Security.Principal.SecurityIdentifier])
+        $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+        if ($userFolder -and $PSCmdlet.ShouldProcess($userFolder.LocalPath, 'Delete user folder')) {
+            try {
+                Remove-CimInstance -InputObject $userFolder
+                $changes.Add('user folder')
+            }
+            catch { Write-Warning "$($userFolder.LocalPath) is still in use and stays. Delete it after a restart, in System Properties, User Profiles." }
         }
+        if ($PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
+            Invoke-ServiceControl -Arguments 'delete', $ServiceName
+            $changes.Add('service')
+        }
+    }
+    if ((Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Delete')) {
+        Remove-Item -LiteralPath $ProgramFolder -Recurse -Force
+        $changes.Add('folder')
+    }
+    if ($machine.OpenSubKey($StateKey) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Delete')) {
+        $machine.DeleteSubKeyTree($StateKey)
+        $changes.Add('saved results')
     }
     if ((Test-Path -LiteralPath $LogKey) -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
         Remove-EventLog -LogName $LogName
@@ -139,49 +188,77 @@ if ($Uninstall) {
     return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); LastResult = $null }
 }
 
+if (-not $System32.StartsWith('C:\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Windows is not on C:, where the check has its files.' }
+
 $sources = [ordered]@{ $ScriptName = Join-Path $PSScriptRoot $ScriptName }
 # The lists sit beside this script in a GPO, and in their own folder in the download.
 $sources['compliance.json'] = @("$PSScriptRoot\compliance.json", "$PSScriptRoot\..\compliance\compliance.json") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\compliance." }
-if (-not $ProfilePath -and (Test-Path -LiteralPath "$PSScriptRoot\profile.json")) { $ProfilePath = "$PSScriptRoot\profile.json" }
+$hash = (Get-FileHash -LiteralPath $sources['compliance.json']).Hash.ToLowerInvariant()
+if (-not [IO.File]::ReadAllText($sources[$ScriptName]).Contains("'$hash'")) { throw "$($sources['compliance.json']) is not the one $ScriptName was built with. Take both from one release." }
 if ($ProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath }
-
-if (-not (Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Create folder')) {
-    New-Item -ItemType Directory -Path $ProgramFolder -Force | Out-Null
+else {
+    $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sources['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })
+    if ($builtIn -cnotcontains $ProfileName) { throw "No built-in profile is named $ProfileName. There is $($builtIn -join ' and ')." }
 }
-foreach ($name in $sources.Keys) { Update-File -Source $sources[$name] -Name $name }
+
+$account = [Security.Principal.NTAccount]"NT SERVICE\$ServiceName"
+$installed = $false
+if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+    if ($PSCmdlet.ShouldProcess($ServiceName, 'Create the disabled service that holds the account')) {
+        Invoke-ServiceControl -Arguments 'create', $ServiceName, 'binPath=', "$System32\svchost.exe -k $ServiceName", 'start=', 'disabled', 'obj=', $account.Value, 'DisplayName=', 'HyperI TLS check account'
+        Invoke-ServiceControl -Arguments 'description', $ServiceName, 'Holds the account the hourly HyperI TLS check runs as. It never starts.'
+        $installed = $true
+        $changes.Add('service')
+    }
+    elseif (-not $WhatIfPreference) { throw 'Nothing was installed, as the check has no account without that service.' }
+}
+# With -WhatIf on a new host the account isn't there to look up, and nothing is given to this one.
+$sid = if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { $account.Translate([Security.Principal.SecurityIdentifier]).Value } else { 'S-1-5-80-0' }
+
+Set-FolderAccess -Sid $sid
+$stale = @($sources.Keys | Where-Object { -not (Test-Current -Source $sources[$_] -Target (Join-Path $ProgramFolder $_)) })
 $oldProfile = Join-Path $ProgramFolder 'profile.json'
-if (-not $ProfilePath -and (Test-Path -LiteralPath $oldProfile) -and $PSCmdlet.ShouldProcess($oldProfile, 'Delete')) {
+$dropProfile = -not $ProfilePath -and (Test-Path -LiteralPath $oldProfile)
+$task = Get-JobTask -Scheduler $scheduler
+# A run in the middle of an update would find files from two versions.
+$paused = $task -and $task.Enabled -and ($stale.Count -or $dropProfile) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Pause while files change')
+if ($paused) {
+    $task.Enabled = $false
+    $task.Stop(0)
+}
+foreach ($name in $stale) {
+    $target = Join-Path $ProgramFolder $name
+    if ($PSCmdlet.ShouldProcess($target, 'Copy')) {
+        # A file already there would keep its access list.
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
+        Copy-Item -LiteralPath $sources[$name] -Destination $target
+        Unblock-File -LiteralPath $target
+        $changes.Add($name)
+    }
+}
+if ($dropProfile -and $PSCmdlet.ShouldProcess($oldProfile, 'Delete')) {
     Remove-Item -LiteralPath $oldProfile
     $changes.Add('profile.json')
 }
+if ($paused) { $task.Enabled = $true }
 
-if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
-    if (-not $PSCmdlet.ShouldProcess($ServiceName, 'Create the disabled service that holds the account')) { return }
-    Invoke-ServiceControl -Arguments 'create', $ServiceName, 'binPath=', "$System32\svchost.exe -k $ServiceName", 'start=', 'disabled', 'obj=', "NT SERVICE\$ServiceName", 'DisplayName=', 'HyperI TLS check account'
-    Invoke-ServiceControl -Arguments 'description', $ServiceName, 'Holds the account the hourly HyperI TLS check runs as. It never starts.'
-    $changes.Add('service')
-}
-$account = [Security.Principal.NTAccount]"NT SERVICE\$ServiceName"
-$sid = $account.Translate([Security.Principal.SecurityIdentifier])
-
-# The access list goes in before the source, or anyone could write to the log until the next restart.
+# The access list goes in before the source, or anyone could write to the log at first.
 $access = "O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x2;;;$sid)(A;;0x1;;;S-1-5-32-573)"
 Set-RegistryText -Path $LogKey -Name 'CustomSD' -Value $access -Type String
 Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
 
-$wanted = "O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)"
-$stateAcl = New-Object Security.AccessControl.RegistrySecurity
-$stateAcl.SetSecurityDescriptorSddlForm($wanted, [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
-$there = Test-Path -LiteralPath $StateKey
-# Windows adds the AI flag to a list it has stored. Get-Acl -LiteralPath can't find a registry key in 5.1.
-$now = if ($there) { (Get-Acl -Path $StateKey).GetSecurityDescriptorSddlForm('Access') -replace '\AD:PAI', 'D:P' }
-if ($now -ne $stateAcl.GetSecurityDescriptorSddlForm('Access')) {
-    if ($PSCmdlet.ShouldProcess($StateKey, 'Create the key for saved results')) {
-        if (-not $there) { New-Item -Path $StateKey -Force | Out-Null }
-        Set-Acl -Path $StateKey -AclObject $stateAcl
+$stateAccess = New-Object Security.AccessControl.RegistrySecurity
+$stateAccess.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
+$there = $machine.OpenSubKey($StateKey)
+if (-not $there -or (Get-AccessText -Security $there.GetAccessControl('Access')) -ne (Get-AccessText -Security $stateAccess)) {
+    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Create the key for saved results')) {
+        $machine.CreateSubKey($StateKey).Dispose()
+        $full = [Security.AccessControl.RegistryRights]::FullControl
+        $key = $machine.OpenSubKey($StateKey, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $full)
+        try { $key.SetAccessControl($stateAccess) } finally { $key.Dispose() }
         $changes.Add('saved results')
     }
 }
@@ -209,6 +286,7 @@ $definition = @"
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <StartWhenAvailable>true</StartWhenAvailable>
     <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
+    <Priority>5</Priority>
   </Settings>
   <Actions Context="Author">
     <Exec>
@@ -219,38 +297,38 @@ $definition = @"
   </Actions>
 </Task>
 "@
-$task = Get-JobTask -Scheduler $scheduler
-$same = $false
-if ($task) {
-    $booked = ([xml]$task.Xml).Task
-    $action = $booked.Actions.Exec
-    $repeat = $booked.Triggers.TimeTrigger.Repetition.Interval
-    $sameRepeat = $repeat -and [Xml.XmlConvert]::ToTimeSpan($repeat).TotalMinutes -eq $IntervalMinutes
-    $same = $task.Enabled -and $sameRepeat -and $booked.Principals.Principal.UserId -eq $sid.Value -and $action.Command -eq $command -and $action.Arguments -eq $arguments
-}
-if (-not $same -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Book the check')) {
-    try { $folder = $scheduler.GetFolder($TaskFolder) }
-    catch { $folder = $scheduler.GetFolder('\').CreateFolder($TaskFolder.TrimStart('\'), [Type]::Missing) }
+if (-not (Test-Booked -Task $task -Sid $sid -Command $command -Arguments $arguments) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Book the check')) {
     # The check's account can read its own task, and administrators alone can change it or add one beside it.
-    $folder.SetSecurityDescriptor("O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;$sid)", 0)
+    $folderAccess = "O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;$sid)"
     $taskAccess = "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;$sid)"
-    $task = $folder.RegisterTask($TaskName, $definition, $CreateOrUpdate, $account.Value, [Type]::Missing, $LogonServiceAccount, $taskAccess)
+    try {
+        try { $folder = $scheduler.GetFolder($TaskFolder) }
+        catch { $folder = $scheduler.GetFolder('\').CreateFolder($TaskFolder.TrimStart('\'), $folderAccess) }
+        $folder.SetSecurityDescriptor($folderAccess, 0)
+        # Any account can add a task to a folder it finds open, and an update would keep parts of one planted there.
+        if ($task) { $folder.DeleteTask($TaskName, 0) }
+        $task = $folder.RegisterTask($TaskName, $definition, $CreateOrUpdate, $account.Value, [Type]::Missing, $LogonServiceAccount, $taskAccess)
+    }
+    catch { throw "The check could not be booked: $($_.Exception.Message) Another account may have made $TaskFolder in Task Scheduler. Delete $System32\Tasks$TaskFolder and run this again." }
     $changes.Add('task')
 }
 
 $result = $null
+$problem = ''
 if ($changes.Count -and $task) {
-    $started = [datetime]::Now
+    $task.Stop(0)
+    $before = $task.LastRunTime
+    $deadline = [datetime]::Now.AddSeconds($RunSeconds)
     [void]$task.Run($null)
-    # Until the run is under way the task still says how the last one ended.
-    Start-Sleep -Seconds 2
     do {
         Start-Sleep -Milliseconds 500
         $task = Get-JobTask -Scheduler $scheduler
         $result = $task.LastTaskResult
-    } while (($task.State -eq 4 -or $result -eq $NotRunYet -or $result -eq $StillRunning) -and ([datetime]::Now - $started).TotalSeconds -lt 60)
-    if ($result -eq $NotRunYet) { Write-Warning "The check has not started. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
-    elseif ($result) { Write-Warning "The check ended with $result. The newest event in the $LogName log says why." }
+        $ended = $task.LastRunTime -gt $before -and $task.State -notin $Queued, $Running -and $result -notin $NotRunYet, $StillRunning
+    } while (-not $ended -and [datetime]::Now -lt $deadline)
+    if (-not $ended) { $problem = "The check is booked and did not finish a run in $RunSeconds seconds. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
+    elseif ($result) { $problem = "The check is booked and its run ended with $result. The newest event in the $LogName log says why, and so does running $ScriptName -Show." }
 }
-$action = if ($changes -contains 'service') { 'Installed' } elseif ($changes.Count) { 'Updated' } else { 'Unchanged' }
+$action = if ($installed) { 'Installed' } elseif ($changes.Count) { 'Updated' } else { 'Unchanged' }
 [pscustomobject]@{ Action = $action; Changed = @($changes | Select-Object -Unique); LastResult = $result }
+if ($problem) { throw $problem }

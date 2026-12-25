@@ -142,8 +142,8 @@ try {
     }
     if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
     if ($connected.Id -eq 105) { return Format-Result 'Pilot connects' Fail "Event 105: $($connected.Message)" }
-    # 101: created, but some channels unreadable, as before the client GPO adds NETWORK SERVICE to Event Log Readers.
-    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "Event 101: the pilot reached the collector, but some channels can't be read yet. The WEF client GPO adds NETWORK SERVICE to Event Log Readers, which fixes that after a restart." }
+    # 101: created, but with channels it can't read. The event's own text names the subscription.
+    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "The pilot reached the collector, but some channels can't be read. Before the WEF client GPO and a restart that is expected, as NETWORK SERVICE isn't in Event Log Readers yet. Afterwards Sysmon isn't installed there, or for hyperi-wef-tls the TLS check. Event 101: $($connected.Message)" }
     else { Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector" }
 
     Invoke-Pilot {
