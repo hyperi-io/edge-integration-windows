@@ -44,7 +44,7 @@ jobs:
           $found = 'tls', 'test/Tls.Tests.ps1' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings ./PSScriptAnalyzerSettings.psd1 }
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
-      - name: Judge every shared test case
+      - name: Judge every shared test case, read this host
         if: ${{ !cancelled() }}
         run: |
           Import-Module Pester -MinimumVersion 5.5.0
@@ -53,16 +53,3 @@ jobs:
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
-      - name: Show Schannel's settings
-        if: ${{ !cancelled() }}
-        run: |
-          $ErrorActionPreference = 'Continue'
-          foreach ($root in 'SYSTEM\CurrentControlSet\Control\Cryptography\Providers\Microsoft SSL Protocol Provider', 'SYSTEM\CurrentControlSet\Control\Cryptography\ECCParameters') {
-              foreach ($key in @(Get-Item "HKLM:\$root") + @(Get-ChildItem "HKLM:\$root" -Recurse)) {
-                  "KEY $($key.Name) :: $((Get-Acl $key.PSPath).Sddl)"
-                  foreach ($name in $key.GetValueNames()) { "  $name [$($key.GetValueKind($name))] = $(@($key.GetValue($name)) -join ', ')" }
-              }
-          }
-          foreach ($path in 'Cryptography', 'Cryptography\Configuration', 'Cryptography\Configuration\Local') { "ACL $path $((Get-Acl "HKLM:\SYSTEM\CurrentControlSet\Control\$path").Sddl)" }
-          certutil.exe -displayEccCurve
-          Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Format-List ProductName, CurrentBuildNumber, UBR, DisplayVersion, InstallationType

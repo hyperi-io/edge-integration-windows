@@ -30,6 +30,23 @@ $VersionPattern = '\A[0-9]{1,9}(\.[0-9]{1,9}){0,7}\z'
 $NamePattern = '^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}$'
 $PlainWords = @('yes', 'no', 'on', 'off', 'true', 'false', 'enabled', 'disabled', 'none')
 
+# The registry keys a scan reads.
+$SchannelKey = 'SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
+$PolicyKey = 'SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL'
+$DefaultKey = 'SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local\SSL'
+$ProviderKey = 'SYSTEM\CurrentControlSet\Control\Cryptography\Providers\Microsoft SSL Protocol Provider\UM\00010002'
+$WindowsKey = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$SuiteTable = '00010002'
+$SignatureTable = '00010003'
+# SYSTEM, Administrators, TrustedInstaller, then an object's creator and owner, who is checked as its owner.
+$AdminSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
+# Windows lets Cryptographic Operators write the default suites, groups and signatures.
+$CryptoOperators = 'S-1-5-32-569'
+# Set a value, make a key or a link, delete, change the access list or the owner.
+$KeyWriteMask = 0x500D0026
+# Every group Schannel takes before build 26100, from Microsoft's list of supported groups.
+$ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'brainpoolP384r1', 'brainpoolP512r1', 'nistP192', 'nistP224', 'nistP521', 'secP160k1', 'secP160r1', 'secP160r2', 'secP192k1', 'secP224k1', 'secP256k1')
+
 function Get-Field {
     # A key's value, or the default where it is absent. PowerShell's own $table.Name finds a key named Keys or Count first.
     param([Collections.IDictionary]$Table, [string]$Name, $Default = $null)
@@ -917,4 +934,170 @@ function Invoke-Judge {
     $full = if ($start -or $daily) { $summary['time'] } else { $before['full'] }
     $state = [ordered]@{ schema = 1; boot = $Scan['boot']; full = $full; results = $results }
     return [pscustomobject]@{ Records = $sent.ToArray(); State = $state }
+}
+
+# The reader
+
+function Get-UntrustedSid {
+    # Each account that can use a right in the mask, or owns the object, and is not on the list.
+    param([string]$Sddl, [int]$Mask, [string[]]$Trusted)
+    $descriptor = New-Object Security.AccessControl.RawSecurityDescriptor($Sddl)
+    if ($null -eq $descriptor.Owner) { return 'no owner' }
+    if ($Trusted -cnotcontains $descriptor.Owner.Value) { $descriptor.Owner.Value }
+    if ($null -eq $descriptor.DiscretionaryAcl) { return 'S-1-1-0' }
+    foreach ($ace in $descriptor.DiscretionaryAcl) {
+        if ($ace.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+        if ($ace -isnot [Security.AccessControl.QualifiedAce]) { return 'an entry of an unknown type' }
+        if ($ace.AceQualifier -ne [Security.AccessControl.AceQualifier]::AccessAllowed -or -not ($ace.AccessMask -band $Mask)) { continue }
+        if ($Trusted -cnotcontains $ace.SecurityIdentifier.Value) { $ace.SecurityIdentifier.Value }
+    }
+}
+
+function Open-MachineKey {
+    param([string]$Path)
+    $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    try { return $hive.OpenSubKey($Path) }
+    finally { $hive.Dispose() }
+}
+
+function Read-MachineValue {
+    # A registry value, or why it can't be used. For a key that is not there the nearest one above is checked, as whoever writes that could add it.
+    param([string]$Path, [string]$Name)
+    $trusted = $AdminSids
+    if ("$Path\".StartsWith("$DefaultKey\", [StringComparison]::OrdinalIgnoreCase)) { $trusted += $CryptoOperators }
+    $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
+    $key = $null
+    try {
+        $at = $Path
+        $key = Open-MachineKey -Path $at
+        $there = $null -ne $key
+        while ($null -eq $key) {
+            $at = $at.Substring(0, $at.LastIndexOf('\'))
+            $key = Open-MachineKey -Path $at
+        }
+        $sections = [Security.AccessControl.AccessControlSections]'Owner, Access'
+        $sddl = $key.GetAccessControl($sections).GetSecurityDescriptorSddlForm($sections)
+        if (@(Get-UntrustedSid -Sddl $sddl -Mask $KeyWriteMask -Trusted $trusted).Count) { $result.Problem = 'untrusted' }
+        elseif ($there) {
+            $value = $key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+            $result.Set = $null -ne $value
+            $result.Value = $value
+        }
+    }
+    catch {
+        $cause = $_.Exception.GetBaseException()
+        $denied = $cause -is [Security.SecurityException] -or $cause -is [UnauthorizedAccessException]
+        $result.Problem = if ($denied) { 'permission_denied' } else { 'error' }
+    }
+    finally { if ($null -ne $key) { $key.Dispose() } }
+    return $result
+}
+
+function Format-Fact {
+    param([Collections.IDictionary]$Target, [string]$Check, [string]$Method, [string]$Key, $Value, [string[]]$Available)
+    $fact = [ordered]@{ target = $Target; check = $Check; method = $Method; $Key = $Value }
+    if ($Available) { $fact['available'] = $Available }
+    return $fact
+}
+
+function Get-VersionDefault {
+    # Each version a Windows build has and whether it is on when nothing is set, from Microsoft's protocol table and MS-TLSP. $null is not published.
+    param([int]$Build)
+    $on = [ordered]@{}
+    if ($Build -lt 9200) { return $on }
+    if ($Build -lt 14393) { $on['SSL 2.0'] = $false }
+    $on['SSL 3.0'] = $Build -lt 14393
+    $older = if ($Build -le 26100) { $true } else { $null }
+    $on['TLS 1.0'] = $older
+    $on['TLS 1.1'] = $older
+    $on['TLS 1.2'] = $true
+    if ($Build -ge 20348) { $on['TLS 1.3'] = $true }
+    return $on
+}
+
+function Get-VersionFact {
+    # The versions one side can use. Enabled = 0 turns one off whatever an application asks for.
+    param([Collections.IDictionary]$Target, [int]$Build, [Collections.IDictionary]$Enabled)
+    $say = @{ Target = $Target; Check = 'tls.versions'; Method = 'default' }
+    $defaults = Get-VersionDefault -Build $Build
+    $names = Get-KeyName -Table $defaults
+    $values = @()
+    $unknown = $names.Count -eq 0
+    foreach ($name in $names) {
+        $read = $Enabled[$name]
+        $on = $defaults[$name]
+        if ($read.Problem) { return Format-Fact @say -Key 'unreadable' -Value $read.Problem }
+        if ($read.Set) {
+            if ($read.Value -isnot [int]) { return Format-Fact @say -Key 'unreadable' -Value 'error' }
+            $on = $read.Value -ne 0
+            $say['Method'] = 'registry'
+        }
+        if ($null -eq $on) { $unknown = $true }
+        elseif ($on) { $values += $name }
+    }
+    if ($unknown) { Format-Fact @say -Key 'unreadable' -Value 'not_set' }
+    if ($values.Count) { Format-Fact @say -Key 'values' -Value $values -Available $names }
+    elseif (-not $unknown) { Format-Fact @say -Key 'off' -Value $true }
+}
+
+function Split-NameList {
+    # A policy has its list as one text with commas, and Windows its own as one text a name.
+    param($Value)
+    if ($Value -isnot [string] -and $Value -isnot [string[]]) { return $null }
+    $names = @(foreach ($part in $Value) { foreach ($name in $part.Split(',')) { if ($name.Trim()) { $name.Trim() } } })
+    return , $names
+}
+
+function Get-SchannelTarget {
+    param([Collections.IDictionary]$Names, [string]$Version, [string]$Path, [string]$Role = '')
+    return [ordered]@{ id = 'os-schannel'; name = $Names['os-schannel']; kind = 'os'; version = $Version; path = "HKLM\$Path"; role = $Role }
+}
+
+function Get-ListFact {
+    # One of Schannel's lists. A group policy takes the place of the default.
+    param([Collections.IDictionary]$Names, [string]$Version, [string]$Check, [string]$Table, [string]$Name, [string[]]$Available)
+    foreach ($root in $PolicyKey, $DefaultKey) {
+        $path = "$root\$Table"
+        $read = Read-MachineValue -Path $path -Name $Name
+        if ($read.Set -or $read.Problem) { break }
+    }
+    $say = @{ Target = Get-SchannelTarget -Names $Names -Version $Version -Path $path; Check = $Check; Method = 'registry' }
+    if ($read.Problem) { return Format-Fact @say -Key 'unreadable' -Value $read.Problem }
+    if (-not $read.Set) { return Format-Fact @say -Key 'unreadable' -Value 'not_set' }
+    $values = Split-NameList -Value $read.Value
+    if ($null -eq $values) { return Format-Fact @say -Key 'unreadable' -Value 'error' }
+    return Format-Fact @say -Key 'values' -Value $values -Available $Available
+}
+
+function Get-WindowsVersion {
+    # The build, the full version and a name with the release in it. Windows 11 still calls itself Windows 10 in the registry.
+    $read = @{}
+    foreach ($name in 'CurrentBuildNumber', 'UBR', 'ProductName', 'DisplayVersion') { $read[$name] = (Read-MachineValue -Path $WindowsKey -Name $name).Value }
+    $build = [int]$read['CurrentBuildNumber']
+    $name = if ([string]$read['ProductName'] -match '\AWindows (Server )?\w+( R2)?') { $Matches[0] } else { 'Windows' }
+    if ($name -notlike 'Windows Server*') {
+        if ($build -ge 22000) { $name = 'Windows 11' }
+        $name = "$name $($read['DisplayVersion'])".Trim()
+    }
+    return [pscustomobject]@{ Build = $build; Version = "10.0.$build.$([int]$read['UBR'])"; Name = $name }
+}
+
+function Get-SchannelFact {
+    # What Schannel uses for an application that sets nothing of its own.
+    param([Collections.IDictionary]$Names, $Windows)
+    $say = @{ Names = $Names; Version = $Windows.Version }
+    foreach ($role in 'Server', 'Client') {
+        $enabled = @{}
+        foreach ($name in (Get-KeyName -Table (Get-VersionDefault -Build $Windows.Build))) {
+            $enabled[$name] = Read-MachineValue -Path "$SchannelKey\Protocols\$name\$role" -Name 'Enabled'
+        }
+        $target = Get-SchannelTarget @say -Path $SchannelKey -Role $role.ToLowerInvariant()
+        Get-VersionFact -Target $target -Build $Windows.Build -Enabled $enabled
+    }
+    $suites = Split-NameList -Value (Read-MachineValue -Path $ProviderKey -Name 'Functions').Value
+    # Later builds gain groups in updates, so no group there is out of the version's reach.
+    $groups = if ($Windows.Build -lt 26100) { $ClassicGroups } else { $null }
+    Get-ListFact @say -Check 'tls.ciphers' -Table $SuiteTable -Name 'Functions' -Available $suites
+    Get-ListFact @say -Check 'tls.groups' -Table $SuiteTable -Name 'EccCurves' -Available $groups
+    Get-ListFact @say -Check 'tls.signatures' -Table $SignatureTable -Name 'Functions'
 }
