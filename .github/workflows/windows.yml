@@ -51,6 +51,7 @@ jobs:
       # The WEF window's fit test needs a screen as tall as an admin workstation's.
       # Set-DisplayResolution exists on Windows Server only.
       - name: Raise the screen resolution
+        if: ${{ !cancelled() }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds

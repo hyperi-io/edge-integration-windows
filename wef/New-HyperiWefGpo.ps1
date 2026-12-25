@@ -68,7 +68,7 @@ A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF w
 build or install. Unlike the wizard, it never links the GPOs. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
-[CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Wef')]
+[CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Tls')]
 param(
     [Parameter(Mandatory, ParameterSetName = 'Wef')]
     [ValidatePattern('^Server=https?://')]
@@ -86,7 +86,7 @@ param(
     [switch]$DomainControllerReaders,
 
     [Parameter(ParameterSetName = 'Wef')]
-    [Parameter(Mandatory, ParameterSetName = 'Tls')]
+    [Parameter(ParameterSetName = 'Tls')]
     [switch]$TlsCheck,
 
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
@@ -118,6 +118,7 @@ if ($TlsCheck) {
     }
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
+elseif (-not $wef) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
 
 if ($wef -and -not $SkipPreflight) {
     $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })

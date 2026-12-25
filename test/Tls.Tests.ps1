@@ -103,7 +103,8 @@ Describe 'the versions a build uses' {
         @{ Why = 'text for a number'; Build = 20348; Enabled = @{ 'TLS 1.0' = '0' }; Want = 'default: error' }
         @{ Why = 'nothing set'; Build = 7601; Enabled = @{}; Want = 'default: not_set' }
     ) {
-        $turnedOff = if ($Off) { $Off } else { @{} }
+        $turnedOff = Get-Variable -Name Off -ValueOnly -ErrorAction SilentlyContinue
+        if (-not $turnedOff) { $turnedOff = @{} }
         $said = foreach ($fact in (Get-TestFact -Build $Build -Enabled $Enabled -Off $turnedOff)) {
             $what = if ($fact.Contains('values')) { $fact['values'] -join ', ' } elseif ($fact.Contains('off')) { 'off' } else { $fact['unreadable'] }
             "$($fact['method']): $what"
@@ -224,7 +225,7 @@ Describe 'a run' {
             return [pscustomobject]@{ Code = $Code; Events = @($Events); Records = @($Events | Where-Object { $_ } | ForEach-Object { ConvertFrom-JsonText -Text $_.Properties[0].Value }) }
         }
         function Get-CheckSid { return ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value }
-        function Stop-Schedule {
+        function Disable-Schedule {
             # The hourly trigger could run the check in the middle of a test. A run asked for still starts.
             $folder = $script:Scheduler.GetFolder('\HyperI')
             $definition = $folder.GetTask('TlsCheck').Definition
@@ -278,7 +279,7 @@ Describe 'a run' {
         $again = & $script:Installer
         $again.Action | Should -BeExactly 'Unchanged'
         $again.Changed | Should -BeNullOrEmpty
-        Stop-Schedule
+        Disable-Schedule
     }
 
     It 'shows every step of a first install with -WhatIf, and takes none' {
@@ -297,7 +298,7 @@ Describe 'a run' {
     ) {
         { & $script:Installer @Given } | Should -Throw $Said
         (& $script:Installer).Changed | Should -Be 'task'
-        Stop-Schedule
+        Disable-Schedule
     }
 
     It 'lets administrators and its account alone open its files' {
@@ -496,8 +497,11 @@ Describe 'a run' {
     }
 
     It 'starts again after a restart' {
-        Set-ItemProperty -Path "HKLM:\$StateKey" -Name 'boot' -Value '{"id":"2020-01-01T00:00:00Z","up":99999999999}'
-        Get-Short -Run (Invoke-Run) | Should -BeLike 'product 3, tls.versions start, *, tls.summary start'
+        # The last start a host had, first with an uptime this one is past, then with one it isn't.
+        foreach ($up in 0, 2000000000) {
+            Set-ItemProperty -Path "HKLM:\$StateKey" -Name 'boot' -Value "{`"id`":`"2020-01-01T00:00:00Z`",`"up`":$up}"
+            Get-Short -Run (Invoke-Run) | Should -BeLike 'product 3, tls.versions start, *, tls.summary start'
+        }
         Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.summary interval'
     }
 
@@ -552,7 +556,7 @@ Describe 'a run' {
     }
 
     It 'puts right <What>' -TestCases @(
-        @{ What = 'a trigger that was turned off'; Break = { Stop-Schedule }; Changed = 'task' }
+        @{ What = 'a trigger that was turned off'; Break = { Disable-Schedule }; Changed = 'task' }
         @{ What = 'a folder that was opened up'; Break = { & "$env:SystemRoot\System32\icacls.exe" $script:Folder /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null }; Changed = 'folder' }
         @{ What = 'a file with access of its own'; Break = { & "$env:SystemRoot\System32\icacls.exe" "$script:Folder\compliance.json" /grant '*S-1-5-32-545:M' | Out-Null }; Changed = 'compliance.json' }
         @{ What = 'saved results that were removed'; Break = { Remove-Item "HKLM:\$StateKey" -Recurse }; Changed = 'saved results' }
@@ -579,7 +583,8 @@ Describe 'a run' {
             $again = & $script:Installer
         }
         finally { Unblock-File -LiteralPath $source }
-        $again.Changed | Should -Be $name
+        # The task goes in again too, as its last run failed.
+        $again.Changed | Should -Be $name, 'task'
         $again.LastResult | Should -Be 0
         Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }

@@ -109,13 +109,21 @@ function Set-FolderAccess {
     }
 }
 
+function Get-Sha256 {
+    # Get-FileHash returns nothing under -WhatIf in Windows PowerShell 5.1.
+    param([string]$Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($Path))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+
 function Test-Current {
     # Whether an installed file is the one to install, with no access of its own and no mark of a download, which the task's execution policy rejects.
     param([string]$Source, [string]$Target)
     if (-not (Test-Path -LiteralPath $Target)) { return $false }
     if (Get-Item -LiteralPath $Target -Stream Zone.Identifier -ErrorAction SilentlyContinue) { return $false }
     if ((Get-Acl -LiteralPath $Target).Access | Where-Object { -not $_.IsInherited }) { return $false }
-    return (Get-FileHash -LiteralPath $Target).Hash -eq (Get-FileHash -LiteralPath $Source).Hash
+    return (Get-Sha256 -Path $Target) -eq (Get-Sha256 -Path $Source)
 }
 
 function Set-RegistryText {
@@ -161,12 +169,18 @@ if ($Uninstall) {
         # Windows made the account a user folder at its first run. Its name goes with the service, so the folder goes first.
         $sid = ([Security.Principal.NTAccount]"NT SERVICE\$ServiceName").Translate([Security.Principal.SecurityIdentifier])
         $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+        # Windows unloads it a moment after the last run.
+        $deadline = [datetime]::Now.AddSeconds($RunSeconds)
+        while ($userFolder -and $userFolder.Loaded -and -not $WhatIfPreference -and [datetime]::Now -lt $deadline) {
+            Start-Sleep -Seconds 1
+            $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+        }
         if ($userFolder -and $PSCmdlet.ShouldProcess($userFolder.LocalPath, 'Delete user folder')) {
             try {
                 Remove-CimInstance -InputObject $userFolder
                 $changes.Add('user folder')
             }
-            catch { Write-Warning "$($userFolder.LocalPath) is still in use and stays. Delete it after a restart, in System Properties, User Profiles." }
+            catch { Write-Warning "$($userFolder.LocalPath) stays: $($_.Exception.Message) Delete it after a restart, in System Properties, User Profiles." }
         }
         if ($PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
             Invoke-ServiceControl -Arguments 'delete', $ServiceName
@@ -194,7 +208,7 @@ $sources = [ordered]@{ $ScriptName = Join-Path $PSScriptRoot $ScriptName }
 # The lists sit beside this script in a GPO, and in their own folder in the download.
 $sources['compliance.json'] = @("$PSScriptRoot\compliance.json", "$PSScriptRoot\..\compliance\compliance.json") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\compliance." }
-$hash = (Get-FileHash -LiteralPath $sources['compliance.json']).Hash.ToLowerInvariant()
+$hash = Get-Sha256 -Path $sources['compliance.json']
 if (-not [IO.File]::ReadAllText($sources[$ScriptName]).Contains("'$hash'")) { throw "$($sources['compliance.json']) is not the one $ScriptName was built with. Take both from one release." }
 if ($ProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath }
 else {
