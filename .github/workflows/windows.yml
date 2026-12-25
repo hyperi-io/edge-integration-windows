@@ -19,11 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         runner: [windows-2025, windows-2022]
-        script: [VirtualAccount, EventLogAccess]
+        script: [schannel-versions]
     defaults:
       run:
-        # Windows PowerShell 5.1, the version every supported host has.
-        shell: powershell
+        # .NET past 5 asks Schannel for its system defaults.
+        shell: pwsh
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
