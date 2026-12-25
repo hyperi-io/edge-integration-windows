@@ -132,9 +132,8 @@ Describe 'this host' {
 
     It 'has a full version, and a name with the release in it' {
         $windows = Get-WindowsVersion
-        Write-Host (Get-Acl 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').Sddl
         $update = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').UBR
-        $windows.Version | Should -BeExactly "10.0.$([Environment]::OSVersion.Version.Build).$update"
+        $windows.Version | Should -BeExactly "10.0.$((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber).$update"
         $windows.Name | Should -Match '\AWindows (Server \d{4}|1[01] \w+)\z'
     }
 

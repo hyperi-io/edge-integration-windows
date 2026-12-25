@@ -40,8 +40,11 @@ $SuiteTable = '00010002'
 $SignatureTable = '00010003'
 # SYSTEM, Administrators, TrustedInstaller, then an object's creator and owner, who is checked as its owner.
 $AdminSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
-# Windows lets Cryptographic Operators write the default suites, groups and signatures.
-$CryptoOperators = 'S-1-5-32-569'
+# Who else a stock Windows lets write a key: Cryptographic Operators for the default lists, and the Software Protection service.
+$StockWriters = @{
+    $DefaultKey = 'S-1-5-32-569'
+    $WindowsKey = 'S-1-5-80-123231216-2592883651-3715271367-3753151631-4175906628'
+}
 # Set a value, make a key or a link, delete, change the access list or the owner.
 $KeyWriteMask = 0x500D0026
 # Every group Schannel takes before build 26100, from Microsoft's list of supported groups.
@@ -964,7 +967,7 @@ function Read-MachineValue {
     # A registry value, or why it can't be used. For a key that is not there the nearest one above is checked, as whoever writes that could add it.
     param([string]$Path, [string]$Name)
     $trusted = $AdminSids
-    if ("$Path\".StartsWith("$DefaultKey\", [StringComparison]::OrdinalIgnoreCase)) { $trusted += $CryptoOperators }
+    foreach ($root in $StockWriters.get_Keys()) { if ("$Path\".StartsWith("$root\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$root] } }
     $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
     $key = $null
     try {
@@ -1072,8 +1075,8 @@ function Get-ListFact {
 function Get-WindowsVersion {
     # The build, the full version and a name with the release in it. Windows 11 still calls itself Windows 10 in the registry.
     $read = @{}
-    foreach ($name in 'CurrentBuildNumber', 'UBR', 'ProductName', 'DisplayVersion') { $read[$name] = (Read-MachineValue -Path $WindowsKey -Name $name).Value }
-    $build = [int]$read['CurrentBuildNumber']
+    foreach ($name in 'UBR', 'ProductName', 'DisplayVersion') { $read[$name] = (Read-MachineValue -Path $WindowsKey -Name $name).Value }
+    $build = [Environment]::OSVersion.Version.Build
     $name = if ([string]$read['ProductName'] -match '\AWindows (Server )?\w+( R2)?') { $Matches[0] } else { 'Windows' }
     if ($name -notlike 'Windows Server*') {
         if ($build -ge 22000) { $name = 'Windows 11' }
