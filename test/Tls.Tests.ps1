@@ -422,6 +422,14 @@ Describe 'a run' {
         $given | Should -Be ("AccessAllowed S-1-5-18 $(0xf0007)", 'AccessAllowed S-1-5-32-544 7', "AccessAllowed $(Get-CheckSid) 2", 'AccessAllowed S-1-5-32-573 1' | Sort-Object)
     }
 
+    It 'lets its account set saved results and make no key or link there' {
+        $all = [int][Security.AccessControl.RegistryRights]::FullControl
+        $acl = Get-Acl -LiteralPath "HKLM:\$StateKey"
+        $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value | Should -BeExactly 'S-1-5-32-544'
+        $given = $acl.Access | ForEach-Object { "$($_.AccessControlType) $($_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value) $([int]$_.RegistryRights)" } | Sort-Object
+        $given | Should -Be ("Allow S-1-5-18 $all", "Allow S-1-5-32-544 $all", "Allow $(Get-CheckSid) $(0x2001b)" | Sort-Object)
+    }
+
     It 'sends the product and every result at start' {
         $script:First.Code | Should -Be 0
         Get-Short -Run $script:First | Should -BeExactly 'product 3, tls.versions start, tls.ciphers start, tls.groups start, tls.signatures start, tls.summary start'
