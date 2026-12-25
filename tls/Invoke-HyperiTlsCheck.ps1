@@ -1,4 +1,45 @@
+<#
+.SYNOPSIS
+Report how this host's Windows TLS settings compare with a profile, as events.
+
+.DESCRIPTION
+Reads what Schannel uses for an application that sets nothing of its own: TLS versions, cipher suites,
+key exchange groups and signature algorithms. It compares them with a profile and writes one JSON record
+an event to the HyperI-Compliance log, for Windows Event Forwarding to collect. Every result goes at
+start, once a day and when it changes. In between, a run writes its summary alone.
+
+It changes no setting, opens no connection and starts no program. Install-HyperiTlsCheck.ps1 books it
+hourly. A run checks nothing, says so and exits with 1 when an account that is not an administrator can
+change the script, a file beside it or a folder above it.
+
+A profile.json beside the script takes the place of -ProfileName.
+
+.PARAMETER ProfileName
+A built-in profile, cnsa2 or cnsa2-strict.
+
+.PARAMETER IntervalSeconds
+How often it is booked to run, which each summary says.
+
+.PARAMETER Show
+Print the records and write nothing.
+
+.EXAMPLE
+& 'C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1' -Show
+#>
 #Requires -Version 5.1
+[CmdletBinding()]
+param(
+    [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
+    [string]$ProfileName = 'cnsa2',
+
+    [ValidateRange(300, 86400)]
+    [int]$IntervalSeconds = 3600,
+
+    [switch]$Show
+)
+
+# Cmdlets load from Windows' own modules, whatever the account's environment says.
+if (-not $Show) { $env:PSModulePath = "$PSHOME\Modules" }
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
@@ -49,6 +90,22 @@ $StockWriters = @{
 $KeyWriteMask = 0x500D0026
 # Every group Schannel takes before build 26100, from Microsoft's list of supported groups.
 $ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'brainpoolP384r1', 'brainpoolP512r1', 'nistP192', 'nistP224', 'nistP521', 'secP160k1', 'secP160r1', 'secP160r2', 'secP192k1', 'secP224k1', 'secP256k1')
+
+# What a run is and where it keeps things. git archive fills in the version.
+$ProductName = 'edge-integration-windows'
+$ProductUrl = 'https://hyperi.io/open-source/edge-integration-windows/'
+$ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A\$Format.*', '0.0.0-dev' -replace '\Av', ''
+$SetTitle = 'TLS compliance'
+$LogName = 'HyperI-Compliance'
+$StateKey = 'SOFTWARE\HyperI\TlsCheck'
+$ListsHash = 'f1d8909420c8cafd6f973465c8991473dcd22f0987aa52db7b9eb67f61e9135c'
+$TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
+$AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
+$LooseWords = 'can be changed by an account that is not an administrator'
+# Write, add to, delete, or change the attributes, access list or owner.
+$FileWriteMask = 0x500D0156
+# In a folder further up, only what could replace the folder below it: any user may add a folder to a disk's root.
+$FolderAboveMask = 0x100D0040
 
 function Get-Field {
     # A key's value, or the default where it is absent. PowerShell's own $table.Name finds a key named Keys or Count first.
@@ -818,7 +875,7 @@ function Format-Summary {
     # The record that closes the scan.
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Title, [bool]$Start, $Verdict, [Collections.IDictionary]$Counts, [string]$Said)
     $severity = switch ($Verdict.Result) { 'pass' { 1 } 'other' { 1 } 'fail' { 4 } default { 2 } }
-    if ('profile_error', 'checks_error' -ccontains $Verdict.Code) { $severity = 4 }
+    if ('profile_error', 'checks_error', 'untrusted' -ccontains $Verdict.Code) { $severity = 4 }
     $reason = if ($Start) { 'start' } else { 'interval' }
     $record = Format-Record -Scan $Scan -Reference $Reference -Target 'summary' -Control "$($Scan['set']).summary" -Title "$Title summary" -Reason $reason -Verdict $Verdict -Severity $severity -Said $Said
     $record['report']['interval_secs'] = $Scan['interval_secs']
@@ -853,9 +910,9 @@ function Invoke-Judge {
 
     .DESCRIPTION
     Takes facts, a profile, the time and the last state, laid out as a test case in compliance/cases.
-    It reads nothing and runs nothing.
+    It reads nothing and runs nothing. Problem says why a site's own profile could not be read.
     #>
-    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared)
+    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')
     $now = ConvertTo-UtcTime -Text $Scan['now']
     $before = Get-Field -Table $Scan -Name 'state'
     if (-not (Test-State -Value $before -Now $now)) { $before = $null }
@@ -867,6 +924,7 @@ function Invoke-Judge {
     $document = Get-Field -Table $Scan -Name 'profile' -Default ([ordered]@{ schema = 1; name = $Scan['set']; version = '0' })
     if ($document -is [string]) { $document = Get-Field -Table $Shared['profiles'] -Name $document -Default ([ordered]@{ name = $document }) }
     try {
+        if ($Problem) { Deny-Document -Code 'profile_error' -Message $Problem }
         if (-not $document.Contains('schema')) { Deny-Document -Code 'profile_error' -Message 'this reporter has no profile of that name' }
         $reporting = Read-Profile -Document $document -BuiltIn $Shared['profiles'] -SharedNames $Shared['names']
         if ($siteChecks) { $checks = Read-SiteCheck -Rows $Scan['checks'] }
@@ -965,8 +1023,8 @@ function Open-MachineKey {
 
 function Read-MachineValue {
     # A registry value, or why it can't be used. For a key that is not there the nearest one above is checked, as whoever writes that could add it.
-    param([string]$Path, [string]$Name)
-    $trusted = $AdminSids
+    param([string]$Path, [string]$Name, [string[]]$AlsoTrusted = @())
+    $trusted = $AdminSids + $AlsoTrusted
     foreach ($root in $StockWriters.get_Keys()) { if ("$Path\".StartsWith("$root\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$root] } }
     $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
     $key = $null
@@ -978,8 +1036,7 @@ function Read-MachineValue {
             $at = $at.Substring(0, $at.LastIndexOf('\'))
             $key = Open-MachineKey -Path $at
         }
-        $sections = [Security.AccessControl.AccessControlSections]'Owner, Access'
-        $sddl = $key.GetAccessControl($sections).GetSecurityDescriptorSddlForm($sections)
+        $sddl = $key.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
         if (@(Get-UntrustedSid -Sddl $sddl -Mask $KeyWriteMask -Trusted $trusted).Count) { $result.Problem = 'untrusted' }
         elseif ($there) {
             $value = $key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
@@ -1104,3 +1161,221 @@ function Get-SchannelFact {
     Get-ListFact @say -Check 'tls.groups' -Table $SuiteTable -Name 'EccCurves' -Available $groups
     Get-ListFact @say -Check 'tls.signatures' -Table $SignatureTable -Name 'Functions'
 }
+
+# The job
+
+function Get-FileProblem {
+    # Why a path can't be trusted, or nothing. Every folder on the way has to be a real one that administrators alone can change.
+    param([string]$Path)
+    if (-not (Test-CheckPath -Value $Path) -or -not $Path.Contains(':')) { return 'is not a full path on a local disk' }
+    if ((New-Object IO.DriveInfo($Path.Substring(0, 1))).DriveType -ne [IO.DriveType]::Fixed) { return 'is not on a fixed disk' }
+    $folder = New-Object IO.DirectoryInfo((Split-Path -Path $Path -Parent))
+    $mask = $FileWriteMask
+    while ($null -ne $folder) {
+        if ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "is below $($folder.FullName), which is a link" }
+        $sddl = $folder.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
+        if (@(Get-UntrustedSid -Sddl $sddl -Mask $mask -Trusted $AdminSids).Count) { return "is below $($folder.FullName), which $LooseWords" }
+        $folder = $folder.Parent
+        $mask = $FolderAboveMask
+    }
+    return ''
+}
+
+function Read-TrustedFile {
+    # A file's text and hash. What was opened is what is checked, so a swap in between gains nothing.
+    param([string]$Path)
+    $result = [pscustomobject]@{ Text = ''; Hash = ''; Problem = Get-FileProblem -Path $Path }
+    if ($result.Problem) { return $result }
+    $stream = $null
+    try {
+        if ([IO.File]::GetAttributes($Path) -band [IO.FileAttributes]::ReparsePoint) { $result.Problem = 'is a link'; return $result }
+        $stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        $sddl = $stream.GetAccessControl().GetSecurityDescriptorSddlForm($AclSections)
+        if (@(Get-UntrustedSid -Sddl $sddl -Mask $FileWriteMask -Trusted $AdminSids).Count) { $result.Problem = $LooseWords; return $result }
+        if ($stream.Length -gt $MaxFileBytes) { $result.Problem = 'is over 4 MiB'; return $result }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $result.Hash = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+        $stream.Position = 0
+        $result.Text = (New-Object IO.StreamReader($stream, (New-Object Text.UTF8Encoding($false, $true)))).ReadToEnd()
+    }
+    catch { $result.Problem = "can't be read" }
+    finally { if ($null -ne $stream) { $stream.Dispose() } }
+    return $result
+}
+
+function Read-SiteProfile {
+    # A site's own profile. A mistake is named, never the text it is in.
+    param([string]$Path)
+    $file = Read-TrustedFile -Path $Path
+    if ($file.Problem) { return [pscustomobject]@{ Document = $null; Problem = $file.Problem } }
+    try { $document = ConvertFrom-JsonText -Text $file.Text }
+    catch { $document = $null }
+    if ($document -isnot [Collections.IDictionary]) { return [pscustomobject]@{ Document = $null; Problem = 'is not a JSON object' } }
+    return [pscustomobject]@{ Document = $document; Problem = '' }
+}
+
+function Get-BootTime {
+    # When the host started, by its own clock. A clock that was set since moves it, so a difference under two minutes keeps the old one.
+    param([string[]]$Before, [datetime]$Now)
+    $up = [TimeSpan]::FromSeconds([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency)
+    $boot = $Now - $up
+    $styles = [Globalization.DateTimeStyles]'AssumeUniversal, AdjustToUniversal'
+    foreach ($text in $Before) {
+        $known = [datetime]::MinValue
+        $read = [datetime]::TryParseExact($text, $TimeFormat, [Globalization.CultureInfo]::InvariantCulture, $styles, [ref]$known)
+        if ($read -and [Math]::Abs(($boot - $known).TotalSeconds) -lt 120) { return $text }
+    }
+    return $boot.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Read-JobState {
+    # What the last run left under one name. Anything others could write, or that can't be read, counts as none.
+    param([string]$Name)
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $read = Read-MachineValue -Path $StateKey -Name $Name -AlsoTrusted $me
+    if (-not $read.Set -or $read.Value -isnot [string]) { return $null }
+    try { return ConvertFrom-JsonText -Text $read.Value }
+    catch { return $null }
+}
+
+function Save-JobState {
+    param([string]$Name, $Value)
+    $hive = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $key = $hive.OpenSubKey($StateKey, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Security.AccessControl.RegistryRights]'QueryValues, SetValue')
+    if ($null -eq $key) { throw "HKLM\$StateKey is not there. Install-HyperiTlsCheck.ps1 makes it." }
+    try { $key.SetValue($Name, (ConvertTo-JsonText -Value $Value), [Microsoft.Win32.RegistryValueKind]::String) }
+    finally { $key.Dispose(); $hive.Dispose() }
+}
+
+function Get-Device {
+    param($Windows)
+    $uid = (Read-MachineValue -Path 'SOFTWARE\Microsoft\Cryptography' -Name 'MachineGuid').Value
+    return [ordered]@{
+        hostname = ConvertTo-CleanText -Value ([Net.Dns]::GetHostName()) -Limit 253
+        uid      = ConvertTo-CleanText -Value $(if ($uid) { $uid } else { 'unknown' }) -Limit 64
+        os       = [ordered]@{ name = ConvertTo-CleanText -Value $Windows.Name; type = 'windows' }
+    }
+}
+
+function Format-ProductRecord {
+    # What sends this host's logs, at start and once a day.
+    param([Collections.IDictionary]$Device, [string]$Version, [string]$Time, [bool]$Start)
+    $product = [ordered]@{ name = $ProductName; vendor_name = 'HyperI'; version = $Version; url_string = $ProductUrl }
+    $activity = if ($Start) { 3 } else { 99 }
+    $record = [ordered]@{ activity_id = $activity }
+    if (-not $Start) { $record['activity_name'] = 'Running' }
+    $record['category_uid'] = 6
+    $record['class_name'] = 'Application Lifecycle'
+    $record['class_uid'] = 6002
+    $record['type_uid'] = 600200 + $activity
+    $record['time'] = $Time
+    $record['severity_id'] = 1
+    $record['message'] = "$ProductName $Version by HyperI $(if ($Start) { 'started' } else { 'is running' }), $ProductUrl"
+    $record['metadata'] = [ordered]@{ version = '1.10.0'; product = $product }
+    $record['app'] = $product
+    $record['device'] = $Device
+    return $record
+}
+
+function Get-ProductRecord {
+    # The product record when one is due, and what to keep once it is sent.
+    param([Collections.IDictionary]$Device, [string]$Version, [datetime]$Now, [string]$Boot, $Before)
+    $time = $Now.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
+    $known = (Test-KeySet -Value $Before -Required 'boot', 'sent', 'version' -Allowed 'boot', 'sent', 'version') -and (Test-Text -Value $Before['sent'] -Pattern '\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z')
+    $start = -not $known -or $Before['boot'] -cne $Boot -or $Before['version'] -cne $Version
+    if (-not $start) {
+        $age = $Now - (ConvertTo-UtcTime -Text $Before['sent'])
+        if ($age.TotalHours -ge 0 -and $age.TotalHours -lt 24) { return $null }
+    }
+    return [pscustomobject]@{
+        Record = Format-ProductRecord -Device $Device -Version $Version -Time $time -Start $start
+        State  = [ordered]@{ boot = $Boot; sent = $time; version = $Version }
+    }
+}
+
+function Get-RefusalRecord {
+    # The one record of a run that checked nothing, as something it runs on can be changed by others.
+    param([Collections.IDictionary]$Scan, [string]$ProfileName, [bool]$Start, [string]$Why)
+    $counts = [ordered]@{ checks = 0 }
+    foreach ($name in $Counted.get_Values()) { $counts[$name] = 0 }
+    $reference = [ordered]@{ name = ConvertTo-CleanText -Value $ProfileName -Limit $MaxName; version = ''; hash = '' }
+    $verdict = Get-Verdict -Result 'unknown' -Code 'untrusted' -Detail (ConvertTo-CleanText -Value $Why -Limit $MaxDetail)
+    return Format-Summary -Scan $Scan -Reference $reference -Title $SetTitle -Start $Start -Verdict $verdict -Counts $counts -Said "${SetTitle}: nothing was checked, as $Why"
+}
+
+function Write-Record {
+    # One event a record, with the record as its only text.
+    param([object[]]$Records)
+    $log = New-Object Diagnostics.EventLog($LogName, '.', $LogName)
+    try {
+        foreach ($record in $Records) { $log.WriteEntry((ConvertTo-JsonText -Value $record), [Diagnostics.EventLogEntryType]::Information, $record['class_uid']) }
+    }
+    finally { $log.Dispose() }
+}
+
+function Invoke-TlsCheck {
+    # One run: what to send, and the state to keep once it is sent.
+    param([string]$ScriptPath, [string]$ProfileName, [int]$IntervalSeconds)
+    $now = [datetime]::UtcNow
+    $windows = Get-WindowsVersion
+    $before = Read-JobState -Name 'tls'
+    $productBefore = Read-JobState -Name 'product'
+    $known = @(foreach ($state in $before, $productBefore) { if ($state -is [Collections.IDictionary]) { [string](Get-Field -Table $state -Name 'boot') } })
+    $boot = Get-BootTime -Before $known -Now $now
+    $device = Get-Device -Windows $windows
+    $scan = [ordered]@{
+        set           = 'tls'
+        now           = $now.ToString($TimeFormat, [Globalization.CultureInfo]::InvariantCulture)
+        boot          = $boot
+        interval_secs = $IntervalSeconds
+        scan_uid      = [guid]::NewGuid().ToString()
+        checker_hash  = '0' * 64
+        product       = [ordered]@{ name = $ProductName; version = $ProductVersion }
+        device        = $device
+        profile       = $ProfileName
+        facts         = @()
+        state         = $before
+    }
+    $folder = Split-Path -Path $ScriptPath -Parent
+    $program = Read-TrustedFile -Path $ScriptPath
+    $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
+    $why = ''
+    if ($program.Problem) { $why = "$ScriptPath $($program.Problem)" }
+    elseif ($lists.Problem) { $why = "compliance.json $($lists.Problem)" }
+    elseif ($lists.Hash -cne $ListsHash) { $why = 'compliance.json is not the one this version came with' }
+    if ($program.Hash) { $scan['checker_hash'] = $program.Hash }
+    if ($why) {
+        $record = Get-RefusalRecord -Scan $scan -ProfileName $ProfileName -Start ($known -cnotcontains $boot) -Why $why
+        return [pscustomobject]@{ Records = @($record); State = @{}; Refused = $why }
+    }
+    $shared = ConvertFrom-JsonText -Text $lists.Text
+    $problem = ''
+    $own = Join-Path -Path $folder -ChildPath 'profile.json'
+    if ([IO.File]::Exists($own)) {
+        $read = Read-SiteProfile -Path $own
+        $scan['profile'] = if ($read.Problem) { 'profile.json' } else { $read.Document }
+        $problem = $read.Problem
+    }
+    $scan['facts'] = @(Get-SchannelFact -Names $shared['checks']['targets'] -Windows $windows)
+    $given = Invoke-Judge -Scan $scan -Shared $shared -Problem $problem
+    $state = @{}
+    if ($null -ne $given.State) { $state['tls'] = $given.State }
+    $records = @($given.Records)
+    $product = Get-ProductRecord -Device $device -Version $ProductVersion -Now $now -Boot $boot -Before $productBefore
+    if ($null -ne $product) {
+        $records = @($product.Record) + $records
+        $state['product'] = $product.State
+    }
+    return [pscustomobject]@{ Records = $records; State = $state; Refused = '' }
+}
+
+$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $ProfileName -IntervalSeconds $IntervalSeconds
+if ($Show) {
+    foreach ($record in $run.Records) { ConvertTo-JsonText -Value $record }
+}
+else {
+    Write-Record -Records $run.Records
+    foreach ($name in $run.State.get_Keys()) { Save-JobState -Name $name -Value $run.State[$name] }
+}
+if ($run.Refused) { exit 1 }
