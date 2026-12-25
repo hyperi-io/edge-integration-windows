@@ -88,9 +88,12 @@ function Update-File {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$Source, [string]$Name)
     $target = Join-Path $ProgramFolder $Name
-    if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $Source).Hash) { return }
+    # A copy keeps the mark of a download, and the task's execution policy rejects a marked script.
+    $marked = (Test-Path -LiteralPath $target) -and (Get-Item -LiteralPath $target -Stream Zone.Identifier -ErrorAction SilentlyContinue)
+    if ((Test-Path -LiteralPath $target) -and -not $marked -and (Get-FileHash -LiteralPath $target).Hash -eq (Get-FileHash -LiteralPath $Source).Hash) { return }
     if ($PSCmdlet.ShouldProcess($target, 'Copy')) {
         Copy-Item -LiteralPath $Source -Destination $target -Force
+        Unblock-File -LiteralPath $target
         $changes.Add($Name)
     }
 }

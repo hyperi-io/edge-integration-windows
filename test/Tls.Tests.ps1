@@ -375,4 +375,24 @@ Describe 'a run' {
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
+
+    It 'runs from a download, and clears its mark from <Where>' -TestCases @(
+        @{ Where = 'the copy it makes'; Marked = 'source' }
+        @{ Where = 'a copy it made before'; Marked = 'installed' }
+    ) {
+        $name = 'Invoke-HyperiTlsCheck.ps1'
+        $source = Join-Path (Split-Path $script:Installer -Parent) $name
+        $installed = Join-Path $script:Folder $name
+        if ($Marked -eq 'source') { Remove-Item -LiteralPath $installed }
+        $path = @{ source = $source; installed = $installed }[$Marked]
+        Set-Content -LiteralPath $path -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+        try {
+            if ($Marked -eq 'installed') { (Invoke-Run).Code | Should -Not -Be 0 -Because 'the mark stops the task' }
+            $again = & $script:Installer
+        }
+        finally { Unblock-File -LiteralPath $source }
+        $again.Changed | Should -Be $name
+        $again.LastResult | Should -Be 0
+        Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+    }
 }

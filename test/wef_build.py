@@ -1,9 +1,9 @@
 """Generate the WEF level and overlay selections from wef/hyperi-wef-queries.xml.
 
 Each source query is tagged `<!-- level: low|medium|high -->` or
-`<!-- overlay: dc|webserver|sql|tls -->`. A level file holds its own queries and every lower
-level's. An overlay file holds its own queries alone. With --check, exit 1 when a
-committed file differs from what the source generates.
+`<!-- overlay: dc|webserver|sql|tls -->`. A level file holds its own queries and every
+lower level's. An overlay file holds its own queries alone. With --check, exit 1 when
+a committed file differs from what the source generates.
 """
 
 import argparse

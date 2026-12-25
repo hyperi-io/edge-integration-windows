@@ -219,8 +219,11 @@ if ($TlsCheck -and $PSCmdlet.ShouldProcess($tlsName, 'Create GPO')) {
     $tls = New-GPO -Server $server -Name $tlsName -Comment 'Hourly TLS check, reported to the HyperI-Compliance log. From edge-integration-windows.'
     $startup = Join-Path (Get-GpoFolder -Gpo $tls) 'Machine\Scripts\Startup'
     New-Item -ItemType Directory -Path $startup -Force | Out-Null
-    # Copied byte for byte, as the check compares the hash of its lists.
-    foreach ($leaf in $tlsFiles.Keys) { Copy-Item -LiteralPath $tlsFiles[$leaf] -Destination (Join-Path $startup $leaf) }
+    # Copied byte for byte, as the check compares the hash of its lists, and without the mark of a download.
+    foreach ($leaf in $tlsFiles.Keys) {
+        Copy-Item -LiteralPath $tlsFiles[$leaf] -Destination (Join-Path $startup $leaf)
+        Unblock-File -LiteralPath (Join-Path $startup $leaf)
+    }
     Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=-ProfileName $TlsProfileName`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
