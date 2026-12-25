@@ -30,7 +30,6 @@ until a restart, so run it again after one to delete that too.
 .EXAMPLE
 .\Install-HyperiTlsCheck.ps1 -ProfilePath .\our-tls-profile.json
 #>
-#Requires -Version 5.1
 #Requires -PSEdition Desktop
 #Requires -RunAsAdministrator
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
@@ -71,6 +70,7 @@ $Queued = 2
 $Running = 4
 $NotRunYet = 0x41303
 $StillRunning = 0x41301
+$NotThere = 0x80070002, 0x80070003
 $RunSeconds = 60
 
 $changes = New-Object 'Collections.Generic.List[string]'
@@ -87,7 +87,7 @@ function Get-JobTask {
     # The booked task, or nothing.
     param($Scheduler)
     try { return $Scheduler.GetFolder($TaskFolder).GetTask($TaskName) }
-    catch { Write-Verbose "No task to read: $_" }
+    catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { Write-Warning "The task $TaskFolder\$TaskName is there and can't be read: $($_.Exception.Message)" } }
 }
 
 function Get-AccessText {
@@ -233,21 +233,24 @@ if ($paused) {
     $task.Enabled = $false
     $task.Stop(0)
 }
-foreach ($name in $stale) {
-    $target = Join-Path $ProgramFolder $name
-    if ($PSCmdlet.ShouldProcess($target, 'Copy')) {
-        # A file already there would keep its access list.
-        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
-        Copy-Item -LiteralPath $sources[$name] -Destination $target
-        Unblock-File -LiteralPath $target
-        $changes.Add($name)
+try {
+    foreach ($name in $stale) {
+        $target = Join-Path $ProgramFolder $name
+        if ($PSCmdlet.ShouldProcess($target, 'Copy')) {
+            # Read first, so a source out of reach leaves the old file. Written as a new one, it has no mark of a download and no access of its own.
+            $bytes = [IO.File]::ReadAllBytes($sources[$name])
+            if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
+            [IO.File]::WriteAllBytes($target, $bytes)
+            $changes.Add($name)
+        }
+    }
+    if ($dropProfile -and $PSCmdlet.ShouldProcess($oldProfile, 'Delete')) {
+        Remove-Item -LiteralPath $oldProfile
+        $changes.Add('profile.json')
     }
 }
-if ($dropProfile -and $PSCmdlet.ShouldProcess($oldProfile, 'Delete')) {
-    Remove-Item -LiteralPath $oldProfile
-    $changes.Add('profile.json')
-}
-if ($paused) { $task.Enabled = $true }
+# After an update that failed the check still runs, and it reports files that don't match.
+finally { if ($paused) { $task.Enabled = $true } }
 
 # The access list goes in before the source, or anyone could write to the log at first.
 $access = "O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x2;;;$sid)(A;;0x1;;;S-1-5-32-573)"
@@ -312,7 +315,8 @@ if (-not (Test-Booked -Task $task -Sid $sid -Command $command -Arguments $argume
         catch { $folder = $scheduler.GetFolder('\').CreateFolder($TaskFolder.TrimStart('\'), $folderAccess) }
         $folder.SetSecurityDescriptor($folderAccess, 0)
         # Any account can add a task to a folder it finds open, and an update would keep parts of one planted there.
-        if ($task) { $folder.DeleteTask($TaskName, 0) }
+        try { $folder.DeleteTask($TaskName, 0) }
+        catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { throw } }
         $task = $folder.RegisterTask($TaskName, $definition, $CreateOrUpdate, $account.Value, [Type]::Missing, $LogonServiceAccount, $taskAccess)
     }
     catch { throw "The check could not be booked: $($_.Exception.Message) Another account may have made $TaskFolder in Task Scheduler. Delete $System32\Tasks$TaskFolder and run this again." }

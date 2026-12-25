@@ -6,8 +6,8 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 
 | Script | Run on | Does |
 |---|---|---|
-| `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the [TLS check's](tls.md#what-it-sends). |
-| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` adds a third GPO, for the [TLS check](tls.md). |
+| `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the subscription for the [TLS check](tls.md#what-it-sends). |
+| `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` creates the GPO for the [TLS check](tls.md), alone or beside the other two. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
@@ -65,7 +65,7 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. For `hyperi-wef-tls` it means the [TLS check](tls.md) isn't installed. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. For `hyperi-wef-tls` it usually means the [TLS check](tls.md) isn't installed. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## DNS servers
 

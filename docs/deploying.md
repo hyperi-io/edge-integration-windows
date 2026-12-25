@@ -1,6 +1,6 @@
 # Deploying
 
-The `sysmon` folder from the release zip is the whole package: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
+The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
 Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible role runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a medium host:
 
@@ -98,7 +98,8 @@ Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 
 $folder = 'C:\Program Files\HyperI\TlsCheck'
 $task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
 if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
-    $task.State -in 'Ready', 'Running' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600') { 'Installed' }
+    $task.State -in 'Ready', 'Running' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
+    -not (Test-Path "$folder\profile.json")) { 'Installed' }
 ```
 
-`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `profile.json` the same way, or a changed profile isn't deployed. The Ansible role doesn't install the check.
+`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `$folder\profile.json` in place of the last test, or a changed profile isn't deployed. The Ansible role doesn't install the check.

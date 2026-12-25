@@ -278,8 +278,10 @@ Describe 'New-HyperiWefGpo -TlsCheck' {
 
     It 'makes no GPO for <What>' -ForEach @(
         @{ What = 'a profile name it does not have'; Given = @{ TlsCheck = $true; TlsProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
-        @{ What = 'a profile that is not a JSON object'; Given = @{ TlsCheck = $true }; Text = '[1]'; Said = '*is not a JSON object*' }
-        @{ What = 'a profile that is not JSON'; Given = @{ TlsCheck = $true }; Text = '{'; Said = '*is not a JSON object*' }
+        @{ What = 'a profile that is not a JSON object'; Given = @{ TlsCheck = $true }; Text = '[1]'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile that is not JSON'; Given = @{ TlsCheck = $true }; Text = '{'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile with no version'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours"}'; Said = "*can't be used: the profile is not valid" }
+        @{ What = 'a profile with a name nothing knows'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours","version":"1","groups":{"allow":["x25519x"]}}'; Said = '*x25519x is not a known name' }
         @{ What = 'a profile without -TlsCheck'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsProfileName = 'cnsa2' }; Said = '*need -TlsCheck*' }
         @{ What = 'a run that asks for none'; Given = @{}; Said = 'Give -SubscriptionManager*' }
     ) {

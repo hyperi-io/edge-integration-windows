@@ -84,7 +84,13 @@ uv run --locked --group lint ruff check .
 cd .. && uv run --project test --locked --group lint ansible-lint
 ```
 
-`render` after any module or `selection.csv` change, or `test_reference_is_current` fails. The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag. They run when `sysmon/`, `wef/`, `tls/` or a script in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `compliance/` changes: every shared case, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window. The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
+`render` after any module or `selection.csv` change, or `test_reference_is_current` fails.
+
+The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
+
+They run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
+
+The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
 
 ### What tends to bite
 

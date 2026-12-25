@@ -101,6 +101,20 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+function Test-TlsProfile {
+    # Throws where the check would reject a profile, in its own words. Its functions are loaded without running it.
+    param([string]$Script, [string]$Lists, [string]$Path)
+    $parts = [Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null).EndBlock.Statements | Where-Object {
+        $_ -is [Management.Automation.Language.FunctionDefinitionAst] -or
+        ($_ -is [Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -cmatch '^\$[A-Z]')
+    }
+    . ([scriptblock]::Create(($parts | ForEach-Object { $_.Extent.Text }) -join "`n"))
+    $shared = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText($Lists))
+    $own = try { ConvertFrom-JsonText -Text ([IO.File]::ReadAllText($Path)) } catch { $null }
+    if ($own -isnot [Collections.IDictionary]) { throw 'it is not a JSON object' }
+    [void](Read-Profile -Document $own -BuiltIn $shared['profiles'] -SharedNames $shared['names'])
+}
+
 $wef = $PSCmdlet.ParameterSetName -eq 'Wef'
 $repo = Split-Path $PSScriptRoot -Parent
 $tlsFiles = [ordered]@{}
@@ -109,8 +123,8 @@ if ($TlsCheck) {
     # A mistake here would otherwise show up as a failed startup script on every host.
     if ($TlsProfilePath) {
         $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath
-        $own = try { ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($tlsFiles['profile.json'])) } catch { $null }
-        if ($own -isnot [Management.Automation.PSCustomObject]) { throw "$TlsProfilePath is not a JSON object." }
+        try { Test-TlsProfile -Script $tlsFiles['Invoke-HyperiTlsCheck.ps1'] -Lists $tlsFiles['compliance.json'] -Path $tlsFiles['profile.json'] }
+        catch { throw "$TlsProfilePath can't be used: $($_.Exception.Message)" }
     }
     else {
         $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($tlsFiles['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })

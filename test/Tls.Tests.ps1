@@ -159,7 +159,7 @@ Describe 'a run that stops with an error' {
         $run.Failed | Should -BeTrue
         $run.State.Count | Should -Be 0
         $run.Records.Count | Should -Be 1
-        $run.Records[0]['severity_id'], $run.Records[0]['compliance']['status_code'], $run.Records[0]['compliance']['status_detail'] | Should -Be 4, 'error', 'it stopped with an error'
+        $run.Records[0]['severity_id'], $run.Records[0]['compliance']['status_code'], $run.Records[0]['compliance']['status_detail'] | Should -Be 4, 'error', 'the check stopped on an error (RuntimeException)'
         ConvertTo-JsonText -Value $run.Records[0] | Should -Not -Match 'hunter2'
     }
 }
@@ -265,6 +265,10 @@ Describe 'a run' {
         }
         # A task of another's under our name, which the installer has to replace.
         & "$env:SystemRoot\System32\schtasks.exe" /create /tn '\HyperI\TlsCheck' /tr 'whoami.exe' /sc once /st 00:00 /f | Out-Null
+        foreach ($planted in "$env:SystemRoot\System32\Tasks\HyperI", "$env:SystemRoot\System32\Tasks\HyperI\TlsCheck") {
+            & "$env:SystemRoot\System32\icacls.exe" $planted /grant '*S-1-5-19:F' | Out-Null
+            & "$env:SystemRoot\System32\icacls.exe" $planted /setowner '*S-1-5-19' | Out-Null
+        }
         $script:Preview = (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:Installer -WhatIf) -join "`n"
         $script:MadeByPreview = @($script:Folder, "HKLM:\$StateKey", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
         # The first install comes from a 32-bit PowerShell, as some deployment agents start it.
@@ -311,9 +315,10 @@ Describe 'a run' {
     }
 
     It 'lets administrators and its account alone open its files' {
+        $all = [int][Security.AccessControl.FileSystemRights]::FullControl
         foreach ($path in $script:Folder, "$script:Folder\Invoke-HyperiTlsCheck.ps1", "$script:Folder\compliance.json") {
-            $who = (Get-Acl -LiteralPath $path).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique
-            $who | Should -Be ('S-1-5-18', 'S-1-5-32-544', (Get-CheckSid) | Sort-Object)
+            $given = (Get-Acl -LiteralPath $path).Access | ForEach-Object { "$($_.AccessControlType) $($_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value) $([int]$_.FileSystemRights)" } | Sort-Object
+            $given | Should -Be ("Allow S-1-5-18 $all", "Allow S-1-5-32-544 $all", "Allow $(Get-CheckSid) $(0x1200a9)" | Sort-Object)
         }
     }
 
@@ -336,7 +341,7 @@ Describe 'a run' {
 
     It 'opens nothing another account could connect to, and starts nothing' {
         # Every command and .NET type it uses is on these lists. SECURITY.md rests on none of them taking a connection or starting a program.
-        $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Where-Object', 'Write-Warning'
+        $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Where-Object', 'Write-Debug', 'Write-Warning'
         $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
         'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'Net.Dns',
         'Collections.Generic.HashSet', 'Collections.Generic.List', 'Collections.IDictionary', 'Collections.IList', 'Collections.Specialized.OrderedDictionary',
@@ -355,14 +360,19 @@ Describe 'a run' {
         $made = $calls | Where-Object { $_.GetCommandName() -eq 'New-Object' } | ForEach-Object { $_.CommandElements[1].Extent.Text.Trim("'") }
         $named = $ast.FindAll({ $args[0] -is [Management.Automation.Language.TypeExpressionAst] -or $args[0] -is [Management.Automation.Language.TypeConstraintAst] }, $true) | ForEach-Object { $_.TypeName.FullName }
         @($made) + @($named) | ForEach-Object { $_ -replace '[\[(].*\z' } | Sort-Object -Unique | Where-Object { $_ -notin $types } | Should -BeNullOrEmpty
+        # And no way round the lists: a member named by a value, one that loads or invokes code, or the engine's own variables.
+        $members = $ast.FindAll({ $args[0] -is [Management.Automation.Language.MemberExpressionAst] }, $true)
+        $members | Where-Object { $_.Member -isnot [Management.Automation.Language.StringConstantExpressionAst] } | ForEach-Object { $_.Extent.Text } | Should -BeNullOrEmpty
+        $members | Where-Object { "$($_.Member)" -match '\A(Assembly|BaseType|Create(Instance|Process)|GetMethods?|Invoke.*|Load.*|Module|NewScriptBlock|Script|Start)\z' } | ForEach-Object { $_.Extent.Text } | Should -BeNullOrEmpty
+        $ast.FindAll({ $args[0] -is [Management.Automation.Language.VariableExpressionAst] }, $true) | Where-Object { "$($_.VariablePath)" -in 'ExecutionContext', 'Host', 'PSCmdlet' } | Should -BeNullOrEmpty
         ($calls | Where-Object { $_.GetCommandName() -eq 'Add-Type' }).Extent.Text | Should -BeExactly 'Add-Type -AssemblyName System.Web.Extensions'
     }
 
     It 'lets its account and administrators alone write its log' {
-        # Bits 1 to 4 read, write and clear. Event Log Readers can read, and no other account is there.
+        # 1 reads, 2 writes and 4 clears. Event Log Readers can read, and no other account is there.
         $list = New-Object Security.AccessControl.RawSecurityDescriptor((Get-WinEvent -ListLog $script:Log).SecurityDescriptor)
-        $given = $list.DiscretionaryAcl | ForEach-Object { "$($_.AceQualifier) $($_.SecurityIdentifier.Value) $($_.AccessMask -band 7)" } | Sort-Object
-        $given | Should -Be ('AccessAllowed S-1-5-18 7', 'AccessAllowed S-1-5-32-544 7', "AccessAllowed $(Get-CheckSid) 2", 'AccessAllowed S-1-5-32-573 1' | Sort-Object)
+        $given = $list.DiscretionaryAcl | ForEach-Object { "$($_.AceQualifier) $($_.SecurityIdentifier.Value) $($_.AccessMask)" } | Sort-Object
+        $given | Should -Be ("AccessAllowed S-1-5-18 $(0xf0007)", 'AccessAllowed S-1-5-32-544 7', "AccessAllowed $(Get-CheckSid) 2", 'AccessAllowed S-1-5-32-573 1' | Sort-Object)
     }
 
     It 'sends the product and every result at start' {
@@ -399,7 +409,7 @@ Describe 'a run' {
             Set-ItemProperty -Path $path -Name EccCurves -Value @('NistP384')
             $run = Invoke-Run
             Get-Short -Run $run | Should -BeExactly 'tls.groups change, tls.summary interval'
-            $run.Records[0]['compliance']['status_code'] | Should -BeIn 'allowed_until', 'expired'
+            $run.Records[0]['compliance']['status_code'] | Should -BeIn 'allowed_until', 'expired', 'missing', 'version_limit' -Because 'cnsa2 has dates'
         }
         finally {
             if ($null -eq $before) { Remove-ItemProperty -Path $path -Name EccCurves }
@@ -408,13 +418,13 @@ Describe 'a run' {
         Get-Short -Run (Invoke-Run) | Should -BeExactly 'tls.groups change, tls.summary interval'
     }
 
-    It 'prints the records and writes nothing with -Show' {
+    It 'prints every record and writes nothing with -Show' {
         $before = @(Get-NewEvent -After 0).Count
         $said = @(& "$script:Folder\Invoke-HyperiTlsCheck.ps1" -Show)
         @(Get-NewEvent -After 0).Count | Should -Be $before
-        # One record, as the last run's results are the ones it compares with.
-        $said.Count | Should -Be 1
-        (ConvertFrom-JsonText -Text $said[0])['report']['reason'] | Should -BeExactly 'interval'
+        # Every record, as a first run sends, whatever the last run found.
+        $said.Count | Should -Be 6
+        (ConvertFrom-JsonText -Text $said[-1])['report']['reason'] | Should -BeExactly 'start'
     }
 
     It 'takes profile.json, and says so when it is <Why>' -TestCases @(
@@ -557,6 +567,17 @@ Describe 'a run' {
         [IO.File]::WriteAllText($own, '[1]')
         { & $script:Installer -ProfilePath $own } | Should -Throw '*ended with 1*'
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
+    It 'leaves the check booked where an update fails' {
+        [IO.File]::AppendAllText("$script:Folder\compliance.json", ' ')
+        # Open to readers alone, so the installer sees it differs and then can't replace it.
+        $held = [IO.File]::Open("$script:Folder\compliance.json", 'Open', 'Read', 'Read')
+        try { { & $script:Installer } | Should -Throw }
+        finally { $held.Dispose() }
+        $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Enabled | Should -BeTrue
+        (& $script:Installer).Changed | Should -Contain 'compliance.json'
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 

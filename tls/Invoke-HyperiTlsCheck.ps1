@@ -1242,9 +1242,11 @@ function Invoke-TlsCheck {
     param([string]$ScriptPath, [string]$ProfileName, [int]$IntervalSeconds, [switch]$Booked)
     $now = [datetime]::UtcNow
     $windows = Get-WindowsVersion
-    $before = Read-JobState -Name 'tls'
-    $productBefore = Read-JobState -Name 'product'
-    $boot = Get-Boot -Before (Read-JobState -Name 'boot') -Now $now -Up ([long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency))
+    # -Show compares with no last run, so it gives every result.
+    $before = if ($Booked) { Read-JobState -Name 'tls' }
+    $productBefore = if ($Booked) { Read-JobState -Name 'product' }
+    $bootBefore = if ($Booked) { Read-JobState -Name 'boot' }
+    $boot = Get-Boot -Before $bootBefore -Now $now -Up ([long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency))
     $device = Get-Device -Windows $windows
     $scan = [ordered]@{
         set           = 'tls'
@@ -1295,7 +1297,7 @@ function Invoke-TlsCheck {
     catch {
         # Its text could hold a value it read, so it goes to the console and never in a record.
         Write-Warning "Line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"
-        return [pscustomobject]@{ Records = @(Format-Refusal -Scan $scan -Code 'error' -Why 'it stopped with an error'); State = @{}; Failed = $true }
+        return [pscustomobject]@{ Records = @(Format-Refusal -Scan $scan -Code 'error' -Why "the check stopped on an error ($($_.Exception.GetType().Name))"); State = @{}; Failed = $true }
     }
 }
 
