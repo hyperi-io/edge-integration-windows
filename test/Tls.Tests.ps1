@@ -152,6 +152,14 @@ Describe 'when a host started' {
     }
 }
 
+Describe 'a run in the same second as the last' {
+    It 'waits for the next one' {
+        $last = Format-Time -Time ([datetime]::UtcNow)
+        Format-Time -Time (Get-RunTime -Before @{ at = $last }) | Should -BeGreaterThan $last
+        Get-RunTime -Before 'not saved by us' | Should -BeOfType [datetime]
+    }
+}
+
 Describe 'a run that stops with an error' {
     It 'sends one record, with none of the error in it' {
         Mock Read-TrustedFile { throw 'hunter2' }
@@ -341,7 +349,7 @@ Describe 'a run' {
 
     It 'opens nothing another account could connect to, and starts nothing' {
         # Every command and .NET type it uses is on these lists. SECURITY.md rests on none of them taking a connection or starting a program.
-        $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Where-Object', 'Write-Debug', 'Write-Warning'
+        $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Start-Sleep', 'Where-Object', 'Write-Debug', 'Write-Warning'
         $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
         'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'Net.Dns',
         'Collections.Generic.HashSet', 'Collections.Generic.List', 'Collections.IDictionary', 'Collections.IList', 'Collections.Specialized.OrderedDictionary',
@@ -477,7 +485,9 @@ Describe 'a run' {
         try { $run = Invoke-Run }
         finally { Remove-Item -LiteralPath $path }
         $run.Code | Should -Be 1
-        $run.Records[-1]['compliance']['status_detail'] | Should -BeExactly "$path can be changed by an account that is not an administrator"
+        $run.Records.Count | Should -Be 1
+        $run.Records[0]['compliance']['status_code'], $run.Records[0]['compliance']['status_detail'] | Should -Be 'untrusted', "$path can be changed by an account that is not an administrator"
+        $run.Records[0]['profile']['name'] | Should -BeExactly ''
     }
 
     It 'checks nothing where the lists are a link' {

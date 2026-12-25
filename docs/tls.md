@@ -119,7 +119,7 @@ A task that runs on every host is what malware looks for. Taking this one over n
 | `HyperI-Compliance` log | Administrators and the task's account |
 
 - The account is `NT SERVICE\HyperITlsCheck`. It has no password, isn't an administrator, and no other program runs as it. A disabled service of the same name holds it and never starts.
-- Each run looks at the script, its lists, its task and every folder above them. Where another account could change one, it compares no settings, sends one summary with `status_code` `untrusted` and exits with 1. An unexpected error does the same with `error`, and a `profile.json` another account could change gives `profile_error`.
+- Each run looks at the script, its lists, your `profile.json`, its task and every folder above them. Where another account could change one, it compares no settings, sends one summary with `status_code` `untrusted` and exits with 1. An unexpected error does the same with `error`.
 - It opens no connection, pipe or port, starts no program and holds no secret. A value in a profile is compared, never run.
 - The script can't vouch for itself: one that was replaced can say anything. The [Sysmon configs](sysmon.md) log a file added to, replaced in or deleted from its folder, and a change to its results or to the registry keys of its log and service. They don't see events written to the log. A result's `report.checker_hash` is the script's hash, to compare with the release's, and the script rejects lists it wasn't built with.
 

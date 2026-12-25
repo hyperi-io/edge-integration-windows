@@ -1135,16 +1135,16 @@ function Get-TaskDistrust {
     if (@(Get-UntrustedSid -Sddl $sddl -Mask $FileWriteMask -Trusted $AdminSids).Count) { return @{ path = $TaskFile; why = 'writable' } }
 }
 
-function Read-SiteProfile {
-    # A site's own profile. A mistake is named, never the text it is in.
-    param([string]$Path)
-    $result = [pscustomobject]@{ Document = $null; Problem = '' }
-    $file = Read-TrustedFile -Path $Path
-    if ($file.Distrust) { $result.Problem = "$Path $($TrustWords[$file.Distrust['why']])"; return $result }
-    try { $result.Document = ConvertFrom-JsonText -Text $file.Text }
-    catch { $result.Document = $null }
-    if ($result.Document -isnot [Collections.IDictionary]) { $result.Problem = "$Path is not a JSON object" }
-    return $result
+function Get-RunTime {
+    # The time of this run, in a later second than the last. Two records of one check with the same time can't be put in order.
+    param($Before)
+    $last = if ($Before -is [Collections.IDictionary]) { Get-Field -Table $Before -Name 'at' }
+    $now = [datetime]::UtcNow
+    while ((Format-Time -Time $now) -ceq $last) {
+        Start-Sleep -Milliseconds 50
+        $now = [datetime]::UtcNow
+    }
+    return $now
 }
 
 function Get-Boot {
@@ -1240,12 +1240,12 @@ function Write-Record {
 function Invoke-TlsCheck {
     # One run: what to send, and the state to keep once it is sent.
     param([string]$ScriptPath, [string]$ProfileName, [int]$IntervalSeconds, [switch]$Booked)
-    $now = [datetime]::UtcNow
     $windows = Get-WindowsVersion
     # -Show compares with no last run, so it gives every result.
     $before = if ($Booked) { Read-JobState -Name 'tls' }
     $productBefore = if ($Booked) { Read-JobState -Name 'product' }
     $bootBefore = if ($Booked) { Read-JobState -Name 'boot' }
+    $now = Get-RunTime -Before $bootBefore
     $boot = Get-Boot -Before $bootBefore -Now $now -Up ([long]([Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency))
     $device = Get-Device -Windows $windows
     $scan = [ordered]@{
@@ -1265,8 +1265,11 @@ function Invoke-TlsCheck {
         $folder = Split-Path -Path $ScriptPath -Parent
         $program = Read-TrustedFile -Path $ScriptPath
         $lists = Read-TrustedFile -Path (Join-Path -Path $folder -ChildPath 'compliance.json')
+        $ownPath = Join-Path -Path $folder -ChildPath 'profile.json'
+        $own = if ([IO.File]::Exists($ownPath)) { Read-TrustedFile -Path $ownPath }
         $distrust = $program.Distrust
         if (-not $distrust) { $distrust = $lists.Distrust }
+        if (-not $distrust -and $own) { $distrust = $own.Distrust }
         if (-not $distrust -and $lists.Hash -cne $ListsHash) { $distrust = @{ path = "$folder\compliance.json"; why = 'mismatch' } }
         if (-not $distrust -and $Booked) { $distrust = Get-TaskDistrust }
         if ($distrust) {
@@ -1276,11 +1279,14 @@ function Invoke-TlsCheck {
         $scan['checker_hash'] = $program.Hash
         $shared = ConvertFrom-JsonText -Text $lists.Text
         $problem = ''
-        $own = Join-Path -Path $folder -ChildPath 'profile.json'
-        if ([IO.File]::Exists($own)) {
-            $read = Read-SiteProfile -Path $own
-            $scan['profile'] = if ($read.Problem) { 'profile.json' } else { $read.Document }
-            $problem = $read.Problem
+        if ($own) {
+            # A mistake is named, never the text it is in.
+            $document = try { ConvertFrom-JsonText -Text $own.Text } catch { $null }
+            if ($document -is [Collections.IDictionary]) { $scan['profile'] = $document }
+            else {
+                $scan['profile'] = 'profile.json'
+                $problem = "$ownPath is not a JSON object"
+            }
         }
         $scan['facts'] = @(Get-SchannelFact -Names $shared['checks']['targets'] -Windows $windows)
         $given = Invoke-Judge -Scan $scan -Shared $shared -Problem $problem
