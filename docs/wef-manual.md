@@ -36,9 +36,9 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 4. Under Preferences, Control Panel Settings, Services, add a service: startup Automatic, service name `WinRM`, service action Start service. It starts WinRM at the next policy refresh, where System Services would wait for a restart.
 
    ![The WinRM service item](images/manual/client-service.png)
-5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational` and `Microsoft-Windows-LSA/Operational`. Windows ships them off.
+5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational`, `Microsoft-Windows-LSA/Operational` and `Microsoft-Windows-TaskScheduler/Operational`. Windows ships them off.
 
-   ![The three Enabled registry items](images/manual/client-registry.png)
+   ![Three of the four Enabled registry items](images/manual/client-registry.png)
 6. In the same Registry branch, set `ChannelAccess` (String) to `O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)` on `Microsoft-Windows-SMBClient/Operational`, and `O:BAG:SYD:(A;;0x7;;;BA)(A;;0x2;;;AU)(A;;0x1;;;S-1-5-32-573)` on `Microsoft-Windows-CAPI2/Operational`. Windows ships both without read for Event Log Readers. Type the value by hand: Set-GPPrefRegistryValue drops its last bracket.
 
 The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.

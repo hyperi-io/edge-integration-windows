@@ -232,7 +232,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false }
+        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @() }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -248,7 +248,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             }
             'Get-ADObject'             = { $GpoStandIn.Object }
             'Set-GPRegistryValue'      = {}
-            'Set-GPPrefRegistryValue'  = {}
+            'Set-GPPrefRegistryValue'  = { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -284,6 +284,16 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
     It 'makes it beside the other two' {
         $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -TlsCheck -Prefix 'Three'
         $made.DisplayName | Should -Be 'Three audit policy', 'Three WEF client', 'Three TLS check'
+    }
+
+    It 'turns on each log the subscription reads that Windows ships off' {
+        $GpoStandIn.Logs = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Logs' | Out-Null
+        $read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
+        $off = @(Get-WinEvent -ListLog $read -ErrorAction SilentlyContinue | Where-Object { -not $_.IsEnabled }).LogName
+        $off | Should -Contain 'Microsoft-Windows-TaskScheduler/Operational'
+        # DNS-Client logs every lookup, so it stays off.
+        $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
     }
 
     It 'makes no GPO for <What>' -ForEach @(

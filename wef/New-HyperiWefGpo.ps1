@@ -8,8 +8,8 @@ subcategory audit settings over the legacy categories, and runs
 Set-HyperiRunKeyAudit.ps1 at startup to audit writes to the Run keys. "<Prefix> WEF client"
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
-start automatically and starts it. It turns on the CAPI2, DriverFrameworks-UserMode and LSA
-Operational logs the subscription reads, and lets Event Log Readers read the
+start automatically and starts it. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and
+TaskScheduler Operational logs the subscription reads, and lets Event Log Readers read the
 SMBClient and CAPI2 Operational logs. Hosts pick up the group change and the
 logs at their next restart. No GPO opens a listener or a firewall port:
 the client connects out.
@@ -150,7 +150,7 @@ $ChannelAccess = [ordered]@{
 }
 # Object classes whose changes Defender for Identity audits. A class the schema lacks is skipped.
 $AuditedClasses = @('user', 'group', 'computer', 'msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount', 'dnsNode')
-$DisabledChannels = @('Microsoft-Windows-CAPI2/Operational', 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational')
+$DisabledChannels = @('Microsoft-Windows-CAPI2/Operational', 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational', 'Microsoft-Windows-TaskScheduler/Operational')
 $ServicesExtension = '[{91FBB303-0CD5-4055-BF42-E512A681B325}{CC5746A9-9B74-4BE6-AE2C-6BE21F01D18A}]'
 $LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
