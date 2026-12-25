@@ -64,6 +64,33 @@ BeforeDiscovery {
             Match   = { param($t) [int]$t.Event.ProcessId -eq $t.ProcessId }
         }
         @{
+            Name    = 'file added beside the TLS check'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $folder = 'C:\Program Files\HyperI\TlsCheck'
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                $path = Join-Path $folder "$($t.Marker).json"
+                Set-Content -LiteralPath $path -Value '{}'
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).json" }
+        }
+        @{
+            Name    = 'saved results of the TLS check changed by an administrator'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = 'HKLM:\SOFTWARE\HyperI\TlsCheck'
+                if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+                Set-ItemProperty -Path $key -Name $t.Marker -Value 'x'
+                Remove-ItemProperty -Path $key -Name $t.Marker
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\HyperI\TlsCheck\$($t.Marker)" }
+        }
+        @{
             Name    = 'driver file written'
             EventId = 29
             Fires   = 'low', 'medium', 'high'

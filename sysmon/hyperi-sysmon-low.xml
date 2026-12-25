@@ -798,6 +798,7 @@
         <TargetFilename condition="end with">.xamlx</TargetFilename>
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
+        <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -1735,6 +1736,12 @@
         <TargetObject condition="end with">\runasppl</TargetObject>
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <TargetObject condition="begin with">HKLM\SOFTWARE\HyperI\TlsCheck</TargetObject>
+          <User condition="is not">NT SERVICE\HyperITlsCheck</User>
+        </Rule>
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\System\CurrentControlSet\Services\EventLog\HyperI-Compliance</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">HKLM\System\CurrentControlSet\Services\HyperITlsCheck</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">

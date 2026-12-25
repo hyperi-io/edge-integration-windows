@@ -498,3 +498,5 @@ module,source,low,medium,high,reviewed,reason
 29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
 1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)
 29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)
+11_file_create/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's script, lists or profile, which administrators alone can make"
+12_13_14_registry_event/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's saved results by another account, to its log and to its service"

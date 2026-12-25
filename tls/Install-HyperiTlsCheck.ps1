@@ -173,12 +173,12 @@ $wanted = "O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)"
 $stateAcl = New-Object Security.AccessControl.RegistrySecurity
 $stateAcl.SetSecurityDescriptorSddlForm($wanted, [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
 $there = Test-Path -LiteralPath $StateKey
-# Windows adds the AI flag to a list it has stored.
-$now = if ($there) { (Get-Acl -LiteralPath $StateKey).GetSecurityDescriptorSddlForm('Access') -replace '\AD:PAI', 'D:P' }
+# Windows adds the AI flag to a list it has stored. Get-Acl -LiteralPath can't find a registry key in 5.1.
+$now = if ($there) { (Get-Acl -Path $StateKey).GetSecurityDescriptorSddlForm('Access') -replace '\AD:PAI', 'D:P' }
 if ($now -ne $stateAcl.GetSecurityDescriptorSddlForm('Access')) {
     if ($PSCmdlet.ShouldProcess($StateKey, 'Create the key for saved results')) {
         if (-not $there) { New-Item -Path $StateKey -Force | Out-Null }
-        Set-Acl -LiteralPath $StateKey -AclObject $stateAcl
+        Set-Acl -Path $StateKey -AclObject $stateAcl
         $changes.Add('saved results')
     }
 }

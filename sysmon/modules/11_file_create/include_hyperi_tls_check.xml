@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.50">
+  <!-- Files written to the HyperI TLS check's folder: its script, lists and profile. An update writes there too. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

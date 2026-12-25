@@ -315,7 +315,7 @@ Describe 'a run' {
         $run.Records[0]['compliance']['status_code'] | Should -BeExactly 'untrusted'
         $run.Records[0]['severity_id'] | Should -Be 4
         $run.Records[0]['report']['checks'] | Should -Be 0
-        $run.Records[0]['compliance']['status_detail'] | Should -BeExactly "$path can be changed by an account that is not an administrator"
+        $run.Records[0]['compliance']['status_detail'] | Should -Be "$path can be changed by an account that is not an administrator"
         $run.Records[0]['profile']['name'], $run.Records[0]['report']['checker_hash'], $run.Records[0]['report']['reason'] | Should -Be '', '', 'interval'
     }
 

@@ -1,0 +1,15 @@
+<Sysmon schemaversion="4.50">
+  <!-- The HyperI TLS check's saved results written by any account but its own, and changes to its log or to the service that holds its account. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <Rule name="technique_id=T1685,technique_name=Disable or Modify Tools" groupRelation="and">
+          <TargetObject condition="begin with">HKLM\SOFTWARE\HyperI\TlsCheck</TargetObject>
+          <User condition="is not">NT SERVICE\HyperITlsCheck</User>
+        </Rule>
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\System\CurrentControlSet\Services\EventLog\HyperI-Compliance</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">HKLM\System\CurrentControlSet\Services\HyperITlsCheck</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
