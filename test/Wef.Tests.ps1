@@ -228,12 +228,8 @@ Describe 'Install-HyperiWecServer' {
     }
 }
 
-BeforeDiscovery {
-    # On a domain controller the share is the real one.
-    $HasSysvol = [bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)
-}
-
-Describe 'New-HyperiWefGpo -TlsCheck' -Skip:$HasSysvol {
+# On a domain controller the SYSVOL share is the real one.
+Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
         $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false }
