@@ -8,6 +8,8 @@ $job = New-ProofUser 'proofjob'
 $reader = New-ProofUser 'proofreader'
 Add-LocalGroupMember -SID S-1-5-32-573 -Member $reader.Name
 Grant-BatchRight $plain.Sid, $job.Sid, $reader.Sid
+New-StubService ProofWriterSvc
+New-StubService ProofOtherSvc
 $virtualSid = ((& sc.exe showsid ProofWriterSvc) -join ' ' | Select-String 'S-1-5-80[-\d]+').Matches.Value
 function Invoke-AsVirtual([string]$Name, [string]$Code) {
     Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Privilege SeChangeNotifyPrivilege -Code $Code
@@ -74,6 +76,13 @@ function Show-Access([string]$Stage) {
     'read, NETWORK SERVICE, not in Event Log Readers: ' + ((Invoke-AsNetworkService $readAll) -join ', ')
     'read, the job account: ' + ((Invoke-AsJob $readAll) -join ', ')
 }
+'-- a log whose key gets its list only after the source'
+& reg.exe add "$logs\ProofLate\ProofLateSrc" /v EventMessageFile /t REG_EXPAND_SZ /d $messages /f
+Start-Sleep 2
+'plain user before the list: ' + (Invoke-AsUser $plain '[Native]::Report("ProofLateSrc", 2, "late")')
+& reg.exe add "$logs\ProofLate" /v CustomSD /t REG_SZ /d $list /f
+Start-Sleep 2
+'plain user after the list: ' + (Invoke-AsUser $plain '[Native]::Report("ProofLateSrc", 3, "late")')
 Show-Access 'live, no restart'
 
 Write-Section 'Getting round it, as a plain user'
@@ -81,7 +90,7 @@ Invoke-AsUser $plain @'
 & reg.exe add HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\ProofClassicSrc /f 2>&1 | Out-String
 & reg.exe add HKLM\SYSTEM\CurrentControlSet\Services\EventLog\ProofClassic /v CustomSD /d x /f 2>&1 | Out-String
 try { New-EventLog -LogName Application -Source ProofClassicSrc -ErrorAction Stop; 'New-EventLog WORKED' } catch { "New-EventLog refused: $($_.Exception.Message)" }
-& wevtutil.exe sl ProofClassic /ca:O:BAG:SYD:(A;;0x7;;;WD) 2>&1 | Out-String
+& wevtutil.exe sl ProofClassic '/ca:O:BAG:SYD:(A;;0x7;;;WD)' 2>&1 | Out-String
 & wevtutil.exe cl ProofClassic 2>&1 | Out-String
 "source named after the log: " + [Native]::Report("ProofClassic", 11, "log name")
 "source with a trailing space: " + [Native]::Report("ProofClassicSrc ", 11, "trailing space")

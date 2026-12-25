@@ -63,6 +63,11 @@ function Write-Section([string]$Title) { ''; "=== $Title" }
 
 function New-Password { -join ((1..40 | ForEach-Object { [char](Get-Random -Minimum 65 -Maximum 90) }) + 'a1!z') }
 
+# A virtual account's name resolves only while a service of that name exists. This one can never start.
+function New-StubService([string]$Name) {
+    & sc.exe create $Name binPath= 'C:\Windows\System32\svchost.exe -k stub' start= disabled obj= "NT SERVICE\$Name"
+}
+
 function New-ProofUser([string]$Name) {
     $password = New-Password
     $secure = ConvertTo-SecureString $password -AsPlainText -Force

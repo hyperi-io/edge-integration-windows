@@ -17,8 +17,10 @@ function Invoke-AsVirtual([string]$Name, [string]$Code, [string]$Path, [switch]$
     Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Privilege $privilege -Code $Code -Path $Path -NoWait:$NoWait
 }
 
-Write-Section 'A service of that name is not needed'
-"service ProofSvc exists: $([bool](Get-Service ProofSvc -ErrorAction SilentlyContinue))"
+Write-Section 'A disabled service holds the name'
+New-StubService ProofSvc
+New-StubService ProofOther
+'service access list: ' + ((& sc.exe sdshow ProofSvc) -join '')
 'default: ' + (Invoke-As -User $account -LogonType 5 -Code $identity)
 'only SeChangeNotifyPrivilege: ' + (Invoke-As -User $account -LogonType 5 -Code $identity -Privilege $privilege)
 foreach ($type in 'None', 'Unrestricted') { "ProcessTokenSidType ${type}: " + (Invoke-As -User $account -LogonType 5 -Code $identity -SidType $type) }
@@ -66,6 +68,7 @@ $xml = Get-Content -Raw C:\proof\steal.xml
 foreach ($type in 0, 2, 5) { "  register a task as the account, logon type ${type}: " + $(try { $folder.RegisterTask("\ProofSteal$PID", $xml, 6, 'NT SERVICE\ProofSvc', $null, $type, $null) | Out-Null; 'REGISTERED' } catch { Why $_ }) }
 '  change the existing task: ' + $(try { $folder.RegisterTask('\ProofHeld', $xml, 6, 'NT SERVICE\ProofSvc', $null, 5, $null) | Out-Null; 'CHANGED' } catch { Why $_ })
 '  write its task file: ' + $(try { Add-Content C:\Windows\System32\Tasks\ProofHeld ' ' -ErrorAction Stop; 'WRITTEN' } catch { 'refused' })
+'  change or start its service: ' + ((& sc.exe config ProofSvc start= demand 2>&1) -join ' ') + ' / ' + ((& sc.exe start ProofSvc 2>&1) -join ' ')
 '  write its environment: ' + $(try { New-ItemProperty 'Registry::HKEY_USERS\ACCOUNTSID\Environment' -Name ProofWrite -Value 1 -Force -ErrorAction Stop | Out-Null; 'WRITTEN' } catch { "refused: $($_.Exception.Message)" })
 '  write its profile: ' + $(try { Set-Content C:\Windows\ServiceProfiles\ProofSvc\proof.txt 1 -ErrorAction Stop; 'WRITTEN' } catch { 'refused' })
 '@.Replace('ACCOUNTSID', $accountSid)
@@ -78,14 +81,20 @@ foreach ($type in 0, 2, 5) { "  register a task as the account, logon type ${typ
 "environment key loaded while the task runs: $(Test-Path "Registry::HKEY_USERS\$accountSid\Environment")"
 (Get-Acl "Registry::HKEY_USERS\$accountSid\Environment" -ErrorAction SilentlyContinue).AccessToString
 
+Write-Section 'The service is deleted after the task is registered'
+Invoke-AsVirtual ProofOther '"ran as $env:USERNAME"' -Path '\ProofOrphan'
+& sc.exe delete ProofOther
+$orphan = $script:Scheduler.GetFolder('\').GetTask('ProofOrphan')
+try { $orphan.Run($null) | Out-Null; Start-Sleep 4; 'run again: 0x{0:X} at {1:HH:mm:ss}, now {2:HH:mm:ss}' -f $orphan.LastTaskResult, $orphan.LastRunTime, (Get-Date) } catch { "run again: $(Get-Reason $_)" }
+
 Write-Section 'NT TASK\<name> once a task of that name exists'
 'first: ' + (Invoke-AsLocalService -Path '\ProofOwn' -Code '"ran as $env:USERNAME"')
-(& schtasks.exe /Create /F /TN '\ProofOwn' /RU 'NT TASK\ProofOwn' /SC HOURLY /TR 'C:\Windows\System32\whoami.exe' 2>&1) -join ' '
-(& schtasks.exe /Query /TN '\ProofOwn' /XML 2>&1) -join "`n"
+(& schtasks.exe /Create /F /TN '\ProofOwn' /RU 'NT TASK\ProofOwn' /SC HOURLY /TR 'cmd.exe /d /c whoami /all > C:\proof\out\own.txt' 2>&1) -join ' '
 (& schtasks.exe /Run /TN '\ProofOwn' 2>&1) -join ' '
 Start-Sleep 4
 $own = $script:Scheduler.GetFolder('\').GetTask('ProofOwn')
 'principal {0}, logon type {1}, last result 0x{2:X}' -f $own.Definition.Principal.UserId, $own.Definition.Principal.LogonType, $own.LastTaskResult
+'ran as: ' + $(if (Test-Path "$script:Out\own.txt") { ((Get-Content "$script:Out\own.txt") -match '^(runner|nt )|NT TASK|S-1-5-87') -join ' | ' } else { 'no output' })
 
 Write-Section 'A local account, with the batch right granted'
 'password: ' + (Invoke-AsUser $local $identity)
