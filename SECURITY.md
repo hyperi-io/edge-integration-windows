@@ -14,8 +14,18 @@ This repo configures what Windows hosts audit and forward. The things worth repo
 
 - An event the docs say is forwarded that a host does not forward.
 - A group policy setting here that grants more access than event forwarding needs.
+- A way for an account that isn't an administrator to change what the TLS check runs, or to write to its log.
 - Anything in the tree that ships a credential, an internal hostname or a private registry URL.
 
 Gaps in Sysmon, Windows Event Forwarding or Windows itself belong with Microsoft. If our configuration makes one worse, that part is ours.
+
+## The TLS check
+
+The optional [TLS check](docs/tls.md#what-stops-misuse) is a scheduled task on each host, under the virtual account `NT SERVICE\HyperITlsCheck`. Two things about it aren't vulnerabilities:
+
+- An accepted risk: the account starts with `SeImpersonatePrivilege`, as every Windows service account does. Task Scheduler rejects a task that asks to drop it, with error 0x80041316. Using it takes a client that connects, and the script opens no pipe, COM server or socket. The service that holds the account is disabled, and administrators alone can change it. A change to the script that accepts a connection breaks this, so please report one.
+- A limit: an administrator on the host can change the script, its results and its log. The check can't stop them, and the Sysmon configs here log the change.
+
+## Supported versions
 
 Fixes land on `main` and ship in the next release. There are no maintained release branches, so please check a problem still exists on `main` before reporting it.

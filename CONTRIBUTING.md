@@ -58,7 +58,7 @@ Your contribution is licensed under this repository's LICENSE, the same terms ev
 
 ### What this is
 
-The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs and their installer, and Windows Event Forwarding set up by domain group policy. It ships no agent and no Sysmon binary. The agent is hyperi-io/hyperi-agent, and WEF goes to any Windows Event Collector: a Windows Server, set up by `wef/Install-HyperiWecServer.ps1`, or a Linux collector.
+The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs and their installer, Windows Event Forwarding set up by domain group policy, and an optional hourly check of the host's TLS settings. It ships no agent and no Sysmon binary. The agent is hyperi-io/hyperi-agent, and WEF goes to any Windows Event Collector: a Windows Server, set up by `wef/Install-HyperiWecServer.ps1`, or a Linux collector.
 
 ### Where things live
 
@@ -69,6 +69,8 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, and the decision on each Nextron and ACSC rule |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
+| `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
+| `compliance/` | Profiles, names, schemas and test cases, copied from a hyperi-agent release. Never edit them here |
 | `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
 
@@ -82,7 +84,7 @@ uv run --locked --group lint ruff check .
 cd .. && uv run --project test --locked --group lint ansible-lint
 ```
 
-`render` after any module or `selection.csv` change, or `test_reference_is_current` fails. The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the runner the `GH_RUNNER_WINDOWS` repo variable names, else windows-2025. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag. They run when `sysmon/`, `wef/` or a `.ps1` changes. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window. The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
+`render` after any module or `selection.csv` change, or `test_reference_is_current` fails. The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the runner the `GH_RUNNER_WINDOWS` repo variable names, else windows-2025. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag. They run when `sysmon/`, `wef/` or a `.ps1` changes. `test/Tls.Tests.ps1` runs from its own workflow when `tls/` or `compliance/` changes: every shared case, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window. The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
 
 ### What tends to bite
 
@@ -93,6 +95,8 @@ cd .. && uv run --project test --locked --group lint ansible-lint
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |
+| Copy `compliance/` in and stop there | Put the SHA-256 of `compliance.json` in `$ListsHash` | The check rejects lists other than the ones it was built with, and sends `untrusted` |
+| Give the TLS check a pipe, a COM server, a socket or a child process | Read the registry and files it trusts | Its account can impersonate a client that connects, see [SECURITY.md](SECURITY.md#the-tls-check) |
 | Quote counts or versions the files hold | Link the file | They drift on the next change |
 
 ### Where this sits
@@ -101,7 +105,7 @@ cd .. && uv run --project test --locked --group lint ansible-lint
 |---|---|
 | hyperi-io/edge-integration-linux | The Linux sibling. Shares the README structure and the agents banner, whose hash a test checks in both |
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
-| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/` |
+| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/`, and owns `compliance/` |
 | hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
 | olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv` and the ledger brought up to date |

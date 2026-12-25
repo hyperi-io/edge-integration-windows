@@ -1,16 +1,18 @@
 # edge-integration-windows architecture
 
-Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us, and Windows Event Forwarding (WEF) set up by domain group policy, so the host forwards its own logs without an agent.
+Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us, and Windows Event Forwarding (WEF) set up by domain group policy, so the host forwards its own logs without an agent. An hourly check of the host's TLS settings can use the same forwarding.
 
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events.
+    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
 
     modules[("Sysmon modules")]
     configs[("Level configs")]
     installer["Installer"]
     gpo["GPO and identity scripts"]
+    lists[("Shared TLS lists")]
+    tls["TLS check"]
     winhost["Windows host"]
     hub["WEC collector"]
 
@@ -18,12 +20,14 @@ flowchart LR
     configs --> installer
     installer --> winhost
     gpo --> winhost
+    lists --> tls
+    tls --> winhost
     winhost --> hub
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
     classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
     classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
-    class modules,configs store
+    class modules,configs,lists store
     class hub ext
 ```
 
@@ -35,6 +39,7 @@ flowchart LR
 2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
 3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
 4. Each host connects out to the hub, reads its subscription, and pushes the Sysmon and Security events the subscription selects.
+5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log the same subscription selects.
 
 ## Components
 
@@ -44,6 +49,8 @@ flowchart LR
 | Level configs | The generated low, medium and high configs, DNS tiers and overlays | [Sysmon](sysmon.md) |
 | Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
 | GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
+| TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
+| Shared TLS lists | The profiles, algorithm names, record layout and test cases, copied from hyperi-agent | [compliance](../compliance/README.md) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
 ## External dependencies
@@ -51,6 +58,7 @@ flowchart LR
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
+- `compliance/`, copied unedited from a hyperi-agent release, so both report TLS the same way.
 - The pinned sources in `sysmon/sources.toml`, read at build time only.
 
 ## Deployment variants
@@ -61,7 +69,7 @@ flowchart LR
 
 ## Design considerations
 
-- Security: no Sysmon exclusion trusts a name, folder or command line an attacker can set, and none trusts a LOLBAS binary. The installer checks Microsoft's signature to the root and holds its files locked from check to load.
+- Security: no Sysmon exclusion trusts a name, folder or command line an attacker can set, and none trusts a LOLBAS binary. The installer checks Microsoft's signature to the root and holds its files locked from check to load. The TLS check runs under an account of its own, and only where administrators alone can change its files and task.
 - Reliability: the installer changes nothing on a host that is already right, so it can run on a schedule and repair drift.
 - Operations: nothing listens on a host. The client connects out, so no inbound port opens.
 
@@ -76,7 +84,8 @@ flowchart LR
 
 - Figure 1, L3 Components -- edge-integration-windows (this page)
   - L4 Detail -- Sysmon config on a host, in [Sysmon](sysmon.md)
+  - L4 Detail -- TLS check on a host, in [TLS compliance](tls.md)
 
 ## What's next
 
-Settings are in [Sysmon](sysmon.md) and [WEF](wef.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).
+Settings are in [Sysmon](sysmon.md), [WEF](wef.md) and [TLS compliance](tls.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).

@@ -1,4 +1,4 @@
-# Deploying Sysmon
+# Deploying
 
 The `sysmon` folder from the release zip is the whole package: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
@@ -82,3 +82,21 @@ ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_acc
 | `hyperi_sysmon_state` | `present` | `absent` uninstalls Sysmon and removes the folder. |
 
 The example inventory reaches hosts over OpenSSH, which Windows Server 2019 and later include. WinRM works too, with `ansible_connection: psrp`. The role skips its install task in check mode.
+
+## TLS check
+
+The [TLS check](tls.md) is a package of its own: the `tls` folder with `compliance.json` from the `compliance` folder copied into it, and your `profile.json` if you have one. The install and uninstall commands, run as SYSTEM:
+
+```console
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1 -Uninstall
+```
+
+Both exit 0 on success and 1 on a failure, with no restart. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy:
+
+```powershell
+$file = 'C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1'
+if ((Get-FileHash $file -ErrorAction SilentlyContinue).Hash -eq '<hash>') { 'Installed' }
+```
+
+`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `profile.json` the same way, or a changed profile isn't deployed. The Ansible role doesn't install the check.

@@ -4,7 +4,7 @@
 
 Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
 
-Note: the GPO tab creates the two GPOs unlinked. Linking them to an OU is your change-board step, outside the app.
+Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an OU is your change-board step, outside the app.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Note: the GPO tab creates the two GPOs unlinked. Linking them to an OU is your c
 
    ![Windows collector output](images/setup-app/1-windows-windows-collector-output.png)
 
-5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers.
+5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers. The last GPO switch adds a third GPO, for the hourly [TLS check](tls.md) with its default profile.
 
    ![Group policy tab](images/setup-app/2-windows-group-policy-fields.png)
 

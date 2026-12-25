@@ -1,0 +1,133 @@
+# TLS compliance
+
+A scheduled task compares the TLS settings Windows gives its applications with a profile, at start and hourly. It writes the results to an event log that Windows Event Forwarding (WEF) collects. There is no agent, it changes no setting, and it's off until you install it.
+
+```mermaid
+flowchart LR
+    accTitle: L4 Detail -- TLS check on a host
+    accDescr: The hourly task reads the host's Schannel settings and a profile, compares them, and writes one JSON record an event to its log. Windows Event Forwarding sends that log to the collector.
+
+    schannel[("Schannel settings")]
+    profile["Profile"]
+    task["Hourly TLS check"]
+    log[("HyperI-Compliance log")]
+    collector["WEC collector"]
+
+    schannel --> task
+    profile --> task
+    task --> log
+    log --> collector
+
+    classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
+    classDef core fill:#DCEBF7,stroke:#0072B2,stroke-width:2px,color:#0B2A3F
+    classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
+    classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
+    class task core
+    class schannel,log store
+    class collector ext
+```
+
+*Figure 1. L4 Detail -- TLS check on a host.* Up: [README](../README.md).
+
+## Install it
+
+On one host, in an elevated Windows PowerShell, from the `tls` folder of the release zip:
+
+```powershell
+.\Install-HyperiTlsCheck.ps1
+Get-WinEvent -LogName HyperI-Compliance -MaxEvents 6 | Format-List TimeCreated, Id, Message
+```
+
+It returns `Action` `Installed` and `LastResult` 0, and the log holds the first results. A second run returns `Unchanged`.
+
+| Parameter | Does |
+|---|---|
+| `-ProfileName` | `cnsa2`, the default, or `cnsa2-strict` |
+| `-ProfilePath` | A profile of your own, in place of `-ProfileName` |
+| `-IntervalMinutes` | How often it runs, 60 by default |
+| `-Uninstall` | Removes the task, its account, files, results and log |
+| `-WhatIf` | Shows what it would do |
+
+For a domain, create a GPO that runs the installer at startup:
+
+```powershell
+..\wef\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfilePath .\our-tls-profile.json
+```
+
+The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time, and hosts install the check at their next restart. For an update, copy the release's two `tls` scripts and `compliance.json` over the ones in the GPO's `Machine\Scripts\Startup` folder. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+
+To remove it, unlink the GPO first, as a startup puts the check back. Then run `Install-HyperiTlsCheck.ps1 -Uninstall` on each host.
+
+To see what a host would report, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none.
+
+## What it reads
+
+Each check covers what Windows' TLS library, Schannel, would use on this host:
+
+| Check | Setting |
+|---|---|
+| `tls.versions` | TLS versions, for server and client |
+| `tls.ciphers` | Cipher suites |
+| `tls.groups` | Key exchange groups |
+| `tls.signatures` | Signature algorithms |
+
+A policy wins over a local setting, as it does in Schannel. An unset version takes the default Microsoft publishes for that Windows build. Where Microsoft hasn't published one, the result is unknown and says so.
+
+These are the settings an application gets when it sets none. It doesn't cover an application with its own TLS settings or library, such as Java or OpenSSL. Certificates aren't read, and it makes no test connection.
+
+## Profiles
+
+`cnsa2` takes TLS 1.3 with `TLS_AES_256_GCM_SHA384`, and warns on P-384 until its end date. `cnsa2-strict` takes the post-quantum algorithms alone. Both are in [compliance/profiles](../compliance/profiles). Most Windows hosts fail `cnsa2` today, because TLS 1.2 is on by default.
+
+A site's own profile is JSON. This one adds two things to `cnsa2`, each with an end date:
+
+```json
+{
+  "schema": 1,
+  "name": "site-servers",
+  "version": "2027.1",
+  "extends": "cnsa2",
+  "versions": { "until": [{ "name": "TLSv1.2", "date": "2027-12-31" }] },
+  "groups": { "until": [{ "name": "secp256r1", "date": "2027-06-30" }] }
+}
+```
+
+New guidance is a changed profile, with no change to the script. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that names the bad key. Every key is described in the [shared format](../compliance/README.md#profiles).
+
+## What it sends
+
+The log has three kinds of record:
+
+| Record | Event ID | When |
+|---|---|---|
+| One result a check | 2003 | At start, daily and on a change |
+| Summary, with the counts | 2003 | Every run |
+| Product and its version | 6002 | At start and daily |
+
+An unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout [compliance/README.md](../compliance/README.md) describes. `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver when a host has gone quiet.
+
+Every WEF level collects the log, in the urgent subscription. Run `Install-HyperiWecServer.ps1` again on a collector set up by an earlier release. A host without the check reports the log unreadable, as [event 101](wef.md#checking-a-host).
+
+## What stops misuse
+
+A task that runs on every host is what malware looks for. Taking this one over needs an administrator, who has no use for it.
+
+| Part | Written by |
+|---|---|
+| Script, lists, profile, task | Administrators |
+| Last results, in `HKLM\SOFTWARE\HyperI\TlsCheck` | Administrators and the task's account |
+| `HyperI-Compliance` log | Administrators and the task's account |
+
+- The account is `NT SERVICE\HyperITlsCheck`. It has no password, isn't an administrator, and no other program runs as it. A disabled service of the same name holds it and never starts.
+- Each run looks at the script, its lists, its task and every folder above them. Where another account could change one, it compares no settings, sends one summary with `status_code` `untrusted` and exits with 1.
+- It opens no connection, pipe or port, starts no program and holds no secret. A value in a profile is compared, never run.
+- The [Sysmon configs](sysmon.md) log a change to its files, results, log or service.
+
+One risk is accepted. Windows gives every service account the right to impersonate a client that connects to it (`SeImpersonatePrivilege`), and Task Scheduler rejects a task that drops it, with error 0x80041316. The script accepts no connections, so it has no client to impersonate. [SECURITY.md](../SECURITY.md#the-tls-check) lists what to report.
+
+## Limits
+
+- A group policy that sets "Log on as a service" without `NT SERVICE\ALL SERVICES` stops the task. The installer warns when the task hasn't started. Add that name to the policy.
+- Where hyperi-agent's service is installed and not disabled, the check exits and sends none, because the agent reports the host.
+- Our tests run on Windows Server 2022 and 2025. A domain controller as the host is untested.
+- Where execution policy is `AllSigned`, sign both scripts with your own certificate.
