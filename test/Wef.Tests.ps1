@@ -197,13 +197,14 @@ Describe 'Install-HyperiWecServer' {
     }
 
     It 'sends the <Overlay> overlay to <Allowed> only' -ForEach @(
-        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'tls'; Parameter = 'TlsCheck'; Value = $true; Path = 'HyperI-Compliance'; Allowed = '(A;;GA;;;DC)(A;;GA;;;DD)' }
     ) {
         $folder = Join-Path $TestDrive $Overlay
-        $group = @{ $Parameter = 'S-1-5-21-1-2-3-1234' }
-        & $script:Installer @group -SubscriptionPath $folder | Out-Null
+        $asked = @{ $Parameter = $Value }
+        & $script:Installer @asked -SubscriptionPath $folder | Out-Null
         $written = Get-Written -Folder $folder -Id "hyperi-wef-$Overlay"
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-overlay-$Overlay.xml") -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
@@ -218,11 +219,12 @@ Describe 'Install-HyperiWecServer' {
         Test-Path -LiteralPath $folder | Should -BeFalse
     }
 
-    It 'leaves out the webserver and sql overlays without their groups' {
+    It 'leaves out the webserver, sql and tls overlays unasked' {
         $folder = Join-Path $TestDrive 'no-groups'
         & $script:Installer -SubscriptionPath $folder | Out-Null
         Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-webserver.xml') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-sql.xml') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-tls.xml') | Should -BeFalse
     }
 }
 

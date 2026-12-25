@@ -51,10 +51,10 @@ It returns `Action` `Installed` and `LastResult` 0, and the log holds the first 
 For a domain, create a GPO that runs the installer at startup:
 
 ```powershell
-..\wef\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfilePath .\our-tls-profile.json
+..\wef\New-HyperiWefGpo.ps1 -TlsCheck
 ```
 
-The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time, and hosts install the check at their next restart. For an update, copy the release's two `tls` scripts and `compliance.json` over the ones in the GPO's `Machine\Scripts\Startup` folder. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+`-TlsProfileName` picks the other built-in profile, and `-TlsProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time, and hosts install the check at their next restart. For an update, copy the release's two `tls` scripts and `compliance.json` over the ones in the GPO's `Machine\Scripts\Startup` folder. Your profile goes there too, as `profile.json`. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
 To remove it, unlink the GPO first, as a startup puts the check back. Then run `Install-HyperiTlsCheck.ps1 -Uninstall` on each host.
 
@@ -106,7 +106,7 @@ The log has three kinds of record:
 
 An unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout [compliance/README.md](../compliance/README.md) describes. `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver when a host has gone quiet.
 
-Every WEF level collects the log, in the urgent subscription. Run `Install-HyperiWecServer.ps1` again on a collector set up by an earlier release. A host without the check reports the log unreadable, as [event 101](wef.md#checking-a-host).
+To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host without the check reports that log unreadable, as [event 101](wef.md#checking-a-host), and its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
 
 ## What stops misuse
 

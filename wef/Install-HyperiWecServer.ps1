@@ -12,7 +12,8 @@ third subscription, hyperi-wef-dc, carries the dc overlay from Domain
 Controllers and -DnsServerGroup only: Kerberos, directory changes and the DNS
 Server Audit log, which a host with no DNS Server role lacks and would report
 unreadable. -WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
-hyperi-wef-sql, the webserver and sql overlays, for that group's hosts. Hosts
+hyperi-wef-sql, the webserver and sql overlays, for that group's hosts.
+-TlsCheck adds hyperi-wef-tls, the TLS check's results. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
 
@@ -61,6 +62,10 @@ readable by Event Log Readers: docs/wef.md, Web and SQL servers.
 An AD group, by name or SID, of SQL Server hosts, sent the sql overlay in
 hyperi-wef-sql.
 
+.PARAMETER TlsCheck
+Take the TLS check's results from every domain host, in hyperi-wef-tls. A host
+without the check reports that log unreadable: docs/tls.md.
+
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
 
@@ -96,6 +101,8 @@ param(
     [string]$WebServerGroup,
 
     [string]$SqlServerGroup,
+
+    [switch]$TlsCheck,
 
     [string]$SubscriptionPath
 )
@@ -172,6 +179,7 @@ $overlays = [ordered]@{ dc = '(A;;GA;;;DD)' }
 if ($DnsServerGroup) { $overlays.dc += Get-GroupAce $DnsServerGroup }
 if ($WebServerGroup) { $overlays.webserver = Get-GroupAce $WebServerGroup }
 if ($SqlServerGroup) { $overlays.sql = Get-GroupAce $SqlServerGroup }
+if ($TlsCheck) { $overlays.tls = '(A;;GA;;;DC)(A;;GA;;;DD)' }
 foreach ($overlay in $overlays.Keys) {
     $source = "hyperi-wef-overlay-$overlay.xml"
     [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot $source) -Raw -Encoding UTF8

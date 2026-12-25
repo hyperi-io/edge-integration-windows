@@ -47,6 +47,7 @@ $Tabs = @(
             @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'DNS servers that are not domain controllers' }
             @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group' }
             @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group' }
+            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Collect the hourly TLS check''s results' }
         )
     }
     @{

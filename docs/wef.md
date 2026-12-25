@@ -6,7 +6,7 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 
 | Script | Run on | Does |
 |---|---|---|
-| `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. |
+| `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the [TLS check's](tls.md#what-it-sends). |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` adds a third GPO, for the [TLS check](tls.md). |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
 | `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
@@ -65,7 +65,7 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon or the [TLS check](tls.md) isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels: Sysmon isn't installed, or the [TLS check](tls.md) for `hyperi-wef-tls`, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## DNS servers
 
@@ -120,6 +120,6 @@ On Windows Server 2019 and later with over 3.5 GB of memory, WinRM and the colle
 
 ## Delivery and format
 
-The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi-wef-low.xml`, `-medium.xml` (the default) and `-high.xml`, each holding the one below. `-Level` picks one. The source is `wef/hyperi-wef-queries.xml`, each query tagged with its level or its overlay (dc, webserver or sql), and `test/wef_build.py` generates the level files from it.
+The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi-wef-low.xml`, `-medium.xml` (the default) and `-high.xml`, each holding the one below. `-Level` picks one. The source is `wef/hyperi-wef-queries.xml`, each query tagged with its level or its overlay (dc, webserver, sql or tls), and `test/wef_build.py` generates the level files from it.
 
 `Install-HyperiWecServer.ps1` splits the selection the way Microsoft advises for large estates ([performance article](https://learn.microsoft.com/en-us/troubleshoot/windows-server/admin-development/configure-eventlog-forwarding-performance)). Queries marked `<!-- urgent -->` in `wef/` go in `hyperi-wef-urgent`, delivered every 5 minutes. The rest go in `hyperi-wef`, delivered every 2 hours. `-DeliveryMode MinLatency` puts everything in one subscription delivered within 30 seconds, as HyperCollector 2.x did, which suits a few hundred hosts. `-ContentFormat Events` sends events without their message text, at about 60% of the size: a registry change (4657) is 1.3 KB in place of 2.2 KB. When a level has no urgent queries, or none that aren't, the installer leaves that subscription out, because hosts can't create one with no queries.

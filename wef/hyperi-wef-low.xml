@@ -99,9 +99,4 @@
     <!-- Audit policy changed (4719) -->
     <Select Path="Security">*[System[(EventID=4719)]]</Select>
   </Query>
-  <Query Id="74" Path="HyperI-Compliance">
-    <!-- urgent -->
-    <!-- HyperI TLS check: each result, the hourly summary and the daily product record, one JSON text an event. Only its own account and administrators can write this log -->
-    <Select Path="HyperI-Compliance">*</Select>
-  </Query>
 </QueryList>
