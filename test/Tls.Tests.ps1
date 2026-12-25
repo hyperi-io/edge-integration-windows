@@ -424,7 +424,7 @@ Describe 'a run' {
 
     It 'lets its account set saved results and make no key or link there' {
         $all = [int][Security.AccessControl.RegistryRights]::FullControl
-        $acl = Get-Acl -LiteralPath "HKLM:\$StateKey"
+        $acl = Get-Acl -Path "HKLM:\$StateKey"
         $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value | Should -BeExactly 'S-1-5-32-544'
         $given = $acl.Access | ForEach-Object { "$($_.AccessControlType) $($_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value) $([int]$_.RegistryRights)" } | Sort-Object
         $given | Should -Be ("Allow S-1-5-18 $all", "Allow S-1-5-32-544 $all", "Allow $(Get-CheckSid) $(0x2001b)" | Sort-Object)
