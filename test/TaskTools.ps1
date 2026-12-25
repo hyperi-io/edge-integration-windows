@@ -22,6 +22,15 @@ public static class Native {
     [DllImport("advapi32.dll")]
     static extern bool DeregisterEventSource(IntPtr log);
 
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool LogonUserW(string user, string domain, string password, int type, int provider, out IntPtr token);
+
+    public static string Logon(string user, string domain, int type) {
+        IntPtr token;
+        if (!LogonUserW(user, domain, null, type, 0, out token)) return "refused (" + Marshal.GetLastWin32Error() + ")";
+        CloseHandle(token);
+        return "LOGGED ON";
+    }
     public static string Open(int pid, uint access) {
         IntPtr handle = OpenProcess(access, false, pid);
         if (handle == IntPtr.Zero) return "refused (" + Marshal.GetLastWin32Error() + ")";
@@ -61,6 +70,19 @@ function New-ProofUser([string]$Name) {
     Add-LocalGroupMember -SID S-1-5-32-545 -Member $Name
     [pscustomobject]@{ Name = $Name; Password = $password; Secure = $secure; Sid = (Get-LocalUser $Name).SID.Value }
 }
+
+# Edit one user right in the host's local policy. $Change gets the list and returns the new one.
+function Set-UserRight([string]$Right, [scriptblock]$Change) {
+    $file = "$script:Root\right.inf"
+    & secedit.exe /export /areas USER_RIGHTS /cfg $file | Out-Null
+    $line = (Select-String -Path $file -Pattern "^$Right = ").Line
+    $new = @(& $Change @($line.Substring("$Right = ".Length) -split ',')) -join ','
+    "[Unicode]`r`nUnicode=yes`r`n[Version]`r`nsignature=`"`$CHICAGO`$`"`r`nRevision=1`r`n[Privilege Rights]`r`n$Right = $new" | Set-Content -Encoding Unicode $file
+    & secedit.exe /configure /db "$script:Root\right.sdb" /overwrite /quiet /cfg $file /areas USER_RIGHTS
+    & secedit.exe /export /areas USER_RIGHTS /cfg $file | Out-Null
+    (Select-String -Path $file -Pattern "^$Right = ").Line
+}
+function Grant-BatchRight([string[]]$Sid) { Set-UserRight SeBatchLogonRight { param($List) $List + ($Sid | ForEach-Object { "*$_" }) } }
 
 function New-TaskXml {
     param([string]$User, [string]$Logon, [string]$SidType, [string]$Command, [string]$Arguments, [string[]]$Privilege)

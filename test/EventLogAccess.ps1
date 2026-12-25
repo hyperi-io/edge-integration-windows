@@ -7,6 +7,11 @@ $plain = New-ProofUser 'proofplain'
 $job = New-ProofUser 'proofjob'
 $reader = New-ProofUser 'proofreader'
 Add-LocalGroupMember -SID S-1-5-32-573 -Member $reader.Name
+Grant-BatchRight $plain.Sid, $job.Sid, $reader.Sid
+$virtualSid = ((& sc.exe showsid ProofWriterSvc) -join ' ' | Select-String 'S-1-5-80[-\d]+').Matches.Value
+function Invoke-AsVirtual([string]$Name, [string]$Code) {
+    Invoke-As -User "NT SERVICE\$Name" -LogonType 5 -Privilege SeChangeNotifyPrivilege -Code $Code
+}
 function Invoke-AsJob([string]$Code) { Invoke-As -User $job.Name -Password $job.Password -Logon S4U -LogonType 2 -Code $Code }
 
 $logs = 'HKLM\SYSTEM\CurrentControlSet\Services\EventLog'
@@ -24,7 +29,7 @@ New-EventLog -LogName Application -Source ProofPlain
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'ProofPlain' } | ForEach-Object { "in the log: user '$($_.UserId)' data '$($_.Properties[0].Value)'" }
 
 Write-Section 'Three ways to make a log with an access list'
-$list = "O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x2;;;$($job.Sid))(A;;0x2;;;$taskSid)(A;;0x1;;;S-1-5-32-573)"
+$list = "O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x2;;;$($job.Sid))(A;;0x2;;;$taskSid)(A;;0x2;;;$virtualSid)(A;;0x1;;;S-1-5-32-573)"
 $list
 # Classic: New-EventLog, a write by the plain user before the list, then the list as a registry value.
 New-EventLog -LogName ProofClassic -Source ProofClassicSrc
@@ -57,6 +62,8 @@ function Show-Access([string]$Stage) {
     Show-Logs
     'write, administrator: ' + ((& ([scriptblock]::Create($writeAll.Replace('WHO', "admin $Stage")))) -join ', ')
     'write, the job account: ' + ((Invoke-AsJob $writeAll.Replace('WHO', "job $Stage")) -join ', ')
+    'write, the virtual account named in the list: ' + ((Invoke-AsVirtual ProofWriterSvc $writeAll.Replace('WHO', "virtual $Stage")) -join ', ')
+    'write, another virtual account: ' + ((Invoke-AsVirtual ProofOtherSvc $writeAll.Replace('WHO', "other virtual $Stage")) -join ', ')
     'write, LOCAL SERVICE task named in the list by its task SID: ' + ((Invoke-AsLocalService -Path $taskName -SidType Unrestricted -Code $writeAll.Replace('WHO', "task $Stage")) -join ', ')
     'write, another LOCAL SERVICE task: ' + ((Invoke-AsLocalService -Code $writeAll.Replace('WHO', "other $Stage")) -join ', ')
     'write, NETWORK SERVICE: ' + ((Invoke-AsNetworkService $writeAll.Replace('WHO', "network $Stage")) -join ', ')
@@ -64,6 +71,7 @@ function Show-Access([string]$Stage) {
     'write, plain user, interactive: ' + ((Invoke-Interactive $plain $writeAll.Replace('WHO', "plain $Stage")) -join ', ')
     'read, Event Log Readers member: ' + ((Invoke-AsUser $reader $readAll) -join ', ')
     'read, plain user: ' + ((Invoke-AsUser $plain $readAll) -join ', ')
+    'read, NETWORK SERVICE, not in Event Log Readers: ' + ((Invoke-AsNetworkService $readAll) -join ', ')
     'read, the job account: ' + ((Invoke-AsJob $readAll) -join ', ')
 }
 Show-Access 'live, no restart'
