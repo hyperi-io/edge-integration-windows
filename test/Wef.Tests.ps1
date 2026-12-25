@@ -228,15 +228,21 @@ Describe 'Install-HyperiWecServer' {
     }
 }
 
-Describe 'New-HyperiWefGpo -TlsCheck' {
+BeforeDiscovery {
+    # On a domain controller the share is the real one.
+    $HasSysvol = [bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)
+}
+
+Describe 'New-HyperiWefGpo -TlsCheck' -Skip:$HasSysvol {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Object = $null }
+        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
+        $GpoStandIn.Shared = $true
         $commands = @{
-            'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = $env:COMPUTERNAME; DistinguishedName = 'DC=example,DC=com' } }
+            'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = 'localhost'; DistinguishedName = 'DC=example,DC=com' } }
             'Get-GPO'                  = { $GpoStandIn.Made[$args[3]] }
             'New-GPO'                  = {
                 $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled' }
@@ -256,7 +262,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' {
         Set-Content -LiteralPath $script:Own -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
     }
 
-    AfterAll { Remove-SmbShare -Name 'SYSVOL' -Force }
+    AfterAll { if ($GpoStandIn.Shared) { Remove-SmbShare -Name 'SYSVOL' -Force } }
 
     It 'makes one GPO with <What>, which a host can run' -ForEach @(
         @{ What = 'a built-in profile'; Prefix = 'BuiltIn'; Given = @{ TlsProfileName = 'cnsa2-strict' }; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1' }
@@ -265,7 +271,8 @@ Describe 'New-HyperiWefGpo -TlsCheck' {
         if (-not $Given) { $Given = @{ TlsProfilePath = $script:Own } }
         $made = & $script:GpoScript -TlsCheck -Prefix $Prefix @Given
         $made.DisplayName | Should -Be "$Prefix TLS check"
-        $folder = "\\$env:COMPUTERNAME\SYSVOL\$env:COMPUTERNAME\Policies\{$($made.Id)}\Machine\Scripts"
+        # By the domain's name, which is localhost here, and never the domain controller's.
+        $folder = "\\localhost\SYSVOL\localhost\Policies\{$($made.Id)}\Machine\Scripts"
         $found = Get-ChildItem -LiteralPath "$folder\Startup"
         $found.Name | Sort-Object | Should -Be ($Files | Sort-Object)
         $found | ForEach-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue } | Should -BeNullOrEmpty
@@ -376,6 +383,17 @@ Describe 'New-HyperiHubIdentity' {
 }
 
 Describe 'Test-HyperiWefFlow' {
+    It 'warns on event 101 with the words of the event, and restores the pilot' {
+        # Stand-ins for a pilot whose newest forwarding event is a 101, with no waiting.
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef-tls is created' } }
+        Set-Item -Path 'function:Start-Sleep' -Value {}
+        $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
+        $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
+        $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
+        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef-tls is created'
+        ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
+    }
+
     It 'plans the flow test without changing the pilot under -WhatIf' {
         $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -WhatIf)
         ($results | Where-Object { $_.Step -eq 'Reach pilot' }).Result | Should -Be 'Pass'

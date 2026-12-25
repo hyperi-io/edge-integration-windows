@@ -7,6 +7,7 @@ so an installer or driver must never reach the repo or the release zip.
 import hashlib
 import json
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -64,6 +65,24 @@ def test_the_release_zip_attributes(path: str, attribute: str, value: str) -> No
         errors="replace",
     ).stdout
     assert said == f"{path}: {attribute}: {value}\n"
+
+
+def test_the_release_zip_has_its_version_in_the_script(tmp_path: Path) -> None:
+    name = "tls/Invoke-HyperiTlsCheck.ps1"
+    (tmp_path / "tls").mkdir()
+    for path in (name, ".gitattributes"):
+        (tmp_path / path).write_bytes((ROOT / path).read_bytes())
+    who = ("-c", "user.name=test", "-c", "user.email=test@example.com")
+    for command in (
+        ["init", "-q"],
+        ["add", "-A"],
+        [*who, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "test"],
+        ["-c", "tag.gpgsign=false", "tag", "v9.8.7"],
+        ["archive", "--format=zip", "--output=release.zip", "HEAD"],
+    ):
+        subprocess.run(["git", *command], cwd=tmp_path, check=True)
+    with zipfile.ZipFile(tmp_path / "release.zip") as release:
+        assert b"$ProductVersion = 'v9.8.7' -replace" in release.read(name)
 
 
 def test_the_shared_lists_are_one_release() -> None:

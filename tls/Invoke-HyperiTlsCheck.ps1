@@ -98,7 +98,7 @@ $ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'bra
 # What a run is and where it keeps things. git archive fills in the version.
 $ProductName = 'edge-integration-windows'
 $ProductUrl = 'https://hyperi.io/open-source/edge-integration-windows/'
-$ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A\$Format.*', '0.0.0-dev' -replace '\Av', ''
+$ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A(\$Format.*)?\z', '0.0.0-dev' -replace '\Av', ''
 $SetTitle = 'TLS compliance'
 $LogName = 'HyperI-Compliance'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'

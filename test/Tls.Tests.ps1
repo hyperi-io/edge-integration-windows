@@ -191,6 +191,33 @@ Describe 'this host' {
         Get-HostFact -Check 'tls.versions' | ForEach-Object { $_['target']['role'] } | Should -Be 'server', 'client'
     }
 
+    It 'reads the <Role> side of a version from its own key' -TestCases @(
+        @{ Role = 'Server'; Other = 'client' }
+        @{ Role = 'Client'; Other = 'server' }
+    ) {
+        $path = "HKLM:\$SchannelKey\Protocols\TLS 1.1\$Role"
+        $made = -not (Test-Path $path)
+        if ($made) { New-Item $path -Force | Out-Null }
+        $before = (Get-Item $path).GetValue('Enabled')
+        try {
+            $seen = foreach ($value in 1, 0) {
+                Set-ItemProperty -Path $path -Name 'Enabled' -Value $value -Type DWord
+                $read = @(Get-SchannelFact -Names $script:SharedDocument['checks']['targets'] -Windows (Get-WindowsVersion)) | Where-Object { $_['check'] -ceq 'tls.versions' }
+                [pscustomobject]@{
+                    Own   = ($read | Where-Object { $_['target']['role'] -ceq $Role.ToLowerInvariant() })['values'] -contains 'TLS 1.1'
+                    Other = ($read | Where-Object { $_['target']['role'] -ceq $Other })['values'] -join ','
+                }
+            }
+        }
+        finally {
+            if ($made) { Remove-Item $path }
+            elseif ($null -eq $before) { Remove-ItemProperty -Path $path -Name 'Enabled' }
+            else { Set-ItemProperty -Path $path -Name 'Enabled' -Value $before -Type DWord }
+        }
+        $seen.Own | Should -Be $true, $false
+        $seen[0].Other | Should -BeExactly $seen[1].Other
+    }
+
     It 'could be set to every suite it has' {
         $fact = Get-HostFact -Check 'tls.ciphers'
         $fact['values'] | Where-Object { $fact['available'] -cnotcontains $_ } | Should -BeNullOrEmpty
@@ -238,6 +265,18 @@ Describe 'a run' {
         function Format-Run {
             param([object[]]$Events, [int]$Code)
             return [pscustomobject]@{ Code = $Code; Events = @($Events); Records = @($Events | Where-Object { $_ } | ForEach-Object { ConvertFrom-JsonText -Text $_.Properties[0].Value }) }
+        }
+        function Get-KeyPath {
+            # Every key of a record, with the keys it is under.
+            param([Collections.IDictionary]$Table, [string]$Under = '')
+            foreach ($key in (Get-KeyName -Table $Table)) {
+                "$Under$key"
+                if ($Table[$key] -is [Collections.IDictionary]) { Get-KeyPath -Table $Table[$key] -Under "$Under$key." }
+            }
+        }
+        function Get-ExampleKey {
+            param([string]$Name)
+            return Get-KeyPath -Table (ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\compliance\examples\$Name.json")))) | Sort-Object
         }
         function Get-CheckSid { return ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value }
         function Disable-Schedule {
@@ -386,6 +425,7 @@ Describe 'a run' {
     It 'sends the product and every result at start' {
         $script:First.Code | Should -Be 0
         Get-Short -Run $script:First | Should -BeExactly 'product 3, tls.versions start, tls.ciphers start, tls.groups start, tls.signatures start, tls.summary start'
+        Get-KeyPath -Table $script:First.Records[0] | Sort-Object | Should -Be (Get-ExampleKey -Name 'product-start')
     }
 
     It 'writes each record as the event''s only text' {
@@ -550,6 +590,7 @@ Describe 'a run' {
         $run = Invoke-Run
         Get-Short -Run $run | Should -BeExactly 'product 99, tls.summary interval'
         $run.Records[0]['message'] | Should -Match '\Aedge-integration-windows \S+ by HyperI is running, https://hyperi\.io/'
+        Get-KeyPath -Table $run.Records[0] | Sort-Object | Should -Be (Get-ExampleKey -Name 'product-daily')
     }
 
     It 'does nothing where hyperi-agent runs, and <Then> where its service is <State>' -TestCases @(
