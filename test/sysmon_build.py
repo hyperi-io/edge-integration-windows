@@ -381,7 +381,7 @@ def name_by_path(module: str) -> str:
     """Return an image load module with OriginalFileName tests made path tests.
 
     One OriginalFileName test on image loads makes Sysmon check the signature of
-    every file Windows loads. A test on the path does not.
+    every file Windows loads. A test on the path doesn't.
 
     Raises:
         ValueError: If a test is not `is` with one plain file name, or is in an

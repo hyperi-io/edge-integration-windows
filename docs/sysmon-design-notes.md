@@ -21,8 +21,6 @@ The exclusions the HyperCollector 2.x config added fail the same test, so none o
 
 Some events are cheaper to log whole than to filter well. Every driver load (event 6) is logged with its hashes, and so is every `.sys` file written (event 29). Known-bad drivers are matched against [LOLDrivers](https://www.loldrivers.io/) downstream, in the hub or SIEM, which also catches a driver written before LOLDrivers listed it. Hashes are md5, sha256 and IMPHASH.
 
-Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One such test makes Sysmon check the signature of every file Windows loads. Path tests don't, but they miss a Windows library copied under another name. The build changes sysmon-modular's tests to path tests, and `test_image_load_rules_test_paths_alone` fails on any other field.
-
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
 DNS exclusions keep names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
@@ -32,6 +30,12 @@ Sysmon tags an event with the `RuleName` of the first include rule that matches 
 Overlays add, never remove. An overlay's include rules join a level's include filter for that event where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs that event in full, which is how `dc` turns on raw disk reads. Any exclusion rule fails the build. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
 
 DCSync is a directory replication request, logged as Security event 4662 when Directory Service Access auditing is on. That belongs in the WEF event selection.
+
+## Image loads are matched by path
+
+Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One `OriginalFileName` test makes Sysmon check the signature of the files Windows loads, whatever their name. On fresh GitHub runners that was 48 files on Windows Server 2022 and 24 on 2025. With path tests alone it was none.
+
+The cost is that a Windows library copied under another name isn't logged. The build turns sysmon-modular's `OriginalFileName` includes into path tests. It stops on one in an exclusion, because a file of that name in any folder would then be excluded. `test_image_load_rules_test_paths_alone` fails on any other field.
 
 ## The installer trusts nothing it did not check
 
