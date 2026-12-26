@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
     defaults:
       run:
         # Windows PowerShell 5.1, the version every supported host has.
