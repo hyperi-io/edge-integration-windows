@@ -220,8 +220,9 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
+# Users can write to the three Windows folders it leaves out.
 ADMIN_ROOT = re.compile(
-    r"c:\\(program files( \(x86\))?\\\w|windows\\"
+    r"c:\\(program files( \(x86\))?\\\w|windows\\(?!temp\\|tasks\\|tracing\\)"
     r"|programdata\\microsoft\\windows defender)",
     re.IGNORECASE,
 )
@@ -235,15 +236,12 @@ def loose_images(root: ET.Element) -> list[str]:
     """Return each exclusion on an image that no administrator-only image anchors.
 
     The process that acts is the anchor. One that is only a target or a parent
-    says nothing about who is acting.
+    says nothing about who is acting. A file that is loaded must be pinned too,
+    or any library can take its name.
     """
 
-    def anchors(node: ET.Element) -> bool:
+    def pinned(node: ET.Element) -> bool:
         value = (node.text or "").strip()
-        if node.tag == "ParentImage":
-            return value.lower().endswith(TRUSTED_PARENTS)
-        if node.tag not in ("Image", "SourceImage"):
-            return False
         condition = node.get("condition", "is")
         if condition == "is any":
             return all(ADMIN_ROOT.match(part) for part in value.split(";"))
@@ -252,6 +250,11 @@ def loose_images(root: ET.Element) -> list[str]:
         if condition == "is" and value in KERNEL_IMAGES:
             return True
         return condition in ("is", "begin with") and bool(ADMIN_ROOT.match(value))
+
+    def anchors(node: ET.Element) -> bool:
+        if node.tag == "ParentImage":
+            return (node.text or "").strip().lower().endswith(TRUSTED_PARENTS)
+        return node.tag in ("Image", "SourceImage") and pinned(node)
 
     found = []
     for event in root.iter():
@@ -262,7 +265,10 @@ def loose_images(root: ET.Element) -> list[str]:
             conditions = list(rule) if rule.tag == "Rule" else [rule]
             for group in [conditions] if together else [[c] for c in conditions]:
                 images = [c for c in group if c.tag in IMAGE_FIELDS]
-                if images and not any(anchors(c) for c in images):
+                loaded = [c for c in images if c.tag == "ImageLoaded"]
+                if images and not (
+                    any(anchors(c) for c in images) and all(pinned(c) for c in loaded)
+                ):
                     found.append(f"{event.tag}: {[c.text for c in group]}")
     return found
 
@@ -280,6 +286,7 @@ def test_no_exclusion_trusts_a_loose_image(
     ("exclusion", "loose"),
     [
         ('<Image condition="is">C:\\Program Files\\Vendor\\a.exe</Image>', False),
+        ('<Image condition="begin with">C:\\Windows\\Temp\\</Image>', True),
         ('<Image condition="end with">a.exe</Image>', True),
         ('<Image condition="image">a.exe</Image>', True),
         ('<Image condition="contains">unknown process</Image>', True),
@@ -295,6 +302,11 @@ def test_no_exclusion_trusts_a_loose_image(
         (
             '<Rule groupRelation="or"><Image condition="is">C:\\Windows\\a.exe</Image>'
             '<ParentImage condition="is">C:\\Windows\\b.exe</ParentImage></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ImageLoaded condition="end with">\\a.dll</ImageLoaded></Rule>',
             True,
         ),
         ('<TargetObject condition="end with">\\a</TargetObject>', False),
