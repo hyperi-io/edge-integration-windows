@@ -4081,12 +4081,6 @@
     <RuleGroup groupRelation="or" name="">
       <ImageLoad onmatch="exclude">
         <Rule groupRelation="and">
-          <!--    COMMENT: Removes unnecessary ImageLoaded events. These 4 DLLs flag as Process Injection normally -->
-          <!--    COMMENT: I consider this to be noise - there are many other notifications PowerShell has been started. -->
-          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <OriginalFileName condition="is any">mscoree.dll;mscoreei.dll;mscoreeis.dll;clr.dll;clrjit.dll</OriginalFileName>
-        </Rule>
-        <Rule groupRelation="and">
           <Image condition="is">C:\Windows\System32\svchost.exe</Image>
           <ImageLoaded condition="is">C:\Windows\System32\netapi32.dll</ImageLoaded>
         </Rule>
@@ -4102,12 +4096,16 @@
           <Image condition="is">C:\Windows\System32\svchost.exe</Image>
           <ImageLoaded condition="is">C:\Windows\System32\perfctrs.dll</ImageLoaded>
         </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
+        </Rule>
       </ImageLoad>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ImageLoad onmatch="include">
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1059.001,technique_name=PowerShell">amsi.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">\amsi.dll</ImageLoaded>
           <Image condition="excludes any">powershell.exe;powershell_ise.exe</Image>
         </Rule>
         <Rule groupRelation="and">
@@ -4117,50 +4115,50 @@
         <ImageLoaded condition="end with" name="technique_id=T1197,technique_name=BITS Jobs">bitsproxy.dll</ImageLoaded>
         <!-- Credit https://redhead0ntherun.medium.com/detecting-net-c-injection-execute-assembly-1894dbb04ff7-->
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">clr.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\clr.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">clrjit.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\clrjit.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">mscoreei.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\mscoreei.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">mscoree.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\mscoree.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">mscoreeis.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\mscoreeis.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">mscorlib.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\mscorlib.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1055,technique_name=Process Injection">mscorlib.ni.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1055,technique_name=Process Injection">\mscorlib.ni.dll</ImageLoaded>
           <Image condition="excludes">C:\Windows\Microsoft.NET\</Image>
         </Rule>
         <!--COMMENT:	Can cause high system load, disabled by default.-->
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">mstask.dll</ImageLoaded>
         <!---Thanks to Carlos Perez-->
         <ImageLoaded condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">wshom.ocx</ImageLoaded>
-        <OriginalFileName condition="is">scrrun.dll</OriginalFileName>
-        <OriginalFileName condition="is">vbscript.dll</OriginalFileName>
+        <ImageLoaded condition="end with">\scrrun.dll</ImageLoaded>
+        <ImageLoaded condition="end with">\vbscript.dll</ImageLoaded>
         <ImageLoaded condition="contains any" name="technique_id=T1003,technique_name=OS Credential Dumping">dbghelp.dll;dbgcore.dll</ImageLoaded>
         <!--https://github.com/SigmaHQ/sigma/blob/master/rules/windows/image_load/image_load_dll_dbghelp_dbgcore_susp_load.yml-->
         <!--Detect execution of HTA using the IE Javascript engine to bypass AMSI-->
         <!--Note: Rule placed before Windows Scriptingh to ensure it triggers on this on case any other component is used.-->
         <!---Thanks to Carlos Perez-->
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1218.005,technique_name=Mshta">jscript.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1218.005,technique_name=Mshta">\jscript.dll</ImageLoaded>
           <Image condition="end with">mshta.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is" name="technique_id=T1218.005,technique_name=Mshta">jscript9.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1218.005,technique_name=Mshta">\jscript9.dll</ImageLoaded>
           <Image condition="end with">mshta.exe</Image>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1137,technique_name=Office Application Startup">.wll</ImageLoaded>
@@ -4168,15 +4166,15 @@
         <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
         <Rule groupRelation="and">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is" name="technique_id=T1559.001,technique_name=Component Object Model">combase.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1559.001,technique_name=Component Object Model">\combase.dll</ImageLoaded>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is" name="technique_id=T1559.001,technique_name=Component Object Model">coml2.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1559.001,technique_name=Component Object Model">\coml2.dll</ImageLoaded>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is" name="technique_id=T1559.001,technique_name=Component Object Model">comsvcs.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1559.001,technique_name=Component Object Model">\comsvcs.dll</ImageLoaded>
         </Rule>
         <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
         <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
@@ -4189,25 +4187,25 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is">clr.dll</OriginalFileName>
+          <ImageLoaded condition="end with">\clr.dll</ImageLoaded>
         </Rule>
         <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
         <Rule groupRelation="and" name="technique_id=T1059.005,technique_name=Visual Basic">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is">VBE7INTL.DLL</OriginalFileName>
+          <ImageLoaded condition="end with">\VBE7INTL.DLL</ImageLoaded>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1059.005,technique_name=Visual Basic">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is">VBE7.DLL</OriginalFileName>
+          <ImageLoaded condition="end with">\VBE7.DLL</ImageLoaded>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1059.005,technique_name=Visual Basic">
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is">VBEUI.DLL</OriginalFileName>
+          <ImageLoaded condition="end with">\VBEUI.DLL</ImageLoaded>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1137.001,technique_name=Office Application Startup - Office Template Macros">
           <!-- Credit to  @HeirhabarovT -->
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
-          <OriginalFileName condition="is">OUTLVBA.DLL</OriginalFileName>
+          <ImageLoaded condition="end with">\OUTLVBA.DLL</ImageLoaded>
         </Rule>
         <Image condition="end with" name="technique_id=T1137,technique_name=Office Application Startup">VSTOInstaller.exe</Image>
         <Rule groupRelation="and">
@@ -4224,14 +4222,14 @@
         <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">Microsoft.PowerShell.Security.dll</ImageLoaded>
         <ImageLoaded condition="begin with" name="technique_id=T1210,technique_name=Exploitation of Remote Services">C:\Windows\System32\spool\drivers\</ImageLoaded>
         <!--In order to detect PrintNightmare on servers-->
-        <OriginalFileName condition="is" name="technique_id=T1112,technique_name=Modify Registry">regsvc.dll</OriginalFileName>
+        <ImageLoaded condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\regsvc.dll</ImageLoaded>
         <Rule groupRelation="and">
           <Image condition="end with">rundll32.exe</Image>
-          <OriginalFileName condition="is" name="technique_id=T1003.004,technique_name=LSA Secrets">comsvcs.dll</OriginalFileName>
+          <ImageLoaded condition="end with" name="technique_id=T1003.004,technique_name=LSA Secrets">\comsvcs.dll</ImageLoaded>
         </Rule>
-        <OriginalFileName condition="is" name="technique_id=T1053,technique_name=Scheduled Task/Job">taskschd.dll</OriginalFileName>
+        <ImageLoaded condition="end with" name="technique_id=T1053,technique_name=Scheduled Task/Job">\taskschd.dll</ImageLoaded>
         <ImageLoaded condition="end with" name="technique_id=T1218.010,technique_name=Regsvr32">scrobj.dll</ImageLoaded>
-        <OriginalFileName condition="is" name="technique_id=T1218.010,technique_name=Regsvr32">scrobj.dll</OriginalFileName>
+        <ImageLoaded condition="end with" name="technique_id=T1218.010,technique_name=Regsvr32">\scrobj.dll</ImageLoaded>
         <ImageLoaded condition="contains any" name="technique_id=T1574.001,technique_name=DLL">admin$;c$;\\;\appdata\;\temp\</ImageLoaded>
         <!-- loaded from network file share -->
         <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL">c:\programdata\</ImageLoaded>
@@ -4256,7 +4254,7 @@
         <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL">$Recycle.bin\</ImageLoaded>
         <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL">\Windows\IME\</ImageLoaded>
         <Rule groupRelation="and">
-          <OriginalFileName condition="is">urlmon.dll</OriginalFileName>
+          <ImageLoaded condition="end with">\urlmon.dll</ImageLoaded>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiutils.dll</ImageLoaded>
         <ImageLoaded condition="is">c:\windows\system32\tsmsisrv.dll</ImageLoaded>

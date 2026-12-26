@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 7_image_load/exclude_dotnet_load_powershell.xml (MIT), each .NET runtime file at its install path. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
+        </Rule>
+      </ImageLoad>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

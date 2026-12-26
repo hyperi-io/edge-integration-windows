@@ -220,6 +220,49 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_image_load_rules_test_paths_alone(
+    rendered: dict[str, Path], level: str
+) -> None:
+    fields = {
+        node.tag
+        for event in ET.parse(rendered[level]).getroot().iter("ImageLoad")
+        for node in event.iter()
+    }
+    assert fields - {"ImageLoad", "Rule"} == {"Image", "ImageLoaded"}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            '<OriginalFileName condition="is">clr.dll</OriginalFileName>',
+            '<ImageLoaded condition="end with">\\clr.dll</ImageLoaded>',
+        ),
+        (
+            '<OriginalFileName name="T1" condition="is"> a.dll </OriginalFileName>',
+            '<ImageLoaded name="T1" condition="end with">\\a.dll</ImageLoaded>',
+        ),
+        ('<Image condition="is">a.exe</Image>', '<Image condition="is">a.exe</Image>'),
+    ],
+)
+def test_name_by_path(before: str, after: str) -> None:
+    assert sysmon_build.name_by_path(before) == after
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        '<OriginalFileName condition="is any">a.dll;b.dll</OriginalFileName>',
+        '<OriginalFileName condition="is">a.dll;b.dll</OriginalFileName>',
+        "<OriginalFileName>a.dll</OriginalFileName>",
+    ],
+)
+def test_name_by_path_rejects_a_test_it_cannot_change(rule: str) -> None:
+    with pytest.raises(ValueError, match="no path form"):
+        sysmon_build.name_by_path(rule)
+
+
 def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]:
     """Return each exclusion made only of image conditions that matches a LOLBAS path.
 

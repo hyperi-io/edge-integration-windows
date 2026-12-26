@@ -21,6 +21,8 @@ The exclusions the HyperCollector 2.x config added fail the same test, so none o
 
 Some events are cheaper to log whole than to filter well. Every driver load (event 6) is logged with its hashes, and so is every `.sys` file written (event 29). Known-bad drivers are matched against [LOLDrivers](https://www.loldrivers.io/) downstream, in the hub or SIEM, which also catches a driver written before LOLDrivers listed it. Hashes are md5, sha256 and IMPHASH.
 
+Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One such test makes Sysmon check the signature of every file Windows loads. A path test makes it check none, but doesn't catch a Windows library copied under another name. The build changes sysmon-modular's tests to path tests, and `test_image_load_rules_test_paths_alone` fails on any other field.
+
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
 DNS exclusions keep names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
