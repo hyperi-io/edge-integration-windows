@@ -1634,11 +1634,6 @@
         <!--WIDCOMM:Bluetooth-->
         <Image condition="is">C:\Program Files\WIDCOMM\Bluetooth Software\btwdins.exe</Image>
         <!--Constantly writes to HKLM-->
-        <Rule groupRelation="and">
-          <Image condition="is any">C:\Windows\explorer.exe;C:\Program Files\Internet Explorer\iexplore.exe;C:\Program Files (x86)\Internet Explorer\iexplore.exe</Image>
-          <TargetObject condition="contains any">\Internet Explorer\Toolbar\WebBrowser\ITBar7Height;\Internet Explorer\Toolbar\ShellBrowser\ITBar7Layout;\Internet Explorer\Toolbar\Locked</TargetObject>
-          <TargetObject condition="excludes">\CurrentVersion\</TargetObject>
-        </Rule>
         <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_32\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 7-->
         <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_64\Start</TargetObject>
@@ -1664,7 +1659,7 @@
         <Rule groupRelation="and">
           <EventType condition="is">CreateKey</EventType>
           <TargetObject condition="not end with">\MiniNt</TargetObject>
-          <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Browser Helper Objects\</TargetObject>
+          <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Authentication\Plap Provider;\Browser Helper Objects\;\ContextMenuHandlers\</TargetObject>
         </Rule>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->
@@ -1842,14 +1837,6 @@
           <PipeName condition="begin with">\gc_pipe_</PipeName>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
-          <PipeName condition="begin with">\uv\</PipeName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
-          <PipeName condition="begin with">\uv\</PipeName>
-        </Rule>
-        <Rule groupRelation="and">
           <Image condition="begin with">C:\Program Files\Google\Update\Install\</Image>
           <Image condition="end with">\setup.exe</Image>
           <PipeName condition="begin with">\crashpad_</PipeName>
@@ -2012,8 +1999,6 @@
           <Image condition="is">C:\Windows\System32\conhost.exe</Image>
           <CommandLine condition="is">\??\C:\Windows\system32\conhost.exe 0xffffffff -ForceV1</CommandLine>
         </Rule>
-        <Image condition="is">C:\Windows\System32\powercfg.exe</Image>
-        <!--Microsoft:Power configuration management-->
         <Image condition="is">C:\Windows\System32\wbem\WmiApSrv.exe</Image>
         <!--Microsoft:Windows: WMI performance adpater host process-->
         <Image condition="is">C:\Windows\System32\wermgr.exe</Image>
@@ -2023,18 +2008,10 @@
         <Image condition="is">C:\Windows\system32\sppsvc.exe</Image>
         <!--Microsoft:Windows: Software Protection Service-->
         <!--Microsoft:Windows: Don't care about sandboxed processes-->
-        <!-- Any process can start another in an AppContainer, so only Store apps, Windows' own apps and Edge are excluded. -->
-        <Rule groupRelation="and">
-          <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
-          <Image condition="begin with">C:\Program Files\WindowsApps\</Image>
-        </Rule>
+        <!-- Any process can start another in an AppContainer, so only Windows' own apps are excluded. -->
         <Rule groupRelation="and">
           <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
           <Image condition="begin with">C:\Windows\SystemApps\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
-          <Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge</Image>
         </Rule>
         <Rule groupRelation="and">
           <!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution. Any process can claim csrss's command line, so the parent image is checked too-->
@@ -2402,11 +2379,6 @@
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k wsappx</CommandLine>
           <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
-          <CommandLine condition="contains any">/CR;channel=</CommandLine>
-          <!--Adobe:AcrobatReader: Uninteresting sandbox subprocess-->
         </Rule>
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image>
         <!--Adobe:Acrobat: Sandbox subprocess, still evaluating security exposure-->

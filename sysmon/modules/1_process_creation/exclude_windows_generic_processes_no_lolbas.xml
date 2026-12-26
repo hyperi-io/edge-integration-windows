@@ -16,23 +16,14 @@
 				  <Image condition="is">C:\Windows\System32\conhost.exe</Image>
 				  <CommandLine condition="is">\??\C:\Windows\system32\conhost.exe 0xffffffff -ForceV1</CommandLine>
 				</Rule>
-				<Image condition="is">C:\Windows\System32\powercfg.exe</Image>				<!--Microsoft:Power configuration management-->
 				<Image condition="is">C:\Windows\System32\wbem\WmiApSrv.exe</Image>				<!--Microsoft:Windows: WMI performance adpater host process-->
 				<Image condition="is">C:\Windows\System32\wermgr.exe</Image>				<!--Microsoft:Windows:Windows error reporting/telemetry-->
 				<Image condition="is">C:\Windows\SysWOW64\wermgr.exe</Image>				<!--Microsoft:Windows:Windows error reporting/telemetry-->
 				<Image condition="is">C:\Windows\system32\sppsvc.exe</Image>				<!--Microsoft:Windows: Software Protection Service-->
-				<!--Microsoft:Windows: Don't care about sandboxed processes-->				<!-- Any process can start another in an AppContainer, so only Store apps, Windows' own apps and Edge are excluded. -->
-				<Rule groupRelation="and">
-				  <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
-				  <Image condition="begin with">C:\Program Files\WindowsApps\</Image>
-				</Rule>
+				<!--Microsoft:Windows: Don't care about sandboxed processes-->				<!-- Any process can start another in an AppContainer, so only Windows' own apps are excluded. -->
 				<Rule groupRelation="and">
 				  <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
 				  <Image condition="begin with">C:\Windows\SystemApps\</Image>
-				</Rule>
-				<Rule groupRelation="and">
-				  <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
-				  <Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge</Image>
 				</Rule>
 				<Rule groupRelation="and">				<!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution. Any process can claim csrss's command line, so the parent image is checked too-->
 				  <ParentImage condition="is">C:\Windows\System32\csrss.exe</ParentImage>

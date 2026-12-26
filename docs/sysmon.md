@@ -82,17 +82,17 @@ DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon
 |---|---|
 | `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
 | `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup except those by Defender for Endpoint (`MsSense.exe`), of OCSP and CRL hosts or the local machine, and reverse lookups. |
+| `full` | Every lookup except reverse lookups, those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check. |
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
 | Overlay | Adds |
 |---|---|
 | `dc` | Every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`. |
-| `webserver` | Every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc`, `.asa` and `.phtml`. |
+| `webserver` | Every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`. |
 | `sql` | Every process SQL Server or SQL Agent starts, xp_cmdshell included, and every executable they write. |
 
-Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `.asp`, `.ashx`, `.asmx`, `.jsp` and `.php` files, and of `web.config` and `applicationHost.config`.
+Every level already logs writes of `.aspx`, `.asp`, `.asa`, `.ashx`, `.asmx`, `.jsp` and `.php` files in any folder, of `web.config` under `\inetpub\` or `\wwwroot\`, and of `applicationHost.config`.
 
 ## What it costs
 
@@ -105,7 +105,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 | medium | 3,132 | 172 | 519 |
 | high | 3,193 | 281 | 930 |
 
-Low used more CPU than medium in all five rounds. Each round ran low, medium, then high, after one run that wasn't measured. This is one host and one workload, too little to size a host from.
+Low used more CPU than medium in all five rounds. Each round measured Sysmon off, ran the workload once on low unmeasured, then measured low, medium and high. This is one host and one workload, too little to size a host from.
 
 ## Where the rules come from
 

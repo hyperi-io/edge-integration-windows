@@ -1,12 +1,8 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 1_process_creation/exclude_adobe_acrobat.xml (MIT), each image at its install path and without AGSService.exe as a parent. -->
+  <!-- sysmon-modular 1_process_creation/exclude_adobe_acrobat.xml (MIT), each image at its install path, without AGSService.exe as a parent or AcroRd32.exe, as a document's name can match its command line. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ProcessCreate onmatch="exclude">
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
-          <CommandLine condition="contains any">/CR;channel=</CommandLine> <!--Adobe:AcrobatReader: Uninteresting sandbox subprocess-->
-        </Rule>
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image> <!--Adobe:Acrobat: Sandbox subprocess, still evaluating security exposure-->
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image> <!--Adobe:AcrobatReader: Sandbox subprocess, still evaluating security exposure-->
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\LogTransport2.exe</Image>

@@ -92,16 +92,28 @@ function Measure-Run {
     }
 }
 
+function Set-Level {
+    # Loads a level's config and waits for Sysmon to apply it, which it logs as event 16 after the installer returns.
+    param([string]$Level)
+    $loaded = & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$Level.xml") -AcceptEula
+    if ($loaded.Action -eq 'Unchanged') { return }
+    $deadline = (Get-Date).AddSeconds(30)
+    # wevtutil.exe, as reading events in this process would lock Sysmon64.exe.
+    while (-not ((& wevtutil.exe qe $log '/q:*[System[(EventID=16)]]' /c:1 /rd:true /f:xml) -match $loaded.ConfigHash)) {
+        if ((Get-Date) -gt $deadline) { throw "Sysmon logged no event 16 for $Level in 30 s" }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
 $results = @()
 for ($round = 1; $round -le $Repeat; $round++) {
     & $installer -Uninstall | Out-Null
     $results += Measure-Run -Name 'off' -Count $Count -Round $round
     # One run unmeasured, so the first level isn't charged for Sysmon starting up.
-    & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$($Levels[0]).xml") -AcceptEula | Out-Null
+    Set-Level -Level $Levels[0]
     Invoke-Workload -Count $Count
     foreach ($level in $Levels) {
-        & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
-        # Sysmon applies a config after the installer returns.
+        Set-Level -Level $level
         Start-Sleep -Seconds 5
         $results += Measure-Run -Name $level -Count $Count -Round $round
     }

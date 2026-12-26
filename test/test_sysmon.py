@@ -252,6 +252,7 @@ TRUSTED = frozenset(
     }
 )
 CSRSS = r"c:\windows\system32\csrss.exe"
+SVCHOST = r"c:\windows\system32\svchost.exe"
 SERVICES = r"c:\windows\system32\services.exe"
 
 
@@ -293,24 +294,35 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             return pinned(node)
         condition = node.get("condition", "is")
         if node.tag == "QueryName":
-            return condition in ("is", "end with")
+            # A suffix with no dot in front also ends other domains' names.
+            dotted = re.search(r"^\.|\..+\.", text(node))
+            return condition == "is" or (condition == "end with" and bool(dotted))
         return condition == "is" and (node.tag, text(node)) in TRUSTED
 
     def text(node: ET.Element) -> str:
         return (node.text or "").strip().lower()
 
     def loose(event: str, group: list[ET.Element]) -> bool:
-        tags = {c.tag for c in group}
-        parents = {
-            text(c)
-            for c in group
-            if c.tag == "ParentImage" and c.get("condition", "is") == "is"
-        }
-        if event == "ProcessCreate" and any(
-            c.tag == "Image" and text(c).endswith("\\svchost.exe") for c in group
+        def chosen(tag: str, *conditions: str) -> set[str]:
+            return {
+                text(c)
+                for c in group
+                if c.tag == tag and c.get("condition", "is") in conditions
+            }
+
+        parents = chosen("ParentImage", "is")
+        images = [c for c in group if c.tag == "Image"]
+        if (
+            event == "ProcessCreate"
+            and SERVICES not in parents
+            and images
+            and all(
+                condition_matches(c.get("condition", "is"), c.text or "", SVCHOST)
+                for c in images
+            )
         ):
-            return SERVICES not in parents
-        if CSRSS in parents and "ParentCommandLine" in tags:
+            return True
+        if CSRSS in parents and chosen("ParentCommandLine", "is", "begin with"):
             return False
         loaded = [c for c in group if c.tag == "ImageLoaded"]
         if loaded and not any(pinned(c) for c in loaded):
@@ -395,8 +407,30 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
             "<ParentCommandLine>a.exe</ParentCommandLine></Rule>",
             False,
         ),
+        (
+            f'<Rule groupRelation="and"><ParentImage>{CSRSS}</ParentImage>'
+            '<ParentCommandLine condition="is not">a.exe</ParentCommandLine></Rule>',
+            True,
+        ),
         ("<Image>C:\\Windows\\System32\\svchost.exe</Image>", True),
+        (
+            '<Image condition="is any">C:\\Windows\\System32\\a.exe;'
+            "C:\\Windows\\System32\\svchost.exe</Image>",
+            True,
+        ),
+        (
+            f'<Rule groupRelation="and"><Image>{SVCHOST}</Image>'
+            f"<ParentImage>{SERVICES}</ParentImage></Rule>",
+            False,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="end with">\\svchost.exe'
+            f"</Image><ParentImage>{SERVICES}</ParentImage></Rule>",
+            True,
+        ),
         ('<QueryName condition="end with">.example.com</QueryName>', False),
+        ('<QueryName condition="end with">crl.example.com</QueryName>', False),
+        ('<QueryName condition="end with">example.com</QueryName>', True),
         ('<QueryName condition="contains">example.com</QueryName>', True),
         ('<QueryName condition="is not">example.com</QueryName>', True),
         ("<IntegrityLevel>AppContainer</IntegrityLevel>", True),
@@ -605,6 +639,8 @@ NGEN = r"C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngen.exe"
 MACHINE = r"HKLM\SOFTWARE\Microsoft"
 CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Providers"
 HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
+PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
+MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
 DISABLED = "DWORD (0x00000004)"
 MANUAL = "DWORD (0x00000003)"
 AUTOMATIC = "DWORD (0x00000002)"
@@ -642,7 +678,13 @@ def new_key(target: str) -> dict[str, str]:
     return {"TargetObject": target, "EventType": "CreateKey"}
 
 
-STORE_APP = r"C:\Program Files\WindowsApps\Microsoft.Photos_1\Photos.exe"
+WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
+
+
+def policy_test(user: str) -> dict[str, str]:
+    """Return the fields of PowerShell's own policy test file, written by a user."""
+    target = r"C:\Windows\Temp\__PSScriptPolicyTest_a.ps1"
+    return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
 def sandboxed(image: str) -> dict[str, str]:
@@ -673,14 +715,6 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", {"TargetObject": rf"{POLICY}\DllName"}, "T1484.001"),
         ("RegistryEvent", start_type("EventLog", DISABLED), "T1685.001"),
         (
-            "RegistryEvent",
-            {
-                "TargetObject": rf"{RUN}\a\Internet Explorer\Toolbar\Locked",
-                "Image": r"C:\Windows\explorer.exe",
-            },
-            "T1547.001",
-        ),
-        (
             "ProcessAccess",
             {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1FFFFF"},
             "T1003",
@@ -695,6 +729,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", new_key(MININT), ""),
         ("RegistryEvent", new_key(rf"{MACHINE}\AMSI\Providers\{{a}}"), "T1685"),
         ("RegistryEvent", new_key(rf"{CREDENTIALS}\{{a}}"), ""),
+        ("RegistryEvent", new_key(rf"{PRE_LOGON}\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{MENUS}\{{a}}"), LOGGED),
         ("RegistryEvent", new_key(rf"{HELPERS}\{{a}}"), "T1176.001"),
         ("RegistryEvent", new_key(TIME_PROVIDER), None),
         (
@@ -721,11 +757,13 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "",
         ),
         ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
+        ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
+        ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
         ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, ""),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
         ("ProcessCreate", svchost(WORD), "T1137"),
         ("ProcessCreate", sandboxed(r"C:\Windows\System32\whoami.exe"), "T1033"),
-        ("ProcessCreate", sandboxed(STORE_APP), None),
+        ("ProcessCreate", sandboxed(WINDOWS_APP), None),
         (
             "RegistryEvent",
             {
@@ -742,11 +780,6 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "RegistryEvent",
             {"TargetObject": TOOLBAR, "Image": r"C:\Windows\explorer.exe"},
-            None,
-        ),
-        (
-            "RegistryEvent",
-            {"TargetObject": TOOLBAR, "Image": r"C:\Tools\a.exe"},
             "T1176.001",
         ),
         (
@@ -823,11 +856,11 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "ProcessCreate",
             {"Image": READER, "CommandLine": "/CR", "ParentImage": WORD},
-            None,
+            "T1137",
         ),
         (
             "ProcessCreate",
-            {"Image": READER, "CommandLine": "a.pdf", "ParentImage": WORD},
+            {"Image": r"C:\Windows\System32\powercfg.exe", "ParentImage": WORD},
             "T1137",
         ),
         (
@@ -848,7 +881,8 @@ def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]
     """Return each exclusion made only of image conditions that matches a LOLBAS path.
 
     One with another field, such as a command line or a target, is judged in
-    sysmon/selection.csv instead. An image load is judged by the file loaded.
+    sysmon/selection.csv instead, bar an integrity level, as any program can start
+    another at a lower one. In an and rule an image load is judged by the file loaded.
     """
     found = []
     for node in root.iter():
@@ -857,10 +891,13 @@ def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]
         for child in node:
             and_rule = child.tag == "Rule" and child.get("groupRelation") == "and"
             group = list(child) if child.tag == "Rule" else [child]
-            if and_rule and any(c.tag not in IMAGE_FIELDS for c in group):
+            if and_rule and any(
+                c.tag not in IMAGE_FIELDS | {"IntegrityLevel"} for c in group
+            ):
                 continue
             images = [c for c in group if c.tag in IMAGE_FIELDS]
-            images = [c for c in images if c.tag == "ImageLoaded"] or images
+            if and_rule:
+                images = [c for c in images if c.tag == "ImageLoaded"] or images
             for name, path in lolbas:
                 hits = [
                     condition_matches(c.get("condition", "is"), c.text or "", path)
@@ -894,6 +931,16 @@ CERTUTIL = [("Certutil.exe", r"C:\Windows\System32\certutil.exe")]
         (
             '<Rule groupRelation="and"><Image condition="is">C:\\x.exe</Image>'
             '<ImageLoaded condition="begin with">C:\\Windows\\</ImageLoaded></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="or"><Image condition="begin with">C:\\Windows\\'
+            '</Image><ImageLoaded condition="is">C:\\x.dll</ImageLoaded></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="begin with">C:\\Windows\\'
+            "</Image><IntegrityLevel>AppContainer</IntegrityLevel></Rule>",
             True,
         ),
     ],
