@@ -3,8 +3,11 @@
 	<EventFiltering>
         <RuleGroup name="" groupRelation="or">
             <RegistryEvent onmatch="exclude">
-                <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. -->
-                <EventType condition="is">CreateKey</EventType>
+                <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. An empty MiniNt key is enough to stop the event log, so it is logged. -->
+                <Rule groupRelation="and">
+                    <EventType condition="is">CreateKey</EventType>
+                    <TargetObject condition="not end with">\MiniNt</TargetObject>
+                </Rule>
                 <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
             </RegistryEvent>
         </RuleGroup>

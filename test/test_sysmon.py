@@ -494,7 +494,7 @@ RUNTIME = [
 ] + [
     rf"{DOTNET}\{folder}\v4.0.30319\{name}.dll"
     for folder in ("Framework", "Framework64", "FrameworkArm64")
-    for name in ("mscoreei", "mscoreeis", "clr", "clrjit")
+    for name in ("mscoreei", "mscoreeis", "clr", "clrjit", "mscorlib")
 ]
 NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 
@@ -551,6 +551,22 @@ DISABLED = "DWORD (0x00000004)"
 MANUAL = "DWORD (0x00000003)"
 
 
+TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
+MININT = rf"{CONTROL}\Control\MiniNt"
+WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
+SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
+SXS_SHELL = rf"{WINSXS}powershell-exe_31bf_10.0_none_1\powershell.exe"
+STARTUP = r"C:\Users\a\Start Menu\Programs\Startup\a.bat"
+WORD = r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE"
+
+
+def svchost(parent: str) -> dict[str, str]:
+    """Return the fields of a svchost.exe start with a normal command line."""
+    image = r"C:\Windows\system32\svchost.exe"
+    command = f"{image} -k netsvcs"
+    return {"Image": image, "CommandLine": command, "ParentImage": parent}
+
+
 def start_type(service: str, details: str) -> dict[str, str]:
     """Return the fields of a write to a service's start type."""
     target = rf"{CONTROL}\Services\{service}\Start"
@@ -568,6 +584,17 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
         ("RegistryEvent", start_type("EventLog", DISABLED), "T1685.001"),
         ("RegistryEvent", {"TargetObject": AUTOLOGGER}, "T1685"),
+        ("RegistryEvent", {"TargetObject": TIME_PROVIDER}, "T1547.003"),
+        ("RegistryEvent", {"TargetObject": MININT, "EventType": "CreateKey"}, ""),
+        (
+            "RegistryEvent",
+            {"TargetObject": TIME_PROVIDER, "EventType": "CreateKey"},
+            None,
+        ),
+        ("FileCreate", {"Image": SERVICING, "TargetFilename": STARTUP}, None),
+        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, ""),
+        ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
+        ("ProcessCreate", svchost(WORD), "T1137"),
         ("RegistryEvent", {"TargetObject": rf"{RUN}\ShellBrowser"}, "T1547.001"),
         (
             "RegistryEvent",

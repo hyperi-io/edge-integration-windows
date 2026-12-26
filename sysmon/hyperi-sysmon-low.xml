@@ -366,8 +366,6 @@
         <TargetObject condition="begin with" name="technique_id=T1003.002,technique_name=Security Account Manager">HKLM\SAM\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\SAM\</TargetObject>
-        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -795,6 +793,8 @@
         <TargetObject condition="end with">\runasppl</TargetObject>
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
+        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -840,7 +840,6 @@
         <GrantedAccess>0x1400</GrantedAccess>
         <GrantedAccess>0x101400</GrantedAccess>
         <GrantedAccess>0x101000</GrantedAccess>
-        <SourceImage condition="is">C:\Program Files\Adobe\Adobe Creative Cloud Experience\libs\node.exe</SourceImage>
         <Rule groupRelation="and">
           <SourceImage condition="is">C:\Program Files\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
         </Rule>
@@ -1078,8 +1077,8 @@
           <TargetFilename condition="is">C:\Windows\ServiceProfiles\LocalService\AppData\Local\lastalive1.dat</TargetFilename>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows</Image>
-          <Image condition="excludes any">runscripthelper.exe</Image>
+          <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows-servicingstack_</Image>
+          <Image condition="end with">\TiWorker.exe</Image>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files\Microsoft Office\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\Office16\OUTLOOK.EXE</Image>
@@ -1664,8 +1663,11 @@
         <Image condition="is">C:\Program Files\Windows Defender\MsMpEng.exe</Image>
         <Image condition="is">C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe</Image>
         <Image condition="is">C:\Program Files\Microsoft Application Virtualization\Client\AppVClient.exe</Image>
-        <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. -->
-        <EventType condition="is">CreateKey</EventType>
+        <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. An empty MiniNt key is enough to stop the event log, so it is logged. -->
+        <Rule groupRelation="and">
+          <EventType condition="is">CreateKey</EventType>
+          <TargetObject condition="not end with">\MiniNt</TargetObject>
+        </Rule>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->
         <Rule groupRelation="and">
@@ -2183,254 +2185,317 @@
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k appmodel -s StateRepository</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k appmodel</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\WINDOWS\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\WINDOWS\system32\svchost.exe -k appmodel -p -s tiledatamodelsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k camera -s FrameServer</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k dcomlaunch -s LSM</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k dcomlaunch -s PlugPlay</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k defragsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k devicesflow -s DevicesFlowUserSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k imgsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localService -s EventSystem</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localService -s bthserv</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localService -s nsi</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localService -s w32Time</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceAndNoImpersonation</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNetworkRestricted -s Dhcp</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNetworkRestricted -s EventLog</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNetworkRestricted -s TimeBrokerSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNetworkRestricted -s WFDSConMgrSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNetworkRestricted</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceAndNoImpersonation -s SensrSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localServiceNoNetwork</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -p -s WPDBusEnum</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -p -s fhsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s DeviceAssociationService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s NcbService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s SensorService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s TabletInputService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s UmRdpService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s WPDBusEnum</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted -s WdiSystemHost</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\WINDOWS\System32\svchost.exe</Image>
           <CommandLine condition="is">C:\WINDOWS\System32\svchost.exe -k LocalSystemNetworkRestricted -p -s WdiSystemHost</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k localSystemNetworkRestricted</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\WINDOWS\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\WINDOWS\system32\svchost.exe -k netsvcs -p -s wlidsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -p -s ncaSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s BDESVC</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s BITS</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s CertPropSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s DsmSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s Gpsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s ProfSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s SENS</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s SessionEnv</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s Themes</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs -s Winmgmt</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k netsvcs</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService -p -s DoSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService -s Dnscache</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService -s LanmanWorkstation</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService -s NlaSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService -s TermService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkService</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k networkServiceNetworkRestricted</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k rPCSS</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k secsvcs</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k swprv</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k unistackSvcGroup</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k utcsvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k wbioSvcGroup</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k werSvcGroup</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\WINDOWS\System32\svchost.exe</Image>
           <CommandLine condition="is">C:\WINDOWS\System32\svchost.exe -k wsappx -p -s ClipSVC</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\WINDOWS\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\WINDOWS\system32\svchost.exe -k wsappx -p -s AppXSvc</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k wsappx -s ClipSVC</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k wsappx</CommandLine>
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
@@ -4046,7 +4111,7 @@
           <!--    COMMENT: Removes unnecessary ImageLoaded events. These 4 DLLs flag as Process Injection normally -->
           <!--    COMMENT: I consider this to be noise - there are many other notifications PowerShell has been started. -->
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
+          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscorlib.dll</ImageLoaded>
         </Rule>
         <!-- .NET's class library, which every start of Windows PowerShell loads. The folder's name ends in _32, _64 or _ARM64. -->
         <Rule groupRelation="and">

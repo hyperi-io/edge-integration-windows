@@ -32,8 +32,13 @@ UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
 # Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
 DNS_DIR = "22_dns_query/"
-# Include modules that match every event. They merge last, after the tagged rules.
-CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
+# Include modules that log for visibility and name no technique. They merge last.
+CATCH_ALL = frozenset(
+    {
+        "1_process_creation/include_every_process.xml",
+        "12_13_14_registry_event/include_services.xml",
+    }
+)
 # A rule on any service's start type would otherwise match these events first.
 FIRST = frozenset(
     {
