@@ -105,7 +105,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 | medium | 4,444 | 406 | 540 |
 | high | 4,602 | 344 | 935 |
 
-Low used more CPU than medium in all five rounds, so a level that logs less can cost more. This is one host and one workload: use the figures to compare levels.
+Low ran first in every round, straight after Sysmon was installed, so its CPU can include Sysmon starting up. This is one host and one workload, too little to size a host from.
 
 ## Where the rules come from
 
