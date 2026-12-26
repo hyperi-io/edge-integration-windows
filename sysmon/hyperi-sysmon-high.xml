@@ -1,6 +1,6 @@
 <Sysmon schemaversion="4.91">
   <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
-  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT): LICENSES/sysmon-modular-MIT.txt -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT), with rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): LICENSES/THIRD-PARTY-NOTICES.md -->
   <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
   <CheckRevocation>False</CheckRevocation>
   <DnsLookup>False</DnsLookup>
@@ -850,10 +850,7 @@
         <Rule groupRelation="and">
           <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
         </Rule>
-        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe</SourceImage>
-        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\AdobeARMHelper.exe</SourceImage>
-        <SourceImage condition="is">C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe</SourceImage>
         <Rule groupRelation="and">
           <SourceImage condition="begin with">C:\Program Files\Cisco\AMP</SourceImage>
           <SourceImage condition="end with">\sfc.exe</SourceImage>
@@ -1060,17 +1057,6 @@
         <!--SECTION: Microsoft:Windows-->
         <Image condition="is">c:\windows\system32\provtool.exe</Image>
         <!-- Microsoft:Windows:Provisioning package runtime processing tool -->
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Windows\system32\wsmprovhost.exe</Image>
-          <TargetFilename condition="contains all">C:\Users\;\AppData\Local\Temp;__PSScriptPolicyTest;.ps1</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <TargetFilename condition="contains all">C:\Windows\Temp;__PSScriptPolicyTest;.ps1</TargetFilename>
-          <User condition="is">NT AUTHORITY\SYSTEM</User>
-        </Rule>
-        <Image condition="is">C:\WINDOWS\CCM\CcmExec.exe</Image>
-        <TargetFilename condition="begin with">C:\Windows\CCM</TargetFilename>
         <!-- Exclude Heartbeat -->
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\System32\svchost.exe</Image>
@@ -1082,6 +1068,10 @@
         </Rule>
         <Rule groupRelation="and">
           <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows-servicingstack_</Image>
+          <Image condition="end with">\TiWorker.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\WINDOWS\winsxs\arm64_microsoft-windows-servicingstack_</Image>
           <Image condition="end with">\TiWorker.exe</Image>
         </Rule>
         <Rule groupRelation="and">
@@ -1100,6 +1090,12 @@
         <!-- Microsoft:Windows: Temp files by DrvInst.exe-->
         <TargetFilename condition="begin with">C:\Windows\System32\wbem\Performance\</TargetFilename>
         <!-- Microsoft:Windows: Created in wbem by WMIADAP.exe-->
+        <Image condition="is">C:\WINDOWS\CCM\CcmExec.exe</Image>
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains all">C:\Windows\Temp;__PSScriptPolicyTest;.ps1</TargetFilename>
+          <User condition="is">NT AUTHORITY\SYSTEM</User>
+        </Rule>
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -1668,10 +1664,11 @@
         <Image condition="is">C:\Program Files\Windows Defender\MsMpEng.exe</Image>
         <Image condition="is">C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe</Image>
         <Image condition="is">C:\Program Files\Microsoft Application Virtualization\Client\AppVClient.exe</Image>
-        <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. An empty MiniNt key is enough to stop the event log, so it is logged. -->
+        <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides an empty key, and the values written into it still log. Logged are the keys that work empty: MiniNt stops the event log, and the others register a class by the key's name. -->
         <Rule groupRelation="and">
           <EventType condition="is">CreateKey</EventType>
           <TargetObject condition="not end with">\MiniNt</TargetObject>
+          <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Browser Helper Objects\</TargetObject>
         </Rule>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->
@@ -2032,8 +2029,20 @@
         <!--Microsoft:Windows:Windows error reporting/telemetry-->
         <Image condition="is">C:\Windows\system32\sppsvc.exe</Image>
         <!--Microsoft:Windows: Software Protection Service-->
-        <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
         <!--Microsoft:Windows: Don't care about sandboxed processes-->
+        <!-- Any process can start another in an AppContainer, so only Store apps, Windows' own apps and Edge are excluded. -->
+        <Rule groupRelation="and">
+          <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
+          <Image condition="begin with">C:\Program Files\WindowsApps\</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
+          <Image condition="begin with">C:\Windows\SystemApps\</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
+          <Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge</Image>
+        </Rule>
         <Rule groupRelation="and">
           <!--Microsoft:Windows:CommandShell: Triggered when programs use the command shell, but without attribution. Any process can claim csrss's command line, so the parent image is checked too-->
           <ParentImage condition="is">C:\Windows\System32\csrss.exe</ParentImage>
@@ -2082,10 +2091,6 @@
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\OOBE\PDApp\UWA\updaterstartuputility.exe</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngen.exe</Image>
-          <CommandLine condition="begin with">C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngen.exe</CommandLine>
         </Rule>
         <Image condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe</Image>
         <Image condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe</Image>
@@ -3662,7 +3667,7 @@
           <ImageLoaded condition="is">C:\Windows\System32\perfctrs.dll</ImageLoaded>
         </Rule>
         <Rule groupRelation="and">
-          <!--    COMMENT: Removes unnecessary ImageLoaded events. These 4 DLLs flag as Process Injection normally -->
+          <!-- The .NET runtime files Windows PowerShell loads at every start, which the T1055 rules would tag. -->
           <!--    COMMENT: I consider this to be noise - there are many other notifications PowerShell has been started. -->
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscorlib.dll</ImageLoaded>

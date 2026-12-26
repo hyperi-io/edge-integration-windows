@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.60">
-  <!-- sysmon-modular 10_process_access/exclude_adobe.xml (MIT), each image anchored to an administrator-only folder. -->
+  <!-- sysmon-modular 10_process_access/exclude_adobe.xml (MIT), for Adobe's services alone. Acrobat and Photoshop run what is in the file they open. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ProcessAccess onmatch="exclude">
@@ -9,10 +9,7 @@
         <Rule groupRelation="and">
           <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGMService.exe</SourceImage>
         </Rule>
-        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe</SourceImage>
-        <SourceImage condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Common Files\Adobe\ARM\1.0\AdobeARMHelper.exe</SourceImage>
-        <SourceImage condition="is">C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe</SourceImage>
       </ProcessAccess>
     </RuleGroup>
   </EventFiltering>

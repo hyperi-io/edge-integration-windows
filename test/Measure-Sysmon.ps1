@@ -20,6 +20,7 @@ How many rounds of off and every level, so the spread across rounds shows how fa
 [CmdletBinding()]
 param(
     [int]$Count = 200,
+    [ValidateNotNullOrEmpty()]
     [ValidateSet('low', 'medium', 'high')]
     [string[]]$Levels = @('low', 'medium', 'high'),
     [ValidateRange(1, 20)]
@@ -98,9 +99,10 @@ for ($round = 1; $round -le $Repeat; $round++) {
     # One run unmeasured, so the first level isn't charged for Sysmon starting up.
     & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$($Levels[0]).xml") -AcceptEula | Out-Null
     Invoke-Workload -Count $Count
-    Start-Sleep -Seconds 5
     foreach ($level in $Levels) {
         & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
+        # Sysmon applies a config after the installer returns.
+        Start-Sleep -Seconds 5
         $results += Measure-Run -Name $level -Count $Count -Round $round
     }
 }

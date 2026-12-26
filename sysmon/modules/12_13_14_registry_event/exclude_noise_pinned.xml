@@ -3,10 +3,11 @@
 	<EventFiltering>
         <RuleGroup name="" groupRelation="or">
             <RegistryEvent onmatch="exclude">
-                <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides only an empty key: the values written into it still log. An empty MiniNt key is enough to stop the event log, so it is logged. -->
+                <!-- From SwiftOnSecurity's sysmonconfig. A CreateKey here hides an empty key, and the values written into it still log. Logged are the keys that work empty: MiniNt stops the event log, and the others register a class by the key's name. -->
                 <Rule groupRelation="and">
                     <EventType condition="is">CreateKey</EventType>
                     <TargetObject condition="not end with">\MiniNt</TargetObject>
+                    <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Browser Helper Objects\</TargetObject>
                 </Rule>
                 <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
             </RegistryEvent>

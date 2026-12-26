@@ -7,6 +7,10 @@
           <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows-servicingstack_</Image>
           <Image condition="end with">\TiWorker.exe</Image>
         </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\WINDOWS\winsxs\arm64_microsoft-windows-servicingstack_</Image>
+          <Image condition="end with">\TiWorker.exe</Image>
+        </Rule>
       </FileCreate>
     </RuleGroup>
   </EventFiltering>

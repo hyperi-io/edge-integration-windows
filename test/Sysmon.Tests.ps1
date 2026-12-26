@@ -137,8 +137,8 @@ BeforeDiscovery {
                 # A made-up service whose name starts like Defender for Endpoint's, so no real one is touched.
                 $key = "HKLM:\SYSTEM\CurrentControlSet\Services\Sense$($t.Marker)"
                 New-Item -Path $key | Out-Null
-                Set-ItemProperty -LiteralPath $key -Name Start -Value 4 -Type DWord
-                Remove-Item -LiteralPath $key -Recurse
+                try { Set-ItemProperty -LiteralPath $key -Name Start -Value 4 -Type DWord }
+                finally { Remove-Item -LiteralPath $key -Recurse }
             }
             Match   = { param($t) $t.Event.TargetObject -like "*\Sense$($t.Marker)\Start" -and $t.Event.RuleName -like '*T1685*' }
         }
@@ -154,7 +154,7 @@ BeforeDiscovery {
                 New-ItemProperty -LiteralPath $key -Name $name -Value 3 -PropertyType DWord | Out-Null
                 Remove-ItemProperty -LiteralPath $key -Name $name
             }
-            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker)\services\BITS\Start" }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker)\services\BITS\Start" -and $t.Event.RuleName -like '*T1547.001*' }
         }
         @{
             Name    = 'persistence: Run key value'
@@ -238,9 +238,16 @@ BeforeDiscovery {
             Fires   = @()
             Trigger = {
                 param($t)
+                $since = (Get-Date).AddSeconds(-1)
                 $t.ShellIds = foreach ($folder in 'System32', 'SysWOW64') {
                     $shell = Start-Process -FilePath "$env:SystemRoot\$folder\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
                     $shell.Id
+                }
+                # PowerShell loads its own library, which is logged, after the runtime. Once that event is here, so is any the exclusion missed.
+                foreach ($id in $t.ShellIds) {
+                    $match = { param($s) $s.Event.ProcessId -eq $s.ShellId -and $s.Event.ImageLoaded -match '\\System\.Management\.Automation(\.ni)?\.dll$' }
+                    $loaded = Get-SysmonEvent -Id 7 -Since $since -Match $match -Test @{ ShellId = $id } -WaitSeconds 20
+                    if (-not $loaded) { throw "Sysmon logged no load of PowerShell's own library by process $id" }
                 }
             }
             Match   = {

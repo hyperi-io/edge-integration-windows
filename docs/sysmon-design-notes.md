@@ -20,8 +20,7 @@ The exclusions the HyperCollector 2.x config added fail the same test, so none o
 - a DNS name, for the reason below
 - `csrss.exe` as the parent, with its command line, because it is a protected process that can't be named as a false parent. `services.exe` is the same, and every `svchost.exe` exclusion wants it as the parent
 - one of four access masks that only query a process
-- a registry key being created, as the value set in it is logged. `MiniNt` is logged, because the empty key stops the event log
-- the `AppContainer` integrity level, whose sandbox stops a process reading or writing the user's own files and settings
+- a registry key being created, as the value set in it is logged. Keys that work empty are logged: `MiniNt`, which stops the event log, and those that register an AMSI provider, a credential provider or a browser helper object
 
 [LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level or DNS tier, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
 
