@@ -638,12 +638,15 @@ Describe 'a run' {
         $text = [IO.File]::ReadAllText($script:Installer)
         $text | Should -Match '(?m)^\$RunSeconds = 60\r?$'
         $copy = Join-Path $hasty 'Install-HyperiTlsCheck.ps1'
-        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0'))
-        $changed = & $copy -IntervalMinutes 30 -WarningVariable warned -WarningAction SilentlyContinue
-        $changed.Changed | Should -Be 'task'
-        $changed.LastResult | Should -BeNullOrEmpty
-        "$warned" | Should -BeLike '*has not finished after 0 seconds*'
-        $again = & $script:Installer
+        $text | Should -Match 'Start-Sleep -Milliseconds 500'
+        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0').Replace('Start-Sleep -Milliseconds 500', ''))
+        try {
+            $changed = & $copy -IntervalMinutes 30 -WarningVariable warned -WarningAction SilentlyContinue
+            $changed.Changed | Should -Be 'task'
+            $changed.LastResult | Should -BeNullOrEmpty
+            "$warned" | Should -BeLike '*has not finished after 0 seconds*'
+        }
+        finally { $again = & $script:Installer }
         $again.Changed | Should -Be 'task'
         $again.LastResult | Should -Be 0
     }

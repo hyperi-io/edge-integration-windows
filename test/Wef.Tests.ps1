@@ -250,7 +250,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             }
             'Get-ADObject'             = { $GpoStandIn.Object }
             'Set-GPRegistryValue'      = {}
-            'Set-GPPrefRegistryValue'  = { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' }
+            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -350,6 +350,26 @@ Describe 'Collector on Windows Server 2019 and later' {
         ($script:Setup | Where-Object { $_.Step -eq 'WinRM listener' }).Action | Should -BeLike 'Start WinRM*' -Because ($script:Setup | Format-Table Step, Action -AutoSize | Out-String -Width 250)
         @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' | Where-Object { $_.PSChildName -like '*+HTTP' }) | Should -Not -BeNullOrEmpty
         (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
+    }
+
+    It 'changes a subscription in place, so each host keeps its place in its logs' {
+        $id = 'hyperi-wef'
+        $hosts = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions\$id\EventSources"
+        $old = (& wecutil.exe gs $id /f:xml) -join "`n"
+        $old | Should -Match 'RenderedText'
+        # What the collector keeps for a host that has connected.
+        New-Item -Path "$hosts\pc01.example.com" -Force | Out-Null
+        New-ItemProperty -Path "$hosts\pc01.example.com" -Name Bookmark -Value '<BookmarkList/>' -Force | Out-Null
+        try {
+            $changed = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -ContentFormat Events -Confirm:$false
+            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -Be 'Change' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (& wecutil.exe gs $id /f:xml) -join "`n" | Should -Not -Match 'RenderedText'
+            (Get-ItemProperty -Path "$hosts\pc01.example.com").Bookmark | Should -Be '<BookmarkList/>'
+        }
+        finally {
+            Remove-Item -Path "$hosts\pc01.example.com" -Force -ErrorAction SilentlyContinue
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
+        }
     }
 
     It 'passes a subscription only while it is active' {
