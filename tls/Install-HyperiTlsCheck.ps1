@@ -9,7 +9,8 @@ A disabled service of that name holds the account and never starts. The check wr
 HyperI-Compliance, that its account and administrators alone can write and Event Log Readers can read.
 
 A second run changes only what differs, so a startup script or a deployment tool can run it each time.
-It fails when the check it booked can't run. Needs administrator rights.
+It fails when the check it booked can't run, and warns when Windows hasn't finished the first run after a minute.
+Needs administrator rights.
 
 .PARAMETER ProfileName
 A built-in profile, cnsa2 or cnsa2-strict.
@@ -336,7 +337,13 @@ if ($changes.Count -and $task) {
         $result = $task.LastTaskResult
         $ended = $task.LastRunTime -gt $before -and $task.State -notin $Queued, $Running -and $result -notin $NotRunYet, $StillRunning
     } while (-not $ended -and [datetime]::Now -lt $deadline)
-    if (-not $ended) { $problem = "The check is booked and did not finish a run in $RunSeconds seconds. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
+    if (-not $ended) {
+        # The task still holds the last run's result, or 0.
+        $result = $null
+        # Windows can hold a task back for minutes after a slow start.
+        if ($task.State -in $Queued, $Running) { Write-Warning "The check is booked and its first run has not finished after $RunSeconds seconds. Its results go to the $LogName log when it does." }
+        else { $problem = "The check is booked and did not finish a run in $RunSeconds seconds. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
+    }
     elseif ($result) { $problem = "The check is booked and its run ended with $result. The newest event in the $LogName log says why, and so does running $ScriptName -Show." }
 }
 $action = if ($installed) { 'Installed' } elseif ($changes.Count) { 'Updated' } else { 'Unchanged' }

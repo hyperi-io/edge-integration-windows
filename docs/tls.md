@@ -38,7 +38,7 @@ On one host, in an elevated Windows PowerShell, from the `tls` folder of the rel
 Get-WinEvent -LogName HyperI-Compliance -MaxEvents 6 | Format-List TimeCreated, Id, Message
 ```
 
-It returns `Action` `Installed` and `LastResult` 0. The log then holds the first results. A second run returns `Unchanged`.
+It returns `Action` `Installed` and `LastResult` 0. The log then holds the first results. Where Windows hasn't finished the first run after a minute, as on a slow start, it warns and `LastResult` is empty. A second run returns `Unchanged`.
 
 | Parameter | Does |
 |---|---|

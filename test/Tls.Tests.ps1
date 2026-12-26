@@ -631,6 +631,23 @@ Describe 'a run' {
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 
+    It 'warns about a first run that is not over yet, and gives no result for it' {
+        # A copy that waits no time for the run it starts.
+        $hasty = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'hasty')
+        foreach ($name in 'Invoke-HyperiTlsCheck.ps1', 'compliance.json') { Copy-Item -LiteralPath (Join-Path $script:Folder $name) -Destination $hasty }
+        $text = [IO.File]::ReadAllText($script:Installer)
+        $text | Should -Match '(?m)^\$RunSeconds = 60\r?$'
+        $copy = Join-Path $hasty 'Install-HyperiTlsCheck.ps1'
+        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0'))
+        $changed = & $copy -IntervalMinutes 30 -WarningVariable warned -WarningAction SilentlyContinue
+        $changed.Changed | Should -Be 'task'
+        $changed.LastResult | Should -BeNullOrEmpty
+        "$warned" | Should -BeLike '*has not finished after 0 seconds*'
+        $again = & $script:Installer
+        $again.Changed | Should -Be 'task'
+        $again.LastResult | Should -Be 0
+    }
+
     It 'leaves the check booked where an update fails' {
         [IO.File]::AppendAllText("$script:Folder\compliance.json", ' ')
         # Open to readers alone, so the installer sees it differs and then can't replace it.
