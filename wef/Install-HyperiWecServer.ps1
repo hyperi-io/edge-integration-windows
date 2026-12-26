@@ -324,7 +324,7 @@ $configure = {
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
                     # Changed in place, as deleting one loses each host's place in its logs.
-                    if ($existing) { Invoke-Native wecutil.exe 'ss', $id, "/c:$file" | Out-Null }
+                    if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
                     else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
                     $key.SetValue($id, $hash)
