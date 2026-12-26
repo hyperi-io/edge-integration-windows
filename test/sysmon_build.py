@@ -38,7 +38,7 @@ CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
 FIRST = frozenset(
     {"12_13_14_registry_event/include_windows_disabling_security_services.xml"}
 )
-IMAGE_LOAD_DIR ="7_image_load/"
+IMAGE_LOAD_DIR = "7_image_load/"
 ARCHITECTURES = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -221,11 +221,13 @@ def source_config(name: str) -> Path:
     """
     with (SYSMON / "sources.toml").open("rb") as handle:
         source = tomllib.load(handle)[name]
-    raw = source["repo"].replace(
-        "https://github.com/", "https://raw.githubusercontent.com/"
-    )
-    url = f"{raw}/{source['commit']}/{source['path']}"
-    return _fetch(url, CACHE / f"{name}-{source['commit'][:12]}.xml", source["sha256"])
+    path = checkout(name) / source["path"]
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != source["sha256"]:
+        raise RuntimeError(
+            f"{path} has sha256 {found}, and the pin is {source['sha256']}"
+        )
+    return path
 
 
 def _text(element: ET.Element) -> str:
