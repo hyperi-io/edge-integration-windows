@@ -24,7 +24,7 @@ GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
 
 .PARAMETER SubscriptionManager
 The subscription manager setting, for example
-Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60
+Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60
 
 .PARAMETER Prefix
 The start of each GPO name.
@@ -42,7 +42,13 @@ Microsoft Defender for Identity sets up.
 .PARAMETER DomainControllerReaders
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
 which domain controllers use because they have no local groups. It is live on
-every DC at its next WinRM restart, before any GPO is linked.
+every DC at its next WinRM restart, before any GPO is linked. On its own it
+does this alone and creates no GPO.
+
+.PARAMETER SecurityLogSizeMB
+The largest each host's Security log may grow to, set by the WEF client GPO. It
+holds a host's events while the collector is away. Left out, each host keeps
+its own size.
 
 .PARAMETER TlsCheck
 Create the TLS check GPO, beside the other two or alone.
@@ -54,10 +60,10 @@ The built-in profile the TLS check uses, cnsa2 or cnsa2-strict.
 A profile of your own as JSON, in place of -TlsProfileName.
 
 .PARAMETER SkipPreflight
-Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reachable.
+Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is reachable.
 
 .EXAMPLE
-.\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://hub.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
+.\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
 
 .EXAMPLE
 .\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfileName cnsa2-strict
@@ -83,7 +89,13 @@ param(
     [switch]$AuditDirectoryChanges,
 
     [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
     [switch]$DomainControllerReaders,
+
+    # The policy counts in KB, from 20480 up to a DWORD's 2147483647.
+    [Parameter(ParameterSetName = 'Wef')]
+    [ValidateRange(20, 2097151)]
+    [int]$SecurityLogSizeMB,
 
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
@@ -132,7 +144,7 @@ if ($TlsCheck) {
     }
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
-elseif (-not $wef) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
+elseif (-not $wef -and -not $DomainControllerReaders) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
 
 if ($wef -and -not $SkipPreflight) {
     $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })
@@ -216,6 +228,7 @@ if ($wef -and $PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
 if ($wef -and $PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
     Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
+    if ($SecurityLogSizeMB) { Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security' -ValueName MaxSize -Type DWord -Value ($SecurityLogSizeMB * 1024) | Out-Null }
     # A preferences service item sets WinRM to automatic through the service manager and starts it at refresh.
     # A registry Start value waits for a restart, and a host that ships WinRM disabled can't start it before then.
     $services = @"

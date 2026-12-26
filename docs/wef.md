@@ -9,7 +9,7 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the subscription for the [TLS check](tls.md#what-it-sends). |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` creates the GPO for the [TLS check](tls.md), alone or beside the other two. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
-| `New-HyperiHubIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
+| `New-HyperiCollectorIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
 
 To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
 
@@ -25,7 +25,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    For a Linux collector, create its Kerberos identity instead, and give the keytab to its admin:
 
    ```powershell
-   .\New-HyperiHubIdentity.ps1 -HubFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
+   .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
    ```
 
    Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself: Windows clients ship with WinRM off, and the test turns it on for the run and back off afterwards:
@@ -40,7 +40,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -AuditDirectoryChanges -DomainControllerReaders
    ```
 
-   Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart.
+   Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
 
 3. Link them to the first stage's OU, which `New-GPLink` does:
 
@@ -55,6 +55,8 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
+A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. `-SecurityLogSizeMB` raises the Security log's limit, which Windows ships at 20 MB, about 70 minutes at 5 KB a second. For a longer outage, multiply the busiest rate by the outage and add half again. At that rate 8 hours needs about 215 MB.
+
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
 ## Checking a host
@@ -65,7 +67,7 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. Event 102 means it couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, it usually means the [TLS check](tls.md) isn't installed there yet. The host tries again by itself. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. A host that sends everything but Security events needs that restart. Event 102 means it couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, it usually means the [TLS check](tls.md) isn't installed there yet. The host tries again by itself. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## DNS servers
 
@@ -102,7 +104,7 @@ Two more overlays go to web and SQL servers, each to an AD group you name. A hos
 
 ## Kerberos or HTTPS
 
-Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiHubIdentity.ps1` creates. The keytab holds `host/<collector FQDN>@<REALM>` alone, so the collector must accept as that principal. Hosts ask for `http/` tickets, and the same key decrypts them. In OpenWEC that is `service_principal_name = "host/wec.example.com@EXAMPLE.COM"`, and an `http/` name stops it starting. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
+Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiCollectorIdentity.ps1` creates. The keytab holds `host/<collector FQDN>@<REALM>` alone, so the collector must accept as that principal. Hosts ask for `http/` tickets, and the same key decrypts them. In OpenWEC that is `service_principal_name = "host/wec.example.com@EXAMPLE.COM"`, and an `http/` name stops it starting. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
 
 Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value becomes `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Issuing the certificates is your PKI's job, and `Install-HyperiWecServer.ps1` sets up Kerberos only, so a Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
 
@@ -111,6 +113,8 @@ Hosts outside a domain, or a collector that asks for it, use HTTPS with client c
 3. Turn on certificate authentication (`Set-Item WSMan:\localhost\Service\Auth\Certificate $true`) and map the CA's certificates to a local account in Administrators (`New-Item WSMan:\localhost\ClientCertificate -Issuer <CA thumbprint> -Subject * -URI * -Credential <account>`).
 4. Make each subscription accept certificates: `TransportName` HTTPS, and an `AllowedSourceNonDomainComputers` block listing the CA's thumbprint under `AllowedIssuerCAList` and the hosts' names under `AllowedSubjectList`, `*.example.com` for example.
 5. Where an intermediate CA issues the host certificates, set `ClientAuthTrustMode=2` too.
+
+`Test-HyperiWefSetup.ps1 -Stage Preflight` with an HTTPS address reads the collector's certificate, and reports its name, key, days left and whether this computer trusts it.
 
 A collector reached through a CNAME or a load balancer needs its `http/` and `host/` SPNs on that name as well.
 

@@ -1,20 +1,20 @@
 <#
 .SYNOPSIS
-Create the Kerberos identity EdgeStream Hub uses to receive WEF: a service account, its SPN and a keytab.
+Create the Kerberos identity a Linux collector uses to receive WEF: a service account, its SPN and a keytab.
 
 .DESCRIPTION
-Creates or reuses an AD user, maps host/<hub FQDN>@<REALM> to it with ktpass,
-adds the http/<hub FQDN> SPN that WinRM clients ask for, and writes the keytab
-the hub admin installs. ktpass sets a random password on
+Creates or reuses an AD user, maps host/<collector FQDN>@<REALM> to it with ktpass,
+adds the http/<collector FQDN> SPN that WinRM clients ask for, and writes the keytab
+the collector's admin installs. ktpass sets a random password on
 the account, so no password is typed or shown. The account allows AES only and
-its password never expires. Running this again gives a new key, and the hub
-then needs the new keytab.
+its password never expires. Running this again gives a new key, and the
+collector then needs the new keytab.
 
 Run on a domain-joined host with the ActiveDirectory module and ktpass, as a
 user who can create users and write SPNs.
 
-.PARAMETER HubFqdn
-The hub's fully qualified name, as WEF clients reach it.
+.PARAMETER CollectorFqdn
+The collector's fully qualified name, as WEF clients reach it.
 
 .PARAMETER AccountName
 The service account's sAMAccountName, 20 characters at most.
@@ -26,10 +26,10 @@ Where to create the account. The default is the domain's Users container.
 Where to write the keytab.
 
 .PARAMETER SkipPreflight
-Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the hub is reachable.
+Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is reachable.
 
 .EXAMPLE
-.\New-HyperiHubIdentity.ps1 -HubFqdn hub.example.com -KeytabPath .\hosts-wec.keytab
+.\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
 
 .NOTES
 A PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in DFE/XDR 2.1
@@ -41,7 +41,7 @@ build or install. Why: docs/architecture.md.
 param(
     [Parameter(Mandatory)]
     [ValidatePattern('^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$')]
-    [string]$HubFqdn,
+    [string]$CollectorFqdn,
 
     [ValidateLength(1, 20)]
     [string]$AccountName = 'hyperi-wec',
@@ -61,7 +61,7 @@ $KeytabPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromP
 if (-not (Test-Path -LiteralPath (Split-Path -Parent $KeytabPath) -PathType Container)) { throw "The folder for $KeytabPath does not exist." }
 
 if (-not $SkipPreflight) {
-    $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -HubFqdn $HubFqdn -AccountName $AccountName | Where-Object { $_.Result -eq 'Fail' })
+    $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -CollectorFqdn $CollectorFqdn -AccountName $AccountName | Where-Object { $_.Result -eq 'Fail' })
     if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
 }
 
@@ -79,8 +79,8 @@ function Get-RandomSecret {
 $domain = Get-ADDomain
 $server = $domain.PDCEmulator
 $realm = $domain.DNSRoot.ToUpperInvariant()
-$hostSpn = "host/$($HubFqdn.ToLowerInvariant())"
-$httpSpn = "http/$($HubFqdn.ToLowerInvariant())"
+$hostSpn = "host/$($CollectorFqdn.ToLowerInvariant())"
+$httpSpn = "http/$($CollectorFqdn.ToLowerInvariant())"
 $principal = "$hostSpn@$realm"
 if (-not $OrganizationalUnit) { $OrganizationalUnit = "CN=Users,$($domain.DistinguishedName)" }
 
@@ -94,7 +94,7 @@ foreach ($spn in $hostSpn, $httpSpn) {
 $account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -ErrorAction SilentlyContinue
 if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service account')) {
     New-ADUser -Server $server -Name $AccountName -SamAccountName $AccountName -Path $OrganizationalUnit `
-        -Description "Kerberos identity of EdgeStream Hub ($HubFqdn) for WEF" -AccountPassword (Get-RandomSecret) `
+        -Description "Kerberos identity of the event collector $CollectorFqdn for WEF" -AccountPassword (Get-RandomSecret) `
         -Enabled $true -PasswordNeverExpires $true -CannotChangePassword $true
 }
 if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES-256 only')) {

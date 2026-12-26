@@ -60,7 +60,7 @@ Describe 'Start-HyperiWefSetup' {
         @{ Script = 'Install-HyperiWecServer.ps1' }
         @{ Script = 'Test-HyperiWefFlow.ps1' }
         @{ Script = 'New-HyperiWefGpo.ps1' }
-        @{ Script = 'New-HyperiHubIdentity.ps1' }
+        @{ Script = 'New-HyperiCollectorIdentity.ps1' }
         @{ Script = 'Test-HyperiWefSetup.ps1' }
     ) {
         $tab = @($script:Form.Tag) | Where-Object { $_.Script -eq $Script }
@@ -80,18 +80,79 @@ Describe 'Test-HyperiWefSetup' {
     }
 
     It 'fails HTTPS without an IssuerCA thumbprint' {
-        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'Server=https://hub.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
+        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
         ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
     }
 
     It 'only warns about the GroupPolicy module when no GPO is made' {
-        $result = & $script:Checker -Stage Preflight -HubFqdn 'hub.example.com'
+        $result = & $script:Checker -Stage Preflight -CollectorFqdn 'wec.example.com'
         ($result | Where-Object { $_.Check -eq 'GroupPolicy module' }).Result | Should -BeIn 'Pass', 'Warn'
     }
 
     It 'passes the audit policy file' {
         $result = & $script:Checker -Stage Preflight
         ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass'
+    }
+
+    It 'reports <What> on the collector''s certificate' -ForEach @(
+        @{ What = 'a warning where this computer does not trust it'; Subject = 'localhost'; Days = 90; Result = 'Warn'; Said = '*ECDSA P-384, 89 days left*' }
+        @{ What = 'a failure where it names another server'; Subject = 'other.example.com'; Days = 90; Result = 'Fail'; Said = "*isn't for localhost*" }
+        @{ What = 'a failure where it has expired'; Subject = 'localhost'; Days = -1; Result = 'Fail'; Said = '*expired*' }
+    ) {
+        $made = New-SelfSignedCertificate -DnsName $Subject -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm ECDSA_nistP384 -CurveExport CurveName -NotBefore (Get-Date).AddDays(-30) -NotAfter (Get-Date).AddDays($Days)
+        # A server in its own process, as the check blocks this one.
+        $server = Start-Job -ArgumentList $made.Thumbprint -ScriptBlock {
+            param($Thumbprint)
+            $certificate = Get-Item -LiteralPath "Cert:\LocalMachine\My\$Thumbprint"
+            $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
+            $listener.Start()
+            $listener.LocalEndpoint.Port
+            while ($true) {
+                $client = $listener.AcceptTcpClient()
+                $tls = New-Object Net.Security.SslStream($client.GetStream())
+                try { $tls.AuthenticateAsServer($certificate, $false, [Security.Authentication.SslProtocols]::Tls12, $false) }
+                catch { Write-Verbose "$_" }
+                finally { $tls.Dispose(); $client.Dispose() }
+            }
+        }
+        try {
+            $port = $null
+            for ($i = 0; $i -lt 60 -and -not $port; $i++) { Start-Sleep -Milliseconds 500; $port = Receive-Job -Job $server | Select-Object -First 1 }
+            $result = & $script:Checker -Stage Preflight -SubscriptionManager "Server=https://localhost:$port/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('0' * 40)"
+            $check = $result | Where-Object { $_.Check -eq 'Collector certificate' }
+            $check.Result | Should -Be $Result -Because ($result | Out-String -Width 250)
+            $check.Detail | Should -BeLike $Said
+        }
+        finally {
+            Remove-Job -Job $server -Force
+            Remove-Item -LiteralPath $made.PSPath -Force
+        }
+    }
+
+    It 'fails a server that shows no certificate' {
+        $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        try { $result = & $script:Checker -Stage Preflight -SubscriptionManager "Server=https://localhost:$($listener.LocalEndpoint.Port)/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('0' * 40)" }
+        finally { $listener.Stop() }
+        ($result | Where-Object { $_.Check -eq 'Collector certificate' }).Result | Should -Be 'Fail'
+    }
+
+    It 'finds the subscription''s name first in events 100, 101 and 102' {
+        $events = (Get-WinEvent -ListProvider 'Microsoft-Windows-Eventlog-ForwardingPlugin').Events | Where-Object { $_.Id -in 100, 101, 102 }
+        @($events).Count | Should -Be 3
+        foreach ($described in $events) { ([xml]$described.Template).template.data[0].name | Should -BeLike '*Subscription*' -Because "$($described.Id) $($described.Description): $($described.Template)" }
+    }
+
+    It 'says what to do for each subscription as it stands' {
+        $logged = { param($Id, $Name, $Minutes) [pscustomobject]@{ Id = $Id; TimeCreated = (Get-Date).AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
+        $log = @((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4))
+        Set-Item -Path 'function:Get-WinEvent' -Value { $log }.GetNewClosure()
+        $result = @(& $script:Checker -Stage Host)
+        ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Result | Should -Be 'Pass'
+        $urgent = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-urgent' }
+        $urgent.Result | Should -Be 'Warn'
+        $urgent.Detail | Should -BeLike '*restart*'
+        ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-tls' }).Detail | Should -BeLike '*event 102 for hyperi-wef-tls'
     }
 
     It 'reports every host check on a host with no WEF GPO' {
@@ -234,7 +295,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @() }
+        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @(); Values = @() }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -249,7 +310,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $made
             }
             'Get-ADObject'             = { $GpoStandIn.Object }
-            'Set-GPRegistryValue'      = {}
+            'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[11])" }
             'Set-GPPrefRegistryValue'  = { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
@@ -296,6 +357,23 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $off | Should -Contain 'Microsoft-Windows-TaskScheduler/Operational'
         # DNS-Client logs every lookup, so it stays off.
         $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
+    }
+
+    It 'sets the Security log''s size in KB only where asked' {
+        $GpoStandIn.Values = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Sized' -SecurityLogSizeMB 300 | Out-Null
+        $GpoStandIn.Values | Should -Contain 'EventLog\Security MaxSize 307200'
+        $GpoStandIn.Values = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Unsized' | Out-Null
+        $GpoStandIn.Values | Should -Not -BeNullOrEmpty
+        $GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' } | Should -BeNullOrEmpty
+    }
+
+    It 'adds the domain controllers'' reader and no GPO with -DomainControllerReaders by itself' {
+        $before = $GpoStandIn.Made.Count
+        # A preview, as the stand-in domain has no directory to write to.
+        { & $script:GpoScript -DomainControllerReaders -WhatIf } | Should -Not -Throw
+        $GpoStandIn.Made.Count | Should -Be $before
     }
 
     It 'makes no GPO for <What>' -ForEach @(
@@ -367,7 +445,7 @@ Describe 'Channel access for WEF' {
     }
 }
 
-Describe 'New-HyperiHubIdentity' {
+Describe 'New-HyperiCollectorIdentity' {
     # Stand-ins for the ActiveDirectory module: a first run, where the account doesn't exist yet.
     BeforeAll {
         function global:Get-ADDomain { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com'; NetBIOSName = 'EXAMPLE' } }
@@ -383,9 +461,9 @@ Describe 'New-HyperiHubIdentity' {
 
     It 'previews a first run under -WhatIf and changes nothing' {
         $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
-        $result = & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'Hub.Example.com' -KeytabPath $keytab -SkipPreflight -WhatIf
-        $result.Principal | Should -Be 'host/hub.example.com@EXAMPLE.COM'
-        $result.Spns | Should -Be 'host/hub.example.com', 'http/hub.example.com'
+        $result = & (Join-Path $script:Wef 'New-HyperiCollectorIdentity.ps1') -CollectorFqdn 'Wec.Example.com' -KeytabPath $keytab -SkipPreflight -WhatIf
+        $result.Principal | Should -Be 'host/wec.example.com@EXAMPLE.COM'
+        $result.Spns | Should -Be 'host/wec.example.com', 'http/wec.example.com'
         Test-Path -LiteralPath $keytab | Should -BeFalse
     }
 
@@ -400,7 +478,7 @@ Describe 'New-HyperiHubIdentity' {
             cmd.exe /c 'exit 0'
         }.GetNewClosure()
         $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
-        try { & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'hub.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
+        try { & (Join-Path $script:Wef 'New-HyperiCollectorIdentity.ps1') -CollectorFqdn 'wec.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
         finally { Remove-Item -Path 'Function:\global:ktpass.exe' }
         Test-Path -LiteralPath $keytab | Should -BeTrue
         $asked['Keytab'] | Should -Be 'AES256-SHA1'

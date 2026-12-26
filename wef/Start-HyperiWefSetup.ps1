@@ -52,11 +52,11 @@ $Tabs = @(
     }
     @{
         Title  = 'Linux collector identity'
-        Script = 'New-HyperiHubIdentity.ps1'
+        Script = 'New-HyperiCollectorIdentity.ps1'
         Modes  = @('Linux')
         Intro  = 'Creates the AD account, http/ and host/ SPNs and keytab a Linux collector needs for Kerberos.'
         Fields = @(
-            @{ Name = 'HubFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Collector FQDN'; Required = $true }
+            @{ Name = 'CollectorFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Collector FQDN'; Required = $true }
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Service account'; Default = 'hyperi-wec' }
             @{ Name = 'OrganizationalUnit'; Kind = 'Combo'; Source = 'OUs'; Label = 'OU'; Hint = 'Leave empty for the Users container' }
             @{ Name = 'KeytabPath'; Kind = 'Path'; Label = 'Keytab file'; Default = (Join-Path (Get-Location) 'hosts-wec.keytab') }
@@ -102,7 +102,7 @@ $Tabs = @(
             }
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'None ticked checks this computer'; When = @{ Field = 'Stage'; Value = 'Collector' } }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
-            @{ Name = 'HubFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Linux collector FQDN'; Modes = @('Linux'); Hint = 'Checks its SPNs'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
+            @{ Name = 'CollectorFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Linux collector FQDN'; Modes = @('Linux'); Hint = 'Checks its SPNs'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Default = 'hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI'; When = @{ Field = 'Stage'; Value = 'Host' } }
         )

@@ -5,13 +5,13 @@ Check WEF setup before anything changes, or check a host once its GPOs apply.
 .DESCRIPTION
 -Stage Preflight runs where the GPOs and any Linux collector identity are created: the
 modules are present, the domain answers, the subscription manager setting is
-well-formed, the collector resolves and listens, its SPN is free or already the collector
-account's, and the audit policy file is valid. New-HyperiWefGpo.ps1 and
-New-HyperiHubIdentity.ps1 run it first unless given -SkipPreflight.
+well-formed, the collector resolves and listens, its certificate is good for an
+HTTPS address, its SPN is free or already the collector account's, and the audit policy file is valid. New-HyperiWefGpo.ps1 and
+New-HyperiCollectorIdentity.ps1 run it first unless given -SkipPreflight.
 
 -Stage Host runs on an endpoint after rollout: WinRM is running, NETWORK
 SERVICE is in Event Log Readers, both GPOs applied, and the forwarding log
-shows the host reached the collector and created its subscription.
+shows the host reached the collector, created each subscription and can read its logs.
 
 -Stage Collector runs on a Windows collector: the collector service runs, WinRM
 listens on HTTP, both WinRM URL ACLs grant the collector service (needed once
@@ -27,7 +27,7 @@ Preflight, Host or Collector.
 .PARAMETER SubscriptionManager
 The value the WEF client GPO will set. Checked when given.
 
-.PARAMETER HubFqdn
+.PARAMETER CollectorFqdn
 A Linux collector's FQDN, for the name, port and SPN checks. Checked when given.
 
 .PARAMETER AccountName
@@ -48,7 +48,7 @@ param(
 
     [string]$SubscriptionManager,
 
-    [string]$HubFqdn,
+    [string]$CollectorFqdn,
 
     [string]$AccountName = 'hyperi-wec',
 
@@ -75,15 +75,60 @@ function Test-Port {
     finally { $client.Dispose() }
 }
 
+function Get-ServerCertificate {
+    # The certificate a server shows, and what this computer makes of it. The callback turns every one down, so nothing is sent.
+    param([string]$Name, [int]$Port)
+    $seen = @{}
+    $client = New-Object Net.Sockets.TcpClient
+    $tls = $null
+    try {
+        if (-not $client.ConnectAsync($Name, $Port).Wait(3000)) { throw 'no answer in 3 seconds' }
+        $client.ReceiveTimeout = 5000
+        $client.SendTimeout = 5000
+        $inspect = [Net.Security.RemoteCertificateValidationCallback] {
+            $seen.Certificate = New-Object Security.Cryptography.X509Certificates.X509Certificate2($args[1])
+            $seen.Errors = $args[3]
+            $seen.Chain = @($args[2].ChainStatus | ForEach-Object { $_.StatusInformation.Trim() }) -join ' '
+            return $false
+        }
+        $tls = New-Object Net.Security.SslStream($client.GetStream(), $false, $inspect)
+        # TLS 1.2, which every host this repo supports can use.
+        $tls.AuthenticateAsClient($Name, (New-Object Security.Cryptography.X509Certificates.X509CertificateCollection), [Security.Authentication.SslProtocols]::Tls12, $false)
+    }
+    catch { $seen.Problem = $_.Exception.GetBaseException().Message }
+    finally {
+        if ($tls) { $tls.Dispose() }
+        $client.Dispose()
+    }
+    return $seen
+}
+
+function Test-ServerCertificate {
+    param([string]$Name, [int]$Port)
+    $seen = Get-ServerCertificate -Name $Name -Port $Port
+    if (-not $seen.ContainsKey('Certificate')) { return New-Check 'Collector certificate' Fail "$Name showed none on TCP $Port over TLS 1.2: $($seen.Problem)" }
+    $certificate = $seen.Certificate
+    $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($certificate)
+    $ecdsa = [Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPublicKey($certificate)
+    $key = if ($ecdsa) { "ECDSA P-$($ecdsa.KeySize)" } elseif ($rsa) { "RSA $($rsa.KeySize)" } else { $certificate.PublicKey.Oid.Value }
+    $days = [int][Math]::Floor(($certificate.NotAfter - (Get-Date)).TotalDays)
+    $about = "$($certificate.Subject), $key, $days days left"
+    if ($seen.Errors -band [Net.Security.SslPolicyErrors]::RemoteCertificateNameMismatch) { New-Check 'Collector certificate' Fail "$about. It isn't for $Name, so hosts won't send to it." }
+    elseif ($days -lt 0) { New-Check 'Collector certificate' Fail "$about. Renew it: hosts won't send to an expired one." }
+    elseif ($seen.Errors -ne [Net.Security.SslPolicyErrors]::None) { New-Check 'Collector certificate' Warn "$about. This computer doesn't trust it, and each host must: $($seen.Chain)" }
+    elseif ($days -lt 30) { New-Check 'Collector certificate' Warn "$about. Renew it." }
+    else { New-Check 'Collector certificate' Pass $about }
+}
+
 function Test-Preflight {
-    param([string]$SubscriptionManager, [string]$HubFqdn, [string]$AccountName)
+    param([string]$SubscriptionManager, [string]$CollectorFqdn, [string]$AccountName)
 
     $tools = @{
         GroupPolicy     = 'Server: Install-WindowsFeature GPMC. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0'
         ActiveDirectory = 'Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0'
     }
-    # The hub identity alone, -HubFqdn with no -SubscriptionManager, creates no GPO.
-    $gpoNeeded = $SubscriptionManager -or -not $HubFqdn
+    # The collector's identity alone, -CollectorFqdn with no -SubscriptionManager, creates no GPO.
+    $gpoNeeded = $SubscriptionManager -or -not $CollectorFqdn
     foreach ($module in $tools.Keys) {
         if (Get-Module -ListAvailable -Name $module) { New-Check "$module module" Pass 'Installed' }
         elseif ($module -eq 'GroupPolicy' -and -not $gpoNeeded) { New-Check "$module module" Warn "Not installed, and New-HyperiWefGpo.ps1 needs it. $($tools[$module])" }
@@ -96,13 +141,13 @@ function Test-Preflight {
         catch { New-Check 'Domain' Fail "No domain controller answered: $($_.Exception.Message)" }
     }
 
-    $hub = $HubFqdn
+    $hub = $CollectorFqdn
     $port = 0
     if ($SubscriptionManager) {
         $pattern = '^Server=(?<scheme>https?)://(?<host>[^:/,]+):(?<port>\d+)/wsman/SubscriptionManager/WEC(?<rest>(,[A-Za-z]+=[^,]+)*)$'
         $match = [regex]::Match($SubscriptionManager, $pattern)
         if (-not $match.Success) {
-            New-Check 'Subscription manager' Fail "Expected Server=http://<hub FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60"
+            New-Check 'Subscription manager' Fail "Expected Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60"
         }
         elseif ($match.Groups['scheme'].Value -eq 'https' -and $match.Groups['rest'].Value -notmatch ',IssuerCA=[0-9A-Fa-f]{40}') {
             New-Check 'Subscription manager' Fail 'HTTPS needs IssuerCA=<thumbprint of the CA that issued the hosts'' client certificates>'
@@ -121,13 +166,16 @@ function Test-Preflight {
         }
         catch { New-Check 'Collector name' Fail "$hub does not resolve. Hosts find the collector by this name, and Kerberos needs it." }
         if ($port) {
-            if (Test-Port -Name $hub -Port $port) { New-Check 'Collector port' Pass "$hub accepts TCP $port" }
+            if (Test-Port -Name $hub -Port $port) {
+                New-Check 'Collector port' Pass "$hub accepts TCP $port"
+                if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $match.Groups['host'].Value -Port $port }
+            }
             else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         }
         if ($domain) {
             foreach ($spn in "host/$($hub.ToLowerInvariant())", "http/$($hub.ToLowerInvariant())") {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-                if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiHubIdentity.ps1, or Kerberos to it fails." }
+                if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
                 elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
                 # A Windows collector accepts Kerberos as its own computer account.
                 elseif ($owner.sAMAccountName -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner.sAMAccountName): a Windows collector" }
@@ -175,11 +223,22 @@ function Test-Endpoint {
         else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
     }
 
-    $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue)
-    $latest = $events | Where-Object { $_.Id -in 100, 104, 105 } | Select-Object -First 1
+    $latest = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = 100, 101, 102, 104, 105 } -MaxEvents 1 -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $latest) { New-Check 'Forwarding' Fail 'No forwarding events. The WEF client GPO has not reached the host.' }
     elseif ($latest.Id -eq 105) { New-Check 'Forwarding' Fail $latest.Message }
     else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
+
+    # Newest first, so the first of each subscription is how it stands.
+    $made = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = 100, 101, 102 } -MaxEvents 100 -ErrorAction SilentlyContinue)
+    $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+    foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
+        $newest = $group.Group[0]
+        switch ($newest.Id) {
+            100 { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated)" }
+            101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal." }
+            102 { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself. $($newest.Message)" }
+        }
+    }
 }
 
 # Runs on each collector, here or over WinRM, so it builds its own result objects.
@@ -216,7 +275,7 @@ $testCollector = {
 }
 
 switch ($Stage) {
-    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -HubFqdn $HubFqdn -AccountName $AccountName }
+    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -CollectorFqdn $CollectorFqdn -AccountName $AccountName }
     'Host' { Test-Endpoint -Prefix $Prefix }
     'Collector' {
         if (-not $ComputerName) { & $testCollector }
