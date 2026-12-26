@@ -97,8 +97,9 @@ if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service acc
         -Description "Kerberos identity of EdgeStream Hub ($HubFqdn) for WEF" -AccountPassword (Get-RandomSecret) `
         -Enabled $true -PasswordNeverExpires $true -CannotChangePassword $true
 }
-if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES only')) {
-    Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES128, AES256
+if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES-256 only')) {
+    # The keytab has an AES-256 key alone, so a ticket of any other type can't be decrypted.
+    Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES256
 }
 
 function New-AdminOnlySecurity {

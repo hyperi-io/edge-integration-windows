@@ -388,6 +388,24 @@ Describe 'New-HyperiHubIdentity' {
         $result.Spns | Should -Be 'host/hub.example.com', 'http/hub.example.com'
         Test-Path -LiteralPath $keytab | Should -BeFalse
     }
+
+    It 'allows the account the one encryption type its keytab has a key for' {
+        $asked = @{}
+        $record = { param($Call, $Switch, $Name) if ($Call -contains $Switch) { $asked[$Name] = @($Call[[array]::IndexOf($Call, $Switch) + 1]) } }.GetNewClosure()
+        Set-Item -Path 'function:global:New-ADUser' -Value {}
+        Set-Item -Path 'function:global:Set-ADUser' -Value { & $record $args '-KerberosEncryptionType' 'Account' }.GetNewClosure()
+        Set-Item -Path 'function:global:ktpass.exe' -Value {
+            & $record $args '/crypto' 'Keytab'
+            Set-Content -LiteralPath $args[[array]::IndexOf($args, '/out') + 1] -Value 'a keytab'
+            cmd.exe /c 'exit 0'
+        }.GetNewClosure()
+        $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
+        try { & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'hub.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
+        finally { Remove-Item -Path 'Function:\global:ktpass.exe' }
+        Test-Path -LiteralPath $keytab | Should -BeTrue
+        $asked['Keytab'] | Should -Be 'AES256-SHA1'
+        $asked['Account'] | Should -Be 'AES256'
+    }
 }
 
 Describe 'Test-HyperiWefFlow' {

@@ -82,7 +82,7 @@ Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, wi
 
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
-1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 128 bit encryption" and "AES 256 bit".
+1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
 2. At an elevated prompt, map the collector's SPN to it and write the keytab. `+rndpass` sets a random password, so none is typed:
 
    ```console
