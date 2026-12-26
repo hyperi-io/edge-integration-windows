@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 11_file_create/exclude_outlook_profile.xml (MIT), with Outlook at its install paths and the whole file name. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <TargetFilename condition="end with">\AppData\Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

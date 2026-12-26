@@ -8,8 +8,6 @@
   <EventFiltering>
     <RuleGroup groupRelation="or" name="">
       <ProcessAccess onmatch="exclude">
-        <TargetImage condition="begin with">C:\Program Files\Autodesk\Autodesk Desktop App</TargetImage>
-        <TargetImage condition="begin with">C:\Program Files (x86)\Autodesk\Autodesk Desktop App</TargetImage>
         <SourceImage condition="is">C:\Windows\CarbonBlack\cb.exe</SourceImage>
         <!--CarbonBlack:Response-->
         <SourceImage condition="is">c:\Program Files\Couchbase\Server\bin\sigar_port.exe</SourceImage>
@@ -34,24 +32,6 @@
         <SourceImage condition="is">C:\Program Files (x86)\Razer Chroma SDK\bin\RzSDKService.exe</SourceImage>
         <SourceImage condition="is">C:\WINDOWS\CCM\CcmExec.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\Splunk\bin\splunkd.exe</SourceImage>
-        <Rule groupRelation="and">
-          <SourceImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</SourceImage>
-          <TargetImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</TargetImage>
-          <GrantedAccess condition="is">0x100000</GrantedAccess>
-          <!--SYNCHRONIZE access to its children -->
-        </Rule>
-        <Rule groupRelation="and">
-          <SourceImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</SourceImage>
-          <TargetImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</TargetImage>
-          <GrantedAccess condition="is">0x1401</GrantedAccess>
-          <!--PROCESS_QUERY_LIMITED_INFORMATION,PROCESS_QUERY_INFORMATION and PROCESS_TERMINATE access to its children-->
-        </Rule>
-        <Rule groupRelation="and">
-          <SourceImage condition="contains all">C:\Users\;\AppData\Local\Programs\Microsoft VS Code\Code.exe</SourceImage>
-          <TargetImage condition="contains all">C:\Users\;\AppData\Local\Programs\Microsoft VS Code\Code.exe</TargetImage>
-          <GrantedAccess condition="is">0x1401</GrantedAccess>
-          <!--PROCESS_QUERY_LIMITED_INFORMATION,PROCESS_QUERY_INFORMATION and PROCESS_TERMINATE access to its children-->
-        </Rule>
         <SourceImage condition="is">C:\Program Files (x86)\VMware\VMWare Player\vmware-authd.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\VMware\VMware Workstation\vmware-authd.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\WinZip\FAHWindow64.exe</SourceImage>
@@ -93,6 +73,11 @@
         </Rule>
         <Rule groupRelation="and">
           <SourceImage condition="is">C:\Program Files (x86)\FireEye\xagt\xagt.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</SourceImage>
+          <TargetImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</TargetImage>
+          <GrantedAccess condition="is any">0x100000;0x1401</GrantedAccess>
         </Rule>
       </ProcessAccess>
     </RuleGroup>
@@ -276,12 +261,6 @@
         <!-- Microsoft:Office Click2Run-->
         <TargetFilename condition="contains all">C:\Windows\Prefetch;.pf</TargetFilename>
         <Image condition="is">c:\Program Files\Microsoft Security Client\MsMpEng.exe</Image>
-        <Rule groupRelation="and">
-          <Image condition="image">Outlook.exe</Image>
-          <!--Outlook will write on every close, external tampering is still important-->
-          <TargetFilename condition="contains">Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
-          <!--https://labs.f-secure.com/archive/malicous-outlook-rules/-->
-        </Rule>
         <!--SECTION: Microsoft:Windows-->
         <Image condition="is">c:\windows\system32\provtool.exe</Image>
         <!-- Microsoft:Windows:Provisioning package runtime processing tool -->
@@ -308,6 +287,10 @@
         <Rule groupRelation="and">
           <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows</Image>
           <Image condition="excludes any">runscripthelper.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <TargetFilename condition="end with">\AppData\Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
         </Rule>
         <Image condition="is">C:\Windows\System32\smss.exe</Image>
         <!-- Microsoft:Windows: Session Manager SubSystem: Creates swapfile.sys,pagefile.sys,hiberfile.sys-->
@@ -872,25 +855,19 @@
         <!--WIDCOMM:Bluetooth-->
         <Image condition="is">C:\Program Files\WIDCOMM\Bluetooth Software\btwdins.exe</Image>
         <!--Constantly writes to HKLM-->
-        <!--Sevices autostart-->
         <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_32\Start</TargetObject>
-        <!--Microsoft:dotNet: Windows 7-->
         <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_64\Start</TargetObject>
-        <!--Microsoft:dotNet: Windows 7-->
         <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_32\Start</TargetObject>
-        <!--Microsoft:dotNet: Windows 10-->
         <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_64\Start</TargetObject>
-        <!--Microsoft:dotNet: Windows 10-->
         <TargetObject condition="end with">\services\DeviceAssociationService\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\BITS\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\TrustedInstaller\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\tunnel\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
-        <TargetObject condition="end with">\services\UsoSvc\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
+        <!-- Automatic and manual. Disabled (4) is logged. -->
+        <Rule groupRelation="and">
+          <TargetObject condition="end with">\services\UsoSvc\Start</TargetObject>
+          <Details condition="is any">DWORD (0x00000002);DWORD (0x00000003)</Details>
+        </Rule>
         <Image condition="is any">C:\Program Files\Microsoft Office\root\integration\integrator.exe;C:\Program Files (x86)\Microsoft Office\root\integration\integrator.exe</Image>
         <Image condition="is">C:\WINDOWS\system32\backgroundTaskHost.exe</Image>
         <Image condition="is">C:\Program Files\Common Files\Microsoft Shared\ClickToRun\OfficeClickToRun.exe</Image>
@@ -911,8 +888,6 @@
         <!--Microsoft:Windows: Remove noise from the "\CurrentVersion\Shell Extensions\Approved" wildcard-->
         <TargetObject condition="end with">}\PreviousPolicyAreas</TargetObject>
         <!--Microsoft:Windows: Remove noise from \Winlogon\GPExtensions by svchost.exe-->
-        <TargetObject condition="end with">HKLM\SYSTEM\CurrentControlSet\Services\UsoSvc\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\Lsa\OfflineJoin\CurrentValue</TargetObject>
         <!--Microsoft:Windows: Sensitive value during domain join-->
         <TargetObject condition="end with">\Components\TrustedInstaller\Events</TargetObject>
@@ -2090,19 +2065,6 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessCreate onmatch="exclude">
-        <Rule groupRelation="and">
-          <Image condition="end with">AcroRd32.exe</Image>
-          <CommandLine condition="contains any">/CR;channel=</CommandLine>
-          <!--Adobe:AcrobatReader: Uninteresting sandbox subprocess-->
-        </Rule>
-        <Rule groupRelation="or">
-          <Image condition="end with">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image>
-          <!--Adobe:Acrobat: Sandbox subprocess, still evaluating security exposure-->
-          <ParentImage condition="end with">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGSService.exe</ParentImage>
-          <Image condition="end with">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
-          <!--Adobe:AcrobatReader: Sandbox subprocess, still evaluating security exposure-->
-          <Image condition="end with">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\LogTransport2.exe</Image>
-        </Rule>
         <Image condition="begin with">C:\program files (x86)\desktopcentral_agent\bin\</Image>
         <Image condition="begin with">C:\program files\desktopcentral_server\bin\</Image>
         <Image condition="is">C:\Program Files\ESET\ESET Nod32 Antivirus\ekrn.exe</Image>
@@ -2496,6 +2458,13 @@
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k wsappx</CommandLine>
         </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
+          <CommandLine condition="contains any">/CR;channel=</CommandLine>
+        </Rule>
+        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image>
+        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\LogTransport2.exe</Image>
       </ProcessCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3237,7 +3206,6 @@
         <Image condition="is">C:\Program Files\Git\mingw64\bin\git.exe</Image>
         <Image condition="is">C:\Program Files\Git\mingw64\libexec\git-core\git.exe</Image>
         <Image condition="is">C:\Program Files (x86)\Symantec\Symantec Endpoint Protection Manager\bin\XDelta64\xdelta3.exe</Image>
-        <Image condition="contains">unknown process</Image>
         <Image condition="is">C:\Windows\System32\wbem\WMIADAP.exe</Image>
         <Rule groupRelation="and">
           <Image condition="begin with">C:\Program Files (x86)\Microsoft\Edge\Application\</Image>
@@ -3251,6 +3219,7 @@
           <Image condition="begin with">C:\Program Files (x86)\Microsoft\EdgeUpdate\Install\</Image>
           <Image condition="contains">\MicrosoftEdge_X64_</Image>
         </Rule>
+        <Image condition="is">&lt;unknown process&gt;</Image>
       </ProcessTampering>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -4284,9 +4253,11 @@
 				Exclude mostly-safe sources and log anything else.-->
         <SourceImage condition="is">C:\Windows\System32\wbem\WmiPrvSE.exe</SourceImage>
         <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</SourceImage>
           <TargetImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</TargetImage>
         </Rule>
         <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</SourceImage>
           <TargetImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</TargetImage>
         </Rule>
       </CreateRemoteThread>

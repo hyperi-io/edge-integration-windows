@@ -9,7 +9,6 @@
 				<TargetObject condition="end with">\CurrentVersion\Shell Extensions\Cached</TargetObject>				<!--Microsoft:Windows: Remove noise from the "\CurrentVersion\Shell Extensions\Cached" wildcard-->
 				<TargetObject condition="end with">\CurrentVersion\Shell Extensions\Approved</TargetObject>				<!--Microsoft:Windows: Remove noise from the "\CurrentVersion\Shell Extensions\Approved" wildcard-->
 				<TargetObject condition="end with">}\PreviousPolicyAreas</TargetObject>				<!--Microsoft:Windows: Remove noise from \Winlogon\GPExtensions by svchost.exe-->
-				<TargetObject condition="end with">HKLM\SYSTEM\CurrentControlSet\Services\UsoSvc\Start</TargetObject>				<!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
 				<TargetObject condition="end with">\Lsa\OfflineJoin\CurrentValue</TargetObject>				<!--Microsoft:Windows: Sensitive value during domain join-->
 				<TargetObject condition="end with">\Components\TrustedInstaller\Events</TargetObject>				<!--Microsoft:Windows: Remove noise monitoring Winlogon-->
 				<TargetObject condition="end with">\Components\TrustedInstaller</TargetObject>				<!--Microsoft:Windows: Remove noise monitoring Winlogon-->

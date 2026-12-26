@@ -220,6 +220,93 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
+ADMIN_ROOT = re.compile(
+    r"c:\\(program files( \(x86\))?\\\w|windows\\"
+    r"|programdata\\microsoft\\windows defender)",
+    re.IGNORECASE,
+)
+# No file on disk can take either name.
+KERNEL_IMAGES = frozenset({"System", "<unknown process>"})
+# selection.csv says why these can be trusted as a parent.
+TRUSTED_PARENTS = ("csrss.exe", "mscorsvw.exe", "ngentask.exe")
+
+
+def loose_images(root: ET.Element) -> list[str]:
+    """Return each exclusion on an image that no administrator-only image anchors.
+
+    The process that acts is the anchor. One that is only a target or a parent
+    says nothing about who is acting.
+    """
+
+    def anchors(node: ET.Element) -> bool:
+        value = (node.text or "").strip()
+        if node.tag == "ParentImage":
+            return value.lower().endswith(TRUSTED_PARENTS)
+        if node.tag not in ("Image", "SourceImage"):
+            return False
+        condition = node.get("condition", "is")
+        if condition == "is any":
+            return all(ADMIN_ROOT.match(part) for part in value.split(";"))
+        if condition == "contains all":
+            return any(ADMIN_ROOT.match(part) for part in value.split(";"))
+        if condition == "is" and value in KERNEL_IMAGES:
+            return True
+        return condition in ("is", "begin with") and bool(ADMIN_ROOT.match(value))
+
+    found = []
+    for event in root.iter():
+        if event.get("onmatch") != "exclude":
+            continue
+        for rule in event:
+            together = rule.tag == "Rule" and rule.get("groupRelation") == "and"
+            conditions = list(rule) if rule.tag == "Rule" else [rule]
+            for group in [conditions] if together else [[c] for c in conditions]:
+                images = [c for c in group if c.tag in IMAGE_FIELDS]
+                if images and not any(anchors(c) for c in images):
+                    found.append(f"{event.tag}: {[c.text for c in group]}")
+    return found
+
+
+@pytest.mark.parametrize(
+    "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
+)
+def test_no_exclusion_trusts_a_loose_image(
+    rendered: dict[str, Path], level: str
+) -> None:
+    assert loose_images(ET.parse(rendered[level]).getroot()) == []
+
+
+@pytest.mark.parametrize(
+    ("exclusion", "loose"),
+    [
+        ('<Image condition="is">C:\\Program Files\\Vendor\\a.exe</Image>', False),
+        ('<Image condition="end with">a.exe</Image>', True),
+        ('<Image condition="image">a.exe</Image>', True),
+        ('<Image condition="contains">unknown process</Image>', True),
+        ('<Image condition="is">&lt;unknown process&gt;</Image>', False),
+        ('<Image condition="is any">C:\\Windows\\a.exe;C:\\Users\\a.exe</Image>', True),
+        ('<TargetImage condition="is">C:\\Windows\\a.exe</TargetImage>', True),
+        ('<ParentImage condition="is">C:\\Windows\\a.exe</ParentImage>', True),
+        (
+            '<Rule groupRelation="and"><Image condition="end with">a.exe</Image>'
+            '<CommandLine condition="contains">/a</CommandLine></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="or"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ParentImage condition="is">C:\\Windows\\b.exe</ParentImage></Rule>',
+            True,
+        ),
+        ('<TargetObject condition="end with">\\a</TargetObject>', False),
+    ],
+)
+def test_loose_images_finds_one(exclusion: str, loose: bool) -> None:
+    root = ET.fromstring(
+        f'<Sysmon><Event onmatch="exclude">{exclusion}</Event></Sysmon>'
+    )
+    assert bool(loose_images(root)) is loose
+
+
 @pytest.mark.parametrize(
     "config",
     [sysmon_build.reference(level) for level in sysmon_build.LEVELS]
@@ -296,26 +383,30 @@ def test_name_by_path_rejects_a_test_it_cannot_change(
         sysmon_build.name_by_path(module)
 
 
-def image_load_tag(config: Path, image: str, loaded: str) -> str | None:
-    """Return the name of the rule that logs an image load, or None if none does.
+def event_tag(config: Path, name: str, fields: dict[str, str]) -> str | None:
+    """Return the name of the rule that logs an event, or None if it is not logged.
 
-    A rule with no name returns an empty string.
+    A rule with no name returns an empty string, and so does an event that a
+    config with no include filter for it logs. A condition on a field that is
+    not in fields does not match.
     """
-    fields = {"Image": image, "ImageLoaded": loaded}
 
     def hit(rule: ET.Element) -> bool:
         group = list(rule) if rule.tag == "Rule" else [rule]
         hits = [
-            condition_matches(c.get("condition", "is"), c.text or "", fields[c.tag])
+            c.tag in fields
+            and condition_matches(c.get("condition", "is"), c.text or "", fields[c.tag])
             for c in group
         ]
         return all(hits) if rule.get("groupRelation") == "and" else any(hits)
 
-    rules: dict[str | None, list[ET.Element]] = {"include": [], "exclude": []}
-    for event in ET.parse(config).getroot().iter("ImageLoad"):
-        rules[event.get("onmatch")].extend(event)
-    if any(hit(rule) for rule in rules["exclude"]):
+    rules: dict[str | None, list[ET.Element]] = {}
+    for event in ET.parse(config).getroot().iter(name):
+        rules.setdefault(event.get("onmatch"), []).extend(event)
+    if any(hit(rule) for rule in rules.get("exclude", [])):
         return None
+    if "include" not in rules:
+        return ""
     for rule in rules["include"]:
         if hit(rule):
             return next((n for e in rule.iter() if (n := e.get("name"))), "")
@@ -358,7 +449,46 @@ DOTNET = r"C:\Windows\Microsoft.NET"
 def test_image_load_is_logged_or_not(
     level: str, image: str, loaded: str, technique: str | None
 ) -> None:
-    tag = image_load_tag(sysmon_build.reference(level), image, loaded)
+    fields = {"Image": image, "ImageLoaded": loaded}
+    tag = event_tag(sysmon_build.reference(level), "ImageLoad", fields)
+    if technique is None:
+        assert tag is None
+    else:
+        assert tag is not None
+        assert technique in tag
+
+
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+UPDATE_SERVICE = r"HKLM\System\CurrentControlSet\Services\UsoSvc\Start"
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    ("event", "fields", "technique"),
+    [
+        (
+            "RegistryEvent",
+            {"TargetObject": UPDATE_SERVICE, "Details": "DWORD (0x00000004)"},
+            "",
+        ),
+        (
+            "RegistryEvent",
+            {"TargetObject": UPDATE_SERVICE, "Details": "DWORD (0x00000003)"},
+            None,
+        ),
+        (
+            "CreateRemoteThread",
+            {"SourceImage": r"C:\Tools\a.exe", "TargetImage": CHROME},
+            "",
+        ),
+        ("CreateRemoteThread", {"SourceImage": CHROME, "TargetImage": CHROME}, None),
+        ("ProcessTampering", {"Image": r"C:\Tools\unknown process.exe"}, ""),
+    ],
+)
+def test_event_is_logged_or_not(
+    level: str, event: str, fields: dict[str, str], technique: str | None
+) -> None:
+    tag = event_tag(sysmon_build.reference(level), event, fields)
     if technique is None:
         assert tag is None
     else:
