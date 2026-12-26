@@ -79,6 +79,8 @@ These are the settings an application gets when it sets none. It doesn't cover a
 
 `cnsa2` takes TLS 1.3 with `TLS_AES_256_GCM_SHA384`, and warns on P-384 until its end date. `cnsa2-strict` takes the post-quantum algorithms alone. Both are in [compliance/profiles](../compliance/profiles). A host with Windows' default settings fails `cnsa2`, because TLS 1.2 is on.
 
+To fix a host, compare what `-Show` prints with the profile, then change the setting Microsoft's way: [versions](https://learn.microsoft.com/en-us/windows-server/security/tls/tls-registry-settings), [cipher suites and group order](https://learn.microsoft.com/en-us/windows-server/security/tls/manage-tls), and the [groups each Windows version has](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later). Try it on one host first, as an application or peer that needs TLS 1.2 stops connecting.
+
 A site's own profile is JSON. This one adds two things to `cnsa2`, each with an end date:
 
 ```json
