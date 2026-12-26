@@ -60,7 +60,7 @@ It can run on a schedule. Absent, it installs. Older than the binary it was give
 
 ## What it logs
 
-Each level logs everything the level below it does, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
+Each level logs everything the level below it does, bar one DNS case, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell. Medium and high leave out those programs' reverse lookups and lookups of OCSP and CRL hosts. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
 | Event | low | medium | high |
 |---|---|---|---|

@@ -255,8 +255,22 @@ CSRSS = r"c:\windows\system32\csrss.exe"
 SVCHOST = r"c:\windows\system32\svchost.exe"
 SVCHOST_32 = r"c:\windows\syswow64\svchost.exe"
 SERVICES = r"c:\windows\system32\services.exe"
-# Reserved names, and a certificate authority's one host.
-OWNED_SUFFIXES = frozenset({".arpa", ".arpa.", ".localmachine", "ocsp.identrust.com"})
+# Reserved names, certificate authorities and Windows' connectivity check.
+OWNED_SUFFIXES = frozenset(
+    {
+        ".arpa",
+        ".arpa.",
+        ".localmachine",
+        ".msftncsi.com",
+        ".digicert.com",
+        ".globalsign.com",
+        ".globalsign.net",
+        ".pki.goog",
+        ".amazontrust.com",
+        ".usertrust.com",
+        "ocsp.identrust.com",
+    }
+)
 
 
 def loose_exclusions(root: ET.Element) -> list[str]:
@@ -297,10 +311,8 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             return pinned(node)
         condition = node.get("condition", "is")
         if node.tag == "QueryName":
-            # A suffix with no dot in front also ends other domains' names.
-            owned = re.match(r"\.[^.]+\.[^.]", text(node))
-            suffix = bool(owned) or text(node) in OWNED_SUFFIXES
-            return condition == "is" or (condition == "end with" and suffix)
+            owned = text(node) in OWNED_SUFFIXES
+            return condition == "is" or (condition == "end with" and owned)
         return condition == "is" and (node.tag, text(node)) in TRUSTED
 
     def text(node: ET.Element) -> str:
@@ -441,7 +453,9 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
             f"</Image><ParentImage>{SERVICES}</ParentImage></Rule>",
             True,
         ),
-        ('<QueryName condition="end with">.example.com</QueryName>', False),
+        ('<QueryName condition="end with">.digicert.com</QueryName>', False),
+        ('<QueryName condition="end with">.example.com</QueryName>', True),
+        ('<QueryName condition="end with">.co.uk</QueryName>', True),
         ('<QueryName condition="end with">.arpa</QueryName>', False),
         ('<QueryName condition="end with">.com</QueryName>', True),
         ('<QueryName condition="end with">example.com.</QueryName>', True),

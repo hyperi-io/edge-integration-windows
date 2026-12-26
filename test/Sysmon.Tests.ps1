@@ -129,6 +129,31 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe\Debugger" -and $t.Event.RuleName -like '*T1546.012*' }
         }
         @{
+            Name    = 'empty key that registers an antimalware provider'
+            EventId = 12
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                # Not a class id, so Windows loads nothing for it.
+                $key = "HKLM:\SOFTWARE\Microsoft\AMSI\Providers\$($t.Marker)"
+                New-Item -Path $key | Out-Null
+                Remove-Item -LiteralPath $key
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\AMSI\Providers\$($t.Marker)" -and $t.Event.EventType -eq 'CreateKey' }
+        }
+        @{
+            Name    = 'any other empty key, which is excluded'
+            EventId = 12
+            Fires   = @()
+            Trigger = {
+                param($t)
+                $key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$($t.Marker).exe"
+                New-Item -Path $key | Out-Null
+                Remove-Item -LiteralPath $key
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe" -and $t.Event.EventType -eq 'CreateKey' }
+        }
+        @{
             Name    = 'security service disabled, with its ATT&CK tag'
             EventId = 13
             Fires   = 'low', 'medium', 'high'
