@@ -24,9 +24,9 @@
   </Query>
   <Query Id="3" Path="Microsoft-Windows-TaskScheduler/Operational">
     <!-- level: low -->
-    <!-- attack: 106=T1053.005 141=T1070.009 142=T1070.009 -->
+    <!-- attack: 106=T1053.005 141=T1070.009 -->
     <!-- urgent -->
-    <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Deleted (142) -->
+    <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Disabled (142) -->
     <Select Path="Microsoft-Windows-TaskScheduler/Operational">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
   </Query>
@@ -58,7 +58,7 @@
   </Query>
   <Query Id="8" Path="Security">
     <!-- level: low -->
-    <!-- attack: 4616=T1070.006 -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- System Time Change (4616)  -->
     <Select Path="Security">*[System[(EventID=4616)]]</Select>
@@ -115,7 +115,7 @@
   </Query>
   <Query Id="17" Path="System">
     <!-- level: low -->
-    <!-- attack: 104=T1685.005 -->
+    <!-- attack: 104@Microsoft-Windows-Eventlog=T1685.005 -->
     <!-- urgent -->
     <!-- Other Log cleared events (104)-->
     <Select Path="System">*[System[(EventID=104)]]</Select>
@@ -187,7 +187,7 @@
   </Query>
   <Query Id="28" Path="Security">
     <!-- level: low -->
-    <!-- attack: 4733=T1098.007 -->
+    <!-- attack: 4733=T1531 -->
     <!-- urgent -->
     <!-- User removed from local Administrators group, by SID because the group's name differs by language -->
     <Select Path="Security">*[System[(EventID=4733)]] and (*[EventData[Data[@Name="TargetSid"]="S-1-5-32-544"]])</Select>
@@ -323,7 +323,7 @@
   </Query>
   <Query Id="49" Path="Security">
     <!-- level: low -->
-    <!-- attack: 4657=T1547.001 -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- Registry modified events for Operations: New Registry Value created (%%1904), Existing Registry Value modified (%%1905), Registry Value Deleted (%%1906) -->
     <Select Path="Security">*[System[(EventID=4657)]] and ((*[EventData[Data[@Name="OperationType"] = "%%1904"]]) or (*[EventData[Data[@Name="OperationType"] = "%%1905"]]) or (*[EventData[Data[@Name="OperationType"] = "%%1906"]]))</Select>

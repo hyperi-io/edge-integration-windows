@@ -35,9 +35,9 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
 RuleName, off the name of the rule's file. Left out, a host keeps what it has,
-and one with no labels gets none. The configs without labels have the same
-names, in unlabelled\ beside -ConfigPath. A config of your own with no copy
-there loads as it is.
+and one with no labels gets none. The configs without labels are in unlabelled\
+beside this script. A config of your own has none there, so it loads as it is,
+with a warning if its rules have technique ids.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
@@ -56,8 +56,8 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, AttackLabels, on where that config has technique ids, and
-RestartNeeded, true while the Sysmon log is not there yet.
+now loaded, AttackLabels, on or off, and RestartNeeded, true while the Sysmon
+log is not there yet.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
@@ -227,6 +227,37 @@ function Add-Overlay {
     $document.Save($ConfigFile)
 }
 
+function Get-NamelessConfig {
+    # A config with its rule and group names taken out, so two that log the same events are equal.
+    param([string]$Path)
+
+    $document = New-Object Xml.XmlDocument
+    $document.Load($Path)
+    foreach ($named in @($document.SelectNodes('//*[@name]'))) { $named.RemoveAttribute('name') }
+    return $document.OuterXml
+}
+
+function Remove-AttackLabel {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
+    # Swaps the staged config for the copy without labels that logs the same events. The copies come from this
+    # script's folder, because a user may be able to write beside -ConfigPath.
+    param([string]$ConfigFile)
+
+    $folder = Join-Path $PSScriptRoot 'unlabelled'
+    $wanted = Get-NamelessConfig -Path $ConfigFile
+    foreach ($copy in @(Get-ChildItem -LiteralPath $folder -Filter 'hyperi-sysmon-*.xml' -File -ErrorAction SilentlyContinue)) {
+        if ((Get-NamelessConfig -Path $copy.FullName) -ceq $wanted) {
+            Copy-Item -LiteralPath $copy.FullName -Destination $ConfigFile -WhatIf:$false
+            return
+        }
+    }
+    $document = New-Object Xml.XmlDocument
+    $document.Load($ConfigFile)
+    if ($document.SelectSingleNode("//*[contains(@name, 'technique_id=')]")) {
+        Write-Warning "$ConfigPath has ATT&CK technique ids and no copy without them in $folder, so its rules keep them."
+    }
+}
+
 function Lock-File {
     # Other processes may read the file but not change, replace or delete it while the handle is open.
     param([string]$Path)
@@ -328,9 +359,21 @@ function Get-Recorded {
     finally { $machine.Dispose() }
 }
 
+function Save-Label {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param([string]$Labels)
+
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.CreateSubKey($StateKey)
+        try { $key.SetValue('AttackLabels', $Labels) } finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash, [string]$Labels)
+    param([string]$ConfigFileHash)
 
     $machine = Get-LocalMachine
     try {
@@ -340,7 +383,6 @@ function Save-State {
             $key.SetValue('ConfigFileHash', $ConfigFileHash)
             $key.SetValue('DnsTier', [string]$DnsTier)
             $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
-            $key.SetValue('AttackLabels', $Labels)
         }
         finally { $key.Dispose() }
     }
@@ -419,27 +461,23 @@ $staging = New-StagingDirectory
 $locks = @()
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
-    $given = (Resolve-Path -LiteralPath $ConfigPath).Path
-    $unlabelled = Join-Path (Split-Path -Parent $given) "unlabelled\$(Split-Path -Leaf $given)"
-    if ($AttackLabels -eq 'off' -and -not (Test-Path -LiteralPath $unlabelled)) {
-        throw "Config without ATT&CK labels not found: $unlabelled"
-    }
+    # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
+    $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
     $labels = $AttackLabels
     # The record comes first, as someone may have edited the loaded rules.
     if (-not $labels) { $labels = Get-Recorded -Name AttackLabels }
     if (-not $labels) { $labels = if (Test-LoadedAttackLabel) { 'on' } else { 'off' } }
-    $chosen = if ($labels -eq 'off' -and (Test-Path -LiteralPath $unlabelled)) { $unlabelled } else { $given }
-    $fragments = if ($labels -eq 'off') { Join-Path $PSScriptRoot 'unlabelled' } else { $PSScriptRoot }
-    # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
-    Copy-Item -LiteralPath $chosen -Destination $config -WhatIf:$false
-    $configFileHash = (Get-FileHash -LiteralPath $given -Algorithm SHA256).Hash.ToUpperInvariant()
+    # Recorded before anything changes, so a run that fails after an uninstall keeps the choice.
+    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", "Record ATT&CK labels $labels")) { Save-Label -Labels $labels }
+    $fragments = $PSScriptRoot
+    if ($labels -eq 'off') {
+        $fragments = Join-Path $PSScriptRoot 'unlabelled'
+        Remove-AttackLabel -ConfigFile $config
+    }
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier -Folder $fragments }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name -Folder $fragments }
     $locks += Lock-File -Path $config
-    # A site's own config can have ids or none, whatever was asked for. Commented-out rules have ids too.
-    $staged = New-Object Xml.XmlDocument
-    $staged.Load($config)
-    $labels = if ($staged.SelectSingleNode("//*[contains(@name, 'technique_id=')]")) { 'on' } else { 'off' }
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
@@ -500,7 +538,7 @@ try {
         }
     }
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash -Labels $labels
+        Save-State -ConfigFileHash $configFileHash
     }
     [pscustomobject]@{
         Action     = $action

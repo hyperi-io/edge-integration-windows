@@ -5,7 +5,8 @@ Each source query is tagged `<!-- level: low|medium|high -->` or
 lower level's. An overlay file holds its own queries alone.
 
 Each query has `<!-- attack: <event id>=<technique id> ... -->` too, or `none` where its
-events fit no one technique. They make hyperi-wef-attack.csv, as Windows writes a
+events fit no one technique. `<event id>@<provider>` names the provider where the
+query doesn't. They make hyperi-wef-attack.csv, as Windows writes a
 forwarded event whole and a host can't label it. With --check, exit 1 when a
 committed file differs from what the source generates.
 """
@@ -70,7 +71,8 @@ def attack() -> str:
         if len(tags) != 1:
             raise ValueError(f"{len(tags)} attack tags: {first}")
         for pair in [] if tags[0] == "none" else tags[0].split():
-            event, _, techniques = pair.partition("=")
+            key, _, techniques = pair.partition("=")
+            event, _, named = key.partition("@")
             selects = [
                 select
                 for select in ET.fromstring(block).iter("Select")
@@ -79,8 +81,9 @@ def attack() -> str:
             if not selects:
                 raise ValueError(f"attack tag for {event}, not selected: {first}")
             for select in selects:
-                names = re.findall(r"@Name='([^']+)'", select.text or "") or [""]
-                for provider in names:
+                blocks = " ".join(re.findall(r"Provider\[(.*?)\]", select.text or ""))
+                names = [named] if named else re.findall(r"@Name='([^']+)'", blocks)
+                for provider in names or [""]:
                     ids = techniques.replace(",", " ")
                     rows.add((select.get("Path"), provider, int(event), ids))
     lines = ["channel,provider,event_id,technique_ids"]

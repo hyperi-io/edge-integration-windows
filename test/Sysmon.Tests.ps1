@@ -572,11 +572,31 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         (& $script:Installer -ConfigPath $script:Low -DnsTier targeted -Overlay webserver -AcceptEula).AttackLabels | Should -Be 'off'
     }
 
-    It 'stops where a config has no copy without labels, and loads it as it is unasked' {
+    It 'loads its own copy without labels, not one planted beside the config' {
+        $given = Join-Path $TestDrive 'site.xml'
+        Copy-Item -LiteralPath $script:Low -Destination $given
+        New-Item -ItemType Directory -Path (Join-Path $TestDrive 'unlabelled') | Out-Null
+        Set-Content -LiteralPath (Join-Path $TestDrive 'unlabelled\site.xml') -Value '<Sysmon schemaversion="4.90"><EventFiltering/></Sysmon>'
+        $result = & $script:Installer -ConfigPath $given -AcceptEula
+        $result.AttackLabels | Should -Be 'off'
+        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'unlabelled\hyperi-sysmon-low.xml') -Algorithm SHA256).Hash
+    }
+
+    It 'loads an edited config as it is, warns of its ids, and changes nothing on a second run' {
         $own = Join-Path $TestDrive 'own.xml'
-        Copy-Item -LiteralPath $script:Low -Destination $own
-        { & $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula } | Should -Throw '*without ATT&CK labels not found*'
-        (& $script:Installer -ConfigPath $own -AcceptEula -WhatIf).AttackLabels | Should -Be 'on'
+        (Get-Content -LiteralPath $script:Low -Raw).Replace('>whoami.exe<', '>whoami2.exe<') | Set-Content -LiteralPath $own -NoNewline
+        $result = & $script:Installer -ConfigPath $own -Overlay webserver -AttackLabels off -AcceptEula -WarningVariable warned -WarningAction SilentlyContinue
+        $result.Action | Should -Be 'ConfigUpdated'
+        "$warned" | Should -BeLike '*own.xml has ATT&CK technique ids*'
+        $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula -WarningAction SilentlyContinue
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'off'
+    }
+
+    It 'turns back on' {
+        $result = & $script:Installer -ConfigPath $script:Low -AttackLabels on -AcceptEula
+        $result.AttackLabels | Should -Be 'on'
+        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 }
 
@@ -597,6 +617,12 @@ Describe 'Install-HyperiSysmon -Uninstall' {
 
     It 'reports NotInstalled when run again' {
         (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
+    }
+
+    It 'keeps the choice of labels when an install fails' {
+        { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AttackLabels on -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'on'
+        & $script:Installer -Uninstall | Out-Null
     }
 }
 

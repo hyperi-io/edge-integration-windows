@@ -1,6 +1,6 @@
 # Deploying
 
-The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
+The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/`, `overlays/` and `unlabelled/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
 Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible role runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a medium host:
 
@@ -31,7 +31,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 | `ConfigFileHash` | The SHA256 of the `-ConfigPath` file, in upper case. |
 | `DnsTier` | The `-DnsTier` value, or empty. |
 | `Overlay` | The `-Overlay` values, sorted and joined with commas, or empty. |
-| `AttackLabels` | `on` where the loaded config has technique ids, else `off`. |
+| `AttackLabels` | `on` or `off`: the `-AttackLabels` value, or what the host had. |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:
 

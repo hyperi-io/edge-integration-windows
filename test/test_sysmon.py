@@ -59,8 +59,12 @@ def rule_names(config: Path) -> list[str]:
 
 
 def nameless(config: Path) -> str:
-    """Return a config's text with every rule and group name taken out."""
-    root = ET.parse(config).getroot()
+    """Return a config's text, comments too, with every rule and group name out.
+
+    The installer pairs a config with its unlabelled copy the same way.
+    """
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    root = ET.parse(config, parser).getroot()
     for node in root.iter():
         node.attrib.pop("name", None)
     return ET.tostring(root, encoding="unicode")

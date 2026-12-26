@@ -178,7 +178,7 @@ module,match,technique_id,technique_name
 12_13_14_registry_event/include_office.xml,office test\,T1137.002,Office Test
 12_13_14_registry_event/include_office.xml,,,
 12_13_14_registry_event/include_proxy_configuration_changes.xml,,T1090,Proxy
-12_13_14_registry_event/include_services.xml,,T1543.003,Windows Service
+12_13_14_registry_event/include_services.xml,,,
 12_13_14_registry_event/include_sysinternals.xml,\psshutdown\,T1529,System Shutdown/Reboot
 12_13_14_registry_event/include_sysinternals.xml,\pssuspend\,T1685,Disable or Modify Tools
 12_13_14_registry_event/include_windows_app_path_hijack.xml,,T1548.002,Bypass User Account Control
@@ -209,11 +209,11 @@ module,match,technique_id,technique_name
 15_file_create_stream_hash/include_registry_file.xml,,,
 15_file_create_stream_hash/include_suspicious_locations.xml,,,
 15_file_create_stream_hash/include_visual_basic_scripts.xml,,,
-17_18_pipe_event/include_Havoc_C2.xml,,T1570,Lateral Tool Transfer
+17_18_pipe_event/include_Havoc_C2.xml,,T1090.001,Internal Proxy
 17_18_pipe_event/include_all.xml,,,
 17_18_pipe_event/include_nextron_pipe_sources.xml,\startup\,T1547.001,Registry Run Keys / Startup Folder
 17_18_pipe_event/include_nextron_pipe_sources.xml,\scrcons.exe,T1546.003,Windows Management Instrumentation Event Subscription
-17_18_pipe_event/include_nextron_pipe_sources.xml,\tsql\query,T1552.004,Private Keys
+17_18_pipe_event/include_nextron_pipe_sources.xml,\tsql\query,T1005,Data from Local System
 17_18_pipe_event/include_nextron_pipe_sources.xml,,,
 17_18_pipe_event/include_tsvcpipe.xml,,T1021.001,Remote Desktop Protocol
 1_process_creation/include_ai_agent_execution.xml,,,
@@ -235,10 +235,10 @@ module,match,technique_id,technique_name
 29_file_executable_detected/include_nextron_executable_drops.xml,visio.exe,T1204.002,Malicious File
 29_file_executable_detected/include_nextron_executable_drops.xml,wordview.exe,T1204.002,Malicious File
 29_file_executable_detected/include_nextron_executable_drops.xml,eqnedt32.exe,T1203,Exploitation for Client Execution
-29_file_executable_detected/include_nextron_executable_drops.xml,calc.exe,T1055,Process Injection
-29_file_executable_detected/include_nextron_executable_drops.xml,mspaint.exe,T1055,Process Injection
-29_file_executable_detected/include_nextron_executable_drops.xml,notepad.exe,T1055,Process Injection
-29_file_executable_detected/include_nextron_executable_drops.xml,wordpad.exe,T1055,Process Injection
+29_file_executable_detected/include_nextron_executable_drops.xml,calc.exe,,
+29_file_executable_detected/include_nextron_executable_drops.xml,mspaint.exe,,
+29_file_executable_detected/include_nextron_executable_drops.xml,notepad.exe,,
+29_file_executable_detected/include_nextron_executable_drops.xml,wordpad.exe,,
 29_file_executable_detected/include_nextron_executable_drops.xml,image[image],T1105,Ingress Tool Transfer
 29_file_executable_detected/include_nextron_executable_drops.xml,[end with].,T1036.007,Double File Extension
 29_file_executable_detected/include_nextron_executable_drops.xml,evtmute,T1685.001,Disable or Modify Windows Event Log

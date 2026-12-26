@@ -8,7 +8,7 @@
   </Query>
   <Query Id="3" Path="Microsoft-Windows-TaskScheduler/Operational">
     <!-- urgent -->
-    <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Deleted (142) -->
+    <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Disabled (142) -->
     <Select Path="Microsoft-Windows-TaskScheduler/Operational">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
   </Query>

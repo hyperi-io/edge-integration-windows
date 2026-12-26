@@ -165,7 +165,6 @@ rule=include_security_process_termination
 rule=include_security_support_provider
 rule=include_sensitive_hive_registry_changes
 rule=include_service_installation
-rule=include_services
 rule=include_shells
 rule=include_sip_trust_provider_hijacking
 rule=include_sql_children

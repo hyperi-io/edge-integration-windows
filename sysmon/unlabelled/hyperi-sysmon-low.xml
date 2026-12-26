@@ -1245,7 +1245,7 @@
         <TargetObject condition="begin with" name="rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\SAM\</TargetObject>
         <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with" name="rule=include_services">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="rule=include_sip_trust_provider_hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="rule=include_sip_trust_provider_hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -3608,21 +3608,21 @@
         <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
         <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
         <Image condition="image" name="rule=include_nextron_executable_drops">acrord32.exe</Image>
-        <Image condition="image" name="rule=include_nextron_executable_drops">calc.exe</Image>
+        <Image condition="image">calc.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">certoc.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">certreq.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">eqnedt32.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">esentutl.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">finger.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">msohtmed.exe</Image>
-        <Image condition="image" name="rule=include_nextron_executable_drops">mspaint.exe</Image>
-        <Image condition="image" name="rule=include_nextron_executable_drops">notepad.exe</Image>
+        <Image condition="image">mspaint.exe</Image>
+        <Image condition="image">notepad.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">onenote.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">onenoteim.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">onenotem.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">rdrcef.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">visio.exe</Image>
-        <Image condition="image" name="rule=include_nextron_executable_drops">wordpad.exe</Image>
+        <Image condition="image">wordpad.exe</Image>
         <Image condition="image" name="rule=include_nextron_executable_drops">wordview.exe</Image>
         <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
         <TargetFilename condition="begin with">c:\users\public\</TargetFilename>

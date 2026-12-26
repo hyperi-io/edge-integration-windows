@@ -1245,7 +1245,7 @@
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\SAM\</TargetObject>
         <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -3512,21 +3512,21 @@
         <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
         <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">acrord32.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">calc.exe</Image>
+        <Image condition="image">calc.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certoc.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certreq.exe</Image>
         <Image condition="image" name="technique_id=T1203,technique_name=Exploitation for Client Execution">eqnedt32.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">esentutl.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">finger.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">msohtmed.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">mspaint.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">notepad.exe</Image>
+        <Image condition="image">mspaint.exe</Image>
+        <Image condition="image">notepad.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenote.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenoteim.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenotem.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">rdrcef.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">visio.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">wordpad.exe</Image>
+        <Image condition="image">wordpad.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">wordview.exe</Image>
         <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
         <TargetFilename condition="begin with">c:\users\public\</TargetFilename>

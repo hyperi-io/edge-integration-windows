@@ -1245,7 +1245,7 @@
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\SAM\</TargetObject>
         <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -1992,7 +1992,7 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <PipeEvent onmatch="include">
-        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\demon_pipe</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1090.001,technique_name=Internal Proxy">\demon_pipe</PipeName>
         <Rule groupRelation="and">
           <PipeName condition="begin with">\</PipeName>
           <EventType>CreatePipe</EventType>
@@ -2076,7 +2076,7 @@
         <Image condition="contains">:\windows\tasks\</Image>
         <Image condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">\microsoft\windows\start menu\programs\startup\</Image>
         <Image condition="end with" name="technique_id=T1546.003,technique_name=Windows Management Instrumentation Event Subscription">\scrcons.exe</Image>
-        <Rule groupRelation="and" name="technique_id=T1552.004,technique_name=Private Keys">
+        <Rule groupRelation="and" name="technique_id=T1005,technique_name=Data from Local System">
           <EventType condition="is">connectpipe</EventType>
           <PipeName condition="is">\microsoft##wid\tsql\query</PipeName>
         </Rule>
@@ -3609,21 +3609,21 @@
         <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
         <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">acrord32.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">calc.exe</Image>
+        <Image condition="image">calc.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certoc.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certreq.exe</Image>
         <Image condition="image" name="technique_id=T1203,technique_name=Exploitation for Client Execution">eqnedt32.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">esentutl.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">finger.exe</Image>
         <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">msohtmed.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">mspaint.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">notepad.exe</Image>
+        <Image condition="image">mspaint.exe</Image>
+        <Image condition="image">notepad.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenote.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenoteim.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenotem.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">rdrcef.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">visio.exe</Image>
-        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">wordpad.exe</Image>
+        <Image condition="image">wordpad.exe</Image>
         <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">wordview.exe</Image>
         <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
         <TargetFilename condition="begin with">c:\users\public\</TargetFilename>

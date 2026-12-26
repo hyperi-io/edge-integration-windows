@@ -181,6 +181,29 @@ def test_a_malformed_query_fails_the_build(
         wef_build.outputs()
 
 
+@pytest.mark.parametrize(
+    ("tag", "condition", "row"),
+    [
+        ("7", "(EventID=7)", "System,,7,T1003"),
+        ("7@A", "(EventID=7)", "System,A,7,T1003"),
+        ("7", "Provider[@Name='B' or @Name='C']", "System,B,7,T1003\nSystem,C,7,T1003"),
+        ("7", "(EventID=7)]] and *[EventData[Data[@Name='D']='x'", "System,,7,T1003"),
+    ],
+)
+def test_attack_lookup_takes_the_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tag: str, condition: str, row: str
+) -> None:
+    source = tmp_path / "queries.xml"
+    system = condition if "EventID" in condition else f"{condition} and (EventID=7)"
+    source.write_text(
+        f'  <Query Id="0" Path="System">\n    <!-- attack: {tag}=T1003 -->\n'
+        f'    <Select Path="System">*[System[{system}]]</Select>\n  </Query>\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(wef_build, "SOURCE", source)
+    assert wef_build.attack() == f"channel,provider,event_id,technique_ids\n{row}\n"
+
+
 def test_attack_lookup_has_one_row_an_event() -> None:
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
