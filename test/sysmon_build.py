@@ -34,7 +34,11 @@ OURS = "hyperi"
 DNS_DIR = "22_dns_query/"
 # Include modules that match every event. They merge last, after the tagged rules.
 CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
-IMAGE_LOAD_DIR = "7_image_load/"
+# A rule on any service's start type would otherwise match these events first.
+FIRST = frozenset(
+    {"12_13_14_registry_event/include_windows_disabling_security_services.xml"}
+)
+IMAGE_LOAD_DIR ="7_image_load/"
 ARCHITECTURES = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -418,7 +422,8 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 else:
                     shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
-                writer.writerow([path, 0 if path in CATCH_ALL else 1])
+                priority = 0 if path in CATCH_ALL else 2 if path in FIRST else 1
+                writer.writerow([path, priority])
         run(
             [
                 str(tool()),

@@ -481,7 +481,7 @@ UPDATE_SERVICE = r"HKLM\System\CurrentControlSet\Services\UsoSvc\Start"
         (
             "RegistryEvent",
             {"TargetObject": UPDATE_SERVICE, "Details": "DWORD (0x00000004)"},
-            "",
+            "T1685",
         ),
         (
             "RegistryEvent",
