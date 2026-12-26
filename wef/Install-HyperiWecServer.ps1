@@ -296,6 +296,7 @@ $configure = {
 
     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
     $sha = [Security.Cryptography.SHA256]::Create()
+    $state = $null
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
         # wecutil only answers once the collector service runs, which setup starts above.
@@ -310,8 +311,11 @@ $configure = {
                 $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
                 if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
                 else {
-                    if (-not $Preview) { & wecutil.exe rs $id 2>&1 | Out-Null }
-                    Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                    try {
+                        if (-not $Preview) { Invoke-Native wecutil.exe 'rs', $id | Out-Null }
+                        Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                    }
+                    catch { Format-Step "Subscription $id" "Failed: $($_.Exception.Message)" }
                 }
                 continue
             }
@@ -319,8 +323,9 @@ $configure = {
                 $file = [IO.Path]::GetTempFileName()
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
-                    if ($existing) { Invoke-Native wecutil.exe 'ds', $id | Out-Null }
-                    Invoke-Native wecutil.exe 'cs', $file | Out-Null
+                    # Changed in place, as deleting one loses each host's place in its logs.
+                    if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
+                    else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
                     $key.SetValue($id, $hash)
                     $key.Dispose()
@@ -332,7 +337,7 @@ $configure = {
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
             }
-            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
+            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })"
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
@@ -344,9 +349,9 @@ $configure = {
             }
             Format-Step "Subscription $stale" "${verb}Remove, not in this level and mode"
         }
-        if ($state) { $state.Dispose() }
     }
     finally {
+        if ($state) { $state.Dispose() }
         $sha.Dispose()
         $hklm.Dispose()
     }

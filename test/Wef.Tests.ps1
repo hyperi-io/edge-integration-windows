@@ -95,19 +95,21 @@ Describe 'Test-HyperiWefSetup' {
     }
 
     It 'reports <What> on the collector''s certificate' -ForEach @(
-        @{ What = 'a warning where this computer does not trust it'; Subject = 'localhost'; Days = 90; Result = 'Warn'; Said = '*ECDSA P-384, 89 days left*' }
-        @{ What = 'a failure where it names another server'; Subject = 'other.example.com'; Days = 90; Result = 'Fail'; Said = "*isn't for localhost*" }
-        @{ What = 'a failure where it has expired'; Subject = 'localhost'; Days = -1; Result = 'Fail'; Said = '*expired*' }
+        @{ What = 'a warning where this computer does not trust it'; Subject = 'localhost'; Days = 90; Expected = 'Warn'; Said = '*ECDSA P-384, 89 days left*' }
+        @{ What = 'a failure where it names another server'; Subject = 'other.example.com'; Days = 90; Expected = 'Fail'; Said = "*isn't for localhost*" }
+        @{ What = 'a failure where it has expired'; Subject = 'localhost'; Days = -1; Expected = 'Fail'; Said = '*expired*' }
     ) {
         $made = New-SelfSignedCertificate -DnsName $Subject -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm ECDSA_nistP384 -CurveExport CurveName -NotBefore (Get-Date).AddDays(-30) -NotAfter (Get-Date).AddDays($Days)
         # A server in its own process, as the check blocks this one.
-        $server = Start-Job -ArgumentList $made.Thumbprint -ScriptBlock {
-            param($Thumbprint)
-            $certificate = Get-Item -LiteralPath "Cert:\LocalMachine\My\$Thumbprint"
+        $path = $made.PSPath
+        $server = Start-Job -ScriptBlock {
+            $certificate = Get-Item -LiteralPath $using:path
             $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
             $listener.Start()
             $listener.LocalEndpoint.Port
             while ($true) {
+                # A job can't be stopped inside AcceptTcpClient.
+                while (-not $listener.Pending()) { Start-Sleep -Milliseconds 100 }
                 $client = $listener.AcceptTcpClient()
                 $tls = New-Object Net.Security.SslStream($client.GetStream())
                 try { $tls.AuthenticateAsServer($certificate, $false, [Security.Authentication.SslProtocols]::Tls12, $false) }
@@ -120,7 +122,7 @@ Describe 'Test-HyperiWefSetup' {
             for ($i = 0; $i -lt 60 -and -not $port; $i++) { Start-Sleep -Milliseconds 500; $port = Receive-Job -Job $server | Select-Object -First 1 }
             $result = & $script:Checker -Stage Preflight -SubscriptionManager "Server=https://localhost:$port/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('0' * 40)"
             $check = $result | Where-Object { $_.Check -eq 'Collector certificate' }
-            $check.Result | Should -Be $Result -Because ($result | Out-String -Width 250)
+            $check.Result | Should -Be $Expected -Because ($result | Out-String -Width 250)
             $check.Detail | Should -BeLike $Said
         }
         finally {
@@ -138,7 +140,8 @@ Describe 'Test-HyperiWefSetup' {
     }
 
     It 'finds the subscription''s name first in events 100, 101 and 102' {
-        $events = (Get-WinEvent -ListProvider 'Microsoft-Windows-Eventlog-ForwardingPlugin').Events | Where-Object { $_.Id -in 100, 101, 102 }
+        $provider = (Get-WinEvent -ListLog 'Microsoft-Windows-Forwarding/Operational').OwningProviderName
+        $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 }
         @($events).Count | Should -Be 3
         foreach ($described in $events) { ([xml]$described.Template).template.data[0].name | Should -BeLike '*Subscription*' -Because "$($described.Id) $($described.Description): $($described.Template)" }
     }
@@ -311,7 +314,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             }
             'Get-ADObject'             = { $GpoStandIn.Object }
             'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[11])" }
-            'Set-GPPrefRegistryValue'  = { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' }
+            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -428,6 +431,26 @@ Describe 'Collector on Windows Server 2019 and later' {
         ($script:Setup | Where-Object { $_.Step -eq 'WinRM listener' }).Action | Should -BeLike 'Start WinRM*' -Because ($script:Setup | Format-Table Step, Action -AutoSize | Out-String -Width 250)
         @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' | Where-Object { $_.PSChildName -like '*+HTTP' }) | Should -Not -BeNullOrEmpty
         (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
+    }
+
+    It 'changes a subscription in place, so each host keeps its place in its logs' {
+        $id = 'hyperi-wef'
+        $hosts = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions\$id\EventSources"
+        $old = (& wecutil.exe gs $id /f:xml) -join "`n"
+        $old | Should -Match 'RenderedText'
+        # What the collector keeps for a host that has connected.
+        New-Item -Path "$hosts\pc01.example.com" -Force | Out-Null
+        New-ItemProperty -Path "$hosts\pc01.example.com" -Name Bookmark -Value '<BookmarkList/>' -Force | Out-Null
+        try {
+            $changed = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -ContentFormat Events -Confirm:$false
+            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -Be 'Change' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (& wecutil.exe gs $id /f:xml) -join "`n" | Should -Not -Match 'RenderedText'
+            (Get-ItemProperty -Path "$hosts\pc01.example.com").Bookmark | Should -Be '<BookmarkList/>'
+        }
+        finally {
+            Remove-Item -Path "$hosts\pc01.example.com" -Force -ErrorAction SilentlyContinue
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
+        }
     }
 
     It 'passes a subscription only while it is active' {

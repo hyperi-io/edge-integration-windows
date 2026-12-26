@@ -6,9 +6,9 @@ Create the Kerberos identity a Linux collector uses to receive WEF: a service ac
 Creates or reuses an AD user, maps host/<collector FQDN>@<REALM> to it with ktpass,
 adds the http/<collector FQDN> SPN that WinRM clients ask for, and writes the keytab
 the collector's admin installs. ktpass sets a random password on
-the account, so no password is typed or shown. The account allows AES only and
-its password never expires. Running this again gives a new key, and the
-collector then needs the new keytab.
+the account, so no password is typed or shown. The account allows AES-256
+only, so each host must too, and its password never expires. Running this again
+gives a new key, and the collector then needs the new keytab.
 
 Run on a domain-joined host with the ActiveDirectory module and ktpass, as a
 user who can create users and write SPNs.

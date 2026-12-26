@@ -92,13 +92,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1 -Uninstall
 ```
 
-Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
+Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. It exits 0 with a warning where Windows hasn't finished that run after a minute. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
 
 ```powershell
 $folder = 'C:\Program Files\HyperI\TlsCheck'
 $task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
 if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
-    $task.State -in 'Ready', 'Running' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
+    $task.State -in 'Ready', 'Running', 'Queued' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
     -not (Test-Path "$folder\profile.json")) { 'Installed' }
 ```
 
