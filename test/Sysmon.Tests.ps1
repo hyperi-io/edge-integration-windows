@@ -291,7 +291,7 @@ BeforeAll {
         param([int]$Id, [datetime]$Since, [scriptblock]$Match, [hashtable]$Test, [int]$WaitSeconds)
 
         # Get-WinEvent formats messages, which maps Sysmon64.exe into this process until GC and blocks a reinstall.
-        $xpath = "*[System[EventID=$Id and TimeCreated[@SystemTime>='$($Since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))']]]"
+        $xpath = "*[System[EventID=$Id and TimeCreated[@SystemTime>='$($Since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture))']]]"
         $query = New-Object Diagnostics.Eventing.Reader.EventLogQuery($script:Log, 'LogName', $xpath)
         $deadline = (Get-Date).AddSeconds($WaitSeconds)
         do {

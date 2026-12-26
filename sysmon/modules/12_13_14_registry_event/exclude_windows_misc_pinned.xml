@@ -11,7 +11,6 @@
 				<TargetObject condition="is">HKLM\System\CurrentControlSet\Control\Lsa\OfflineJoin\CurrentValue</TargetObject>				<!--Microsoft:Windows: Sensitive value during domain join-->
 				<TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\</TargetObject>				<!--Microsoft:Windows: Remove noise monitoring installations run as system-->
 				<TargetObject condition="is">HKLM\SOFTWARE\Policies\Microsoft\SystemCertificates\Root\Certificates</TargetObject>
-				<Image condition="is">C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe</Image>				<!--Microsoft:Windows: Remove noise from Windows 10 Cortana | Credit @ion-storm-->				<!--Win10-->
 				<TargetObject condition="is">HKLM\System\CurrentControlSet\Services\Tcpip\Parameters</TargetObject>
 				<Rule groupRelation="and">
 					<TargetObject condition="contains">SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization</TargetObject>

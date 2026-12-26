@@ -7,6 +7,7 @@ drifted, when a pinned source has a module or rule with no row, and when a
 heavier level would log less than a lighter one.
 """
 
+import csv
 import filecmp
 import itertools
 import re
@@ -115,6 +116,14 @@ def test_selection_rows_are_complete() -> None:
     assert files == listed, "modules with no selection row"
 
 
+def test_selection_flags_are_y_or_n() -> None:
+    path = sysmon_build.SYSMON / "selection.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            flags = {row[flag] for flag in (*sysmon_build.LEVELS, "reviewed")}
+            assert flags <= {"y", "n"}, row["module"]
+
+
 @pytest.mark.parametrize(
     ("lighter", "heavier"),
     STACK + [(f"dns-{a}", f"dns-{b}") for a, b in TIER_STACK],
@@ -167,13 +176,16 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
     """Return whether a Sysmon filter condition matches a path, case-insensitively."""
     value, path = value.strip().lower(), path.lower()
     parts = [part.strip() for part in value.split(";") if part.strip()]
-    if "<" in path:
+    if "<" in path and "\\" in path:
         # LOLBAS writes a variable folder as <version>, <username> and the like.
         pattern = r"[^\\]*".join(
             re.escape(piece) for piece in re.split(r"<[^>]*>", path)
         )
-        if condition in ("is", "image"):
+        if condition == "is":
             return re.fullmatch(pattern, value) is not None
+        if condition == "begin with":
+            fixed = path.split("<", 1)[0]
+            return fixed.startswith(value) or value.startswith(fixed)
         if condition == "is any":
             return any(re.fullmatch(pattern, part) for part in parts)
     checks = {
@@ -583,6 +595,7 @@ def test_image_load_is_logged_or_not(
 
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+CHROME_32 = CHROME.replace("Program Files", "Program Files (x86)")
 CONTROL = r"HKLM\System\CurrentControlSet"
 RUN = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
 TOOLBAR = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Internet Explorer\Toolbar\Locked"
@@ -762,6 +775,11 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("CreateRemoteThread", {"SourceImage": CHROME, "TargetImage": CHROME}, None),
         (
             "CreateRemoteThread",
+            {"SourceImage": CHROME_32, "TargetImage": CHROME_32},
+            None,
+        ),
+        (
+            "CreateRemoteThread",
             {"SourceImage": CHROME, "TargetImage": r"C:\Tools\a.exe"},
             LOGGED,
         ),
@@ -905,6 +923,11 @@ def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
         ("is", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
         ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
         ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),
+        ("image", "b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("begin with", "C:\\A\\9\\", "C:\\A\\<version>\\b.exe", True),
+        ("begin with", "C:\\B\\", "C:\\A\\<version>\\b.exe", False),
+        ("is", "<unknown process>", "<unknown process>", True),
+        ("is", "System", "<unknown process>", False),
     ],
 )
 def test_condition_matches(
