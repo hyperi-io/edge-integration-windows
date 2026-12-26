@@ -9,7 +9,7 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the subscription for the [TLS check](tls.md#what-it-sends). |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` creates the GPO for the [TLS check](tls.md), alone or beside the other two. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
-| `New-HyperiCollectorIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. |
+| `New-HyperiCollectorIdentity.ps1` | A host with the AD module and ktpass | For a Linux collector: creates its Kerberos service account, maps `host/<collector FQDN>` and `http/<collector FQDN>` to it and writes the keytab its admin installs. With `-PasswordFile` it writes a password instead, for a collector that takes Kerberos inside HTTPS. |
 
 To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
 
@@ -106,7 +106,20 @@ Two more overlays go to web and SQL servers, each to an AD group you name. A hos
 
 Domain hosts use Kerberos over HTTP on 5985, and WinRM encrypts the traffic. A Windows collector accepts it through its own computer account. A Linux collector needs the account and keytab `New-HyperiCollectorIdentity.ps1` creates. The keytab holds `host/<collector FQDN>@<REALM>` alone, so the collector must accept as that principal. Hosts ask for `http/` tickets, and the same key decrypts them. In OpenWEC that is `service_principal_name = "host/wec.example.com@EXAMPLE.COM"`, and an `http/` name stops it starting. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
 
-Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value becomes `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Issuing the certificates is your PKI's job, and `Install-HyperiWecServer.ps1` sets up Kerberos only, so a Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
+A collector can also take Kerberos inside HTTPS, on 5986. Leave `IssuerCA` out of the value, `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60`, and a host signs in with its computer account and no client certificate. Such a collector makes its key from the account's password:
+
+```powershell
+.\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -PasswordFile .\wec.txt
+.\New-HyperiCollectorIdentity.ps1 -Check -CollectorFqdn wec.example.com
+```
+
+- Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone, and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
+- It returns the realm, the account, the salt and `CheckValue`: 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
+- Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName, and `-Check` warns of both.
+- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and take the old one away a day later, once hosts' tickets have expired.
+- `-Remove -CollectorFqdn wec.example.com` deletes the account, if nothing else uses it.
+
+Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value ends in the CA's thumbprint: `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Issuing the certificates is your PKI's job, and `Install-HyperiWecServer.ps1` sets up Kerberos only, so a Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
 
 1. Give each host a machine certificate with Client Authentication from the CA, the Computer template for example. In certlm.msc, under the certificate's All Tasks, Manage Private Keys, give NETWORK SERVICE Read.
 2. Give the collector a certificate for its FQDN with Server Authentication, an HTTPS listener on it, and an inbound firewall rule for TCP 5986.
@@ -116,7 +129,7 @@ Hosts outside a domain, or a collector that asks for it, use HTTPS with client c
 
 `Test-HyperiWefSetup.ps1 -Stage Preflight` with an HTTPS address reads the collector's certificate, and reports its name, key, days left and whether this computer trusts it.
 
-A collector reached through a CNAME or a load balancer needs its `http/` and `host/` SPNs on that name as well.
+A collector reached through a CNAME or a load balancer needs its SPNs on that name as well: `http/`, and `host/` with a keytab.
 
 ## Windows Server 2019 and later
 

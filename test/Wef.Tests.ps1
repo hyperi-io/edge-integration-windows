@@ -79,9 +79,13 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
     }
 
-    It 'fails HTTPS without an IssuerCA thumbprint' {
-        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
-        ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be 'Fail'
+    It 'reports <Expected> on HTTPS with <What>' -ForEach @(
+        @{ What = 'no IssuerCA, for Kerberos'; Rest = ''; Expected = 'Pass' }
+        @{ What = 'a thumbprint'; Rest = ",IssuerCA=$('0' * 40)"; Expected = 'Pass' }
+        @{ What = 'a malformed thumbprint'; Rest = ",IssuerCA=$('0' * 39)"; Expected = 'Fail' }
+    ) {
+        $result = & $script:Checker -Stage Preflight -SubscriptionManager "Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60$Rest"
+        ($result | Where-Object { $_.Check -eq 'Subscription manager' }).Result | Should -Be $Expected
     }
 
     It 'only warns about the GroupPolicy module when no GPO is made' {
@@ -142,7 +146,8 @@ Describe 'Test-HyperiWefSetup' {
     It 'finds the subscription''s name first in events 100, 101 and 102' {
         $provider = (Get-WinEvent -ListLog 'Microsoft-Windows-Forwarding/Operational').OwningProviderName
         $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 }
-        @($events).Count | Should -Be 3
+        # An id can have more than one version.
+        @($events.Id | Sort-Object -Unique) | Should -Be 100, 101, 102
         foreach ($described in $events) { ([xml]$described.Template).template.data[0].name | Should -BeLike '*Subscription*' -Because "$($described.Id) $($described.Description): $($described.Template)" }
     }
 
@@ -473,13 +478,14 @@ Describe 'New-HyperiCollectorIdentity' {
     BeforeAll {
         function global:Get-ADDomain { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com'; NetBIOSName = 'EXAMPLE' } }
         function global:Get-ADObject { }
+        function global:Get-ADDomainController { [pscustomobject]@{ HostName = 'dc1.example.com' } }
         function global:Get-ADUser { }
         function global:New-ADUser { throw 'New-ADUser ran under -WhatIf' }
         function global:Set-ADUser { throw 'Set-ADUser ran under -WhatIf' }
     }
 
     AfterAll {
-        foreach ($name in 'Get-ADDomain', 'Get-ADObject', 'Get-ADUser', 'New-ADUser', 'Set-ADUser') { Remove-Item -Path "Function:\global:$name" }
+        foreach ($name in 'Get-ADDomain', 'Get-ADDomainController', 'Get-ADObject', 'Get-ADUser', 'New-ADUser', 'Set-ADUser') { Remove-Item -Path "Function:\global:$name" }
     }
 
     It 'previews a first run under -WhatIf and changes nothing' {
@@ -506,6 +512,201 @@ Describe 'New-HyperiCollectorIdentity' {
         Test-Path -LiteralPath $keytab | Should -BeTrue
         $asked['Keytab'] | Should -Be 'AES256-SHA1'
         $asked['Account'] | Should -Be 'AES256'
+    }
+}
+
+Describe 'New-HyperiCollectorIdentity with a password' {
+    BeforeAll {
+        $script:Identity = Join-Path $script:Wef 'New-HyperiCollectorIdentity.ps1'
+        # Its functions alone, without running it.
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:Identity, [ref]$null, [ref]$null)
+        $wanted = 'Get-KerberosKey', 'Get-CheckValue', 'New-AdminOnlySecurity', 'Write-SecretFile'
+        foreach ($function in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in $wanted }, $false)) { . ([scriptblock]::Create($function.Extent.Text)) }
+        $script:Mark = 'Signs Windows hosts in to an event collector. Made by New-HyperiCollectorIdentity.ps1 as '
+
+        function Get-Plain { param([Security.SecureString]$Secure) (New-Object Management.Automation.PSCredential('a', $Secure)).GetNetworkCredential().Password }
+        function Get-Made {
+            # An account as this script leaves it.
+            param([hashtable]$With = @{})
+            $made = @{
+                sAMAccountName = 'svc-wec'; DistinguishedName = 'CN=svc-wec,DC=example,DC=com'; Description = "$($script:Mark)svc-wec"; Enabled = $true; LockedOut = $false
+                servicePrincipalName = @('http/wec.example.com'); userPrincipalName = $null; MemberOf = @(); PasswordNeverExpires = $true; AccountNotDelegated = $true
+                TrustedForDelegation = $false; TrustedToAuthForDelegation = $false; 'msDS-AllowedToDelegateTo' = @(); 'msDS-SupportedEncryptionTypes' = 16
+            }
+            foreach ($key in $With.Keys) { $made[$key] = $With[$key] }
+            [pscustomobject]$made
+        }
+    }
+
+    BeforeEach {
+        # Stand-ins for the ActiveDirectory module. They keep one account and every call.
+        $ad = @{ Account = $null; Owners = @(); Quota = 10; Calls = @(); Password = $null; Fail = '' }
+        $file = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.txt')
+        $note = {
+            param([string]$Name, [object[]]$Given)
+            $said = @{}
+            for ($i = 0; $i -lt $Given.Count; $i++) {
+                $key = "$($Given[$i])".Trim('-', ':')
+                if ($i + 1 -lt $Given.Count -and -not ($Given[$i + 1] -is [string] -and $Given[$i + 1].StartsWith('-'))) { $i++; $said[$key] = $Given[$i] }
+                else { $said[$key] = $true }
+            }
+            $ad.Calls += $Name
+            if ($ad.Fail -eq $Name) { throw "$Name failed" }
+            $said
+        }.GetNewClosure()
+        $commands = @{
+            'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com'; NetBIOSName = 'EXAMPLE' } }
+            'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
+            'Get-ADObject'             = { if ($args -contains '-LDAPFilter') { $ad.Owners } else { [pscustomobject]@{ 'ms-DS-MachineAccountQuota' = $ad.Quota } } }
+            'Get-ADUser'               = { $ad.Account }
+            'New-ADUser'               = {
+                $said = & $note 'New-ADUser' $args
+                $ad.Account = [pscustomobject]@{ sAMAccountName = $said.SamAccountName; DistinguishedName = "CN=$($said.Name),$($said.Path)"; Said = $said; Names = @(); Enabled = $said.Enabled; Description = $said.Description }
+                $ad.Account
+            }
+            'Set-ADAccountPassword'    = { $ad.Password = (& $note 'Set-ADAccountPassword' $args).NewPassword }
+            'Set-ADUser'               = { $said = & $note 'Set-ADUser' $args; if ($said.ServicePrincipalNames) { $ad.Account.Names += $said.ServicePrincipalNames.Add }; if ($said.Description) { $ad.Account.Description = $said.Description } }
+            'Enable-ADAccount'         = { & $note 'Enable-ADAccount' $args | Out-Null; $ad.Account.Enabled = $true }
+            'Remove-ADUser'            = { & $note 'Remove-ADUser' $args | Out-Null; $ad.Account = $null }
+            'ktpass.exe'               = { & $note 'ktpass.exe' $args | Out-Null }
+        }
+        foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name].GetNewClosure() }
+    }
+
+    It 'makes the key in RFC 3962 for <Rounds> rounds' -ForEach @(
+        @{ Rounds = 1; Secret = 'password'; Salt = 'ATHENA.MIT.EDUraeburn'; Key = 'fe697b52bc0d3ce14432ba036a92e65bbb52280990a2fa27883998d72af30161' }
+        @{ Rounds = 1200; Secret = 'password'; Salt = 'ATHENA.MIT.EDUraeburn'; Key = '55a6ac740ad17b4846941051e1e8b0a7548d93b0ab30a8bc3ff16280382b8c2a' }
+        @{ Rounds = 1200; Secret = 'X' * 64; Salt = 'pass phrase equals block size'; Key = '89adee3608db8bc71f1bfbfe459486b05618b70cbae22092534e56c553ba4b34' }
+    ) {
+        $made = Get-KerberosKey -Secret $Secret -Salt $Salt -Rounds $Rounds
+        ([BitConverter]::ToString($made) -replace '-').ToLowerInvariant() | Should -Be $Key
+    }
+
+    It 'returns the check value a collector makes from the same settings' {
+        # Made up, and worked out apart from this script with Python and OpenSSL.
+        $made = Get-KerberosKey -Secret ('Fa1rDinkum' * 6 + 'Ab12') -Salt 'CORP.EXAMPLE.COMsvc-wec'
+        ([BitConverter]::ToString($made) -replace '-').ToLowerInvariant() | Should -Be 'b58214c655983ec3d64cf22be7045113921650e41f223ad57da789da2438fb0d'
+        Get-CheckValue -Key $made | Should -Be '96dba797'
+    }
+
+    It 'creates the account with the http/ names alone, and turns it on last' {
+        $result = & $script:Identity -CollectorFqdn 'Wec.Example.com', 'wec2.example.com' -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
+        $secret = [IO.File]::ReadAllText($file)
+        $secret | Should -MatchExactly '\A[A-Za-z0-9]{64}\z'
+        Get-Plain $ad.Password | Should -BeExactly $secret
+        $ad.Calls | Should -Be 'New-ADUser', 'Set-ADAccountPassword', 'Set-ADUser', 'Enable-ADAccount'
+        $ad.Account.Names | Should -Be 'http/wec.example.com', 'http/wec2.example.com'
+        $ad.Account.Said.Enabled | Should -BeFalse
+        $ad.Account.Said.KerberosEncryptionType | Should -Be 'AES256'
+        $ad.Account.Said.AccountNotDelegated | Should -BeTrue
+        $ad.Account.Said.Keys | Should -Not -Contain 'UserPrincipalName'
+        $result.Realm, $result.Account, $result.Salt, $result.Hosts | Should -BeExactly 'EXAMPLE.COM', 'svc-wec', 'EXAMPLE.COMsvc-wec', '*.example.com'
+        $result.CheckValue | Should -Be (Get-CheckValue -Key (Get-KerberosKey -Secret $secret -Salt 'EXAMPLE.COMsvc-wec'))
+        $result | Out-String -Width 500 | Should -Not -Match $secret
+    }
+
+    It 'writes a password file only administrators can open' {
+        & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false | Out-Null
+        $acl = Get-Acl -LiteralPath $file
+        $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value | Should -Be 'S-1-5-32-544'
+        $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object | Should -Be 'S-1-5-18', 'S-1-5-32-544'
+    }
+
+    It 'changes nothing where <What>' -ForEach @(
+        @{ What = 'the file exists'; Before = { Set-Content -LiteralPath $file -Value 'in use' }; Said = '*exists. Name a new file*' }
+        @{ What = 'the account exists'; Before = { $ad.Account = Get-Made }; Said = '*-Rotate*' }
+        @{ What = 'another account has the name'; Before = { $ad.Owners = @([pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other' }) }; Said = '*already registered to other*' }
+    ) {
+        . $Before
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false } | Should -Throw $Said
+        $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'leaves no account and no file when a step fails' {
+        $ad.Fail = 'Set-ADUser'
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false } | Should -Throw '*Set-ADUser failed*'
+        $ad.Account | Should -BeNullOrEmpty
+        Test-Path -LiteralPath $file | Should -BeFalse
+    }
+
+    It 'previews under -WhatIf and changes nothing' {
+        $result = & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -WhatIf
+        $result.CheckValue | Should -BeNullOrEmpty
+        $ad.Calls | Should -BeNullOrEmpty
+        Test-Path -LiteralPath $file | Should -BeFalse
+    }
+
+    It 'writes a new password first, and sets it with -Apply' {
+        $ad.Account = Get-Made
+        $new = & $script:Identity -Rotate -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
+        $ad.Calls | Should -BeNullOrEmpty
+        $set = & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
+        Get-Plain $ad.Password | Should -BeExactly ([IO.File]::ReadAllText($file))
+        $set.CheckValue | Should -Be $new.CheckValue
+        $set.Names | Should -Be 'http/wec.example.com'
+    }
+
+    It 'refuses to set a password where <What>' -ForEach @(
+        @{ What = 'others can open the file'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $file -Text ('a' * 64); & icacls.exe $file /grant '*S-1-5-32-545:R' | Out-Null }; Said = '*more than administrators*' }
+        @{ What = 'the file is not one this script wrote'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $file -Text 'Summer2027' }; Said = "*isn't a password file*" }
+        @{ What = 'the account is not one this script made'; Before = { $ad.Account = Get-Made @{ Description = 'SQL Server' }; Write-SecretFile -Path $file -Text ('a' * 64) }; Said = '*left alone*' }
+        @{ What = 'the account has a userPrincipalName'; Before = { $ad.Account = Get-Made @{ userPrincipalName = 'a@example.com' }; Write-SecretFile -Path $file -Text ('a' * 64) }; Said = '*userPrincipalName*' }
+    ) {
+        . $Before
+        { & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false } | Should -Throw $Said
+        $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'makes no keytab for an account that has a password' {
+        $ad.Account = Get-Made
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $file -SkipPreflight -Confirm:$false } | Should -Throw '*-PasswordFile*'
+        $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'passes a sound account, and changes nothing' {
+        $ad.Account = Get-Made
+        $ad.Quota = 0
+        Set-Item -Path 'function:Resolve-DnsName' -Value { [pscustomobject]@{ Type = 'A' } }
+        # klist's labels are in the host's language.
+        Set-Item -Path 'function:klist.exe' -Value { "A ticket to http/wec.example.com has been retrieved successfully.`n#0>`tClient: admin @ EXAMPLE.COM`n`tServer: krbtgt/EXAMPLE.COM @ EXAMPLE.COM`n`tTyp: RC4`n#1>`tClient: admin @ EXAMPLE.COM`n`tServer: http/wec.example.com @ EXAMPLE.COM`n`tTyp: AES-256-CTS-HMAC-SHA1-96" }
+        $result = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
+        @($result | Where-Object { $_.Result -ne 'Pass' }) | Should -BeNullOrEmpty -Because ($result | Out-String -Width 250)
+        $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'finds <What>' -ForEach @(
+        @{ What = 'a weaker encryption type'; With = @{ 'msDS-SupportedEncryptionTypes' = 24 }; Check = 'Encryption'; Expected = 'Fail' }
+        @{ What = 'a disabled account'; With = @{ Enabled = $false }; Check = 'Account'; Expected = 'Fail' }
+        @{ What = 'a name that is missing'; With = @{ servicePrincipalName = @() }; Check = 'Name http/wec.example.com'; Expected = 'Fail' }
+        @{ What = 'a userPrincipalName'; With = @{ userPrincipalName = 'a@example.com' }; Check = 'Salt'; Expected = 'Warn' }
+        @{ What = 'a rename since the password was set'; With = @{ sAMAccountName = 'Svc-Wec' }; Check = 'Salt'; Expected = 'Warn' }
+        @{ What = 'another service on the account'; With = @{ servicePrincipalName = @('http/wec.example.com', 'MSSQLSvc/db1') }; Check = 'Other names'; Expected = 'Warn' }
+        @{ What = 'a group it does not need'; With = @{ MemberOf = @('CN=Domain Admins') }; Check = 'Rights'; Expected = 'Warn' }
+        @{ What = 'a domain any user can join computers to'; With = @{}; Check = 'Computer accounts'; Expected = 'Warn' }
+        @{ What = 'a ticket with another encryption type'; With = @{}; Check = 'Ticket http/wec.example.com'; Expected = 'Fail' }
+    ) {
+        $ad.Account = Get-Made $With
+        Set-Item -Path 'function:Resolve-DnsName' -Value { [pscustomobject]@{ Type = 'A' } }
+        Set-Item -Path 'function:klist.exe' -Value { "#0>`tServer: http/wec.example.com @ EXAMPLE.COM`n`tRC4" }
+        $result = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
+        ($result | Where-Object { $_.Check -eq $Check }).Result | Should -Be $Expected -Because ($result | Out-String -Width 250)
+    }
+
+    It 'deletes the account it made' {
+        $ad.Account = Get-Made
+        (& $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false).Action | Should -Be 'Removed'
+        $ad.Calls | Should -Be 'Remove-ADUser'
+    }
+
+    It 'keeps an account that has <What>' -ForEach @(
+        @{ What = 'another name'; With = @{ servicePrincipalName = @('http/wec.example.com', 'http/other.example.com') } }
+        @{ What = 'a group'; With = @{ MemberOf = @('CN=Backup') } }
+        @{ What = 'delegation'; With = @{ TrustedForDelegation = $true } }
+        @{ What = 'no mark of ours'; With = @{ Description = 'Kerberos identity of the event collector' } }
+    ) {
+        $ad.Account = Get-Made $With
+        { & $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false } | Should -Throw
+        $ad.Calls | Should -BeNullOrEmpty
     }
 }
 

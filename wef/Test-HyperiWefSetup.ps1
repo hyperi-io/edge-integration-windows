@@ -143,17 +143,20 @@ function Test-Preflight {
 
     $hub = $CollectorFqdn
     $port = 0
+    $services = 'host', 'http'
     if ($SubscriptionManager) {
         $pattern = '^Server=(?<scheme>https?)://(?<host>[^:/,]+):(?<port>\d+)/wsman/SubscriptionManager/WEC(?<rest>(,[A-Za-z]+=[^,]+)*)$'
         $match = [regex]::Match($SubscriptionManager, $pattern)
         if (-not $match.Success) {
             New-Check 'Subscription manager' Fail "Expected Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60"
         }
-        elseif ($match.Groups['scheme'].Value -eq 'https' -and $match.Groups['rest'].Value -notmatch ',IssuerCA=[0-9A-Fa-f]{40}') {
-            New-Check 'Subscription manager' Fail 'HTTPS needs IssuerCA=<thumbprint of the CA that issued the hosts'' client certificates>'
+        elseif ($match.Groups['rest'].Value -match ',IssuerCA=(?![0-9A-Fa-f]{40}(,|$))') {
+            New-Check 'Subscription manager' Fail 'IssuerCA is the thumbprint of the CA that issued the hosts'' client certificates, 40 hex digits. Leave it out where hosts sign in with Kerberos.'
         }
         else {
             New-Check 'Subscription manager' Pass $SubscriptionManager
+            # With no IssuerCA a host signs in with Kerberos inside HTTPS, and asks for http/ alone.
+            if ($match.Groups['scheme'].Value -eq 'https') { $services = @(if ($match.Groups['rest'].Value -notmatch ',IssuerCA=') { 'http' }) }
             if (-not $hub) { $hub = $match.Groups['host'].Value }
             $port = [int]$match.Groups['port'].Value
         }
@@ -173,7 +176,7 @@ function Test-Preflight {
             else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         }
         if ($domain) {
-            foreach ($spn in "host/$($hub.ToLowerInvariant())", "http/$($hub.ToLowerInvariant())") {
+            foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
                 $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
                 if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
                 elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
