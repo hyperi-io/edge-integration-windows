@@ -56,7 +56,7 @@ We never ship the Sysmon binary. The script downloads it from Microsoft, or take
 
 Windows 11 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## What it logs
 
@@ -68,6 +68,7 @@ Each level logs everything the level below it does, and `test_heavier_level_logs
 | Network connection (3) | include rules | as low | every connection, bar exclusions |
 | Driver load (6) | every load | every load | every load |
 | Raw disk read (9) | off | off | every read |
+| Image load (7) | include rules, bar exclusions | as low | as low |
 | File create (11) | include rules | as low | as low |
 | Registry (12, 13, 14) | include rules | as low | as low |
 | Named pipe (17, 18) | include rules | as low | every pipe, bar exclusions |
@@ -80,8 +81,8 @@ DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon
 | DNS tier | Logs |
 |---|---|
 | `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
-| `standard` | Every lookup, bar names an attacker cannot use, and lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup, bar names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. |
+| `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
+| `full` | Every lookup, bar those by Defender for Endpoint (`MsSense.exe`) and of names an attacker can't use: OCSP and CRL hosts, reverse lookups and the local machine. |
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
@@ -95,7 +96,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 
 ## What it costs
 
-`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 TCP connects. Medians of `-Repeat 5` on a GitHub-hosted Windows Server 2025 runner:
+`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 tries at a TCP connection. Medians of five rounds (`-Repeat 5`) in the `bench` job of `.github/workflows/windows.yml`, on a GitHub-hosted Windows Server 2025 runner:
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---:|---:|---:|
@@ -104,11 +105,11 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 | medium | 4,444 | 406 | 540 |
 | high | 4,602 | 344 | 935 |
 
-Low used more CPU than medium in every round. It has the most filter conditions of the three ([`sysmon/hyperi-sysmon-low.xml`](../sysmon/hyperi-sysmon-low.xml)), and Sysmon tests each event against them, so the level sets what is logged, not what Sysmon spends. One host and one workload, so read these as relative, not as a sizing guide.
+Low used more CPU than medium in all five rounds. It has the most filter conditions of the three ([`sysmon/hyperi-sysmon-low.xml`](../sysmon/hyperi-sysmon-low.xml)) and Sysmon tests each event against them. So a level that logs less can cost more. This is one host and one workload: use the figures to compare levels.
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes one kind of rule in its modules: an image load test on `OriginalFileName` becomes a test on the file's path. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes one kind of rule in its modules: an image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. It stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|
