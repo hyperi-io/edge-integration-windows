@@ -54,13 +54,13 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-Windows 11 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
+Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
 It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## What it logs
 
-Each level logs everything the level below it does, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
+Each level logs everything the level below it does, bar one DNS case, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell. Medium and high leave out those programs' reverse lookups and lookups of OCSP and CRL hosts. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
 | Event | low | medium | high |
 |---|---|---|---|
@@ -78,34 +78,30 @@ Each level logs everything the level below it does, and `test_heavier_level_logs
 
 DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
 
-| DNS tier | Logs |
-|---|---|
-| `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
-| `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup, bar those by Defender for Endpoint (`MsSense.exe`) and of names an attacker can't use: OCSP and CRL hosts, reverse lookups and the local machine. |
+- `targeted`: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
+- `standard`: as `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
+- `full`: every lookup except reverse lookups, those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
-| Overlay | Adds |
-|---|---|
-| `dc` | Every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`. |
-| `webserver` | Every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc`, `.asa` and `.phtml`. |
-| `sql` | Every process SQL Server or SQL Agent starts, xp_cmdshell included, and every executable they write. |
+- `dc`: every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`.
+- `webserver`: every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`.
+- `sql`: every process SQL Server or SQL Agent starts, xp_cmdshell included, and every executable they write.
 
-Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `.asp`, `.ashx`, `.asmx`, `.jsp` and `.php` files, and of `web.config` and `applicationHost.config`.
+Every level already logs writes of `.aspx`, `.asp`, `.asa`, `.ashx`, `.asmx`, `.jsp` and `.php` files in any folder, of `web.config` under `\inetpub\` or `\wwwroot\`, and of `applicationHost.config`.
 
 ## What it costs
 
-`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 tries at a TCP connection. Medians of five rounds (`-Repeat 5`) in the `bench` job of `.github/workflows/windows.yml`, on a GitHub-hosted Windows Server 2025 runner:
+`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 tries at a TCP connection. Medians of five rounds (`-Repeat 5`) in the `bench` job of `.github/workflows/windows.yml`, on a GitHub-hosted Windows Server 2025 runner ([the run](https://github.com/hyperi-io/edge-integration-windows/actions/runs/52025064053)):
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---:|---:|---:|
-| off | 3,947 | 0 | 0 |
-| low | 4,467 | 656 | 529 |
-| medium | 4,444 | 406 | 540 |
-| high | 4,602 | 344 | 935 |
+| off | 3,569 | 0 | 0 |
+| low | 4,052 | 391 | 526 |
+| medium | 4,114 | 344 | 520 |
+| high | 4,088 | 422 | 934 |
 
-Low ran first in every round, straight after Sysmon was installed, so its CPU can include Sysmon starting up. This is one host and one workload, too little to size a host from.
+The three levels' CPU times overlap from round to round. Each round measured Sysmon off, ran the workload once on low unmeasured, then measured low, medium and high. The counts include a few events from Windows itself, which is why low's can be above medium's. This is one host and one workload, too little to size a host from.
 
 ## Where the rules come from
 

@@ -1,11 +1,15 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 11_file_create/exclude_microsoft_windows_update.xml (MIT), minus Runscripthelper.exe, which LOLBAS lists. -->
+  <!-- sysmon-modular 11_file_create/exclude_microsoft_windows_update.xml (MIT), for the program that installs updates alone. WinSxS also holds copies of PowerShell, Runscripthelper.exe and other LOLBAS tools anyone can run. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <FileCreate onmatch="exclude">
         <Rule groupRelation="and">
-          <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows</Image>
-          <Image condition="excludes any">runscripthelper.exe</Image>
+          <Image condition="begin with">C:\WINDOWS\winsxs\amd64_microsoft-windows-servicingstack_</Image>
+          <Image condition="end with">\TiWorker.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\WINDOWS\winsxs\arm64_microsoft-windows-servicingstack_</Image>
+          <Image condition="end with">\TiWorker.exe</Image>
         </Rule>
       </FileCreate>
     </RuleGroup>

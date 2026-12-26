@@ -1,12 +1,14 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 8_create_remote_thread/exclude_google_chrome.xml (MIT), each image anchored to an administrator-only folder. -->
+  <!-- sysmon-modular 8_create_remote_thread/exclude_google_chrome.xml (MIT), for threads Chrome starts in Chrome, both at its install path. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <CreateRemoteThread onmatch="exclude">
         <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</SourceImage>
           <TargetImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</TargetImage>
         </Rule>
         <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</SourceImage>
           <TargetImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</TargetImage>
         </Rule>
       </CreateRemoteThread>

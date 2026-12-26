@@ -129,6 +129,59 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe\Debugger" -and $t.Event.RuleName -like '*T1546.012*' }
         }
         @{
+            Name    = 'empty key that registers an antimalware provider'
+            EventId = 12
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                # Not a class id, so Windows loads nothing for it.
+                $key = "HKLM:\SOFTWARE\Microsoft\AMSI\Providers\$($t.Marker)"
+                New-Item -Path $key | Out-Null
+                Remove-Item -LiteralPath $key
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\AMSI\Providers\$($t.Marker)" -and $t.Event.EventType -eq 'CreateKey' }
+        }
+        @{
+            Name    = 'any other empty key, which is excluded'
+            EventId = 12
+            Fires   = @()
+            Trigger = {
+                param($t)
+                $key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$($t.Marker).exe"
+                New-Item -Path $key | Out-Null
+                Remove-Item -LiteralPath $key
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe" -and $t.Event.EventType -eq 'CreateKey' }
+        }
+        @{
+            Name    = 'security service disabled, with its ATT&CK tag'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                # A made-up service whose name starts like Defender for Endpoint's, so no real one is touched.
+                $key = "HKLM:\SYSTEM\CurrentControlSet\Services\Sense$($t.Marker)"
+                New-Item -Path $key | Out-Null
+                try { Set-ItemProperty -LiteralPath $key -Name Start -Value 4 -Type DWord }
+                finally { Remove-Item -LiteralPath $key -Recurse }
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\Sense$($t.Marker)\Start" -and $t.Event.RuleName -like '*T1685*' }
+        }
+        @{
+            Name    = 'persistence: Run value named like an excluded one'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+                if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+                $name = "$($t.Marker)\services\BITS\Start"
+                New-ItemProperty -LiteralPath $key -Name $name -Value 3 -PropertyType DWord | Out-Null
+                Remove-ItemProperty -LiteralPath $key -Name $name
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker)\services\BITS\Start" -and $t.Event.RuleName -like '*T1547.001*' }
+        }
+        @{
             Name    = 'persistence: Run key value'
             EventId = 13
             Fires   = 'low', 'medium', 'high'
@@ -210,12 +263,23 @@ BeforeDiscovery {
             Fires   = @()
             Trigger = {
                 param($t)
+                $since = (Get-Date).AddSeconds(-1)
                 $t.ShellIds = foreach ($folder in 'System32', 'SysWOW64') {
                     $shell = Start-Process -FilePath "$env:SystemRoot\$folder\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
                     $shell.Id
                 }
+                # PowerShell loads its own library, which is logged, after the runtime. Once that event is here, so is any the exclusion missed.
+                foreach ($id in $t.ShellIds) {
+                    $match = { param($s) $s.Event.ProcessId -eq $s.ShellId -and $s.Event.ImageLoaded -match '\\System\.Management\.Automation(\.ni)?\.dll$' }
+                    $loaded = Get-SysmonEvent -Id 7 -Since $since -Match $match -Test @{ ShellId = $id } -WaitSeconds 20
+                    if (-not $loaded) { throw "Sysmon logged no load of PowerShell's own library by process $id" }
+                }
             }
-            Match   = { param($t) $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit)\.dll$' -and $t.Event.ProcessId -in $t.ShellIds }
+            Match   = {
+                param($t)
+                $t.Event.ProcessId -in $t.ShellIds -and
+                ($t.Event.RuleName -like '*T1055*' -or $t.Event.ImageLoaded -match '\\(mscoree|mscoreeis?|clr|clrjit|mscorlib(\.ni)?)\.dll$')
+            }
         }
         @{
             Name    = 'named pipe with a RemCom name'
@@ -252,7 +316,7 @@ BeforeAll {
         param([int]$Id, [datetime]$Since, [scriptblock]$Match, [hashtable]$Test, [int]$WaitSeconds)
 
         # Get-WinEvent formats messages, which maps Sysmon64.exe into this process until GC and blocks a reinstall.
-        $xpath = "*[System[EventID=$Id and TimeCreated[@SystemTime>='$($Since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ'))']]]"
+        $xpath = "*[System[EventID=$Id and TimeCreated[@SystemTime>='$($Since.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture))']]]"
         $query = New-Object Diagnostics.Eventing.Reader.EventLogQuery($script:Log, 'LogName', $xpath)
         $deadline = (Get-Date).AddSeconds($WaitSeconds)
         do {
@@ -291,7 +355,8 @@ BeforeAll {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $match = { param($t) "$($t.Event.ConfigurationFileHash)" -match $t.Hash }
             $applied = Get-SysmonEvent -Id 16 -Since $since -Match $match -Test @{ Hash = $result.ConfigHash } -WaitSeconds 30
-            Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): $(if ($applied) { "after $($clock.ElapsedMilliseconds) ms" } else { 'not seen in 30 s' })"
+            if (-not $applied) { throw "Sysmon logged no event 16 for config $($result.ConfigHash) in 30 s" }
+            Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): after $($clock.ElapsedMilliseconds) ms"
         }
         return $result
     }
@@ -347,7 +412,7 @@ Describe 'level <_>' -ForEach $Levels {
         }
         else {
             $found = Get-SysmonEvent -Id $EventId -Since $since -Match $Match -Test $test -WaitSeconds 6
-            $found | Should -BeNullOrEmpty -Because "level $($script:Level) should not log event $EventId"
+            $found | Should -BeNullOrEmpty -Because "level $($script:Level) should not log event $EventId, and logged $($found | Out-String)"
         }
     }
 }

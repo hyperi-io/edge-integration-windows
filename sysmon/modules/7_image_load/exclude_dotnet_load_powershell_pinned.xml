@@ -1,13 +1,18 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 7_image_load/exclude_dotnet_load_powershell.xml (MIT), each .NET runtime file at its install path. -->
+  <!-- sysmon-modular 7_image_load/exclude_dotnet_load_powershell.xml (MIT), each .NET runtime file at its install path. Windows PowerShell loads them at every start, and the T1055 rules would tag each load. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ImageLoad onmatch="exclude">
         <Rule groupRelation="and">
-          <!--    COMMENT: Removes unnecessary ImageLoaded events. These 4 DLLs flag as Process Injection normally -->
           <!--    COMMENT: I consider this to be noise - there are many other notifications PowerShell has been started. -->
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
+          <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorlib.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscorlib.dll</ImageLoaded>
+        </Rule>
+        <!-- .NET's class library, which every start of Windows PowerShell loads. The folder's name ends in _32, _64 or _ARM64. -->
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_</ImageLoaded>
+          <ImageLoaded condition="end with">\mscorlib.ni.dll</ImageLoaded>
         </Rule>
       </ImageLoad>
     </RuleGroup>
