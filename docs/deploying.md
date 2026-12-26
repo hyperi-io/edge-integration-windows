@@ -31,7 +31,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 | `ConfigFileHash` | The SHA256 of the `-ConfigPath` file, in upper case. |
 | `DnsTier` | The `-DnsTier` value, or empty. |
 | `Overlay` | The `-Overlay` values, sorted and joined with commas, or empty. |
-| `AttackLabels` | `on` or `off`, whichever the loaded config has. |
+| `AttackLabels` | `on` where the loaded config has technique ids, else `off`. |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:
 

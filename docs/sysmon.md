@@ -68,7 +68,7 @@ Sysmon writes the name of the rule that matched in each event's `RuleName`. With
 | `on` | `technique_id=T1033,technique_name=System Owner/User Discovery` |
 | `off` | `rule=include_living_off_the_land` |
 
-A new install is off. Without the parameter, a host whose Sysmon already has technique ids keeps them, so an upgrade doesn't break a search on them. The installer loads the `off` configs from `sysmon/unlabelled/`, which has the same file names, so `-ConfigPath` is the same for both. A config of your own has no copy there and loads as it is.
+A new install is off. Without the parameter, a host keeps what it has, so an upgrade doesn't break a search on the technique ids. The installer loads the `off` configs from `sysmon/unlabelled/`, which has the same file names, so `-ConfigPath` is the same for both. A config of your own has no copy there and loads as it is.
 
 ## What it logs
 

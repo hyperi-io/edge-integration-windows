@@ -34,10 +34,10 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
-RuleName, off the name of the rule's file. Left out, a host whose Sysmon already
-has technique ids keeps them, and any other gets none. The configs without
-labels have the same names, in unlabelled\ beside -ConfigPath. A config of your
-own with no copy there loads as it is.
+RuleName, off the name of the rule's file. Left out, a host keeps what it has,
+and one with no labels gets none. The configs without labels have the same
+names, in unlabelled\ beside -ConfigPath. A config of your own with no copy
+there loads as it is.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
@@ -56,8 +56,8 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, AttackLabels, on or off, and RestartNeeded, true while the Sysmon
-log is not there yet.
+now loaded, AttackLabels, on where that config has technique ids, and
+RestartNeeded, true while the Sysmon log is not there yet.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
@@ -316,12 +316,14 @@ function Get-LocalMachine {
     return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
 }
 
-function Get-RecordedRulesHash {
+function Get-Recorded {
+    param([string]$Name)
+
     $machine = Get-LocalMachine
     try {
         $key = $machine.OpenSubKey($StateKey)
         if (-not $key) { return '' }
-        try { return [string]$key.GetValue('RulesHash', '') } finally { $key.Dispose() }
+        try { return [string]$key.GetValue($Name, '') } finally { $key.Dispose() }
     }
     finally { $machine.Dispose() }
 }
@@ -423,19 +425,19 @@ try {
         throw "Config without ATT&CK labels not found: $unlabelled"
     }
     $labels = $AttackLabels
-    if (-not $labels) { $labels = if ((Test-LoadedAttackLabel) -or -not (Test-Path -LiteralPath $unlabelled)) { 'on' } else { 'off' } }
-    $chosen = $given
-    $fragments = $PSScriptRoot
-    if ($labels -eq 'off') {
-        $chosen = $unlabelled
-        $fragments = Join-Path $PSScriptRoot 'unlabelled'
-    }
+    # The record comes first, as someone may have edited the loaded rules.
+    if (-not $labels) { $labels = Get-Recorded -Name AttackLabels }
+    if (-not $labels) { $labels = if (Test-LoadedAttackLabel) { 'on' } else { 'off' } }
+    $chosen = if ($labels -eq 'off' -and (Test-Path -LiteralPath $unlabelled)) { $unlabelled } else { $given }
+    $fragments = if ($labels -eq 'off') { Join-Path $PSScriptRoot 'unlabelled' } else { $PSScriptRoot }
     # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
     Copy-Item -LiteralPath $chosen -Destination $config -WhatIf:$false
     $configFileHash = (Get-FileHash -LiteralPath $given -Algorithm SHA256).Hash.ToUpperInvariant()
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier -Folder $fragments }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name -Folder $fragments }
     $locks += Lock-File -Path $config
+    # A site's own config can have ids or none, whatever was asked for.
+    $labels = if (Select-String -LiteralPath $config -SimpleMatch 'name="technique_id=' -Quiet) { 'on' } else { 'off' }
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
@@ -480,7 +482,7 @@ try {
             $action = 'Upgraded'
         }
     }
-    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-RecordedRulesHash)) {
+    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-Recorded -Name RulesHash)) {
         if ($PSCmdlet.ShouldProcess($ConfigPath, 'Load config')) {
             Assert-MicrosoftSigned -Path $installed.Path
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-c', $config

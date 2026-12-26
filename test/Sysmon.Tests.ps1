@@ -515,6 +515,18 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
         $now = [byte[]](Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
         [Convert]::ToBase64String($now) | Should -Be ([Convert]::ToBase64String([byte[]]$script:HighRules))
     }
+
+    It 'keeps the labels when the edit took them out' {
+        Set-ItemProperty -LiteralPath $script:Parameters -Name Rules -Value ([byte[]](0..63)) -Type Binary
+        $repaired = & $script:Installer -ConfigPath $script:High -AcceptEula
+        $repaired.Action | Should -Be 'ConfigUpdated'
+        $repaired.AttackLabels | Should -Be 'on'
+    }
+
+    It 'keeps the labels of a release that recorded none' {
+        Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels
+        (& $script:Installer -ConfigPath $script:High -AcceptEula).AttackLabels | Should -Be 'on'
+    }
 }
 
 Describe 'Install-HyperiSysmon records what it loaded' {
@@ -556,9 +568,11 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $again = & $script:Installer -ConfigPath $script:Low -DnsTier targeted -Overlay webserver -AcceptEula
         $again.Action | Should -Be 'Unchanged'
         $again.AttackLabels | Should -Be 'off'
+        Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels
+        (& $script:Installer -ConfigPath $script:Low -DnsTier targeted -Overlay webserver -AcceptEula).AttackLabels | Should -Be 'off'
     }
 
-    It 'stops where a config has no copy without labels' {
+    It 'stops where a config has no copy without labels, and loads it as it is unasked' {
         $own = Join-Path $TestDrive 'own.xml'
         Copy-Item -LiteralPath $script:Low -Destination $own
         { & $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula } | Should -Throw '*without ATT&CK labels not found*'
