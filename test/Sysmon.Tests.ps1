@@ -291,7 +291,8 @@ BeforeAll {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $match = { param($t) "$($t.Event.ConfigurationFileHash)" -match $t.Hash }
             $applied = Get-SysmonEvent -Id 16 -Since $since -Match $match -Test @{ Hash = $result.ConfigHash } -WaitSeconds 30
-            Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): $(if ($applied) { "after $($clock.ElapsedMilliseconds) ms" } else { 'not seen in 30 s' })"
+            if (-not $applied) { throw "Sysmon logged no event 16 for config $($result.ConfigHash) in 30 s" }
+            Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): after $($clock.ElapsedMilliseconds) ms"
         }
         return $result
     }

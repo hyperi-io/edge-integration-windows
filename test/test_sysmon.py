@@ -427,7 +427,15 @@ def event_tag(config: Path, name: str, fields: dict[str, str]) -> str | None:
 
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+MSHTA = r"C:\Windows\System32\mshta.exe"
 DOTNET = r"C:\Windows\Microsoft.NET"
+RUNTIME = [
+    rf"C:\Windows\{folder}\mscoree.dll" for folder in ("System32", "SysWOW64")
+] + [
+    rf"{DOTNET}\{folder}\v4.0.30319\{name}.dll"
+    for folder in ("Framework", "Framework64", "FrameworkArm64")
+    for name in ("mscoreei", "mscoreeis", "clr", "clrjit")
+]
 NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 
 
@@ -435,10 +443,9 @@ NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 @pytest.mark.parametrize(
     ("image", "loaded", "technique"),
     [
-        (POWERSHELL, rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", None),
-        (POWERSHELL, r"C:\Windows\System32\mscoree.dll", None),
-        (POWERSHELL_32, rf"{DOTNET}\Framework\v4.0.30319\clrjit.dll", None),
-        (POWERSHELL_32, r"C:\Windows\SysWOW64\mscoree.dll", None),
+        *((POWERSHELL, path, None) for path in RUNTIME),
+        *((POWERSHELL_32, path, None) for path in RUNTIME),
+        *((r"C:\Tools\powershell.exe", path, "T1055") for path in RUNTIME),
         (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
         (
@@ -448,22 +455,16 @@ NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
         ),
         (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", "T1055"),
         (POWERSHELL, r"C:\Tools\clr.dll", "T1055"),
-        (r"C:\Tools\a.exe", rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", "T1055"),
-        (
-            r"C:\Windows\System32\mshta.exe",
-            r"C:\Windows\System32\jscript9.dll",
-            "T1218",
-        ),
-        (
-            r"C:\Windows\System32\mshta.exe",
-            r"C:\Windows\System32\jscript9legacy.dll",
-            "T1218.005",
-        ),
+        (MSHTA, r"C:\Windows\System32\jscript9.dll", "T1218.005"),
+        (MSHTA, r"C:\Windows\System32\jscript9legacy.dll", "T1218.005"),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\jscript9.dll", None),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\jscript9legacy.dll", None),
         (
             r"C:\Windows\System32\rundll32.exe",
             r"C:\Windows\System32\comsvcs.dll",
             "T1003.004",
         ),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\comsvcs.dll", None),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\kernel32.dll", None),
     ],
 )
