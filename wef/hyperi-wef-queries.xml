@@ -4,6 +4,7 @@
 <QueryList>
   <Query Id="0" Path="System">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- Anti-malware *old* events, but only detect events (cuts down noise) -->
     <Select Path="System">*[System[Provider[@Name='Microsoft Antimalware'] and (EventID &gt;= 1116 and EventID &lt;= 1119)]]</Select>
@@ -11,16 +12,19 @@
   <!-- AppLocker EXE events or Script events -->
   <Query Id="1" Path="Microsoft-Windows-AppLocker/EXE and DLL">
     <!-- level: medium -->
+    <!-- attack: none -->
     <Select Path="Microsoft-Windows-AppLocker/EXE and DLL">*[UserData[RuleAndFileData[PolicyName="EXE"]]]</Select>
     <Select Path="Microsoft-Windows-AppLocker/MSI and Script">*</Select>
   </Query>
   <Query Id="2" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Wireless Lan 802.1x authentication events with Peer MAC address -->
     <Select Path="Security">*[System[(EventID=5632)]]</Select>
   </Query>
   <Query Id="3" Path="Microsoft-Windows-TaskScheduler/Operational">
     <!-- level: low -->
+    <!-- attack: 106=T1053.005 141=T1070.009 142=T1070.009 -->
     <!-- urgent -->
     <!-- Task scheduler Task Registered (106),  Task Registration Deleted (141), Task Deleted (142) -->
     <Select Path="Microsoft-Windows-TaskScheduler/Operational">*[System[Provider[@Name='Microsoft-Windows-TaskScheduler'] and (EventID=106 or EventID=141 or EventID=142 )]]</Select>
@@ -28,11 +32,13 @@
   </Query>
   <Query Id="4" Path="System">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- System startup (12 - includes OS/SP/Version) and shutdown -->
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Kernel-General'] and (EventID=12 or EventID=13)]]</Select>
   </Query>
   <Query Id="5" Path="System">
     <!-- level: low -->
+    <!-- attack: 4697=T1543.003 7045=T1543.003 -->
     <!-- urgent -->
     <!-- Service start failure (7000), service install (7045), new service (4697) -->
     <Select Path="System">*[System[Provider[@Name='Service Control Manager'] and (EventID = 7000 or EventID=7045)]]</Select>
@@ -40,173 +46,205 @@
   </Query>
   <Query Id="6" Path="Security">
     <!-- level: medium -->
+    <!-- attack: 4778=T1021.001 -->
     <!-- TS Session reconnect (4778), TS Session disconnect (4779) -->
     <Select Path="Security">*[System[(EventID=4778 or EventID=4779)]]</Select>
   </Query>
   <Query Id="7" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Network share object access without IPC$ and Netlogon shares -->
     <Select Path="Security">*[System[(EventID=5140)]] and (*[EventData[Data[@Name="ShareName"]!="\\*\IPC$"]]) and (*[EventData[Data[@Name="ShareName"]!="\\*\NetLogon"]])</Select>
   </Query>
   <Query Id="8" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4616=T1070.006 -->
     <!-- urgent -->
     <!-- System Time Change (4616)  -->
     <Select Path="Security">*[System[(EventID=4616)]]</Select>
   </Query>
   <Query Id="9" Path="System">
     <!-- level: medium -->
+    <!-- attack: 1074=T1529 -->
     <!-- Shutdown initiate requests, with user, process and reason (if supplied) -->
     <Select Path="System">*[System[Provider[@Name='USER32'] and (EventID=1074)]]</Select>
   </Query>
   <!-- AppLocker packaged (Modern UI) app execution -->
   <Query Id="10" Path="Microsoft-Windows-AppLocker/Packaged app-Execution">
     <!-- level: medium -->
+    <!-- attack: none -->
     <Select Path="Microsoft-Windows-AppLocker/Packaged app-Execution">*</Select>
   </Query>
   <!-- AppLocker packaged (Modern UI) app installation -->
   <Query Id="11" Path="Microsoft-Windows-AppLocker/Packaged app-Deployment">
     <!-- level: medium -->
+    <!-- attack: none -->
     <Select Path="Microsoft-Windows-AppLocker/Packaged app-Deployment">*</Select>
   </Query>
   <Query Id="12" Path="Application">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- EMET events -->
     <Select Path="Application">*[System[Provider[@Name='EMET']]]</Select>
   </Query>
   <Query Id="13" Path="System">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- Event log service events -->
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-Eventlog']]]</Select>
   </Query>
   <Query Id="14" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Local logons without network or service events -->
     <Select Path="Security">*[System[(EventID=4624)]] and (*[EventData[Data[@Name="LogonType"]!="3"]]) and (*[EventData[Data[@Name="LogonType"]!="5"]])</Select>
   </Query>
   <Query Id="15" Path="Application">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- WER events for application crashes only -->
     <Select Path="Application">*[System[Provider[@Name='Windows Error Reporting']]] and (*[EventData[Data[3] ="APPCRASH"]])</Select>
   </Query>
   <Query Id="16" Path="Security">
     <!-- level: low -->
+    <!-- attack: 1100=T1685.001 1102=T1685.005 -->
     <!-- urgent -->
     <!-- Security Log cleared events (1102), EventLog Service shutdown (1100)-->
     <Select Path="Security">*[System[(EventID=1102 or EventID = 1100)]]</Select>
   </Query>
   <Query Id="17" Path="System">
     <!-- level: low -->
+    <!-- attack: 104=T1685.005 -->
     <!-- urgent -->
     <!-- Other Log cleared events (104)-->
     <Select Path="System">*[System[(EventID=104)]]</Select>
   </Query>
   <Query Id="18" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!--  user initiated logoff -->
     <Select Path="Security">*[System[(EventID=4647)]]</Select>
   </Query>
   <Query Id="19" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- user logoff for all non-network logon sessions-->
     <Select Path="Security">*[System[(EventID=4634)]] and (*[EventData[Data[@Name="LogonType"] != "3"]])</Select>
   </Query>
   <Query Id="20" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Service logon events if the user account isn't LocalSystem, NetworkService, LocalService -->
     <Select Path="Security">*[System[(EventID=4624)]] and (*[EventData[Data[@Name="LogonType"]="5"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-18"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-19"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-20"]])</Select>
   </Query>
   <Query Id="21" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Network Share create (5142), Network Share Delete (5144)  -->
     <Select Path="Security">*[System[(EventID=5142 or EventID=5144)]]</Select>
   </Query>
   <Query Id="22" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Process Create (4688) -->
     <Select Path="Security">*[System[EventID=4688]]</Select>
   </Query>
   <Query Id="23" Path="Security">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- Event log service events specific to Security channel -->
     <Select Path="Security">*[System[Provider[@Name='Microsoft-Windows-Eventlog']]]</Select>
   </Query>
   <Query Id="24" Path="Security">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Special Privileges (Admin-equivalent Access) assigned to new logon, excluding LocalSystem-->
     <Select Path="Security">*[System[(EventID=4672)]]</Select>
     <Suppress Path="Security">*[EventData[Data[1]="S-1-5-18"]]</Suppress>
   </Query>
   <Query Id="25" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4732=T1098.007 -->
     <!-- urgent -->
     <!-- New user added to local security group-->
     <Select Path="Security">*[System[(EventID=4732)]]</Select>
   </Query>
   <Query Id="26" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4728=T1098.007 -->
     <!-- urgent -->
     <!-- New user added to global security group-->
     <Select Path="Security">*[System[(EventID=4728)]]</Select>
   </Query>
   <Query Id="27" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4756=T1098.007 -->
     <!-- urgent -->
     <!-- New user added to universal security group-->
     <Select Path="Security">*[System[(EventID=4756)]]</Select>
   </Query>
   <Query Id="28" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4733=T1098.007 -->
     <!-- urgent -->
     <!-- User removed from local Administrators group, by SID because the group's name differs by language -->
     <Select Path="Security">*[System[(EventID=4733)]] and (*[EventData[Data[@Name="TargetSid"]="S-1-5-32-544"]])</Select>
   </Query>
   <Query Id="29" Path="Microsoft-Windows-TerminalServices-RDPClient/Operational">
     <!-- level: medium -->
+    <!-- attack: 1024=T1021.001 -->
     <!-- Log attempted TS connect to remote server -->
     <Select Path="Microsoft-Windows-TerminalServices-RDPClient/Operational">*[System[(EventID=1024)]]</Select>
   </Query>
   <Query Id="30" Path="Security">
     <!-- level: medium -->
+    <!-- attack: 4876=T1649 4886=T1649 4887=T1649 -->
     <!-- Certificate Services operations: requests received, issued, denied and pending (4886-4889), CRLs, backup, restore and key archive. Query 42 has start, stop and template loads. Needs the CA's audit filter on -->
     <Select Path="Security">*[System[(EventID=4869 or (EventID &gt;= 4871 and EventID &lt;= 4879) or EventID=4883 or EventID=4884 or (EventID &gt;= 4886 and EventID &lt;= 4889) or EventID=4891 or (EventID &gt;= 4893 and EventID &lt;= 4895))]]</Select>
   </Query>
   <Query Id="31" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4720=T1136 4722=T1098 4725=T1531 4726=T1531 -->
     <!-- urgent -->
     <!-- New User Account Created(4720), User Account Enabled (4722), User Account Disabled (4725), User Account Deleted (4726) -->
     <Select Path="Security">*[System[(EventID=4720 or EventID=4722 or EventID=4725 or EventID=4726)]]</Select>
   </Query>
   <Query Id="32" Path="Microsoft-Windows-SmartCard-Audit/Authentication">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Gets all Smart-card Card-Holder Verification (CHV) events (success and failure) performed on the host. -->
     <Select Path="Microsoft-Windows-SmartCard-Audit/Authentication">*</Select>
   </Query>
   <Query Id="33" Path="Microsoft-Windows-SMBClient/Operational">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- get all UNC/mapped drive successful connection -->
     <Select Path="Microsoft-Windows-SMBClient/Operational">*[System[(EventID=30622 or EventID=30624)]]</Select>
   </Query>
   <Query Id="34" Path="Application">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- User logging on with Temporary profile (1511), cannot create profile, using temporary profile (1518)-->
     <Select Path="Application">*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and (EventID=1511 or EventID=1518)]]</Select>
   </Query>
   <Query Id="35" Path="Microsoft-Windows-Sysmon/Operational">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Modern SysMon event provider-->
     <Select Path="Microsoft-Windows-Sysmon/Operational">*</Select>
   </Query>
   <Query Id="36" Path="Application">
     <!-- level: medium -->
+    <!-- attack: none -->
     <!-- Application crash/hang events, similar to WER/1001. These include full path to faulting EXE/Module.-->
     <Select Path="Application">*[System[Provider[@Name='Application Error'] and (EventID=1000)]]</Select>
     <Select Path="Application">*[System[Provider[@Name='Application Hang'] and (EventID=1002)]]</Select>
   </Query>
   <Query Id="37" Path="Microsoft-Windows-Windows Defender/Operational">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- Modern Windows Defender event provider Detection events (1006-1009) and (1116-1119) -->
     <Select Path="Microsoft-Windows-Windows Defender/Operational">*[System[( (EventID &gt;= 1006 and EventID &lt;= 1009) )]]</Select>
@@ -214,47 +252,56 @@
   </Query>
   <Query Id="38" Path="Security">
     <!-- level: medium -->
+    <!-- attack: 4625=T1110 -->
     <!-- An account Failed to Log on events -->
     <Select Path="Security">*[System[(EventID=4625)]] and (*[EventData[Data[@Name="LogonType"]!="2"]]) </Select>
   </Query>
   <Query Id="39" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- Network logon events-->
     <Select Path="Security">*[System[(EventID=4624)]] and (*[EventData[Data[@Name="LogonType"]="3"]])</Select>
   </Query>
   <Query Id="40" Path="System">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- RADIUS authentication events User Assigned IP address (20274), User successfully authenticated (20250), User Disconnected (20275)  -->
     <Select Path="System">*[System[Provider[@Name='RemoteAccess'] and (EventID=20274 or EventID=20250 or EventID=20275)]]</Select>
   </Query>
   <Query Id="41" Path="Microsoft-Windows-CAPI2/Operational">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- CAPI events Build Chain (11), Private Key accessed (70), X509 object (90)-->
     <Select Path="Microsoft-Windows-CAPI2/Operational">*[System[(EventID=11 or EventID=70 or EventID=90)]]</Select>
   </Query>
   <Query Id="42" Path="Security">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- CA stop/Start events CA Service Stopped (4880), CA Service Started (4881), CA DB row(s) deleted (4896), CA Template loaded (4898) -->
     <Select Path="Security">*[System[(EventID=4880 or EventID = 4881 or EventID = 4896 or EventID = 4898)]]</Select>
   </Query>
   <Query Id="43" Path="Microsoft-Windows-LSA/Operational">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- Groups assigned to new login (except for well known, built-in accounts)-->
     <Select Path="Microsoft-Windows-LSA/Operational">*[System[(EventID=300)]] and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-20"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-18"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-19"]])</Select>
   </Query>
   <Query Id="44" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- Logoff events - for Network Logon events-->
     <Select Path="Security">*[System[(EventID=4634)]] and (*[EventData[Data[@Name="LogonType"] = "3"]])</Select>
   </Query>
   <Query Id="45" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- RRAS events - only generated on Microsoft IAS server -->
     <Select Path="Security">*[System[( (EventID &gt;= 6272 and EventID &lt;= 6280) )]]</Select>
   </Query>
   <Query Id="46" Path="Microsoft-Windows-DNS-Client/Operational">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- DNS Client events Query Completed (3008) -->
     <Select Path="Microsoft-Windows-DNS-Client/Operational">*[System[(EventID=3008)]]</Select>
     <!-- suppresses local machine name resolution events -->
@@ -264,154 +311,182 @@
   </Query>
   <Query Id="47" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- Process Terminate (4689) -->
     <Select Path="Security">*[System[(EventID = 4689)]]</Select>
   </Query>
   <Query Id="48" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- Local credential authentication events (4776), Logon with explicit credentials (4648) -->
     <Select Path="Security">*[System[(EventID=4776 or EventID=4648)]]</Select>
   </Query>
   <Query Id="49" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4657=T1547.001 -->
     <!-- urgent -->
     <!-- Registry modified events for Operations: New Registry Value created (%%1904), Existing Registry Value modified (%%1905), Registry Value Deleted (%%1906) -->
     <Select Path="Security">*[System[(EventID=4657)]] and ((*[EventData[Data[@Name="OperationType"] = "%%1904"]]) or (*[EventData[Data[@Name="OperationType"] = "%%1905"]]) or (*[EventData[Data[@Name="OperationType"] = "%%1906"]]))</Select>
   </Query>
   <Query Id="50" Path="Microsoft-Windows-PowerShell/Operational">
     <!-- level: high -->
+    <!-- attack: 4103=T1059.001 4104=T1059.001 4105=T1059.001 4106=T1059.001 -->
     <!-- PowerShell execute block activity (4103), Remote Command(4104), Start Command(4105), Stop Command(4106) -->
     <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4103 or EventID=4104 or EventID=4105 or EventID=4106)]]</Select>
   </Query>
   <Query Id="51" Path="Microsoft-Windows-DriverFrameworks-UserMode/Operational">
     <!-- level: low -->
+    <!-- attack: 2004=T1200 -->
     <!-- urgent -->
     <!-- Detect User-Mode drivers loaded - for potential BadUSB detection. -->
     <Select Path="Microsoft-Windows-DriverFrameworks-UserMode/Operational">*[System[(EventID=2004)]]</Select>
   </Query>
   <Query Id="52" Path="Windows PowerShell">
     <!-- level: high -->
+    <!-- attack: 800=T1059.001 -->
     <!-- Legacy PowerShell pipeline execution details (800) -->
     <Select Path="Windows PowerShell">*[System[(EventID=800)]]</Select>
   </Query>
   <Query Id="53" Path="Security">
     <!-- overlay: dc -->
+    <!-- attack: 4771=T1110 -->
     <!-- Domain controllers: Kerberos TGT requested (4768), pre-authentication failed (4771) -->
     <Select Path="Security">*[System[(EventID=4768 or EventID=4771)]]</Select>
   </Query>
   <Query Id="54" Path="Security">
     <!-- overlay: dc -->
+    <!-- attack: 4769=T1558.003 -->
     <!-- Domain controllers: service tickets with RC4 encryption or a failure status (4769), the Kerberoasting shape. Every 4769 is too many to forward -->
     <Select Path="Security">*[System[(EventID=4769)]] and (*[EventData[Data[@Name="TicketEncryptionType"]="0x17"]] or *[EventData[Data[@Name="Status"]!="0x0"]])</Select>
   </Query>
   <Query Id="55" Path="Security">
     <!-- overlay: dc -->
+    <!-- attack: 4662=T1003.006 -->
     <!-- urgent -->
     <!-- Domain controllers: control access on a directory object (4662), which covers DCSync replication requests. Needs a SACL on the domain root -->
     <Select Path="Security">*[System[(EventID=4662)]] and *[EventData[Data[@Name="AccessMask"]="0x100"]]</Select>
   </Query>
   <Query Id="56" Path="Security">
     <!-- overlay: dc -->
+    <!-- attack: none -->
     <!-- Domain controllers: directory object modified (5136), created (5137), undeleted (5138), moved (5139), deleted (5141) -->
     <Select Path="Security">*[System[(EventID=5136 or EventID=5137 or EventID=5138 or EventID=5139 or EventID=5141)]]</Select>
   </Query>
   <Query Id="57" Path="Security">
     <!-- overlay: dc -->
+    <!-- attack: 4794=T1098 -->
     <!-- urgent -->
     <!-- Domain controllers: Directory Services Restore Mode administrator password set (4794) -->
     <Select Path="Security">*[System[(EventID=4794)]]</Select>
   </Query>
   <Query Id="58" Path="Application">
     <!-- level: low -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- WEF flow test: the marker event Test-HyperiWefFlow.ps1 writes on a pilot host -->
     <Select Path="Application">*[System[Provider[@Name='HyperI-WEF-Test']]]</Select>
   </Query>
   <Query Id="59" Path="Security">
     <!-- level: low -->
+    <!-- attack: 4719=T1685.001 -->
     <!-- urgent -->
     <!-- Audit policy changed (4719) -->
     <Select Path="Security">*[System[(EventID=4719)]]</Select>
   </Query>
   <Query Id="60" Path="System">
     <!-- level: medium -->
+    <!-- attack: 7040=T1543.003 -->
     <!-- Service start type changed (7040) -->
     <Select Path="System">*[System[Provider[@Name='Service Control Manager'] and (EventID=7040)]]</Select>
   </Query>
   <Query Id="61" Path="Microsoft-Windows-TerminalServices-LocalSessionManager/Operational">
     <!-- level: medium -->
+    <!-- attack: 21=T1021.001 22=T1021.001 25=T1021.001 -->
     <!-- RDP sessions: logon (21), shell start (22), logoff (23), disconnect (24), reconnect (25) -->
     <Select Path="Microsoft-Windows-TerminalServices-LocalSessionManager/Operational">*[System[(EventID=21 or EventID=22 or EventID=23 or EventID=24 or EventID=25)]]</Select>
   </Query>
   <Query Id="62" Path="Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational">
     <!-- level: medium -->
+    <!-- attack: 1149=T1021.001 -->
     <!-- RDP user authentication succeeded (1149), with the source address -->
     <Select Path="Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational">*[System[(EventID=1149)]]</Select>
   </Query>
   <Query Id="63" Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">
     <!-- level: medium -->
+    <!-- attack: 2004=T1686.003 2005=T1686.003 2006=T1686.003 2033=T1686.003 2052=T1686.003 2097=T1686.003 2099=T1686.003 -->
     <!-- urgent -->
     <!-- Firewall rule added, changed or deleted: 2004-2006 and 2033, and 2097, 2099 and 2052 on Windows 11 and Server 2022 onwards -->
     <Select Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[(EventID=2004 or EventID=2005 or EventID=2006 or EventID=2033 or EventID=2052 or EventID=2097 or EventID=2099)]]</Select>
   </Query>
   <Query Id="64" Path="Microsoft-Windows-Bits-Client/Operational">
     <!-- level: high -->
+    <!-- attack: 59=T1197 60=T1197 -->
     <!-- BITS transfer started (59) and stopped (60), with the URL -->
     <Select Path="Microsoft-Windows-Bits-Client/Operational">*[System[(EventID=59 or EventID=60)]]</Select>
   </Query>
   <Query Id="65" Path="Microsoft-Windows-DNSServer/Audit">
     <!-- overlay: dc -->
+    <!-- attack: none -->
     <!-- urgent -->
     <!-- DNS Server Audit: zones and records created, changed and deleted through the DNS server -->
     <Select Path="Microsoft-Windows-DNSServer/Audit">*</Select>
   </Query>
   <Query Id="66" Path="Security">
     <!-- level: medium -->
+    <!-- attack: 4885=T1685.001 -->
     <!-- urgent -->
     <!-- Certificate Services changes: pending request denied (4868), certificate revoked (4870), CA permissions (4882), audit filter (4885), certificate manager settings (4890), CA property (4892), role separation (4897). Query 42 has database rows deleted (4896) -->
     <Select Path="Security">*[System[(EventID=4868 or EventID=4870 or EventID=4882 or EventID=4885 or EventID=4890 or EventID=4892 or EventID=4897)]]</Select>
   </Query>
   <Query Id="67" Path="Security">
     <!-- level: high -->
+    <!-- attack: none -->
     <!-- AD FS security audits: token issued and failed (1200/1201), credentials validated and failed (1202/1203), password changes and sign-outs. Needs AD FS success and failure audits on -->
     <Select Path="Security">*[System[Provider[@Name='AD FS Auditing']]]</Select>
   </Query>
   <Query Id="68" Path="Application">
     <!-- overlay: webserver -->
+    <!-- attack: 1316=T1190 -->
     <!-- urgent -->
     <!-- IIS: ASP.NET ViewState verification failed (1316). Reason "Viewstate was invalid" is the signed-payload shape of machine-key code injection -->
     <Select Path="Application">*[System[Provider[@Name='ASP.NET 4.0.30319.0' or @Name='ASP.NET 2.0.50727.0'] and (EventID=1316)]]</Select>
   </Query>
   <Query Id="69" Path="Application">
     <!-- overlay: webserver -->
+    <!-- attack: 1309=T1190 -->
     <!-- IIS: ASP.NET unhandled exception (1309), which deserialization and injection attempts raise -->
     <Select Path="Application">*[System[Provider[@Name='ASP.NET 4.0.30319.0' or @Name='ASP.NET 2.0.50727.0'] and (EventID=1309)]]</Select>
   </Query>
   <Query Id="70" Path="System">
     <!-- overlay: webserver -->
+    <!-- attack: none -->
     <!-- IIS: worker process crashed (5009, 5011) or hung (5010), and the pool disabled after repeated crashes (5002) -->
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-WAS'] and (EventID=5002 or EventID=5009 or EventID=5010 or EventID=5011)]]</Select>
   </Query>
   <Query Id="71" Path="Microsoft-IIS-Configuration/Operational">
     <!-- overlay: webserver -->
+    <!-- attack: 29=T1505.004 -->
     <!-- urgent -->
     <!-- IIS: configuration changed through IIS Manager, appcmd or PowerShell (29), such as a module or handler added. Windows ships the log off -->
     <Select Path="Microsoft-IIS-Configuration/Operational">*[System[(EventID=29)]]</Select>
   </Query>
   <Query Id="72" Path="Application">
     <!-- overlay: sql -->
+    <!-- attack: 15281=T1505.001 15457=T1505.001 18456=T1110 -->
     <!-- urgent -->
     <!-- SQL Server: login failed (18456), sp_configure option changed such as xp_cmdshell (15457), xp_cmdshell blocked (15281). By id alone: the provider is the instance name -->
     <Select Path="Application">*[System[(EventID=18456 or EventID=15457 or EventID=15281)]]</Select>
   </Query>
   <Query Id="73" Path="Application">
     <!-- overlay: sql -->
+    <!-- attack: none -->
     <!-- SQL Server Audit records (33205), written to Application or Security by the audit's target -->
     <Select Path="Application">*[System[(EventID=33205)]]</Select>
     <Select Path="Security">*[System[(EventID=33205)]]</Select>
   </Query>
   <Query Id="74" Path="HyperI-Compliance">
     <!-- overlay: tls -->
+    <!-- attack: none -->
     <!-- HyperI TLS check: each result, the hourly summary and the daily product record, one JSON text an event. Only its own account and administrators can write this log -->
     <Select Path="HyperI-Compliance">*</Select>
   </Query>

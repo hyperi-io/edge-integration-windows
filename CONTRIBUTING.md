@@ -98,6 +98,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
+| Add a WEF query with no `attack` tag | Tag each event id with its ATT&CK technique, or the query `none` | `test/wef_build.py` builds the lookup file from the tags and stops on a query without one |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |

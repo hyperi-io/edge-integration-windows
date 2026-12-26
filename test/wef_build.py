@@ -2,13 +2,18 @@
 
 Each source query is tagged `<!-- level: low|medium|high -->` or
 `<!-- overlay: dc|webserver|sql|tls -->`. A level file holds its own queries and every
-lower level's. An overlay file holds its own queries alone. With --check, exit 1 when
-a committed file differs from what the source generates.
+lower level's. An overlay file holds its own queries alone.
+
+Each query has `<!-- attack: <event id>=<technique id> ... -->` too, or `none` where its
+events fit no one technique. They make hyperi-wef-attack.csv, as Windows writes a
+forwarded event whole and a host can't label it. With --check, exit 1 when a
+committed file differs from what the source generates.
 """
 
 import argparse
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 WEF = Path(__file__).parent.parent / "wef"
@@ -17,6 +22,7 @@ LEVELS = ["low", "medium", "high"]
 OVERLAYS = ["dc", "webserver", "sql", "tls"]
 QUERY = re.compile(r"  <Query Id=\"\d+\".*?</Query>\n", re.DOTALL)
 TAG = re.compile(r"\n\s*<!-- (level|overlay): (\w+) -->")
+ATTACK = re.compile(r"\n\s*<!-- attack: (.*?) -->")
 
 
 def queries() -> list[tuple[str, str, str]]:
@@ -38,8 +44,48 @@ def queries() -> list[tuple[str, str, str]]:
         if len(tags) > 1:
             raise ValueError(f"query tagged twice: {first}")
         kind, name = tags[0]
-        found.append((kind, name, TAG.sub("", block)))
+        found.append((kind, name, ATTACK.sub("", TAG.sub("", block))))
     return found
+
+
+def selected(text: str, event: int) -> bool:
+    """Return whether a Select's filter names an event id, alone or in a range."""
+    if re.search(rf"EventID\s*=\s*{event}\b", text):
+        return True
+    ranges = re.findall(r"EventID\s*>=\s*(\d+) and EventID\s*<=\s*(\d+)", text)
+    return any(int(low) <= event <= int(high) for low, high in ranges)
+
+
+def attack() -> str:
+    """Return the lookup from a forwarded event to its ATT&CK technique ids.
+
+    Raises:
+        ValueError: If a query has no attack tag or two, or tags an event it
+            does not select.
+    """
+    rows = set()
+    for block in QUERY.findall(SOURCE.read_text(encoding="utf-8")):
+        first = block.splitlines()[0].strip()
+        tags = ATTACK.findall(block)
+        if len(tags) != 1:
+            raise ValueError(f"{len(tags)} attack tags: {first}")
+        for pair in [] if tags[0] == "none" else tags[0].split():
+            event, _, techniques = pair.partition("=")
+            selects = [
+                select
+                for select in ET.fromstring(block).iter("Select")
+                if selected(select.text or "", int(event))
+            ]
+            if not selects:
+                raise ValueError(f"attack tag for {event}, not selected: {first}")
+            for select in selects:
+                names = re.findall(r"@Name='([^']+)'", select.text or "") or [""]
+                for provider in names:
+                    ids = techniques.replace(",", " ")
+                    rows.add((select.get("Path"), provider, int(event), ids))
+    lines = ["channel,provider,event_id,technique_ids"]
+    lines += [",".join(map(str, row)) for row in sorted(rows)]
+    return "\n".join(lines) + "\n"
 
 
 def render(title: str, blocks: list[str]) -> str:
@@ -64,6 +110,7 @@ def outputs() -> dict[Path, str]:
         blocks = [b for kind, name, b in found if kind == "overlay" and name == overlay]
         title = f"{overlay} overlay, added to any level"
         files[WEF / f"hyperi-wef-overlay-{overlay}.xml"] = render(title, blocks)
+    files[WEF / "hyperi-wef-attack.csv"] = attack()
     return files
 
 

@@ -154,6 +154,17 @@ def test_every_source_query_has_a_level_or_overlay() -> None:
             "tagged twice",
         ),
         ('  <Query Path="System" Id="0">\n    <!-- level: low -->\n', "queries read"),
+        ('  <Query Id="0" Path="System">\n    <!-- level: low -->\n', "0 attack tags"),
+        (
+            '  <Query Id="0" Path="System">\n    <!-- level: low -->\n'
+            "    <!-- attack: none -->\n    <!-- attack: none -->\n",
+            "2 attack tags",
+        ),
+        (
+            '  <Query Id="0" Path="System">\n    <!-- level: low -->\n'
+            "    <!-- attack: 7045=T1543.003 -->\n",
+            "7045, not selected",
+        ),
     ],
 )
 def test_a_malformed_query_fails_the_build(
@@ -167,7 +178,18 @@ def test_a_malformed_query_fails_the_build(
     )
     monkeypatch.setattr(wef_build, "SOURCE", source)
     with pytest.raises(ValueError, match=error):
-        wef_build.queries()
+        wef_build.outputs()
+
+
+def test_attack_lookup_has_one_row_an_event() -> None:
+    with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    events = [(row["channel"], row["provider"], row["event_id"]) for row in rows]
+    assert events
+    assert len(events) == len(set(events)), "an event with two rows"
+    for row in rows:
+        for technique in row["technique_ids"].split(" "):
+            assert re.fullmatch(r"T\d{4}(\.\d{3})?", technique), row
 
 
 @pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])
