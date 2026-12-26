@@ -436,8 +436,10 @@ try {
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier -Folder $fragments }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name -Folder $fragments }
     $locks += Lock-File -Path $config
-    # A site's own config can have ids or none, whatever was asked for.
-    $labels = if (Select-String -LiteralPath $config -SimpleMatch 'name="technique_id=' -Quiet) { 'on' } else { 'off' }
+    # A site's own config can have ids or none, whatever was asked for. Commented-out rules have ids too.
+    $staged = New-Object Xml.XmlDocument
+    $staged.Load($config)
+    $labels = if ($staged.SelectSingleNode("//*[contains(@name, 'technique_id=')]")) { 'on' } else { 'off' }
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
