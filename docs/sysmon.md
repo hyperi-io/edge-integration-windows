@@ -105,7 +105,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 | medium | 4,444 | 406 | 540 |
 | high | 4,602 | 344 | 935 |
 
-Low used more CPU than medium in all five rounds. It has the most filter conditions of the three ([`sysmon/hyperi-sysmon-low.xml`](../sysmon/hyperi-sysmon-low.xml)) and Sysmon tests each event against them. So a level that logs less can cost more. This is one host and one workload: use the figures to compare levels.
+Low used more CPU than medium in all five rounds, so a level that logs less can cost more. This is one host and one workload: use the figures to compare levels.
 
 ## Where the rules come from
 
