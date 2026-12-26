@@ -322,6 +322,7 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
         "contains any": lambda: any(part in path for part in parts),
         "contains all": lambda: all(part in path for part in parts),
         "excludes": lambda: value not in path,
+        # Sysmon does the reverse of what Microsoft's page says for these two.
         "excludes any": lambda: not any(part in path for part in parts),
         "excludes all": lambda: not all(part in path for part in parts),
     }
@@ -432,6 +433,9 @@ def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
         ("is any", "C:\\x.exe;C:\\A\\b.exe", "C:\\A\\b.exe", True),
         ("is any", "C:\\x.exe;C:\\y.exe", "C:\\A\\b.exe", False),
         ("contains", "\\A\\", "C:\\A\\b.exe", True),
+        ("excludes any", "b.exe;c.exe", "C:\\A\\b.exe", False),
+        ("excludes any", "b.exe;c.exe", "C:\\A\\d.exe", True),
+        ("excludes all", "b.exe;c.exe", "C:\\A\\b.exe", True),
         ("is", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
         ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
         ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),

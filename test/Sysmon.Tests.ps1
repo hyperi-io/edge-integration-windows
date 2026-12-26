@@ -47,6 +47,14 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.Image -like '*\label.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
+            # Sysmon logs this only while "excludes any" means "has none of them", the reverse of Microsoft's page.
+            Name    = 'Defender tool attackers use, in the excluded Defender folder: MpCmdRun.exe'
+            EventId = 1
+            Fires   = 'medium', 'high'
+            Trigger = { & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -h | Out-Null }
+            Match   = { param($t) $t.Event.Image -like '*\Program Files\Windows Defender\MpCmdRun.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+        }
+        @{
             Name    = 'conhost.exe --headless running a command'
             EventId = 1
             Fires   = 'medium', 'high'
