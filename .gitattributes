@@ -27,3 +27,4 @@
 
 # Copied by git archive from a hyperi-agent release, where it is written and reviewed.
 /compliance/** linguist-generated
+/attack/** linguist-generated

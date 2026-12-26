@@ -51,6 +51,7 @@ flowchart LR
 | GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
 | TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
 | Shared TLS lists | The profiles, algorithm names, record layout and test cases, copied from hyperi-agent | [compliance](../compliance/README.md) |
+| ATT&CK data | The names, tactics and current id of each technique, copied from hyperi-agent | [attack](../attack/README.md) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
 ## External dependencies

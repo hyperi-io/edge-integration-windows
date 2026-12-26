@@ -70,6 +70,7 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
+| `attack/` | MITRE ATT&CK's techniques, copied whole from hyperi-agent. Never edit them here |
 | `compliance/` | Profiles, names, schemas and test cases, copied from a hyperi-agent release. Never edit them here |
 | `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
@@ -113,7 +114,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|
 | hyperi-io/edge-integration-linux | The Linux sibling. Shares the README structure and the agents banner, whose hash a test checks in both |
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
-| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/`, and owns `compliance/` |
+| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/`, and owns `compliance/` and `attack/` |
 | hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
 | olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv` and the ledger brought up to date |

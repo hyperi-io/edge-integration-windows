@@ -4,10 +4,15 @@ The Sysinternals licence does not allow publishing Sysmon for others to copy,
 so an installer or driver must never reach the repo or the release zip.
 """
 
+import csv
 import hashlib
 import json
+import re
 import subprocess
+import warnings
+import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -47,6 +52,8 @@ def test_no_windows_binary_is_tracked() -> None:
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-ignore", "unspecified"),
         ("compliance/compliance.json", "export-ignore", "unspecified"),
         ("compliance/README.md", "linguist-generated", "set"),
+        ("attack/attack.json", "linguist-generated", "set"),
+        ("attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
         ("compliance/cases", "export-ignore", "set"),
         ("compliance/config-cases", "export-ignore", "set"),
         ("compliance/services", "export-ignore", "set"),
@@ -105,6 +112,35 @@ def test_the_shared_lists_are_one_release() -> None:
     script = (ROOT / "tls" / "Invoke-HyperiTlsCheck.ps1").read_text(encoding="utf-8")
     digest = hashlib.sha256((folder / "compliance.json").read_bytes()).hexdigest()
     assert f"$ListsHash = '{digest}'" in script, "update $ListsHash with the copy"
+
+
+def sysmon_techniques() -> set[str]:
+    """Return the technique ids in the names of the Sysmon configs' rules."""
+    names = [
+        node.get("name", "")
+        for path in (ROOT / "sysmon").rglob("hyperi-*.xml")
+        for node in ET.parse(path).iter()
+    ]
+    return {i for name in names for i in re.findall(r"technique_id=([^,]*)", name)}
+
+
+def wef_techniques() -> set[str]:
+    """Return the technique ids of the WEF lookup file."""
+    with (ROOT / "wef" / "hyperi-wef-attack.csv").open(encoding="utf-8") as handle:
+        return {i for r in csv.DictReader(handle) for i in r["technique_ids"].split()}
+
+
+@pytest.mark.parametrize("techniques", [sysmon_techniques, wef_techniques])
+def test_every_technique_is_known(techniques: Callable[[], set[str]]) -> None:
+    lists = json.loads((ROOT / "attack" / "attack.json").read_text(encoding="utf-8"))
+    found = techniques()
+    assert found
+    old = found & lists["retired"].keys()
+    assert not found - lists["techniques"].keys() - old, "ATT&CK has no such id"
+    now = {i: lists["retired"][i]["now"] for i in sorted(old)}
+    assert all(now.values()), f"retired with no replacement: {now}"
+    if now:
+        warnings.warn(f"retired, with a replacement: {now}", stacklevel=1)
 
 
 # The "agents are a last resort" banner is the same text in edge-integration-windows,
