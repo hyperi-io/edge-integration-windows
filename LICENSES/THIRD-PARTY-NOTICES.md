@@ -10,3 +10,5 @@ The Sysmon configurations in `sysmon/` are built from these sources. Each module
 | [LOLBAS](https://github.com/LOLBAS-Project/LOLBAS) | GPL-3.0 | Read by a test at a pinned commit, never copied in |
 
 `sysmon/sources.toml` pins each source by commit. It also has the sha256 of the merge tool and of the Nextron and ACSC configs. `sysmon/ledger.csv` records the decision on every Nextron and ACSC rule.
+
+The event queries in `wef/*.xml` are built on the two sample subscriptions in Microsoft's [Use Windows Event Forwarding to help with intrusion detection](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection). The page's source was published in MicrosoftDocs/windows-itpro-docs, with its code under MIT. Copyright (c) Microsoft Corporation, text in `LICENSES/windows-itpro-docs-MIT.txt`.
