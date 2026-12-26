@@ -23,9 +23,11 @@ download URL.
 
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
-suspicious processes and of tunnelling and paste services), standard (every
-lookup bar safe names and lookups by Chrome, Firefox, SentinelOne and Windows
-Search at their install paths) or full (every lookup bar safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
+suspicious processes and of tunnelling and paste services), full (every lookup
+except reverse lookups, those by Defender for Endpoint, and those of OCSP and CRL
+hosts, the local machine and Windows' connectivity check) or standard (as full,
+without lookups by Chrome, Firefox, SentinelOne and Windows Search at their
+install paths). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
 .PARAMETER Overlay
 Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml

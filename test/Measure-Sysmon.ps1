@@ -93,7 +93,7 @@ function Measure-Run {
 }
 
 function Set-Level {
-    # Loads a level's config and waits for Sysmon to apply it, which it logs as event 16 after the installer returns.
+    # Loads a level's config. Sysmon applies it after the installer returns, and logs event 16.
     param([string]$Level)
     $loaded = & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$Level.xml") -AcceptEula
     if ($loaded.Action -eq 'Unchanged') { return }

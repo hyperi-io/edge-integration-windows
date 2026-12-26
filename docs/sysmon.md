@@ -78,19 +78,15 @@ Each level logs everything the level below it does, and `test_heavier_level_logs
 
 DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
 
-| DNS tier | Logs |
-|---|---|
-| `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
-| `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup except reverse lookups, those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check. |
+- `targeted`: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
+- `standard`: as `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
+- `full`: every lookup except reverse lookups, those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
-| Overlay | Adds |
-|---|---|
-| `dc` | Every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`. |
-| `webserver` | Every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`. |
-| `sql` | Every process SQL Server or SQL Agent starts, xp_cmdshell included, and every executable they write. |
+- `dc`: every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`.
+- `webserver`: every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`.
+- `sql`: every process SQL Server or SQL Agent starts, xp_cmdshell included, and every executable they write.
 
 Every level already logs writes of `.aspx`, `.asp`, `.asa`, `.ashx`, `.asmx`, `.jsp` and `.php` files in any folder, of `web.config` under `\inetpub\` or `\wwwroot\`, and of `applicationHost.config`.
 
