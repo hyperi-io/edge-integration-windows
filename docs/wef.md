@@ -42,6 +42,10 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
    Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
 
+   The two `-Audit` switches change the domain itself straight away, before any GPO is linked. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs, as it needs the same ones.
+
+   `-SubscriptionManager` takes several values, separated by commas. Each host then sends all its events to every collector named, so a second one is a copy and shares no load.
+
 3. Link them to the first stage's OU, which `New-GPLink` does:
 
    ```powershell
@@ -116,12 +120,14 @@ A collector can also take Kerberos inside HTTPS, on 5986. Leave `IssuerCA` out o
 - Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone, and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
 - It returns the realm, the account, the salt and `CheckValue`: 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName, and `-Check` warns of both.
-- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and take the old one away a day later, once hosts' tickets have expired.
+- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out.
 - `-Remove -CollectorFqdn wec.example.com` deletes the account, if nothing else uses it.
+
+## HTTPS with client certificates
 
 Hosts outside a domain, or a collector that asks for it, use HTTPS with client certificates on 5986. The value ends in the CA's thumbprint: `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`. Issuing the certificates is your PKI's job, and `Install-HyperiWecServer.ps1` sets up Kerberos only, so a Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
 
-1. Give each host a machine certificate with Client Authentication from the CA, the Computer template for example. In certlm.msc, under the certificate's All Tasks, Manage Private Keys, give NETWORK SERVICE Read.
+1. Give each host a machine certificate with Client Authentication from the CA, the Computer template for example. The template's Enroll and Autoenroll permissions must name Domain Controllers beside Domain Computers, which leaves domain controllers out. In certlm.msc, under the certificate's All Tasks, Manage Private Keys, give NETWORK SERVICE Read.
 2. Give the collector a certificate for its FQDN with Server Authentication, an HTTPS listener on it, and an inbound firewall rule for TCP 5986.
 3. Turn on certificate authentication (`Set-Item WSMan:\localhost\Service\Auth\Certificate $true`) and map the CA's certificates to a local account in Administrators (`New-Item WSMan:\localhost\ClientCertificate -Issuer <CA thumbprint> -Subject * -URI * -Credential <account>`).
 4. Make each subscription accept certificates: `TransportName` HTTPS, and an `AllowedSourceNonDomainComputers` block listing the CA's thumbprint under `AllowedIssuerCAList` and the hosts' names under `AllowedSubjectList`, `*.example.com` for example.

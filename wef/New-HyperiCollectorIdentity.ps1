@@ -47,7 +47,8 @@ its old password until -Apply, so the collector can have both first.
 With -Rotate, set the password in -PasswordFile on the account.
 
 .PARAMETER Check
-Check a password's account and its names. It changes nothing.
+Check a password's account, its names and whether every domain controller has
+the same password. It says when the one before it can go, and changes nothing.
 
 .PARAMETER Remove
 Delete a password's account, after asking. It has to have no names but
@@ -260,6 +261,34 @@ function New-Check {
     [pscustomobject]@{ Check = $Check; Result = $Result; Detail = $Detail }
 }
 
+function Get-TicketLifetime {
+    # How long a host can use a ticket it already has, in minutes.
+    $policy = "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\{31B2F340-016D-11D2-945F-00C04FB984F9}\MACHINE\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
+    $age = [regex]::Match((@(Get-Content -LiteralPath $policy -ErrorAction SilentlyContinue) -join "`n"), '(?m)^\s*MaxServiceAge\s*=\s*(\d+)')
+    if ($age.Success) { return @{ Minutes = [int]$age.Groups[1].Value; From = 'the Default Domain Policy' } }
+    return @{ Minutes = 600; From = "Windows' default, as the Default Domain Policy gave none" }
+}
+
+function Test-PasswordCopy {
+    # pwdLastSet replicates with the password. It is when the password was set, never when a domain controller got it.
+    param([object]$Account)
+    $set = @{}
+    $unread = @()
+    foreach ($controller in @(Get-ADDomainController -Server $server -Filter *)) {
+        $name = "$($controller.HostName)"
+        try { $set[$name] = [long](Get-ADUser -Server $name -Identity $Account.DistinguishedName -Properties pwdLastSet).pwdLastSet }
+        catch { $unread += "$name ($($_.Exception.Message))" }
+    }
+    $newest = $set.Values | Sort-Object -Descending | Select-Object -First 1
+    $behind = @($set.Keys | Where-Object { $set[$_] -ne $newest } | Sort-Object)
+    if ($unread) { return New-Check 'Password copies' Warn "Couldn't read the account on $($unread -join ', '). Keep the password before this one until every domain controller answers." }
+    if ($behind) { return New-Check 'Password copies' Warn "$($behind -join ', ') not on the newest password yet. Keep the one before it, and run this again later." }
+    $life = Get-TicketLifetime
+    # Any ticket under the password before this one was given out before now. Five minutes covers clocks that differ.
+    $after = (Get-Date).AddMinutes($life.Minutes + 5).ToString('yyyy-MM-dd HH:mm')
+    New-Check 'Password copies' Pass "The same on $($set.Count) domain controllers, set $([datetime]::FromFileTimeUtc($newest).ToLocalTime().ToString('yyyy-MM-dd HH:mm')). The password before it can go at $after, or at the time an earlier run of this check gave. Tickets last $($life.Minutes) minutes ($($life.From))."
+}
+
 function Test-Identity {
     param([string[]]$Name)
     $account = Get-OwnAccount
@@ -274,6 +303,7 @@ function Test-Identity {
 
     if ($account.PasswordNeverExpires) { New-Check 'Password' Pass 'Never expires' }
     else { New-Check 'Password' Warn 'It expires, and hosts stop sending when it does' }
+    Test-PasswordCopy -Account $account
 
     $made = $account.Description.Substring($Mark.Length)
     if ($made -cne $sam) { New-Check 'Salt' Warn "The account was named $made when its password was set, so the salt is $realm$made until -Rotate -Apply." }

@@ -2,7 +2,7 @@
 
 The steps the `wef/` scripts take, done in Group Policy Management and at a command prompt instead. Use it where scripts can't run, or to check what they did. It replaces the HyperCollector WEF SOP 1.7.1, written by Elisa Pevere and Ian Mulry.
 
-You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the collector. This guide covers the Kerberos path. HTTPS with client certificates is in [Kerberos or HTTPS](wef.md#kerberos-or-https).
+You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the collector. This guide covers the Kerberos path. The others are in [Kerberos or HTTPS](wef.md#kerberos-or-https) and [HTTPS with client certificates](wef.md#https-with-client-certificates).
 
 ## The audit policy GPO
 
@@ -76,7 +76,9 @@ On a domain member server, at an elevated prompt:
 
 The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 
-Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors and give the client GPO one subscription manager value per collector. Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by Microsoft, describe Server 2025 collectors losing sources after an in-place upgrade until the subscription is recreated.
+Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors, and give each its own client GPO linked to its share of the hosts. A host sends all its events to every subscription manager value it has, so two values in one GPO make a copy and share no load.
+
+Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by Microsoft, describe Server 2025 collectors losing sources after an in-place upgrade until the subscription is recreated.
 
 ## A Linux collector's Kerberos identity
 

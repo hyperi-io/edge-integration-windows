@@ -143,12 +143,12 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Check -eq 'Collector certificate' }).Result | Should -Be 'Fail'
     }
 
-    It 'finds the subscription''s name first in events 100, 101 and 102' {
+    It 'reads the subscription from the first field of events 100, 101 and 102' {
         $provider = (Get-WinEvent -ListLog 'Microsoft-Windows-Forwarding/Operational').OwningProviderName
         $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 }
         # An id can have more than one version.
         @($events.Id | Sort-Object -Unique) | Should -Be 100, 101, 102
-        foreach ($described in $events) { ([xml]$described.Template).template.data[0].name | Should -BeLike '*Subscription*' -Because "$($described.Id) $($described.Description): $($described.Template)" }
+        foreach ($described in $events) { $described.Description | Should -Match 'subscription %1\b' -Because "$($described.Id): $($described.Template)" }
     }
 
     It 'says what to do for each subscription as it stands' {
@@ -303,7 +303,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @(); Values = @() }
+        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @(); Values = @(); Audit = @{}; Classes = @{ user = [guid]::NewGuid(); computer = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -317,7 +317,20 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
                 $made
             }
-            'Get-ADObject'             = { $GpoStandIn.Object }
+            'Get-ADObject'             = {
+                $filter = if ($args -contains '-Filter') { "$($args[[array]::IndexOf($args, '-Filter') + 1])" } else { '' }
+                if ($filter -match "\AlDAPDisplayName -eq '(.+)'\z") { if ($GpoStandIn.Classes.ContainsKey($Matches[1])) { [pscustomobject]@{ schemaIDGUID = $GpoStandIn.Classes[$Matches[1]].ToByteArray() } } }
+                elseif ($filter) { $true }
+                else { $GpoStandIn.Object }
+            }
+            'Get-ADRootDSE'            = { [pscustomobject]@{ schemaNamingContext = 'CN=Schema,CN=Configuration,DC=example,DC=com'; namingContexts = 'DC=example,DC=com', 'DC=DomainDnsZones,DC=example,DC=com' } }
+            # Each object's security as the directory holds it, in bytes.
+            'Get-Acl'                  = {
+                $acl = New-Object DirectoryServices.ActiveDirectorySecurity
+                if ($GpoStandIn.Audit.ContainsKey($args[1])) { $acl.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit[$args[1]]) }
+                $acl
+            }
+            'Set-Acl'                  = { $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
             'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[11])" }
             'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
@@ -377,6 +390,58 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' } | Should -BeNullOrEmpty
     }
 
+    It 'points hosts at every collector given' {
+        $GpoStandIn.Values = @()
+        $given = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60', 'Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
+        & $script:GpoScript -SubscriptionManager $given -SkipPreflight -Prefix 'Several' | Out-Null
+        @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 $($given[0])", "EventLog\EventForwarding\SubscriptionManager 2 $($given[1])"
+    }
+
+    It 'says the domain''s auditing changes at once, and takes its own entries away again' {
+        $root = 'AD:\DC=example,DC=com'
+        $zones = 'AD:\CN=MicrosoftDNS,DC=DomainDnsZones,DC=example,DC=com'
+        $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+        $rules = {
+            param($Path)
+            $acl = New-Object DirectoryServices.ActiveDirectorySecurity
+            $acl.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit[$Path])
+            @($acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier]))
+        }
+        # The site's own: another right on a class the script audits too, and reads of the whole domain.
+        $own = New-Object DirectoryServices.ActiveDirectorySecurity
+        $own.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ReadProperty, [Security.AccessControl.AuditFlags]::Failure, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $GpoStandIn.Classes.user)))
+        $own.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::GenericRead, [Security.AccessControl.AuditFlags]::Success)))
+        $GpoStandIn.Audit = @{ $root = $own.GetSecurityDescriptorBinaryForm() }
+        $before = $own.GetSecurityDescriptorSddlForm('Audit')
+
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Audited' -AuditReplication -AuditDirectoryChanges -WarningVariable warned -WarningAction SilentlyContinue | Out-Null
+        "$warned" | Should -BeLike '*at once*-RemoveDomainAudit*'
+        # Three replication rights, and two entries for each of three classes, beside the site's two.
+        (& $rules $root).Count | Should -Be 11
+        (& $rules $zones).Count | Should -Be 2
+
+        $made = $GpoStandIn.Made.Count
+        & $script:GpoScript -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges -WarningVariable undone -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        $after = New-Object DirectoryServices.ActiveDirectorySecurity
+        $after.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit[$root])
+        $after.GetSecurityDescriptorSddlForm('Audit') | Should -Be $before
+        (& $rules $zones).Count | Should -Be 0
+        $undone | Should -BeNullOrEmpty
+        $GpoStandIn.Made.Count | Should -Be $made
+    }
+
+    It 'leaves an entry it was joined with, and says so' {
+        $root = 'AD:\DC=example,DC=com'
+        $wider = New-Object DirectoryServices.ActiveDirectorySecurity
+        $wider.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')), [DirectoryServices.ActiveDirectoryRights]::GenericAll, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $GpoStandIn.Classes.user)))
+        $GpoStandIn.Audit = @{ $root = $wider.GetSecurityDescriptorBinaryForm() }
+        & $script:GpoScript -RemoveDomainAudit -AuditDirectoryChanges -WarningVariable left -WarningAction SilentlyContinue
+        "$left" | Should -BeLike 'Left on *: 1 audit entries*'
+        $still = New-Object DirectoryServices.ActiveDirectorySecurity
+        $still.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit[$root])
+        $still.GetSecurityDescriptorSddlForm('Audit') | Should -Be $wider.GetSecurityDescriptorSddlForm('Audit')
+    }
+
     It 'adds the domain controllers'' reader and no GPO with -DomainControllerReaders by itself' {
         $before = $GpoStandIn.Made.Count
         # A preview, as the stand-in domain has no directory to write to.
@@ -391,6 +456,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         @{ What = 'a profile with no version'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours"}'; Said = "*can't be used: the profile is not valid" }
         @{ What = 'a profile with a name nothing knows'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours","version":"1","groups":{"allow":["x25519x"]}}'; Said = '*x25519x is not a known name' }
         @{ What = 'a profile without -TlsCheck'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsProfileName = 'cnsa2' }; Said = '*need -TlsCheck*' }
+        @{ What = 'an undo of nothing'; Given = @{ RemoveDomainAudit = $true }; Said = '-RemoveDomainAudit needs*' }
         @{ What = 'a run that asks for none'; Given = @{}; Said = 'Give -SubscriptionManager*' }
     ) {
         $asked = $Given.Clone()
@@ -531,7 +597,7 @@ Describe 'New-HyperiCollectorIdentity with a password' {
             $made = @{
                 sAMAccountName = 'svc-wec'; DistinguishedName = 'CN=svc-wec,DC=example,DC=com'; Description = "$($script:Mark)svc-wec"; Enabled = $true; LockedOut = $false
                 servicePrincipalName = @('http/wec.example.com'); userPrincipalName = $null; MemberOf = @(); PasswordNeverExpires = $true; AccountNotDelegated = $true
-                TrustedForDelegation = $false; TrustedToAuthForDelegation = $false; 'msDS-AllowedToDelegateTo' = @(); 'msDS-SupportedEncryptionTypes' = 16
+                TrustedForDelegation = $false; TrustedToAuthForDelegation = $false; 'msDS-AllowedToDelegateTo' = @(); 'msDS-SupportedEncryptionTypes' = 16; pwdLastSet = 134112345678901234
             }
             foreach ($key in $With.Keys) { $made[$key] = $With[$key] }
             [pscustomobject]$made
@@ -540,8 +606,8 @@ Describe 'New-HyperiCollectorIdentity with a password' {
 
     BeforeEach {
         # Stand-ins for the ActiveDirectory module. They keep one account and every call.
-        $ad = @{ Account = $null; Owners = @(); Quota = 10; Calls = @(); Password = $null; Fail = '' }
-        $file = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.txt')
+        $ad = @{ Account = $null; Owners = @(); Quota = 10; Calls = @(); Password = $null; Fail = ''; Controllers = @('dc1.example.com'); Behind = ''; Down = ''; Policy = '' }
+        $script:File = Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '.txt')
         $note = {
             param([string]$Name, [object[]]$Given)
             $said = @{}
@@ -556,9 +622,14 @@ Describe 'New-HyperiCollectorIdentity with a password' {
         }.GetNewClosure()
         $commands = @{
             'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com'; NetBIOSName = 'EXAMPLE' } }
-            'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
+            'Get-ADDomainController'   = { foreach ($name in $(if ($args -contains '-Discover') { $ad.Controllers[0] } else { $ad.Controllers })) { [pscustomobject]@{ HostName = $name } } }
+            'Get-Content'              = { $ad.Policy }
             'Get-ADObject'             = { if ($args -contains '-LDAPFilter') { $ad.Owners } else { [pscustomobject]@{ 'ms-DS-MachineAccountQuota' = $ad.Quota } } }
-            'Get-ADUser'               = { $ad.Account }
+            'Get-ADUser'               = {
+                if ($args[1] -eq $ad.Down) { throw 'The server is not operational' }
+                # One tick apart, which a floating point number can't tell.
+                if ($args[1] -eq $ad.Behind) { [pscustomobject]@{ pwdLastSet = $ad.Account.pwdLastSet - 1 } } else { $ad.Account }
+            }
             'New-ADUser'               = {
                 $said = & $note 'New-ADUser' $args
                 $ad.Account = [pscustomobject]@{ sAMAccountName = $said.SamAccountName; DistinguishedName = "CN=$($said.Name),$($said.Path)"; Said = $said; Names = @(); Enabled = $said.Enabled; Description = $said.Description }
@@ -590,8 +661,8 @@ Describe 'New-HyperiCollectorIdentity with a password' {
     }
 
     It 'creates the account with the http/ names alone, and turns it on last' {
-        $result = & $script:Identity -CollectorFqdn 'Wec.Example.com', 'wec2.example.com' -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
-        $secret = [IO.File]::ReadAllText($file)
+        $result = & $script:Identity -CollectorFqdn 'Wec.Example.com', 'wec2.example.com' -AccountName 'svc-wec' -PasswordFile $script:File -Confirm:$false
+        $secret = [IO.File]::ReadAllText($script:File)
         $secret | Should -MatchExactly '\A[A-Za-z0-9]{64}\z'
         Get-Plain $ad.Password | Should -BeExactly $secret
         $ad.Calls | Should -Be 'New-ADUser', 'Set-ADAccountPassword', 'Set-ADUser', 'Enable-ADAccount'
@@ -606,60 +677,60 @@ Describe 'New-HyperiCollectorIdentity with a password' {
     }
 
     It 'writes a password file only administrators can open' {
-        & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false | Out-Null
-        $acl = Get-Acl -LiteralPath $file
+        & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false | Out-Null
+        $acl = Get-Acl -LiteralPath $script:File
         $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value | Should -Be 'S-1-5-32-544'
         $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).IdentityReference.Value | Sort-Object | Should -Be 'S-1-5-18', 'S-1-5-32-544'
     }
 
     It 'changes nothing where <What>' -ForEach @(
-        @{ What = 'the file exists'; Before = { Set-Content -LiteralPath $file -Value 'in use' }; Said = '*exists. Name a new file*' }
+        @{ What = 'the file exists'; Before = { Set-Content -LiteralPath $script:File -Value 'in use' }; Said = '*exists. Name a new file*' }
         @{ What = 'the account exists'; Before = { $ad.Account = Get-Made }; Said = '*-Rotate*' }
         @{ What = 'another account has the name'; Before = { $ad.Owners = @([pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other' }) }; Said = '*already registered to other*' }
     ) {
         . $Before
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false } | Should -Throw $Said
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false } | Should -Throw $Said
         $ad.Calls | Should -BeNullOrEmpty
     }
 
     It 'leaves no account and no file when a step fails' {
         $ad.Fail = 'Set-ADUser'
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -Confirm:$false } | Should -Throw '*Set-ADUser failed*'
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false } | Should -Throw '*Set-ADUser failed*'
         $ad.Account | Should -BeNullOrEmpty
-        Test-Path -LiteralPath $file | Should -BeFalse
+        Test-Path -LiteralPath $script:File | Should -BeFalse
     }
 
     It 'previews under -WhatIf and changes nothing' {
-        $result = & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $file -WhatIf
+        $result = & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -WhatIf
         $result.CheckValue | Should -BeNullOrEmpty
         $ad.Calls | Should -BeNullOrEmpty
-        Test-Path -LiteralPath $file | Should -BeFalse
+        Test-Path -LiteralPath $script:File | Should -BeFalse
     }
 
     It 'writes a new password first, and sets it with -Apply' {
         $ad.Account = Get-Made
-        $new = & $script:Identity -Rotate -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
+        $new = & $script:Identity -Rotate -AccountName 'svc-wec' -PasswordFile $script:File -Confirm:$false
         $ad.Calls | Should -BeNullOrEmpty
-        $set = & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false
-        Get-Plain $ad.Password | Should -BeExactly ([IO.File]::ReadAllText($file))
+        $set = & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $script:File -Confirm:$false
+        Get-Plain $ad.Password | Should -BeExactly ([IO.File]::ReadAllText($script:File))
         $set.CheckValue | Should -Be $new.CheckValue
         $set.Names | Should -Be 'http/wec.example.com'
     }
 
     It 'refuses to set a password where <What>' -ForEach @(
-        @{ What = 'others can open the file'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $file -Text ('a' * 64); & icacls.exe $file /grant '*S-1-5-32-545:R' | Out-Null }; Said = '*more than administrators*' }
-        @{ What = 'the file is not one this script wrote'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $file -Text 'Summer2027' }; Said = "*isn't a password file*" }
-        @{ What = 'the account is not one this script made'; Before = { $ad.Account = Get-Made @{ Description = 'SQL Server' }; Write-SecretFile -Path $file -Text ('a' * 64) }; Said = '*left alone*' }
-        @{ What = 'the account has a userPrincipalName'; Before = { $ad.Account = Get-Made @{ userPrincipalName = 'a@example.com' }; Write-SecretFile -Path $file -Text ('a' * 64) }; Said = '*userPrincipalName*' }
+        @{ What = 'others can open the file'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $script:File -Text ('a' * 64); & icacls.exe $script:File /grant '*S-1-5-32-545:R' | Out-Null }; Said = '*more than administrators*' }
+        @{ What = 'the file is not one this script wrote'; Before = { $ad.Account = Get-Made; Write-SecretFile -Path $script:File -Text 'Summer2027' }; Said = "*isn't a password file*" }
+        @{ What = 'the account is not one this script made'; Before = { $ad.Account = Get-Made @{ Description = 'SQL Server' }; Write-SecretFile -Path $script:File -Text ('a' * 64) }; Said = '*left alone*' }
+        @{ What = 'the account has a userPrincipalName'; Before = { $ad.Account = Get-Made @{ userPrincipalName = 'a@example.com' }; Write-SecretFile -Path $script:File -Text ('a' * 64) }; Said = '*userPrincipalName*' }
     ) {
         . $Before
-        { & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $file -Confirm:$false } | Should -Throw $Said
+        { & $script:Identity -Rotate -Apply -AccountName 'svc-wec' -PasswordFile $script:File -Confirm:$false } | Should -Throw $Said
         $ad.Calls | Should -BeNullOrEmpty
     }
 
     It 'makes no keytab for an account that has a password' {
         $ad.Account = Get-Made
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $file -SkipPreflight -Confirm:$false } | Should -Throw '*-PasswordFile*'
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false } | Should -Throw '*-PasswordFile*'
         $ad.Calls | Should -BeNullOrEmpty
     }
 
@@ -672,6 +743,36 @@ Describe 'New-HyperiCollectorIdentity with a password' {
         $result = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
         @($result | Where-Object { $_.Result -ne 'Pass' }) | Should -BeNullOrEmpty -Because ($result | Out-String -Width 250)
         $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'says the old password can go in <Minutes> minutes where tickets last <Life>' -ForEach @(
+        @{ Life = 'as long as Windows'' default'; Policy = "[System Access]`nMinimumPasswordAge = 1"; Minutes = 605 }
+        @{ Life = 'two hours'; Policy = "[Kerberos Policy]`nMaxTicketAge = 10`nMaxServiceAge = 120"; Minutes = 125 }
+    ) {
+        $ad.Account = Get-Made
+        $ad.Controllers = 'dc1.example.com', 'dc2.example.com'
+        $ad.Policy = $Policy
+        $earliest = (Get-Date).AddMinutes($Minutes)
+        $check = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' | Where-Object { $_.Check -eq 'Password copies' }
+        $check.Result | Should -Be 'Pass'
+        $check.Detail | Should -BeLike 'The same on 2 domain controllers*'
+        $given = [datetime]::ParseExact([regex]::Match($check.Detail, 'can go at (\S+ \S+),').Groups[1].Value, 'yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+        # It shows whole minutes.
+        ($given - $earliest).TotalMinutes | Should -BeGreaterThan -1
+        ($given - $earliest).TotalMinutes | Should -BeLessThan 5
+    }
+
+    It 'keeps the old password while a domain controller <What>' -ForEach @(
+        @{ What = 'has it'; Set = 'Behind'; Said = '*dc2.example.com not on the newest password*' }
+        @{ What = 'does not answer'; Set = 'Down'; Said = "*dc2.example.com (The server is not operational)*" }
+    ) {
+        $ad.Account = Get-Made
+        $ad.Controllers = 'dc1.example.com', 'dc2.example.com'
+        $ad[$Set] = 'dc2.example.com'
+        $check = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' | Where-Object { $_.Check -eq 'Password copies' }
+        $check.Result | Should -Be 'Warn'
+        $check.Detail | Should -BeLike $Said
+        $check.Detail | Should -Not -Match 'can go at'
     }
 
     It 'finds <What>' -ForEach @(
@@ -719,6 +820,9 @@ Describe 'Test-HyperiWefFlow' {
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
+        $written = ($results | Where-Object { $_.Step -eq 'Marker' }).Detail -replace '\A.*?: '
+        $written | Should -BeLike 'HyperI WEF flow test *'
+        ($results | Where-Object { $_.Step -eq 'Collector' }).Detail | Should -BeLike "*Search for '$written' wherever the collector stores events."
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 

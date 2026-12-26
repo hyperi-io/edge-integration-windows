@@ -25,19 +25,27 @@ GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
 .PARAMETER SubscriptionManager
 The subscription manager setting, for example
 Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60
+Give several and each host sends all its events to every one of them.
 
 .PARAMETER Prefix
 The start of each GPO name.
 
 .PARAMETER AuditReplication
 Also add an audit entry to the domain root for the directory replication
-rights, which DCSync (event 4662) needs to be logged.
+rights, which DCSync (event 4662) needs to be logged. This changes the domain
+itself at once, whatever the GPOs are linked to. -RemoveDomainAudit undoes it.
 
 .PARAMETER AuditDirectoryChanges
 Also add the domain-root audit entries that directory change events (5136,
 5137, 5139, 5141) need: Everyone, Success, write, create and delete rights on
 descendant user, group, computer and managed service account objects, as
-Microsoft Defender for Identity sets up.
+Microsoft Defender for Identity sets up. This changes the domain itself at once,
+whatever the GPOs are linked to. -RemoveDomainAudit undoes it.
+
+.PARAMETER RemoveDomainAudit
+Take away the audit entries -AuditReplication, -AuditDirectoryChanges or both
+added, and do nothing else. Leave them where Microsoft Defender for Identity
+runs, as it needs the same ones.
 
 .PARAMETER DomainControllerReaders
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
@@ -66,6 +74,9 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is 
 .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication
 
 .EXAMPLE
+.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges
+
+.EXAMPLE
 .\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfileName cnsa2-strict
 
 .NOTES
@@ -78,15 +89,20 @@ build or install. Unlike the wizard, it never links the GPOs. Why: docs/architec
 param(
     [Parameter(Mandatory, ParameterSetName = 'Wef')]
     [ValidatePattern('^Server=https?://')]
-    [string]$SubscriptionManager,
+    [string[]]$SubscriptionManager,
 
     [string]$Prefix = 'HyperI',
 
     [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditReplication,
 
     [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditDirectoryChanges,
+
+    [Parameter(Mandatory, ParameterSetName = 'Remove')]
+    [switch]$RemoveDomainAudit,
 
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
@@ -144,11 +160,12 @@ if ($TlsCheck) {
     }
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
+elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
 elseif (-not $wef -and -not $DomainControllerReaders) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
 
 if ($wef -and -not $SkipPreflight) {
-    $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $SubscriptionManager | Where-Object { $_.Result -eq 'Fail' })
-    if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
+    $failed = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager | Where-Object { $_.Result -eq 'Fail' } })
+    if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" } | Select-Object -Unique) -join "`n")" }
 }
 
 # Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.
@@ -199,6 +216,23 @@ function Add-MachineSetting {
     Set-Content -LiteralPath (Join-Path $folder 'GPT.INI') -Value "[General]`r`nVersion=$version" -Encoding ASCII
 }
 
+function Edit-DomainAudit {
+    # Adds audit entries to an object in the directory, or takes the same ones away.
+    param([string]$Path, [object[]]$Rules)
+    $acl = Get-Acl -Path $Path -Audit
+    foreach ($rule in $Rules) { if ($RemoveDomainAudit) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
+    Set-Acl -Path $Path -AclObject $acl
+    if (-not $RemoveDomainAudit) { return }
+    $left = @(foreach ($entry in $acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])) {
+            $Rules | Where-Object {
+                $_.IdentityReference -eq $entry.IdentityReference -and $_.ObjectType -eq $entry.ObjectType -and $_.InheritedObjectType -eq $entry.InheritedObjectType -and
+                $_.InheritanceType -eq $entry.InheritanceType -and ($_.AuditFlags -band $entry.AuditFlags) -and ($_.ActiveDirectoryRights -band $entry.ActiveDirectoryRights)
+            }
+        })
+    # Windows joins entries that differ in their rights alone, and a joined one is left whole.
+    if ($left) { Write-Warning "Left on $Path, as they cover more than this script adds: $($left.Count) audit entries. See Advanced Security Settings, Auditing." }
+}
+
 function Format-SecurityTemplate {
     param([string[]]$Sections)
     return (@('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1') + $Sections) -join "`r`n"
@@ -227,7 +261,9 @@ if ($wef -and $PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
 
 if ($wef -and $PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
     $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
-    Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName '1' -Type String -Value $SubscriptionManager | Out-Null
+    for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) {
+        Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName "$($i + 1)" -Type String -Value $SubscriptionManager[$i] | Out-Null
+    }
     if ($SecurityLogSizeMB) { Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security' -ValueName MaxSize -Type DWord -Value ($SecurityLogSizeMB * 1024) | Out-Null }
     # A preferences service item sets WinRM to automatic through the service manager and starts it at refresh.
     # A registry Start value waits for a restart, and a host that ships WinRM disabled can't start it before then.
@@ -269,19 +305,19 @@ if ($TlsCheck -and $PSCmdlet.ShouldProcess($tlsName, 'Create GPO')) {
     Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=$given`r`n" -Encoding Unicode -Extensions $ScriptsExtension
 }
 
-if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory replication rights')) {
-    $path = "AD:\$($domain.DistinguishedName)"
-    $acl = Get-Acl -Path $path -Audit
-    $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
-    foreach ($right in $ReplicationRights) {
-        $rule = New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [Security.AccessControl.AuditFlags]::Success, [guid]$right)
-        $acl.AddAuditRule($rule)
-    }
-    Set-Acl -Path $path -AclObject $acl
+$everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+$does = if ($RemoveDomainAudit) { 'Stop auditing' } else { 'Audit' }
+if (($AuditReplication -or $AuditDirectoryChanges) -and -not $RemoveDomainAudit) {
+    Write-Warning "Auditing on $($domain.DistinguishedName) itself changes at once, on every domain controller, whatever the GPOs are linked to. To undo it, run this script with -RemoveDomainAudit and the same -Audit switches."
 }
 
-if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, 'Audit directory changes')) {
-    $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
+if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, "$does directory replication rights")) {
+    Edit-DomainAudit -Path "AD:\$($domain.DistinguishedName)" -Rules @(foreach ($right in $ReplicationRights) {
+            New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [Security.AccessControl.AuditFlags]::Success, [guid]$right)
+        })
+}
+
+if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, "$does directory changes")) {
     # Every right bar the read ones, as Defender for Identity's Full control minus List contents, Read permissions and Read all properties.
     $rights = [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild, Self, WriteProperty, DeleteTree, ExtendedRight, Delete, WriteDacl, WriteOwner'
     $rootDse = Get-ADRootDSE -Server $server
@@ -290,22 +326,20 @@ if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedNam
         $found = Get-ADObject -Server $server -SearchBase $rootDse.schemaNamingContext -Filter "lDAPDisplayName -eq '$class'" -Properties schemaIDGUID
         if ($found) { $guids[$class] = [guid]$found.schemaIDGUID }
     }
-    $addRules = {
-        param($Path, [string[]]$Classes)
-        $acl = Get-Acl -Path $Path -Audit
+    $rulesFor = {
+        param([string[]]$Classes)
         foreach ($class in $Classes) {
             if (-not $guids.Contains($class)) { continue }
-            $acl.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, $rights, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $guids[$class])))
+            New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, $rights, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $guids[$class])
             # Creation (5137) is logged from the parent container's entry, so every container audits creating and deleting the class.
-            $acl.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, $guids[$class], [DirectoryServices.ActiveDirectorySecurityInheritance]::All)))
+            New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, $guids[$class], [DirectoryServices.ActiveDirectorySecurityInheritance]::All)
         }
-        Set-Acl -Path $Path -AclObject $acl
     }
-    & $addRules "AD:\$($domain.DistinguishedName)" $AuditedClasses
+    Edit-DomainAudit -Path "AD:\$($domain.DistinguishedName)" -Rules @(& $rulesFor $AuditedClasses)
     # AD-integrated zones live in the DNS application partitions, which the domain root's entries don't reach.
     foreach ($partition in @($rootDse.namingContexts | Where-Object { $_ -match '^DC=(DomainDnsZones|ForestDnsZones),' })) {
         $zones = "CN=MicrosoftDNS,$partition"
-        if (Get-ADObject -Server $server -Filter "distinguishedName -eq '$zones'" -SearchBase $partition -ErrorAction SilentlyContinue) { & $addRules "AD:\$zones" @('dnsNode') }
+        if (Get-ADObject -Server $server -Filter "distinguishedName -eq '$zones'" -SearchBase $partition -ErrorAction SilentlyContinue) { Edit-DomainAudit -Path "AD:\$zones" -Rules @(& $rulesFor 'dnsNode') }
     }
 }
 

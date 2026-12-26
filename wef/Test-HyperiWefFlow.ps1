@@ -25,8 +25,8 @@ Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60.
 
 .PARAMETER Collector
 The Windows collector to read ForwardedEvents from. Defaults to the server in
--SubscriptionManager. For a Linux collector, pass -SkipCollectorCheck and look
-for the marker there.
+-SubscriptionManager. For a Linux collector, pass -SkipCollectorCheck and search
+for the marker wherever it stores events.
 
 .PARAMETER SkipCollectorCheck
 Stop once the marker is written, for a collector this host cannot query.
@@ -160,7 +160,7 @@ try {
     if ($SkipCollectorCheck) {
         # The urgent subscription batches for up to 5 minutes, and the marker only leaves while WinRM runs.
         Start-Sleep -Seconds ($WaitMinutes * 60)
-        return Format-Result 'Collector' Info "WinRM kept running $WaitMinutes minutes for delivery. Look for '$marker' in ForwardedEvents on the collector."
+        return Format-Result 'Collector' Info "WinRM kept running $WaitMinutes minutes for delivery. Search for '$marker' wherever the collector stores events."
     }
     $found = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)

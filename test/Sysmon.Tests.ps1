@@ -485,9 +485,12 @@ Describe '<Name> overlay at low' -ForEach @(
     It 'logs an executable <Parent> writes' {
         $target = Join-Path $script:Folder ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.exe')
         $since = (Get-Date).AddSeconds(-1)
-        & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target | Out-Null
+        $copied = & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target
         $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server }
-        Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+        $found = Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20
+        # 255 is Sysmon's own error report.
+        $logged = if (-not $found) { @(Get-WinEvent -FilterHashtable @{ LogName = $script:Log; Id = 11, 29, 255; StartTime = $since } -ErrorAction SilentlyContinue | ForEach-Object { $_.ToXml() }) -join "`n" }
+        $found | Should -Not -BeNullOrEmpty -Because "copy said $copied, the file is there: $(Test-Path -LiteralPath $target), and Sysmon logged:`n$logged"
     }
 }
 
