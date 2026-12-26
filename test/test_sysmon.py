@@ -181,7 +181,7 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
         pattern = r"[^\\]*".join(
             re.escape(piece) for piece in re.split(r"<[^>]*>", path)
         )
-        if condition == "is":
+        if condition == "is" or (condition == "image" and "\\" in value):
             return re.fullmatch(pattern, value) is not None
         if condition == "begin with":
             fixed = path.split("<", 1)[0]
@@ -999,6 +999,8 @@ def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
         ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
         ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),
         ("image", "b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("image", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("image", "C:\\A\\1.2\\c.exe", "C:\\A\\<version>\\b.exe", False),
         ("begin with", "C:\\A\\9\\", "C:\\A\\<version>\\b.exe", True),
         ("begin with", "C:\\B\\", "C:\\A\\<version>\\b.exe", False),
         ("is", "<unknown process>", "<unknown process>", True),
