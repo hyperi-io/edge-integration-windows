@@ -28,3 +28,9 @@
 # Copied by git archive from a hyperi-agent release, where it is written and reviewed.
 /compliance/** linguist-generated
 /attack/** linguist-generated
+
+# Written by test/sysmon_build.py, which a test holds them to.
+/sysmon/hyperi-sysmon-*.xml linguist-generated
+/sysmon/dns/** linguist-generated
+/sysmon/overlays/** linguist-generated
+/sysmon/unlabelled/** linguist-generated
