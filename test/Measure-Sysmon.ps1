@@ -74,6 +74,8 @@ function Measure-Run {
     $clock.Stop()
     $elapsed = $clock.Elapsed
     Start-Sleep -Seconds 5
+    # Before the job, as Sysmon logs its PowerShell starting.
+    $cpu = (Get-SysmonCpu) - $cpu
     # Read in a job: reading Sysmon events maps Sysmon64.exe as the message file, and that lock outlives the
     # read for the life of the process, so the next round's install could not replace the binary.
     $events = @(Start-Job -ScriptBlock {
@@ -86,7 +88,7 @@ function Measure-Run {
         Run          = $Name
         Round        = $Round
         WorkloadMs   = [int]$elapsed.TotalMilliseconds
-        SysmonCpuMs  = [int]((Get-SysmonCpu) - $cpu)
+        SysmonCpuMs  = [int]$cpu
         Events       = $events.Count
         EventsByType = $byId -join ' '
     }

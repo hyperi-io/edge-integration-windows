@@ -35,7 +35,7 @@ beside this script: dc for a domain controller, webserver for IIS, Apache, nginx
 PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
 .PARAMETER UseBuiltIn
-Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
+Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
 it, uninstalling a Sysinternals Sysmon first: the two can't run together.
 Without it, the built-in Sysmon is used only where its optional feature is
 already on. Its log appears after the next restart.
@@ -412,7 +412,7 @@ try {
     $builtIn = Get-BuiltInSysmonPath
     if ($UseBuiltIn -and -not $builtIn -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable')) {
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
-        catch { throw "This Windows has no built-in Sysmon to turn on. It comes with Windows 11 and Windows Server 2025 updates from 2026.`n$_" }
+        catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
         $builtIn = Get-BuiltInSysmonPath
         if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }

@@ -278,7 +278,7 @@ BeforeDiscovery {
             Match   = {
                 param($t)
                 $t.Event.ProcessId -in $t.ShellIds -and
-                ($t.Event.RuleName -like '*T1055*' -or $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit|mscorlib\.ni)\.dll$')
+                ($t.Event.RuleName -like '*T1055*' -or $t.Event.ImageLoaded -match '\\(mscoree|mscoreeis?|clr|clrjit|mscorlib(\.ni)?)\.dll$')
             }
         }
         @{

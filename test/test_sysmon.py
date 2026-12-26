@@ -244,12 +244,21 @@ KERNEL_IMAGES = frozenset({"System", "<unknown process>"})
 # docs/sysmon-design-notes.md says why each can stand alone.
 TRUSTED = frozenset(
     {
-        ("EventType", "createkey"),
         ("GrantedAccess", "0x1000"),
         ("GrantedAccess", "0x101000"),
         ("GrantedAccess", "0x101400"),
         ("GrantedAccess", "0x1400"),
     }
+)
+# Each works with no value in it, so its creation is the one event there is.
+VERSION_KEY = r"hklm\software\microsoft\windows\currentversion"
+EMPTY_KEYS = (
+    r"hklm\system\currentcontrolset\control\minint",
+    r"hklm\software\microsoft\amsi\providers\{a}",
+    r"hklm\software\classes\directory\shellex\contextmenuhandlers\{a}",
+    rf"{VERSION_KEY}\authentication\credential providers\{{a}}",
+    rf"{VERSION_KEY}\authentication\plap providers\{{a}}",
+    rf"{VERSION_KEY}\explorer\browser helper objects\{{a}}",
 )
 CSRSS = r"c:\windows\system32\csrss.exe"
 SVCHOST = r"c:\windows\system32\svchost.exe"
@@ -278,10 +287,10 @@ def loose_exclusions(root: ET.Element) -> list[str]:
 
     An anchor is something it can't pick: its image in an administrator-only
     folder, a file written there, a full machine registry path, a DNS name,
-    an entry in TRUSTED, or csrss.exe as the parent with its command line. A
-    file that is loaded must be pinned as well, or any library can take its
-    name. A svchost.exe start needs services.exe as its parent, or hollowing
-    one is hidden.
+    an entry in TRUSTED, csrss.exe as the parent with its command line, or a
+    key being created that isn't in EMPTY_KEYS. A file that is loaded must be
+    pinned as well, or any library can take its name. A svchost.exe start
+    needs services.exe as its parent, or hollowing one is hidden.
     """
 
     def pinned(node: ET.Element) -> bool:
@@ -344,8 +353,17 @@ def loose_exclusions(root: ET.Element) -> list[str]:
         if CSRSS in parents and chosen("ParentCommandLine", "is", "begin with"):
             return False
         loaded = [c for c in group if c.tag == "ImageLoaded"]
-        if loaded and not any(pinned(c) for c in loaded):
+        if (loaded or event == "ImageLoad") and not any(pinned(c) for c in loaded):
             return True
+        if "createkey" in chosen("EventType", "is"):
+            keys = [c for c in group if c.tag == "TargetObject"]
+            return any(
+                all(
+                    condition_matches(c.get("condition", "is"), c.text or "", key)
+                    for c in keys
+                )
+                for key in EMPTY_KEYS
+            )
         return not any(anchors(c) for c in group)
 
     found = []
@@ -464,6 +482,12 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
         ('<QueryName condition="contains">example.com</QueryName>', True),
         ('<QueryName condition="is not">example.com</QueryName>', True),
         ("<IntegrityLevel>AppContainer</IntegrityLevel>", True),
+        ("<EventType>CreateKey</EventType>", True),
+        (
+            '<Rule groupRelation="and"><EventType>CreateKey</EventType>'
+            '<TargetObject condition="not end with">\\MiniNt</TargetObject></Rule>',
+            True,
+        ),
         ("<GrantedAccess>0x1400</GrantedAccess>", False),
         ("<GrantedAccess>0x1fffff</GrantedAccess>", True),
     ],
@@ -473,6 +497,14 @@ def test_loose_exclusions_finds_one(exclusion: str, loose: bool) -> None:
         f'<Sysmon><ProcessCreate onmatch="exclude">{exclusion}</ProcessCreate></Sysmon>'
     )
     assert bool(loose_exclusions(root)) is loose
+
+
+def test_an_image_load_exclusion_names_the_file_loaded() -> None:
+    root = ET.fromstring(
+        '<Sysmon><ImageLoad onmatch="exclude">'
+        "<Image>C:\\Windows\\System32\\a.exe</Image></ImageLoad></Sysmon>"
+    )
+    assert loose_exclusions(root) != []
 
 
 @pytest.mark.parametrize(
@@ -556,8 +588,8 @@ def event_tag(config: Path, name: str, fields: Mapping[str, str]) -> str | None:
 
     In an or rule, the condition that matched gives the name, as Sysmon does. A
     rule with no name returns an empty string, and so does an event that a
-    config with no include filter for it logs. A condition on a field that is
-    not in fields does not match.
+    config with no include filter for it logs. A field that is not in fields
+    is empty.
 
     Raises:
         ValueError: If the config has no filter for the event.
@@ -569,8 +601,9 @@ def event_tag(config: Path, name: str, fields: Mapping[str, str]) -> str | None:
         matched = [
             c
             for c in group
-            if c.tag in fields
-            and condition_matches(c.get("condition", "is"), c.text or "", fields[c.tag])
+            if condition_matches(
+                c.get("condition", "is"), c.text or "", fields.get(c.tag, "")
+            )
         ]
         if rule.get("groupRelation") == "and":
             return [rule, *matched] if len(matched) == len(group) else []
@@ -678,6 +711,8 @@ AUTOMATIC = "DWORD (0x00000002)"
 TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
 TASKMGR = r"C:\Windows\System32\Taskmgr.exe"
 LSASS = r"C:\Windows\System32\lsass.exe"
+# Where a normal call trace starts.
+NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9f0f4"
 MININT = rf"{CONTROL}\Control\MiniNt"
 WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
 SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
@@ -871,12 +906,22 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         (
             "ProcessAccess",
-            {"SourceImage": CODE, "TargetImage": LSASS, "GrantedAccess": "0x1401"},
+            {
+                "SourceImage": CODE,
+                "TargetImage": LSASS,
+                "GrantedAccess": "0x1401",
+                "CallTrace": NTDLL,
+            },
             "T1003.001",
         ),
         (
             "ProcessAccess",
-            {"SourceImage": ACROBAT, "TargetImage": LSASS, "GrantedAccess": "0x1401"},
+            {
+                "SourceImage": ACROBAT,
+                "TargetImage": LSASS,
+                "GrantedAccess": "0x1401",
+                "CallTrace": NTDLL,
+            },
             "T1003.001",
         ),
         ("DnsQuery", {"Image": POWERSHELL, "QueryName": "a-digicert.com"}, LOGGED),
