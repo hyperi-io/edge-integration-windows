@@ -54,6 +54,85 @@ def rendered(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     return paths
 
 
+def rule_names(config: Path) -> list[str]:
+    return [node.get("name", "") for node in ET.parse(config).iter()]
+
+
+def nameless(config: Path) -> str:
+    """Return a config's text with every rule and group name taken out."""
+    root = ET.parse(config).getroot()
+    for node in root.iter():
+        node.attrib.pop("name", None)
+    return ET.tostring(root, encoding="unicode")
+
+
+@pytest.fixture(scope="session")
+def unlabelled(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[Path, tuple[Path, Path]]:
+    """Render every config without labels, by its place in sysmon/unlabelled.
+
+    Returns:
+        The new render and the committed config with labels, by that path.
+    """
+    out = tmp_path_factory.mktemp("unlabelled")
+    found = {}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sysmon_build, "committed", lambda *, labels: out)
+        for path in sysmon_build.write_all(labels=False):
+            place = path.relative_to(out)
+            found[place] = (path, sysmon_build.SYSMON / place)
+    return found
+
+
+def test_unlabelled_configs_are_current(
+    unlabelled: dict[Path, tuple[Path, Path]],
+) -> None:
+    folder = sysmon_build.committed(labels=False)
+    assert {p.relative_to(folder) for p in folder.rglob("*.xml")} == unlabelled.keys()
+    for place, (path, _) in unlabelled.items():
+        assert filecmp.cmp(path, folder / place, shallow=False), (
+            f"sysmon/unlabelled/{place} is stale: run sysmon_build.py render"
+        )
+
+
+def test_unlabelled_configs_differ_in_names_alone(
+    unlabelled: dict[Path, tuple[Path, Path]],
+) -> None:
+    for place, (path, labelled) in unlabelled.items():
+        assert nameless(path) == nameless(labelled), f"{place} logs something else"
+        for plain, name in zip(rule_names(path), rule_names(labelled), strict=True):
+            assert "technique_" not in plain
+            if "technique_" in name:
+                assert plain.startswith("rule="), f"{place}: {name} became {plain!r}"
+            else:
+                assert plain == name
+
+
+def test_plain_rule_names_never_change(
+    unlabelled: dict[Path, tuple[Path, Path]],
+) -> None:
+    # Sites search on these names, and a renamed module file would change one.
+    names = {n for path, _ in unlabelled.values() for n in rule_names(path)}
+    listed = Path(__file__).with_name("sysmon_rule_names.txt")
+    assert sorted(n for n in names if n.startswith("rule=")) == (
+        listed.read_text(encoding="utf-8").splitlines()
+    ), f"{listed.name} lists other names"
+
+
+@pytest.mark.parametrize(
+    ("name", "plain"),
+    [
+        ("technique_id=T1003,technique_name=OS Credential Dumping", "rule=include_x"),
+        ("technique_id=T1,technique_name=Hide, or seek", "rule=include_x"),
+        ("technique_id=T1546,technique_name=Event,rule=AI hooks: Kiro", None),
+    ],
+)
+def test_plain_name(name: str, plain: str | None) -> None:
+    found = sysmon_build.plain_name(name, "10_process_access/include_x.xml")
+    assert found == (plain or "rule=AI hooks: Kiro")
+
+
 @pytest.mark.parametrize("tier", TIERS)
 def test_dns_reference_is_current(rendered: dict[str, Path], tier: str) -> None:
     assert filecmp.cmp(
@@ -428,7 +507,7 @@ INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"
 
 @pytest.mark.parametrize(
     ("parameter", "names"),
-    [("Overlay", OVERLAYS), ("DnsTier", TIERS)],
+    [("Overlay", OVERLAYS), ("DnsTier", TIERS), ("AttackLabels", ["on", "off"])],
 )
 def test_installer_offers_what_the_build_writes(
     parameter: str, names: list[str]

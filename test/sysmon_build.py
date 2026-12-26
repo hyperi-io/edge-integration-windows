@@ -312,9 +312,11 @@ def level_modules(level: str, dns: str | None = None) -> list[tuple[str, Path]]:
     return found + dns_modules(dns or dns_tiers()["defaults"][level])
 
 
-def render(level: str, output: Path, dns: str | None = None) -> None:
+def render(
+    level: str, output: Path, dns: str | None = None, *, labels: bool = True
+) -> None:
     """Merge the modules selected for a level into one Sysmon config."""
-    merge(level_modules(level, dns), output)
+    merge(level_modules(level, dns), output, labels=labels)
 
 
 def overlays() -> dict[str, list[str]]:
@@ -323,9 +325,10 @@ def overlays() -> dict[str, list[str]]:
         return tomllib.load(handle)["overlays"]
 
 
-def render_overlay(name: str, output: Path) -> None:
+def render_overlay(name: str, output: Path, *, labels: bool = True) -> None:
     """Merge an overlay's modules, all ours, into a config holding only its filters."""
-    merge([(path, SYSMON / "modules" / path) for path in overlays()[name]], output)
+    modules = [(path, SYSMON / "modules" / path) for path in overlays()[name]]
+    merge(modules, output, labels=labels)
 
 
 def compose(config: Path, overlay: Path, output: Path) -> None:
@@ -364,14 +367,19 @@ def compose(config: Path, overlay: Path, output: Path) -> None:
     tree.write(output, encoding="unicode")
 
 
-def overlay_reference(name: str) -> Path:
+def committed(*, labels: bool) -> Path:
+    """Return the folder of the configs with ATT&CK labels, or of those without."""
+    return SYSMON if labels else SYSMON / "unlabelled"
+
+
+def overlay_reference(name: str, *, labels: bool = True) -> Path:
     """Return the committed filters of an overlay."""
-    return SYSMON / "overlays" / f"hyperi-overlay-{name}.xml"
+    return committed(labels=labels) / "overlays" / f"hyperi-overlay-{name}.xml"
 
 
-def render_dns(tier: str, output: Path) -> None:
+def render_dns(tier: str, output: Path, *, labels: bool = True) -> None:
     """Merge a DNS tier's modules into a config holding only DNS filters."""
-    merge(dns_modules(tier), output)
+    merge(dns_modules(tier), output, labels=labels)
 
 
 def attack_rows() -> dict[str, list[tuple[str, str]]]:
@@ -431,8 +439,21 @@ def label(module: str, root: ET.Element) -> list[int | None]:
     return taken
 
 
-def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
-    """Merge module files, each at its path under one tree, into a Sysmon config."""
+def plain_name(name: str, module: str) -> str:
+    """Return a rule name without its technique, or the module's where none is left."""
+    parts = re.split(r",(?=\w+=)", name)
+    kept = ",".join(part for part in parts if not part.startswith("technique_"))
+    return kept or f"rule={Path(module).stem}"
+
+
+def merge(
+    modules: Sequence[tuple[str, Path]], output: Path, *, labels: bool = True
+) -> None:
+    """Merge module files, each at its path under one tree, into a Sysmon config.
+
+    Without labels, a rule named after its ATT&CK technique is named after its
+    module file.
+    """
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
         order = tree / "order.csv"
@@ -444,7 +465,12 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
                 module = ET.parse(source, parser)
-                if label(path, module.getroot()):
+                changed = bool(label(path, module.getroot()))
+                for rule in [] if labels else module.iter():
+                    if "technique_id=" in rule.get("name", ""):
+                        rule.set("name", plain_name(rule.get("name", ""), path))
+                        changed = True
+                if changed:
                     module.write(target, encoding="utf-8")
                 else:
                     shutil.copyfile(source, target)
@@ -491,14 +517,31 @@ def validate(config: Path) -> None:
     )
 
 
-def reference(level: str) -> Path:
+def reference(level: str, *, labels: bool = True) -> Path:
     """Return the committed config for a level."""
-    return SYSMON / f"hyperi-sysmon-{level}.xml"
+    return committed(labels=labels) / f"hyperi-sysmon-{level}.xml"
 
 
-def dns_reference(tier: str) -> Path:
+def dns_reference(tier: str, *, labels: bool = True) -> Path:
     """Return the committed DNS filters of a tier."""
-    return SYSMON / "dns" / f"hyperi-dns-{tier}.xml"
+    return committed(labels=labels) / "dns" / f"hyperi-dns-{tier}.xml"
+
+
+def write_all(*, labels: bool) -> list[Path]:
+    """Rewrite every committed config with ATT&CK labels, or every one without."""
+    written = []
+    for folder in ("dns", "overlays"):
+        (committed(labels=labels) / folder).mkdir(parents=True, exist_ok=True)
+    for level in LEVELS:
+        written.append(reference(level, labels=labels))
+        render(level, written[-1], labels=labels)
+    for tier in dns_tiers()["tiers"]:
+        written.append(dns_reference(tier, labels=labels))
+        render_dns(tier, written[-1], labels=labels)
+    for name in overlays():
+        written.append(overlay_reference(name, labels=labels))
+        render_overlay(name, written[-1], labels=labels)
+    return written
 
 
 def main() -> None:
@@ -506,17 +549,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["render"])
     parser.parse_args()
-    for level in LEVELS:
-        render(level, reference(level))
-        print(f"wrote {reference(level).relative_to(HERE.parent)}")
-    for tier in dns_tiers()["tiers"]:
-        dns_reference(tier).parent.mkdir(exist_ok=True)
-        render_dns(tier, dns_reference(tier))
-        print(f"wrote {dns_reference(tier).relative_to(HERE.parent)}")
-    for name in overlays():
-        overlay_reference(name).parent.mkdir(exist_ok=True)
-        render_overlay(name, overlay_reference(name))
-        print(f"wrote {overlay_reference(name).relative_to(HERE.parent)}")
+    for path in write_all(labels=True) + write_all(labels=False):
+        print(f"wrote {path.relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":

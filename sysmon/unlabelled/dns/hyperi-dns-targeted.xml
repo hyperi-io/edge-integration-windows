@@ -1,0 +1,131 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT): LICENSES/sysmon-modular-MIT.txt -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <DnsQuery onmatch="include">
+        <Image condition="image">dllhost.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">hh.exe</Image>
+        <Image condition="image">klist.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">schtasks.exe</Image>
+        <Image condition="image">taskkill.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">mshta.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">regsvr32.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">netsh.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">xwizard.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">esentutl.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">reg.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">runas.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">net1.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">wevtutil.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">RpcPing.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">ipconfig.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">nbtstat.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">nslookup.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">net.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">nltest.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">quser.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">netstat.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">qprocess.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">query.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">qwinsta.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">rwinsta.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">tasklist.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">expand.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">extrac32.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">IEExec.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">Print.Exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">cscript.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">desktopimgdownldr.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">pcalua.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">winrs.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">wscript.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">Msdt.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">msiexec.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">RegisterCimProvider.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">ScriptRunner.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">dfsvc.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">dnscmd.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">sc.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">taskeng.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">OpenConsole.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">powershell.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">WindowsTerminal.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">cmd.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">bash.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">at.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">certutil.exe</Image>
+        <Image condition="image">java.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">notepad.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">rundll32.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">wmic.exe</Image>
+        <Image condition="image">driverquery.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">dsquery.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">AdFind.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">infDefaultInstall.exe</Image>
+        <Image condition="image">javaw.exe</Image>
+        <Image condition="image">javaws.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">mmc.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">msbuild.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">regsvcs.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">replace.exe</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Users</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\ProgramData</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\Temp</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Temp</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\PerfLogs\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\$Recycle.bin\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Intel\Logs\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Users\Default\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Users\Public\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Users\NetworkService\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\Fonts\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\Debug\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\Media\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\Help\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\addins\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\repair\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\security\</Image>
+        <Image condition="begin with" name="rule=include_suspicious_processes">C:\Windows\system32\config\systemprofile\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\htdocs\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\wwwroot\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\AppData\Local\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\AppData\Local\Temp\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\AppData\Roaming\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">\AppData\LocalLow\</Image>
+        <Image condition="contains" name="rule=include_suspicious_processes">C:\Windows\SysWOW64</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">Mavinject.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">bitsadmin.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">SyncAppvPublishingServer.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">psexec.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">psexesvc.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">vnc.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">vncviewer.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">vncservice.exe</Image>
+        <Image condition="image" name="rule=include_suspicious_processes">winexesvc.exe</Image>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.ngrok.io</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.ngrok-free.app</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.trycloudflare.com</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.serveo.net</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.localhost.run</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.duckdns.org</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.no-ip.com</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.ddns.net</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.hopto.org</QueryName>
+        <QueryName condition="end with" name="rule=include_tunnel_and_paste_services">.dynu.com</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">pastebin.com</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">paste.ee</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">transfer.sh</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">api.telegram.org</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">cdn.discordapp.com</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">discord.com</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">file.io</QueryName>
+        <QueryName condition="is" name="rule=include_tunnel_and_paste_services">temp.sh</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

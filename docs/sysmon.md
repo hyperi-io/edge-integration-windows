@@ -47,6 +47,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-SysmonSource` | Where Sysmon comes from: the URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
 | `-DnsTier` | `targeted`, `standard` or `full`, in place of the level's own DNS logging. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
+| `-AttackLabels` | `on` or `off`, see [ATT&CK labels](#attck-labels). |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it, uninstalling a Sysinternals Sysmon first. |
 | `-AcceptEula` | Accepts the Sysinternals licence terms for the organisation that runs the host. The script stops without it. |
 | `-Uninstall` | Uninstalls Sysmon and removes what the script recorded. Takes no other parameter. |
@@ -56,7 +57,18 @@ We never ship the Sysmon binary. The script downloads it from Microsoft, or take
 
 Windows 11 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier`, `Overlay` and `AttackLabels`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+
+## ATT&CK labels
+
+Sysmon writes the name of the rule that matched in each event's `RuleName`. With `-AttackLabels on` that name has the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique, and with `off` it names the file the rule came from. The rules log the same events either way.
+
+| `-AttackLabels` | `RuleName` of `whoami.exe` starting |
+|---|---|
+| `on` | `technique_id=T1033,technique_name=System Owner/User Discovery` |
+| `off` | `rule=include_living_off_the_land` |
+
+A new install is off. Without the parameter, a host whose Sysmon already has technique ids keeps them, so an upgrade doesn't break a search on them. The installer loads the `off` configs from `sysmon/unlabelled/`, which has the same file names, so `-ConfigPath` is the same for both. A config of your own has no copy there and loads as it is.
 
 ## What it logs
 

@@ -332,7 +332,7 @@ Describe 'level <_>' -ForEach $Levels {
     BeforeAll {
         $script:Level = $_
         $script:Config = Join-Path $script:Sysmon "hyperi-sysmon-$_.xml"
-        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config }
+        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config; AttackLabels = 'on' }
     }
 
     It 'loads the config' {
@@ -340,8 +340,10 @@ Describe 'level <_>' -ForEach $Levels {
         $script:Applied.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Config -Algorithm SHA256).Hash
     }
 
-    It 'changes nothing on a second run' {
-        (& $script:Installer -ConfigPath $script:Config -AcceptEula).Action | Should -Be 'Unchanged'
+    It 'changes nothing on a second run, and keeps the labels the host has' {
+        $again = & $script:Installer -ConfigPath $script:Config -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'on'
     }
 
     It 'lets Event Log Readers read the Sysmon channel, so WEF can forward it' {
@@ -516,13 +518,51 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
 }
 
 Describe 'Install-HyperiSysmon records what it loaded' {
-    It 'writes ConfigFileHash, DnsTier and Overlay for deployment tools' {
+    It 'writes ConfigFileHash, DnsTier, Overlay and AttackLabels for deployment tools' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula | Out-Null
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
         $state.DnsTier | Should -Be 'full'
         $state.Overlay | Should -Be 'dc,sql'
+        $state.AttackLabels | Should -Be 'on'
+    }
+}
+
+Describe 'Install-HyperiSysmon -AttackLabels off' {
+    BeforeAll {
+        $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $script:Off = Install-Sysmon @{ ConfigPath = $script:Low; DnsTier = 'targeted'; Overlay = 'webserver'; AttackLabels = 'off' }
+    }
+
+    It 'loads the config without labels and records the file it was given' {
+        $script:Off.Action | Should -Be 'ConfigUpdated'
+        $script:Off.AttackLabels | Should -Be 'off'
+        $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $state.AttackLabels | Should -Be 'off'
+        $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
+    }
+
+    It 'names whoami after its rule, with no technique' {
+        $since = (Get-Date).AddSeconds(-1)
+        & "$env:SystemRoot\System32\whoami.exe" | Out-Null
+        $match = { param($t) $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+        $found = Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ ProcessId = $PID } -WaitSeconds 20
+        $found.RuleName | Should -BeLike 'rule=include_*'
+        $found.RuleName | Should -Not -BeLike '*technique*'
+    }
+
+    It 'stays off on a run that does not say' {
+        $again = & $script:Installer -ConfigPath $script:Low -DnsTier targeted -Overlay webserver -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'off'
+    }
+
+    It 'stops where a config has no copy without labels' {
+        $own = Join-Path $TestDrive 'own.xml'
+        Copy-Item -LiteralPath $script:Low -Destination $own
+        { & $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula } | Should -Throw '*without ATT&CK labels not found*'
+        (& $script:Installer -ConfigPath $own -AcceptEula -WhatIf).AttackLabels | Should -Be 'on'
     }
 }
 
@@ -564,6 +604,7 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
 
     It 'installs Sysmon from the folder' {
         $script:FromFolder.Action | Should -Be 'Installed'
+        $script:FromFolder.AttackLabels | Should -Be 'off'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -Not -BeNullOrEmpty
     }
 

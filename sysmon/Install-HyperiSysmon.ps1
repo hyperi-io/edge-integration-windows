@@ -32,6 +32,13 @@ Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
 beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
 PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
+.PARAMETER AttackLabels
+on puts the MITRE ATT&CK technique of the rule that matched in each event's
+RuleName, off the name of the rule's file. Left out, a host whose Sysmon already
+has technique ids keeps them, and any other gets none. The configs without
+labels have the same names, in unlabelled\ beside -ConfigPath. A config of your
+own with no copy there loads as it is.
+
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
 it, uninstalling a Sysinternals Sysmon first: the two can't run together.
@@ -49,12 +56,13 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, and RestartNeeded, true while the Sysmon log is not there yet.
+now loaded, AttackLabels, on or off, and RestartNeeded, true while the Sysmon
+log is not there yet.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
-ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
-deployment tools to detect the install by.
+ConfigFileHash (the SHA256 of -ConfigPath), DnsTier, Overlay and AttackLabels,
+for deployment tools to detect the install by.
 
 .EXAMPLE
 .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
@@ -78,6 +86,10 @@ param(
     [Parameter(ParameterSetName = 'Install')]
     [ValidateSet('dc', 'webserver', 'sql')]
     [string[]]$Overlay,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [ValidateSet('on', 'off')]
+    [string]$AttackLabels,
 
     [Parameter(ParameterSetName = 'Install')]
     [switch]$UseBuiltIn,
@@ -157,9 +169,9 @@ function Copy-SysmonSource {
 function Set-DnsTier {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
-    param([string]$ConfigFile, [string]$Tier)
+    param([string]$ConfigFile, [string]$Tier, [string]$Folder)
 
-    $fragmentPath = Join-Path $PSScriptRoot "dns\hyperi-dns-$Tier.xml"
+    $fragmentPath = Join-Path $Folder "dns\hyperi-dns-$Tier.xml"
     if (-not (Test-Path -LiteralPath $fragmentPath)) {
         throw "DNS tier file not found: $fragmentPath"
     }
@@ -182,9 +194,9 @@ function Add-Overlay {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # An overlay include joins the level's include filter for that event, only where one exists, so it never
     # narrows an event the level logs in full. An overlay's empty exclude logs the event in full.
-    param([string]$ConfigFile, [string]$Name)
+    param([string]$ConfigFile, [string]$Name, [string]$Folder)
 
-    $overlayPath = Join-Path $PSScriptRoot "overlays\hyperi-overlay-$Name.xml"
+    $overlayPath = Join-Path $Folder "overlays\hyperi-overlay-$Name.xml"
     if (-not (Test-Path -LiteralPath $overlayPath)) {
         throw "Overlay file not found: $overlayPath"
     }
@@ -291,6 +303,14 @@ function Get-RulesHash {
     finally { $sha.Dispose() }
 }
 
+function Test-LoadedAttackLabel {
+    # Sysmon keeps its rules' names in Rules as UTF-16. One character a byte finds them at any offset.
+    $value = Get-ItemProperty -LiteralPath $DriverParameters -Name Rules -ErrorAction SilentlyContinue
+    if (-not $value) { return $false }
+    $bytes = [Text.Encoding]::GetEncoding(28591)
+    return $bytes.GetString([byte[]]$value.Rules).Contains($bytes.GetString([Text.Encoding]::Unicode.GetBytes('technique_id=')))
+}
+
 function Get-LocalMachine {
     # The 64-bit view, so a 32-bit PowerShell, as some deployment agents start, does not write under WOW6432Node.
     return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
@@ -308,7 +328,7 @@ function Get-RecordedRulesHash {
 
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash)
+    param([string]$ConfigFileHash, [string]$Labels)
 
     $machine = Get-LocalMachine
     try {
@@ -318,6 +338,7 @@ function Save-State {
             $key.SetValue('ConfigFileHash', $ConfigFileHash)
             $key.SetValue('DnsTier', [string]$DnsTier)
             $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
+            $key.SetValue('AttackLabels', $Labels)
         }
         finally { $key.Dispose() }
     }
@@ -396,11 +417,24 @@ $staging = New-StagingDirectory
 $locks = @()
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
+    $given = (Resolve-Path -LiteralPath $ConfigPath).Path
+    $unlabelled = Join-Path (Split-Path -Parent $given) "unlabelled\$(Split-Path -Leaf $given)"
+    if ($AttackLabels -eq 'off' -and -not (Test-Path -LiteralPath $unlabelled)) {
+        throw "Config without ATT&CK labels not found: $unlabelled"
+    }
+    $labels = $AttackLabels
+    if (-not $labels) { $labels = if ((Test-LoadedAttackLabel) -or -not (Test-Path -LiteralPath $unlabelled)) { 'on' } else { 'off' } }
+    $chosen = $given
+    $fragments = $PSScriptRoot
+    if ($labels -eq 'off') {
+        $chosen = $unlabelled
+        $fragments = Join-Path $PSScriptRoot 'unlabelled'
+    }
     # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
-    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
-    $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
-    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
-    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
+    Copy-Item -LiteralPath $chosen -Destination $config -WhatIf:$false
+    $configFileHash = (Get-FileHash -LiteralPath $given -Algorithm SHA256).Hash.ToUpperInvariant()
+    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier -Folder $fragments }
+    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name -Folder $fragments }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -462,7 +496,7 @@ try {
         }
     }
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash
+        Save-State -ConfigFileHash $configFileHash -Labels $labels
     }
     [pscustomobject]@{
         Action     = $action
@@ -471,6 +505,7 @@ try {
         ConfigHash = Get-LoadedConfigHash
         DnsTier    = $DnsTier
         Overlay    = $Overlay
+        AttackLabels = $labels
         # Windows registers the built-in Sysmon's log at boot.
         RestartNeeded = [bool]($now -and -not (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue))
     }

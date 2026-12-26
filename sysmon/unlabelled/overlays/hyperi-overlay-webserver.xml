@@ -1,0 +1,43 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT): LICENSES/sysmon-modular-MIT.txt -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="rule=include_webserver_children">w3wp.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">httpd.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">nginx.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">php-cgi.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">tomcat8.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">tomcat9.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">tomcat10.exe</ParentImage>
+        <ParentImage condition="image" name="rule=include_webserver_children">tomcat11.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="rule=include_webserver_scripts">.cshtml</TargetFilename>
+        <TargetFilename condition="end with" name="rule=include_webserver_scripts">.vbhtml</TargetFilename>
+        <TargetFilename condition="end with" name="rule=include_webserver_scripts">.svc</TargetFilename>
+        <TargetFilename condition="end with" name="rule=include_webserver_scripts">.asa</TargetFilename>
+        <TargetFilename condition="end with" name="rule=include_webserver_scripts">.phtml</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image" name="rule=include_webserver_writes">w3wp.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">httpd.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">nginx.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">php-cgi.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">tomcat8.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">tomcat9.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">tomcat10.exe</Image>
+        <Image condition="image" name="rule=include_webserver_writes">tomcat11.exe</Image>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

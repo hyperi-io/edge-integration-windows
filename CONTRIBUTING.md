@@ -65,7 +65,7 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | Path | Holds |
 |---|---|
 | `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall`, DNS tiers and overlays |
-| `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
+| `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/`, `sysmon/unlabelled/` | Generated configs. Never edit them by hand |
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, and the decision on each Nextron and ACSC rule |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
@@ -98,6 +98,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
+| Rename a Sysmon module file | Keep the name | With ATT&CK labels off it is the rule's name, and sites search on it |
 | Add a WEF query with no `attack` tag | Tag each event id with its ATT&CK technique, or the query `none` | `test/wef_build.py` builds the lookup file from the tags and stops on a query without one |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
