@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.50">
+  <!-- sysmon-modular 25_process_tampering/exclude_unknown_process.xml (MIT), matched whole: no file name can hold an angle bracket. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTampering onmatch="exclude">
+        <Image condition="is">&lt;unknown process&gt;</Image>
+      </ProcessTampering>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -7,10 +7,12 @@ drifted, when a pinned source has a module or rule with no row, and when a
 heavier level would log less than a lighter one.
 """
 
+import csv
 import filecmp
 import itertools
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -187,6 +189,22 @@ def test_selection_rows_are_complete() -> None:
         assert module.reason, f"{module.path}: no reason"
         assert module.path not in seen, f"{module.path}: listed twice"
         seen.add(module.path)
+    ours = roots[sysmon_build.OURS]
+    files = {str(p.relative_to(ours)) for p in ours.glob("*/*.xml")}
+    listed = {
+        module.path
+        for module in sysmon_build.selection()
+        if module.source == sysmon_build.OURS
+    }
+    assert files == listed, "modules with no selection row"
+
+
+def test_selection_flags_are_y_or_n() -> None:
+    path = sysmon_build.SYSMON / "selection.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            flags = {row[flag] for flag in (*sysmon_build.LEVELS, "reviewed")}
+            assert flags <= {"y", "n"}, row["module"]
 
 
 @pytest.mark.parametrize(
@@ -300,13 +318,16 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
     """Return whether a Sysmon filter condition matches a path, case-insensitively."""
     value, path = value.strip().lower(), path.lower()
     parts = [part.strip() for part in value.split(";") if part.strip()]
-    if "<" in path:
+    if "<" in path and "\\" in path:
         # LOLBAS writes a variable folder as <version>, <username> and the like.
         pattern = r"[^\\]*".join(
             re.escape(piece) for piece in re.split(r"<[^>]*>", path)
         )
-        if condition in ("is", "image"):
+        if condition == "is" or (condition == "image" and "\\" in value):
             return re.fullmatch(pattern, value) is not None
+        if condition == "begin with":
+            fixed = path.split("<", 1)[0]
+            return fixed.startswith(value) or value.startswith(fixed)
         if condition == "is any":
             return any(re.fullmatch(pattern, part) for part in parts)
     checks = {
@@ -339,35 +360,746 @@ def test_no_exclusion_trusts_a_lolbas_binary(
     assert trusted_lolbas(root, sysmon_build.lolbas_paths()) == []
 
 
-# Any installer can make a folder here that ordinary users can write to.
-SHARED_ROOTS = frozenset(
-    {"c:\\", "c:\\program files\\", "c:\\program files (x86)\\", "c:\\programdata\\"}
+ADMIN_ROOT = re.compile(
+    r"c:\\((program files( \(x86\))?|windows)\\\w"
+    r"|programdata\\microsoft\\windows defender)",
+    re.IGNORECASE,
 )
+# Folders under it that ordinary users can write to.
+USER_WRITABLE = (
+    "c:\\windows\\temp\\",
+    "c:\\windows\\tasks\\",
+    "c:\\windows\\tracing\\",
+    "c:\\windows\\system32\\spool\\drivers\\color\\",
+    "c:\\windows\\system32\\tasks\\",
+    "c:\\windows\\syswow64\\tasks\\",
+    "c:\\windows\\registration\\crmlog\\",
+    "c:\\windows\\system32\\com\\dmp\\",
+    "c:\\windows\\system32\\spool\\printers\\",
+    "c:\\windows\\system32\\fxstmp\\",
+    "c:\\windows\\system32\\microsoft\\crypto\\rsa\\machinekeys\\",
+    "c:\\windows\\ccm\\logs\\",
+    "c:\\windows\\ccm\\inventory\\noidmifs\\",
+)
+MACHINE_KEY = re.compile(r"hklm\\\w", re.IGNORECASE)
+# No file on disk can take either name.
+KERNEL_IMAGES = frozenset({"System", "<unknown process>"})
+# docs/sysmon-design-notes.md says why each can stand alone.
+TRUSTED = frozenset(
+    {
+        ("GrantedAccess", "0x1000"),
+        ("GrantedAccess", "0x101000"),
+        ("GrantedAccess", "0x101400"),
+        ("GrantedAccess", "0x1400"),
+    }
+)
+# Each works with no value in it, so its creation is the one event there is.
+VERSION_KEY = r"hklm\software\microsoft\windows\currentversion"
+EMPTY_KEYS = (
+    r"hklm\system\currentcontrolset\control\minint",
+    r"hklm\software\microsoft\amsi\providers\{a}",
+    r"hklm\software\classes\directory\shellex\contextmenuhandlers\{a}",
+    rf"{VERSION_KEY}\authentication\credential providers\{{a}}",
+    rf"{VERSION_KEY}\authentication\plap providers\{{a}}",
+    rf"{VERSION_KEY}\explorer\browser helper objects\{{a}}",
+)
+CSRSS = r"c:\windows\system32\csrss.exe"
+SVCHOST = r"c:\windows\system32\svchost.exe"
+SVCHOST_32 = r"c:\windows\syswow64\svchost.exe"
+SERVICES = r"c:\windows\system32\services.exe"
+# Reserved names, certificate authorities and Windows' connectivity check.
+OWNED_SUFFIXES = frozenset(
+    {
+        ".arpa",
+        ".arpa.",
+        ".localmachine",
+        ".msftncsi.com",
+        ".digicert.com",
+        ".globalsign.com",
+        ".globalsign.net",
+        ".pki.goog",
+        ".amazontrust.com",
+        ".usertrust.com",
+        "ocsp.identrust.com",
+    }
+)
+
+
+def loose_exclusions(root: ET.Element) -> list[str]:
+    """Return each exclusion that a process can pick its own way into.
+
+    An anchor is something it can't pick: its image in an administrator-only
+    folder, a file written there, a full machine registry path, a DNS name,
+    an entry in TRUSTED, csrss.exe as the parent with its command line, or a
+    key being created that isn't in EMPTY_KEYS. A file that is loaded must be
+    pinned as well, or any library can take its name. A svchost.exe start
+    needs services.exe as its parent, or hollowing one is hidden.
+    """
+
+    def pinned(node: ET.Element) -> bool:
+        value = (node.text or "").strip()
+        condition = node.get("condition", "is")
+        top = MACHINE_KEY if node.tag == "TargetObject" else ADMIN_ROOT
+
+        def safe(part: str) -> bool:
+            path = part.lower()
+            return bool(top.match(part)) and not any(
+                path.startswith(folder)
+                or (condition not in ("is", "is any") and folder.startswith(path))
+                for folder in USER_WRITABLE
+            )
+
+        if condition == "is any":
+            return all(safe(part) for part in value.split(";"))
+        # A drive can only start a path, and a Run value's name can hold any text.
+        if condition == "contains all" and node.tag != "TargetObject":
+            return any(safe(part) for part in value.split(";"))
+        if condition == "is" and value in KERNEL_IMAGES:
+            return True
+        return condition in ("is", "begin with") and safe(value)
+
+    def anchors(node: ET.Element) -> bool:
+        if node.tag in ("Image", "SourceImage", "TargetFilename", "TargetObject"):
+            return pinned(node)
+        condition = node.get("condition", "is")
+        if node.tag == "QueryName":
+            owned = text(node) in OWNED_SUFFIXES
+            return condition == "is" or (condition == "end with" and owned)
+        return condition == "is" and (node.tag, text(node)) in TRUSTED
+
+    def text(node: ET.Element) -> str:
+        return (node.text or "").strip().lower()
+
+    def loose(event: str, group: list[ET.Element]) -> bool:
+        def chosen(tag: str, *conditions: str) -> set[str]:
+            return {
+                text(c)
+                for c in group
+                if c.tag == tag and c.get("condition", "is") in conditions and text(c)
+            }
+
+        parents = chosen("ParentImage", "is")
+        images = [c for c in group if c.tag == "Image"]
+        if (
+            event == "ProcessCreate"
+            and SERVICES not in parents
+            and images
+            and any(
+                all(
+                    condition_matches(c.get("condition", "is"), c.text or "", path)
+                    for c in images
+                )
+                for path in (SVCHOST, SVCHOST_32)
+            )
+        ):
+            return True
+        if CSRSS in parents and chosen("ParentCommandLine", "is", "begin with"):
+            return False
+        loaded = [c for c in group if c.tag == "ImageLoaded"]
+        if (loaded or event == "ImageLoad") and not any(pinned(c) for c in loaded):
+            return True
+        if "createkey" in chosen("EventType", "is"):
+            keys = [c for c in group if c.tag == "TargetObject"]
+            return any(
+                all(
+                    condition_matches(c.get("condition", "is"), c.text or "", key)
+                    for c in keys
+                )
+                for key in EMPTY_KEYS
+            )
+        return not any(anchors(c) for c in group)
+
+    found = []
+    for event in root.iter():
+        if event.get("onmatch") != "exclude":
+            continue
+        for rule in event:
+            together = rule.tag == "Rule" and rule.get("groupRelation") == "and"
+            conditions = list(rule) if rule.tag == "Rule" else [rule]
+            for group in [conditions] if together else [[c] for c in conditions]:
+                if loose(event.tag, group):
+                    found.append(f"{event.tag}: {[c.text for c in group]}")
+    return found
 
 
 @pytest.mark.parametrize(
     "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
 )
-def test_no_exclusion_anchors_an_image_at_a_shared_root(
-    rendered: dict[str, Path], level: str
-) -> None:
-    found = [
-        f"{event.tag} {node.tag}: {node.text}"
-        for event in ET.parse(rendered[level]).getroot().iter()
-        if event.get("onmatch") == "exclude"
+def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
+    assert loose_exclusions(ET.parse(rendered[level]).getroot()) == []
+
+
+@pytest.mark.parametrize(
+    ("exclusion", "loose"),
+    [
+        ('<Image condition="is">C:\\Program Files\\Vendor\\a.exe</Image>', False),
+        ('<Image condition="begin with">C:\\Windows\\Temp\\</Image>', True),
+        ('<Image condition="begin with">C:\\Windows\\Temp</Image>', True),
+        ('<Image condition="begin with">C:\\Windows\\System32\\</Image>', True),
+        ('<Image condition="is">C:\\Windows\\Tasks\\a.exe</Image>', True),
+        ('<Image condition="end with">a.exe</Image>', True),
+        ('<Image condition="image">a.exe</Image>', True),
+        ('<Image condition="contains">unknown process</Image>', True),
+        ('<Image condition="is">&lt;unknown process&gt;</Image>', False),
+        ('<Image condition="is any">C:\\Windows\\a.exe;C:\\Users\\a.exe</Image>', True),
+        ('<TargetImage condition="is">C:\\Windows\\a.exe</TargetImage>', True),
+        ('<ParentImage condition="is">C:\\Windows\\a.exe</ParentImage>', True),
+        (
+            '<Rule groupRelation="and"><Image condition="end with">a.exe</Image>'
+            '<CommandLine condition="contains">/a</CommandLine></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="or"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ParentImage condition="is">C:\\Windows\\b.exe</ParentImage></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ImageLoaded condition="end with">\\a.dll</ImageLoaded></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ImageLoaded condition="begin with">C:\\Windows\\a\\</ImageLoaded>'
+            '<ImageLoaded condition="end with">\\a.dll</ImageLoaded></Rule>',
+            False,
+        ),
+        ('<Image condition="begin with">C:\\Windows\\</Image>', True),
+        ('<TargetObject condition="end with">\\a</TargetObject>', True),
+        ('<TargetObject condition="is">HKLM\\System\\a</TargetObject>', False),
+        ('<TargetObject condition="is any">HKLM\\a;HKU\\a</TargetObject>', True),
+        ('<TargetFilename condition="is">C:\\Windows\\a</TargetFilename>', False),
+        ('<ParentImage condition="end with">\\csrss.exe</ParentImage>', True),
+        (
+            '<ParentImage condition="is">C:\\Users\\a\\csrss.exe</ParentImage>',
+            True,
+        ),
+        ('<CommandLine condition="is">a.exe /a</CommandLine>', True),
+        ('<PipeName condition="is">\\a</PipeName>', True),
+        (
+            '<TargetObject condition="contains all">HKLM\\a;\\b</TargetObject>',
+            True,
+        ),
+        (f"<ParentImage>{CSRSS}</ParentImage>", True),
+        (
+            f'<Rule groupRelation="and"><ParentImage>{CSRSS}</ParentImage>'
+            "<ParentCommandLine>a.exe</ParentCommandLine></Rule>",
+            False,
+        ),
+        (
+            f'<Rule groupRelation="and"><ParentImage>{CSRSS}</ParentImage>'
+            '<ParentCommandLine condition="is not">a.exe</ParentCommandLine></Rule>',
+            True,
+        ),
+        (
+            f'<Rule groupRelation="and"><ParentImage>{CSRSS}</ParentImage>'
+            '<ParentCommandLine condition="begin with"></ParentCommandLine></Rule>',
+            True,
+        ),
+        ("<Image>C:\\Windows\\System32\\svchost.exe</Image>", True),
+        ("<Image>C:\\Windows\\SysWOW64\\svchost.exe</Image>", True),
+        (
+            '<Image condition="is any">C:\\Windows\\System32\\a.exe;'
+            "C:\\Windows\\System32\\svchost.exe</Image>",
+            True,
+        ),
+        (
+            f'<Rule groupRelation="and"><Image>{SVCHOST}</Image>'
+            f"<ParentImage>{SERVICES}</ParentImage></Rule>",
+            False,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="end with">\\svchost.exe'
+            f"</Image><ParentImage>{SERVICES}</ParentImage></Rule>",
+            True,
+        ),
+        ('<QueryName condition="end with">.digicert.com</QueryName>', False),
+        ('<QueryName condition="end with">.example.com</QueryName>', True),
+        ('<QueryName condition="end with">.co.uk</QueryName>', True),
+        ('<QueryName condition="end with">.arpa</QueryName>', False),
+        ('<QueryName condition="end with">.com</QueryName>', True),
+        ('<QueryName condition="end with">example.com.</QueryName>', True),
+        ('<QueryName condition="end with">example.co.uk</QueryName>', True),
+        ('<QueryName condition="end with">example.com</QueryName>', True),
+        ('<QueryName condition="contains">example.com</QueryName>', True),
+        ('<QueryName condition="is not">example.com</QueryName>', True),
+        ("<IntegrityLevel>AppContainer</IntegrityLevel>", True),
+        ("<EventType>CreateKey</EventType>", True),
+        (
+            '<Rule groupRelation="and"><EventType>CreateKey</EventType>'
+            '<TargetObject condition="not end with">\\MiniNt</TargetObject></Rule>',
+            True,
+        ),
+        ("<GrantedAccess>0x1400</GrantedAccess>", False),
+        ("<GrantedAccess>0x1fffff</GrantedAccess>", True),
+    ],
+)
+def test_loose_exclusions_finds_one(exclusion: str, loose: bool) -> None:
+    root = ET.fromstring(
+        f'<Sysmon><ProcessCreate onmatch="exclude">{exclusion}</ProcessCreate></Sysmon>'
+    )
+    assert bool(loose_exclusions(root)) is loose
+
+
+def test_an_image_load_exclusion_names_the_file_loaded() -> None:
+    root = ET.fromstring(
+        '<Sysmon><ImageLoad onmatch="exclude">'
+        "<Image>C:\\Windows\\System32\\a.exe</Image></ImageLoad></Sysmon>"
+    )
+    assert loose_exclusions(root) != []
+
+
+@pytest.mark.parametrize(
+    "config",
+    [sysmon_build.reference(level) for level in sysmon_build.LEVELS]
+    + [sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()],
+    ids=lambda config: config.stem,
+)
+def test_image_load_rules_test_paths_alone(config: Path) -> None:
+    fields = {
+        node.tag
+        for event in ET.parse(config).getroot().iter("ImageLoad")
         for node in event.iter()
-        if node.tag in IMAGE_FIELDS
-        and node.get("condition") == "begin with"
-        and (node.text or "").strip().lower() in SHARED_ROOTS
-    ]
-    assert found == []
+    }
+    assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded"}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            '<OriginalFileName condition="is">clr.dll</OriginalFileName>',
+            '<ImageLoaded condition="end with">\\clr.dll</ImageLoaded>',
+        ),
+        (
+            '<OriginalFileName name="T1" condition="is"> a.dll </OriginalFileName>',
+            '<ImageLoaded name="T1" condition="end with">\\a.dll</ImageLoaded>',
+        ),
+        (
+            '<OriginalFileName condition="is" name="T1">a.dll</OriginalFileName>',
+            '<ImageLoaded condition="end with" name="T1">\\a.dll</ImageLoaded>',
+        ),
+        ('<Image condition="is">a.exe</Image>', '<Image condition="is">a.exe</Image>'),
+    ],
+)
+def test_name_by_path(before: str, after: str) -> None:
+    assert sysmon_build.name_by_path(before) == after
+
+
+@pytest.mark.parametrize(
+    ("module", "message"),
+    [
+        (
+            '<OriginalFileName condition="is any">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="is">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="contains">a.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="is">b\\a.dll</OriginalFileName>',
+            "no path form",
+        ),
+        ("<OriginalFileName>a.dll</OriginalFileName>", "no path form"),
+        (
+            '<ImageLoad onmatch="exclude">'
+            '<OriginalFileName condition="is">a.dll</OriginalFileName></ImageLoad>',
+            "pinned copy",
+        ),
+        (
+            "<ImageLoad onmatch = 'exclude'>"
+            '<OriginalFileName condition="is">a.dll</OriginalFileName></ImageLoad>',
+            "pinned copy",
+        ),
+    ],
+)
+def test_name_by_path_rejects_a_test_it_cannot_change(
+    module: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        sysmon_build.name_by_path(module)
+
+
+def event_tag(config: Path, name: str, fields: Mapping[str, str]) -> str | None:
+    """Return the name of the rule that logs an event, or None if it is not logged.
+
+    In an or rule, the condition that matched gives the name, as Sysmon does. A
+    rule with no name returns an empty string, and so does an event that a
+    config with no include filter for it logs. A field that is not in fields
+    is empty.
+
+    Raises:
+        ValueError: If the config has no filter for the event.
+    """
+
+    def hits(rule: ET.Element) -> list[ET.Element]:
+        """Return what matched, in the order that gives the event its name."""
+        group = list(rule) if rule.tag == "Rule" else [rule]
+        matched = [
+            c
+            for c in group
+            if condition_matches(
+                c.get("condition", "is"), c.text or "", fields.get(c.tag, "")
+            )
+        ]
+        if rule.get("groupRelation") == "and":
+            return [rule, *matched] if len(matched) == len(group) else []
+        return [matched[0], rule] if matched else []
+
+    rules: dict[str | None, list[ET.Element]] = {}
+    for event in ET.parse(config).getroot().iter(name):
+        rules.setdefault(event.get("onmatch"), []).extend(event)
+    if not rules:
+        raise ValueError(f"{config.name} has no {name} filter")
+    if any(hits(rule) for rule in rules.get("exclude", [])):
+        return None
+    if "include" not in rules:
+        return ""
+    for rule in rules["include"]:
+        if matched := hits(rule):
+            return next((n for e in matched if (n := e.get("name"))), "")
+    return None
+
+
+# An event that must be logged, whatever its tag.
+LOGGED = "logged"
+
+
+def assert_tag(tag: str | None, technique: str | None) -> None:
+    """Check an event_tag result: None is not logged, "" is no technique, LOGGED any."""
+    if technique is None or tag is None:
+        assert tag == technique
+    elif technique != LOGGED:
+        found = re.search(r"technique_id=([^,]+)", tag)
+        assert (found.group(1) if found else "") == technique
+
+
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+MSHTA = r"C:\Windows\System32\mshta.exe"
+DOTNET = r"C:\Windows\Microsoft.NET"
+RUNTIME = [
+    rf"C:\Windows\{folder}\mscoree.dll" for folder in ("System32", "SysWOW64")
+] + [
+    rf"{DOTNET}\{folder}\v4.0.30319\{name}.dll"
+    for folder in ("Framework", "Framework64", "FrameworkArm64")
+    for name in ("mscoreei", "mscoreeis", "clr", "clrjit", "mscorlib")
+]
+NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
+AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    ("image", "loaded", "technique"),
+    [
+        *((POWERSHELL, path, None) for path in RUNTIME),
+        *((POWERSHELL_32, path, None) for path in RUNTIME),
+        *((r"C:\Tools\powershell.exe", path, "T1055") for path in RUNTIME),
+        (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
+        (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
+        (POWERSHELL, rf"{NATIVE_IMAGES}_ARM64\mscorlib\0a\mscorlib.ni.dll", None),
+        (
+            r"C:\Tools\a.exe",
+            rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll",
+            "T1055",
+        ),
+        (POWERSHELL, rf"{AUTOMATION}.ni.dll", "T1059.001"),
+        (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", "T1055"),
+        (POWERSHELL, r"C:\Tools\clr.dll", "T1055"),
+        (MSHTA, r"C:\Windows\System32\jscript9.dll", "T1218.005"),
+        (MSHTA, r"C:\Windows\System32\jscript9legacy.dll", "T1218.005"),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\jscript9.dll", None),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\jscript9legacy.dll", None),
+        (
+            r"C:\Windows\System32\rundll32.exe",
+            r"C:\Windows\System32\comsvcs.dll",
+            "T1003.004",
+        ),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\comsvcs.dll", None),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\kernel32.dll", None),
+    ],
+)
+def test_image_load_is_logged_or_not(
+    level: str, image: str, loaded: str, technique: str | None
+) -> None:
+    fields = {"Image": image, "ImageLoaded": loaded}
+    tag = event_tag(sysmon_build.reference(level), "ImageLoad", fields)
+    assert_tag(tag, technique)
+
+
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+CHROME_32 = CHROME.replace("Program Files", "Program Files (x86)")
+CONTROL = r"HKLM\System\CurrentControlSet"
+RUN = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+TOOLBAR = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Internet Explorer\Toolbar\Locked"
+AUTOLOGGER = rf"{CONTROL}\Control\WMI\Autologger\DefenderApiLogger\Start"
+MSCORSVW = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe"
+NGEN = r"C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngen.exe"
+MACHINE = r"HKLM\SOFTWARE\Microsoft"
+CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Providers"
+HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
+PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
+MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
+SHELL = r"HKLM\SOFTWARE\Classes\Directory\shellex"
+DISABLED = "DWORD (0x00000004)"
+MANUAL = "DWORD (0x00000003)"
+AUTOMATIC = "DWORD (0x00000002)"
+TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
+TASKMGR = r"C:\Windows\System32\Taskmgr.exe"
+LSASS = r"C:\Windows\System32\lsass.exe"
+# Where a normal call trace starts.
+NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9f0f4"
+MININT = rf"{CONTROL}\Control\MiniNt"
+WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
+SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
+SERVICING_ARM = SERVICING.replace("amd64", "arm64")
+SXS_SHELL = rf"{WINSXS}powershell-exe_31bf_10.0_none_1\powershell.exe"
+STARTUP = r"C:\Users\a\Start Menu\Programs\Startup\a.bat"
+OFFICE = r"C:\Program Files\Microsoft Office\root\Office16"
+WORD = rf"{OFFICE}\WINWORD.EXE"
+OUTLOOK = rf"{OFFICE}\OUTLOOK.EXE"
+OUTLOOK_DATA = r"C:\Users\a\AppData\Roaming\Microsoft\Outlook"
+CODE = r"C:\Program Files\Microsoft VS Code\Code.exe"
+READER = r"C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe"
+ACROBAT = r"C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe"
+MPCMDRUN = r"C:\Program Files\Windows Defender\MpCmdRun.exe"
+REMOTING = r"C:\Windows\system32\wsmprovhost.exe"
+POLICY_TEST = r"C:\Users\a\AppData\Local\Temp\__PSScriptPolicyTest_a.ps1"
+POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\{a}"
+
+
+def svchost(parent: str) -> dict[str, str]:
+    image = r"C:\Windows\system32\svchost.exe"
+    command = f"{image} -k netsvcs"
+    return {"Image": image, "CommandLine": command, "ParentImage": parent}
+
+
+def new_key(target: str) -> dict[str, str]:
+    return {"TargetObject": target, "EventType": "CreateKey"}
+
+
+WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
+
+
+def policy_test(user: str) -> dict[str, str]:
+    target = r"C:\Windows\Temp\__PSScriptPolicyTest_a.ps1"
+    return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
+
+
+def sandboxed(image: str) -> dict[str, str]:
+    name = image.rsplit("\\", 1)[-1]
+    return {"Image": image, "OriginalFileName": name, "IntegrityLevel": "AppContainer"}
+
+
+def start_type(service: str, details: str) -> dict[str, str]:
+    target = rf"{CONTROL}\Services\{service}\Start"
+    return {"TargetObject": target, "Details": details}
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    ("event", "fields", "technique"),
+    [
+        ("RegistryEvent", start_type("UsoSvc", DISABLED), "T1685"),
+        ("RegistryEvent", start_type("UsoSvc", MANUAL), None),
+        ("RegistryEvent", start_type("BITS", DISABLED), "T1543.003"),
+        ("RegistryEvent", start_type("BITS", MANUAL), None),
+        ("RegistryEvent", start_type("BITS", AUTOMATIC), None),
+        ("RegistryEvent", start_type("TrustedInstaller", DISABLED), "T1543.003"),
+        ("RegistryEvent", start_type("DeviceAssociationService", DISABLED), "T1543.003"),
+        ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{POLICY}\PreviousPolicyAreas"}, None),
+        ("RegistryEvent", {"TargetObject": rf"{POLICY}\DllName"}, "T1484.001"),
+        ("RegistryEvent", start_type("EventLog", DISABLED), "T1685.001"),
+        (
+            "ProcessAccess",
+            {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1FFFFF"},
+            "T1003",
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1400"},
+            None,
+        ),
+        ("RegistryEvent", {"TargetObject": AUTOLOGGER}, "T1685"),
+        ("RegistryEvent", {"TargetObject": TIME_PROVIDER}, "T1547.003"),
+        ("RegistryEvent", new_key(MININT), "T1685.001"),
+        ("RegistryEvent", new_key(rf"{MACHINE}\AMSI\Providers\{{a}}"), "T1685"),
+        ("RegistryEvent", new_key(rf"{CREDENTIALS}\{{a}}"), "T1556"),
+        ("RegistryEvent", new_key(rf"{PRE_LOGON}\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{MENUS}\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{SHELL}\DragDropHandlers\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{SHELL}\CopyHookHandlers\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{HELPERS}\{{a}}"), "T1176.001"),
+        ("RegistryEvent", new_key(TIME_PROVIDER), None),
+        (
+            "RegistryEvent",
+            {"TargetObject": rf"{MACHINE}\Windows\CurrentVersion\Run\a"},
+            "T1547.001",
+        ),
+        ("FileCreate", {"Image": SERVICING, "TargetFilename": STARTUP}, None),
+        ("FileCreate", {"Image": SERVICING_ARM, "TargetFilename": STARTUP}, None),
+        (
+            "FileCreate",
+            {
+                "Image": r"C:\Windows\CCM\CcmExec.exe",
+                "TargetFilename": r"C:\Windows\CCM\Logs\a.bat",
+            },
+            None,
+        ),
+        (
+            "FileCreate",
+            {
+                "Image": r"C:\Tools\a.exe",
+                "TargetFilename": r"C:\Windows\CCM\Logs\a.bat",
+            },
+            "T1059.003",
+        ),
+        ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
+        ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
+        ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
+        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1059.003"),
+        ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
+        ("ProcessCreate", svchost(WORD), "T1137"),
+        ("ProcessCreate", sandboxed(r"C:\Windows\System32\whoami.exe"), "T1033"),
+        ("ProcessCreate", sandboxed(WINDOWS_APP), None),
+        (
+            "RegistryEvent",
+            {
+                "TargetObject": rf"{RUN}\ShellBrowser",
+                "Image": r"C:\Windows\explorer.exe",
+            },
+            "T1547.001",
+        ),
+        (
+            "RegistryEvent",
+            {"TargetObject": rf"{RUN}\a\services\BITS\Start", "Details": MANUAL},
+            "T1547.001",
+        ),
+        (
+            "RegistryEvent",
+            {"TargetObject": TOOLBAR, "Image": r"C:\Windows\explorer.exe"},
+            "T1176.001",
+        ),
+        (
+            "ProcessCreate",
+            {
+                "Image": r"C:\Windows\System32\certutil.exe",
+                "OriginalFileName": "CertUtil.exe",
+                "ParentImage": MSCORSVW,
+            },
+            "T1202",
+        ),
+        (
+            "ProcessCreate",
+            {
+                "Image": NGEN,
+                "CommandLine": f"{NGEN} http://a.example.com/a.dll",
+                "ParentImage": WORD,
+            },
+            "T1137",
+        ),
+        (
+            "CreateRemoteThread",
+            {"SourceImage": r"C:\Tools\a.exe", "TargetImage": CHROME},
+            LOGGED,
+        ),
+        ("CreateRemoteThread", {"SourceImage": CHROME, "TargetImage": CHROME}, None),
+        (
+            "CreateRemoteThread",
+            {"SourceImage": CHROME_32, "TargetImage": CHROME_32},
+            None,
+        ),
+        (
+            "CreateRemoteThread",
+            {"SourceImage": CHROME, "TargetImage": r"C:\Tools\a.exe"},
+            LOGGED,
+        ),
+        ("ProcessTampering", {"Image": r"C:\Tools\unknown process.exe"}, ""),
+        ("ProcessTampering", {"Image": "<unknown process>"}, None),
+        (
+            "FileCreate",
+            {"Image": OUTLOOK, "TargetFilename": rf"{OUTLOOK_DATA}\Outlook.xml"},
+            None,
+        ),
+        (
+            "FileCreate",
+            {"Image": OUTLOOK, "TargetFilename": rf"{OUTLOOK_DATA}\VbaProject.OTM"},
+            "T1137",
+        ),
+        (
+            "FileCreate",
+            {
+                "Image": r"C:\Tools\Outlook.exe",
+                "TargetFilename": rf"{OUTLOOK_DATA}\Outlook.xml",
+            },
+            "T1137",
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": CODE, "TargetImage": CODE, "GrantedAccess": "0x1401"},
+            None,
+        ),
+        (
+            "ProcessAccess",
+            {
+                "SourceImage": CODE,
+                "TargetImage": LSASS,
+                "GrantedAccess": "0x1401",
+                "CallTrace": NTDLL,
+            },
+            "T1003.001",
+        ),
+        (
+            "ProcessAccess",
+            {
+                "SourceImage": ACROBAT,
+                "TargetImage": LSASS,
+                "GrantedAccess": "0x1401",
+                "CallTrace": NTDLL,
+            },
+            "T1003.001",
+        ),
+        ("DnsQuery", {"Image": POWERSHELL, "QueryName": "a-digicert.com"}, LOGGED),
+        ("DnsQuery", {"Image": POWERSHELL, "QueryName": "a.example.com"}, LOGGED),
+        (
+            "ProcessCreate",
+            {"Image": READER, "CommandLine": "/CR", "ParentImage": WORD},
+            "T1137",
+        ),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Windows\System32\powercfg.exe", "ParentImage": WORD},
+            "T1137",
+        ),
+        (
+            "ProcessCreate",
+            {"Image": MPCMDRUN, "ParentImage": WORD},
+            "T1137",
+        ),
+    ],
+)
+def test_event_is_logged_or_not(
+    level: str, event: str, fields: Mapping[str, str], technique: str | None
+) -> None:
+    tag = event_tag(sysmon_build.reference(level), event, fields)
+    assert_tag(tag, technique)
 
 
 def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]:
     """Return each exclusion made only of image conditions that matches a LOLBAS path.
 
     One with another field, such as a command line or a target, is judged in
-    sysmon/selection.csv instead.
+    sysmon/selection.csv instead, bar an integrity level, as any program can start
+    another at a lower one. An and rule is judged by the file loaded, or by the
+    process opening another, where it has one.
     """
     found = []
     for node in root.iter():
@@ -376,9 +1108,14 @@ def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]
         for child in node:
             and_rule = child.tag == "Rule" and child.get("groupRelation") == "and"
             group = list(child) if child.tag == "Rule" else [child]
-            if and_rule and any(c.tag not in IMAGE_FIELDS for c in group):
+            if and_rule and any(
+                c.tag not in IMAGE_FIELDS | {"IntegrityLevel"} for c in group
+            ):
                 continue
             images = [c for c in group if c.tag in IMAGE_FIELDS]
+            if and_rule:
+                judged = {"ImageLoaded", "SourceImage"}
+                images = [c for c in images if c.tag in judged] or images
             for name, path in lolbas:
                 hits = [
                     condition_matches(c.get("condition", "is"), c.text or "", path)
@@ -408,6 +1145,33 @@ CERTUTIL = [("Certutil.exe", r"C:\Windows\System32\certutil.exe")]
             '<Rule groupRelation="and"><Image condition="begin with">C:\\Windows\\'
             '</Image><ParentImage condition="is">C:\\x.exe</ParentImage></Rule>',
             False,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="is">C:\\x.exe</Image>'
+            '<ImageLoaded condition="begin with">C:\\Windows\\</ImageLoaded></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><SourceImage condition="begin with">'
+            'C:\\Windows\\</SourceImage><TargetImage condition="is">C:\\x.exe'
+            "</TargetImage></Rule>",
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><SourceImage condition="is">C:\\x.exe'
+            '</SourceImage><TargetImage condition="begin with">C:\\Windows\\'
+            "</TargetImage></Rule>",
+            False,
+        ),
+        (
+            '<Rule groupRelation="or"><Image condition="begin with">C:\\Windows\\'
+            '</Image><ImageLoaded condition="is">C:\\x.dll</ImageLoaded></Rule>',
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><Image condition="begin with">C:\\Windows\\'
+            "</Image><IntegrityLevel>AppContainer</IntegrityLevel></Rule>",
+            True,
         ),
     ],
 )
@@ -439,6 +1203,13 @@ def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
         ("is", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
         ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
         ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),
+        ("image", "b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("image", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
+        ("image", "C:\\A\\1.2\\c.exe", "C:\\A\\<version>\\b.exe", False),
+        ("begin with", "C:\\A\\9\\", "C:\\A\\<version>\\b.exe", True),
+        ("begin with", "C:\\B\\", "C:\\A\\<version>\\b.exe", False),
+        ("is", "<unknown process>", "<unknown process>", True),
+        ("is", "System", "<unknown process>", False),
     ],
 )
 def test_condition_matches(
@@ -508,6 +1279,15 @@ def test_overlay_never_logs_less(
             assert after.get((event, "exclude"), set()) <= rules, (
                 f"{name} adds {event} exclusions"
             )
+
+
+def test_tool_rejects_a_binary_that_differs_from_its_pin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / sysmon_build.tool().name).write_bytes(b"other")
+    monkeypatch.setattr(sysmon_build, "CACHE", tmp_path)
+    with pytest.raises(RuntimeError, match="and the pin is"):
+        sysmon_build.tool()
 
 
 INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"

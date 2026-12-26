@@ -107,6 +107,7 @@ rule=include_ms_office_documents_with_macros
 rule=include_ms_office_excel_iqy_slk
 rule=include_msbuild
 rule=include_mshta_amsi_bypass
+rule=include_mshta_jscript9legacy
 rule=include_msoffice
 rule=include_native_windows_tools
 rule=include_netsh

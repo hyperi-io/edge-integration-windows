@@ -20,6 +20,7 @@ How many rounds of off and every level, so the spread across rounds shows how fa
 [CmdletBinding()]
 param(
     [int]$Count = 200,
+    [ValidateNotNullOrEmpty()]
     [ValidateSet('low', 'medium', 'high')]
     [string[]]$Levels = @('low', 'medium', 'high'),
     [ValidateRange(1, 20)]
@@ -73,6 +74,8 @@ function Measure-Run {
     $clock.Stop()
     $elapsed = $clock.Elapsed
     Start-Sleep -Seconds 5
+    # Before the job, as Sysmon logs its PowerShell starting.
+    $cpu = (Get-SysmonCpu) - $cpu
     # Read in a job: reading Sysmon events maps Sysmon64.exe as the message file, and that lock outlives the
     # read for the life of the process, so the next round's install could not replace the binary.
     $events = @(Start-Job -ScriptBlock {
@@ -85,20 +88,41 @@ function Measure-Run {
         Run          = $Name
         Round        = $Round
         WorkloadMs   = [int]$elapsed.TotalMilliseconds
-        SysmonCpuMs  = [int]((Get-SysmonCpu) - $cpu)
+        SysmonCpuMs  = [int]$cpu
         Events       = $events.Count
         EventsByType = $byId -join ' '
     }
 }
 
-$results = @()
-for ($round = 1; $round -le $Repeat; $round++) {
-    & $installer -Uninstall | Out-Null
-    $results += Measure-Run -Name 'off' -Count $Count -Round $round
-    foreach ($level in $Levels) {
-        & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
-        $results += Measure-Run -Name $level -Count $Count -Round $round
+function Import-Level {
+    # Loads a level's config. Sysmon applies it after the installer returns, and logs event 16.
+    param([string]$Level)
+    $since = (Get-Date).AddSeconds(-1).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
+    $loaded = & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$Level.xml") -AcceptEula
+    if ($loaded.Action -eq 'Unchanged') { return }
+    $deadline = (Get-Date).AddSeconds(30)
+    # wevtutil.exe, as reading events in this process would lock Sysmon64.exe.
+    $query = "/q:*[System[EventID=16 and TimeCreated[@SystemTime>='$since']]]"
+    while (-not ((& wevtutil.exe qe $log $query /c:1 /rd:true /f:xml) -match $loaded.ConfigHash)) {
+        if ((Get-Date) -gt $deadline) { throw "Sysmon logged no event 16 for $Level in 30 s" }
+        Start-Sleep -Milliseconds 500
     }
 }
-& $installer -Uninstall | Out-Null
+
+$results = @()
+try {
+    for ($round = 1; $round -le $Repeat; $round++) {
+        & $installer -Uninstall | Out-Null
+        $results += Measure-Run -Name 'off' -Count $Count -Round $round
+        # One run unmeasured, so the first level isn't charged for Sysmon starting up.
+        Import-Level -Level $Levels[0]
+        Invoke-Workload -Count $Count
+        foreach ($level in $Levels) {
+            Import-Level -Level $level
+            Start-Sleep -Seconds 5
+            $results += Measure-Run -Name $level -Count $Count -Round $round
+        }
+    }
+}
+finally { & $installer -Uninstall | Out-Null }
 $results

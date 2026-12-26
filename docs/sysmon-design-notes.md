@@ -4,16 +4,20 @@ What each level logs and how to install it is in [Sysmon](sysmon.md). What Hyper
 
 ## No exclusion an attacker can satisfy
 
-Sysmon drops an event that matches an exclusion, and malware picks its own file name, folder, parent, command line and pipe name. So an exclusion stays when it matches something an attacker cannot set without being an administrator first:
+Sysmon drops an event that matches an exclusion, and malware picks its own file name, folder, parent, command line and pipe name. So an exclusion tests something an attacker can't set without being an administrator:
 
-- an image matched with `is` or `begin with` under a folder that needs administrator rights to write, such as `C:\Program Files\` or `C:\Windows\System32\`
-- a read-only access mask, for process access
+- the image of the process acting, or the file it writes, in an administrator-only folder. An image load needs the file loaded there as well
 - a kernel pseudo-image, such as `System`
-- one of those paired with a narrower condition in an AND rule
+- a machine registry path (`HKLM`), whole or from its start. The end of a path doesn't count, as a `Run` value's name can hold any text
+- `csrss.exe` as the parent, with its command line, as no program can name a protected process as a false parent. An excluded `svchost.exe` start needs `services.exe`, protected too, as its parent
 
-So no exclusion trusts an image by `end with` or `contains`, a parent process, a bare command line, a pipe name or a per-user install folder. Where an upstream module did, a `*_pinned.xml` copy anchors each image to its install path, or the module is not used. Per-user installs (`AppData`, OneDrive, Teams) are out because malware running as the user can write there.
+Three more stay although any program can match them:
 
-The exclusions the HyperCollector 2.x config added fail the same test, so none of them are here. A compound rule can keep a loose image where its other condition limits what it can exclude. Each one is in `sysmon/selection.csv` with its reason, the AcroRd32 process exclusion among them.
+- a DNS name whose owner is trusted, and reverse lookups, both covered below
+- a process opened with one of four access masks that can only query it or wait for it to end
+- a registry key being created, as the value set in it is logged. Keys that work empty are logged: `MiniNt`, which stops the event log, and those that register an AMSI, credential or pre-logon provider, a browser helper object or a shell handler such as a context menu
+
+`test_no_exclusion_is_loose` fails on an exclusion with none of these. Where an upstream module has one, a copy in `sysmon/modules/` (most are named `*_pinned.xml`) pins it to an install path, or the module isn't used. None of the exclusions the HyperCollector 2.x config added are here, as they trusted something an attacker can set.
 
 [LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level or DNS tier, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
 
@@ -23,9 +27,9 @@ Some events are cheaper to log whole than to filter well. Every driver load (eve
 
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
-DNS exclusions keep names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
+DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. Reverse lookups are excluded for their volume, so DNS tunnelling through a reverse zone an attacker owns isn't logged. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
 
-Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it and the rule on every service key last, so `whoami.exe` keeps its T1033 tag at every level, and a fire test checks that.
+Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, along with the rule on every service's registry key. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks. `FIRST` merges the rules on security services, Sysmon, the event log and Defender's autologgers ahead of the rule on any `Start` value, which keeps their T1685 tags (T1685.001 for the event log).
 
 With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...`. Where a module gives a rule none, `sysmon/attack.csv` does, and the build adds it to its own copy of the module. A row names a module and a piece of the rule's text, and the first row that matches wins. An empty id records that no technique fits, such as a rule on a file type alone. `test_every_rule_has_an_attack_decision` fails on a rule with no row, so a new sysmon-modular pin can't bring one in unnoticed.
 
@@ -35,8 +39,14 @@ Overlays add, never remove. An overlay's include rules join a level's include fi
 
 DCSync is a directory replication request, logged as Security event 4662 when Directory Service Access auditing is on. That belongs in the WEF event selection.
 
+## Image loads are matched by path
+
+Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One `OriginalFileName` test makes Sysmon check the signature of the files Windows loads, whatever their name. On fresh GitHub runners that was 48 files on Windows Server 2022 and 24 on 2025. With path tests alone it was none.
+
+The cost is that a Windows library copied under another name isn't logged. The build turns sysmon-modular's `OriginalFileName` includes into path tests. It stops on one in an exclusion, because a file of that name in any folder would then be excluded. `test_image_load_rules_test_paths_alone` fails on any other field.
+
 ## The installer trusts nothing it did not check
 
 The installer stages the config and binary under `%SystemRoot%\Temp`, in a folder SYSTEM and Administrators can write and nobody else can. It holds a read-only lock on each file from the moment it hashes or checks it until Sysmon has loaded it, so nothing can swap a file in between. The binary needs a valid Authenticode signature from Microsoft Corporation, chained to Microsoft Root Certificate Authority 2010 or 2011 by thumbprint.
 
-Sysmon keeps its compiled rules in the `Rules` value under `HKLM\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters`, and `ConfigHash` does not change when someone edits `Rules` there. So the installer records a hash of `Rules` under `HKLM\SOFTWARE\HyperI\Sysmon` and reloads the config when they differ. A Pester test edits `Rules` and checks the next run puts it back.
+Sysmon keeps its compiled rules in the `Rules` value under `HKLM\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters`, and `ConfigHash` doesn't change when someone edits `Rules` there. So the installer records a hash of `Rules` under `HKLM\SOFTWARE\HyperI\Sysmon` and reloads the config when they differ. A Pester test edits `Rules` and checks the next run puts it back.

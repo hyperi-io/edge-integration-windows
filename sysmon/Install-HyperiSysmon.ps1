@@ -23,9 +23,11 @@ download URL.
 
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
-suspicious processes and of tunnelling and paste services), standard (every
-lookup bar safe names and lookups by Chrome, Firefox, SentinelOne and Windows
-Search at their install paths) or full (every lookup bar safe names). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
+suspicious processes and of tunnelling and paste services), full (every lookup
+except reverse lookups, those by Defender for Endpoint, and those of OCSP and CRL
+hosts, the local machine and Windows' connectivity check) or standard (as full,
+without lookups by Chrome, Firefox, SentinelOne and Windows Search at their
+install paths). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
 .PARAMETER Overlay
 Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
@@ -40,7 +42,7 @@ beside this script. A config of your own has none there, so it loads as it is,
 with a warning if its rules have technique ids.
 
 .PARAMETER UseBuiltIn
-Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2025) and use
+Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
 it, uninstalling a Sysinternals Sysmon first: the two can't run together.
 Without it, the built-in Sysmon is used only where its optional feature is
 already on. Its log appears after the next restart.
@@ -486,7 +488,7 @@ try {
     $builtIn = Get-BuiltInSysmonPath
     if ($UseBuiltIn -and -not $builtIn -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable')) {
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
-        catch { throw "This Windows has no built-in Sysmon to turn on. It comes with Windows 11 and Windows Server 2025 updates from 2026.`n$_" }
+        catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
         $builtIn = Get-BuiltInSysmonPath
         if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }

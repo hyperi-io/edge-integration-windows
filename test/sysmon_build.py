@@ -1,9 +1,9 @@
 """Build the Sysmon configs from sysmon/selection.csv.
 
 Each level is one merge of the modules its column selects: sysmon-modular's at
-the commit pinned in sysmon/sources.toml, and ours in sysmon/modules/. The merge
-tool comes from the same upstream release and is checked against its pinned
-sha256 before every run.
+the commit pinned in sysmon/sources.toml, and ours in sysmon/modules/. Image load
+rules on a file's stored name become rules on its path. The merge tool comes from
+the same upstream release and is checked against its pinned sha256 before every run.
 
     uv run --locked python sysmon_build.py render
 """
@@ -42,6 +42,16 @@ CATCH_ALL = frozenset(
     }
 )
 TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
+# A rule on any service's start type would otherwise match these events first.
+FIRST = frozenset(
+    {
+        "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_mde_autologger_tampering.xml",
+        "12_13_14_registry_event/include_sysmon.xml",
+        "12_13_14_registry_event/include_windows_disabling_security_services.xml",
+    }
+)
+IMAGE_LOAD_DIR = "7_image_load/"
 ARCHITECTURES = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -151,6 +161,8 @@ def checkout(name: str) -> Path:
             ["git", "fetch", "--quiet", "--depth", "1", source["repo"], commit],
             cwd=staging,
         )
+        # Changed line endings would fail the sha256 pins.
+        run(["git", "config", "core.autocrlf", "false"], cwd=staging)
         run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=staging)
         staging.rename(path)
     head = run(["git", "rev-parse", "HEAD"], cwd=path).strip()
@@ -159,34 +171,10 @@ def checkout(name: str) -> Path:
     return path
 
 
-def _fetch(url: str, path: Path, sha256: str, *, executable: bool = False) -> Path:
-    """Return path, downloading url there first if absent, checked against sha256.
-
-    A download is checked before it enters the cache, so a bad one is not kept.
-
-    Raises:
-        RuntimeError: If the sha256 of the file differs from the pin.
-    """
-    if path.exists():
-        data = path.read_bytes()
-    else:
-        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
-            data = response.read()
-    found = hashlib.sha256(data).hexdigest()
-    if found != sha256:
-        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {sha256}")
-    if not path.exists():
-        CACHE.mkdir(exist_ok=True)
-        staging = path.with_suffix(".part")
-        staging.write_bytes(data)
-        if executable:
-            staging.chmod(0o755)
-        staging.rename(path)
-    return path
-
-
 def tool() -> Path:
     """Return the merge tool for this platform, checked against its pinned sha256.
+
+    A download is checked before it enters the cache, so a bad one is not kept.
 
     Raises:
         RuntimeError: If no binary is pinned for this platform, or the sha256
@@ -198,7 +186,22 @@ def tool() -> Path:
     if wanted is None:
         raise RuntimeError(f"sysmon/sources.toml pins no merge tool for {key}")
     url = f"{pin()['repo']}/releases/download/{pin()['release']}/sysmon-modular-{key}"
-    return _fetch(url, CACHE / f"{pin()['release']}-{key}", wanted, executable=True)
+    path = CACHE / f"{pin()['release']}-{key}"
+    if path.exists():
+        data = path.read_bytes()
+    else:
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
+            data = response.read()
+    found = hashlib.sha256(data).hexdigest()
+    if found != wanted:
+        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {wanted}")
+    if not path.exists():
+        CACHE.mkdir(exist_ok=True)
+        staging = path.with_suffix(".part")
+        staging.write_bytes(data)
+        staging.chmod(0o755)
+        staging.rename(path)
+    return path
 
 
 def selection() -> list[Module]:
@@ -224,11 +227,13 @@ def source_config(name: str) -> Path:
     """
     with (SYSMON / "sources.toml").open("rb") as handle:
         source = tomllib.load(handle)[name]
-    raw = source["repo"].replace(
-        "https://github.com/", "https://raw.githubusercontent.com/"
-    )
-    url = f"{raw}/{source['commit']}/{source['path']}"
-    return _fetch(url, CACHE / f"{name}-{source['commit'][:12]}.xml", source["sha256"])
+    path = checkout(name) / source["path"]
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != source["sha256"]:
+        raise RuntimeError(
+            f"{path} has sha256 {found}, and the pin is {source['sha256']}"
+        )
+    return path
 
 
 def _text(element: ET.Element) -> str:
@@ -388,6 +393,30 @@ def render_dns(tier: str, output: Path, *, labels: bool = True) -> None:
     merge(dns_modules(tier), output, labels=labels)
 
 
+def name_by_path(module: str) -> str:
+    """Return an image load module with OriginalFileName tests made path tests.
+
+    One OriginalFileName test on image loads makes Sysmon check the signature of
+    every file Windows loads. A test on the path doesn't.
+
+    Raises:
+        ValueError: If a test is not `is` with one plain file name, or is in an
+            exclusion, which a file of that name in any folder would then satisfy.
+    """
+    exclusion = re.search(r"""onmatch\s*=\s*["']exclude""", module)
+    if exclusion and "<OriginalFileName" in module:
+        raise ValueError("an exclusion tests OriginalFileName: write a pinned copy")
+    changed = re.sub(
+        r'<OriginalFileName\b([^>]*)\bcondition="is"([^>]*)>\s*([^<\\;]+?)\s*'
+        r"</OriginalFileName>",
+        r'<ImageLoaded\1condition="end with"\2>\\\3</ImageLoaded>',
+        module,
+    )
+    if "<OriginalFileName" in changed:
+        raise ValueError("an OriginalFileName test has no path form: write a module")
+    return changed
+
+
 def attack_rows() -> dict[str, list[tuple[str, str]]]:
     """Return each module's (match, rule name) rows from sysmon/attack.csv.
 
@@ -469,19 +498,29 @@ def merge(
             for path, source in modules:
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
+                text = source.read_text(encoding="utf-8")
+                changed = False
+                if path.startswith(IMAGE_LOAD_DIR):
+                    try:
+                        text = name_by_path(text)
+                    except ValueError as error:
+                        error.add_note(path)
+                        raise
+                    changed = True
                 parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
-                module = ET.parse(source, parser)
-                changed = bool(label(path, module.getroot()))
+                module = ET.fromstring(text, parser)
+                changed |= bool(label(path, module))
                 for rule in [] if labels else module.iter():
                     if "technique_id=" in rule.get("name", ""):
                         rule.set("name", plain_name(rule.get("name", ""), path))
                         changed = True
                 if changed:
-                    module.write(target, encoding="utf-8")
+                    ET.ElementTree(module).write(target, encoding="utf-8")
                 else:
                     shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
-                writer.writerow([path, 0 if path in CATCH_ALL else 1])
+                priority = 0 if path in CATCH_ALL else 2 if path in FIRST else 1
+                writer.writerow([path, priority])
         run(
             [
                 str(tool()),
