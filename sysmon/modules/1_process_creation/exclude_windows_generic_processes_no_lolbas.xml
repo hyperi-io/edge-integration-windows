@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.30">
-	<!-- sysmon-modular 1_process_creation/exclude_windows_generic_processes.xml (MIT), conhost.exe excluded only in its normal launch, DllHost and SearchIndexer children logged, every image pinned. -->
+	<!-- sysmon-modular 1_process_creation/exclude_windows_generic_processes.xml (MIT), conhost.exe excluded only in its normal launch, DllHost, powercfg.exe and SearchIndexer children logged, every image pinned. -->
 	<EventFiltering>
 		<RuleGroup name="" groupRelation="or">
 			<ProcessCreate onmatch="exclude">
@@ -20,7 +20,7 @@
 				<Image condition="is">C:\Windows\System32\wermgr.exe</Image>				<!--Microsoft:Windows:Windows error reporting/telemetry-->
 				<Image condition="is">C:\Windows\SysWOW64\wermgr.exe</Image>				<!--Microsoft:Windows:Windows error reporting/telemetry-->
 				<Image condition="is">C:\Windows\system32\sppsvc.exe</Image>				<!--Microsoft:Windows: Software Protection Service-->
-				<!--Microsoft:Windows: Don't care about sandboxed processes-->				<!-- Any process can start another in an AppContainer, so only Windows' own apps are excluded. -->
+				<!-- Any process can start another in an AppContainer, so only Windows' own apps are excluded. -->
 				<Rule groupRelation="and">
 				  <IntegrityLevel condition="is">AppContainer</IntegrityLevel>
 				  <Image condition="begin with">C:\Windows\SystemApps\</Image>

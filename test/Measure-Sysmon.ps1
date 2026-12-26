@@ -92,31 +92,35 @@ function Measure-Run {
     }
 }
 
-function Set-Level {
+function Import-Level {
     # Loads a level's config. Sysmon applies it after the installer returns, and logs event 16.
     param([string]$Level)
+    $since = (Get-Date).AddSeconds(-1).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
     $loaded = & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$Level.xml") -AcceptEula
     if ($loaded.Action -eq 'Unchanged') { return }
     $deadline = (Get-Date).AddSeconds(30)
     # wevtutil.exe, as reading events in this process would lock Sysmon64.exe.
-    while (-not ((& wevtutil.exe qe $log '/q:*[System[(EventID=16)]]' /c:1 /rd:true /f:xml) -match $loaded.ConfigHash)) {
+    $query = "/q:*[System[EventID=16 and TimeCreated[@SystemTime>='$since']]]"
+    while (-not ((& wevtutil.exe qe $log $query /c:1 /rd:true /f:xml) -match $loaded.ConfigHash)) {
         if ((Get-Date) -gt $deadline) { throw "Sysmon logged no event 16 for $Level in 30 s" }
         Start-Sleep -Milliseconds 500
     }
 }
 
 $results = @()
-for ($round = 1; $round -le $Repeat; $round++) {
-    & $installer -Uninstall | Out-Null
-    $results += Measure-Run -Name 'off' -Count $Count -Round $round
-    # One run unmeasured, so the first level isn't charged for Sysmon starting up.
-    Set-Level -Level $Levels[0]
-    Invoke-Workload -Count $Count
-    foreach ($level in $Levels) {
-        Set-Level -Level $level
-        Start-Sleep -Seconds 5
-        $results += Measure-Run -Name $level -Count $Count -Round $round
+try {
+    for ($round = 1; $round -le $Repeat; $round++) {
+        & $installer -Uninstall | Out-Null
+        $results += Measure-Run -Name 'off' -Count $Count -Round $round
+        # One run unmeasured, so the first level isn't charged for Sysmon starting up.
+        Import-Level -Level $Levels[0]
+        Invoke-Workload -Count $Count
+        foreach ($level in $Levels) {
+            Import-Level -Level $level
+            Start-Sleep -Seconds 5
+            $results += Measure-Run -Name $level -Count $Count -Round $round
+        }
     }
 }
-& $installer -Uninstall | Out-Null
+finally { & $installer -Uninstall | Out-Null }
 $results

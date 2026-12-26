@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 11_file_create/exclude_microsoft_windows_update.xml (MIT), for the program that installs updates alone. WinSxS also holds copies of PowerShell and other tools anyone can run. -->
+  <!-- sysmon-modular 11_file_create/exclude_microsoft_windows_update.xml (MIT), for the program that installs updates alone. WinSxS also holds copies of PowerShell, Runscripthelper.exe and other LOLBAS tools anyone can run. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <FileCreate onmatch="exclude">

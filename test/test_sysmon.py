@@ -253,7 +253,10 @@ TRUSTED = frozenset(
 )
 CSRSS = r"c:\windows\system32\csrss.exe"
 SVCHOST = r"c:\windows\system32\svchost.exe"
+SVCHOST_32 = r"c:\windows\syswow64\svchost.exe"
 SERVICES = r"c:\windows\system32\services.exe"
+# Reserved names, and a certificate authority's one host.
+OWNED_SUFFIXES = frozenset({".arpa", ".arpa.", ".localmachine", "ocsp.identrust.com"})
 
 
 def loose_exclusions(root: ET.Element) -> list[str]:
@@ -295,8 +298,9 @@ def loose_exclusions(root: ET.Element) -> list[str]:
         condition = node.get("condition", "is")
         if node.tag == "QueryName":
             # A suffix with no dot in front also ends other domains' names.
-            dotted = re.search(r"^\.|\..+\.", text(node))
-            return condition == "is" or (condition == "end with" and bool(dotted))
+            owned = re.match(r"\.[^.]+\.[^.]", text(node))
+            suffix = bool(owned) or text(node) in OWNED_SUFFIXES
+            return condition == "is" or (condition == "end with" and suffix)
         return condition == "is" and (node.tag, text(node)) in TRUSTED
 
     def text(node: ET.Element) -> str:
@@ -307,7 +311,7 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             return {
                 text(c)
                 for c in group
-                if c.tag == tag and c.get("condition", "is") in conditions
+                if c.tag == tag and c.get("condition", "is") in conditions and text(c)
             }
 
         parents = chosen("ParentImage", "is")
@@ -316,9 +320,12 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             event == "ProcessCreate"
             and SERVICES not in parents
             and images
-            and all(
-                condition_matches(c.get("condition", "is"), c.text or "", SVCHOST)
-                for c in images
+            and any(
+                all(
+                    condition_matches(c.get("condition", "is"), c.text or "", path)
+                    for c in images
+                )
+                for path in (SVCHOST, SVCHOST_32)
             )
         ):
             return True
@@ -412,7 +419,13 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
             '<ParentCommandLine condition="is not">a.exe</ParentCommandLine></Rule>',
             True,
         ),
+        (
+            f'<Rule groupRelation="and"><ParentImage>{CSRSS}</ParentImage>'
+            '<ParentCommandLine condition="begin with"></ParentCommandLine></Rule>',
+            True,
+        ),
         ("<Image>C:\\Windows\\System32\\svchost.exe</Image>", True),
+        ("<Image>C:\\Windows\\SysWOW64\\svchost.exe</Image>", True),
         (
             '<Image condition="is any">C:\\Windows\\System32\\a.exe;'
             "C:\\Windows\\System32\\svchost.exe</Image>",
@@ -429,7 +442,10 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
             True,
         ),
         ('<QueryName condition="end with">.example.com</QueryName>', False),
-        ('<QueryName condition="end with">crl.example.com</QueryName>', False),
+        ('<QueryName condition="end with">.arpa</QueryName>', False),
+        ('<QueryName condition="end with">.com</QueryName>', True),
+        ('<QueryName condition="end with">example.com.</QueryName>', True),
+        ('<QueryName condition="end with">example.co.uk</QueryName>', True),
         ('<QueryName condition="end with">example.com</QueryName>', True),
         ('<QueryName condition="contains">example.com</QueryName>', True),
         ('<QueryName condition="is not">example.com</QueryName>', True),
@@ -566,7 +582,7 @@ LOGGED = "logged"
 
 
 def assert_tag(tag: str | None, technique: str | None) -> None:
-    """Check what event_tag returned: None for not logged, "" for no technique."""
+    """Check an event_tag result: None is not logged, "" is no technique, LOGGED any."""
     if technique is None or tag is None:
         assert tag == technique
     elif technique != LOGGED:
@@ -641,6 +657,7 @@ CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Prov
 HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
 PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
 MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
+SHELL = r"HKLM\SOFTWARE\Classes\Directory\shellex"
 DISABLED = "DWORD (0x00000004)"
 MANUAL = "DWORD (0x00000003)"
 AUTOMATIC = "DWORD (0x00000002)"
@@ -667,14 +684,12 @@ POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensio
 
 
 def svchost(parent: str) -> dict[str, str]:
-    """Return the fields of a svchost.exe start with a normal command line."""
     image = r"C:\Windows\system32\svchost.exe"
     command = f"{image} -k netsvcs"
     return {"Image": image, "CommandLine": command, "ParentImage": parent}
 
 
 def new_key(target: str) -> dict[str, str]:
-    """Return the fields of an empty registry key being made."""
     return {"TargetObject": target, "EventType": "CreateKey"}
 
 
@@ -682,19 +697,16 @@ WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
 
 
 def policy_test(user: str) -> dict[str, str]:
-    """Return the fields of PowerShell's own policy test file, written by a user."""
     target = r"C:\Windows\Temp\__PSScriptPolicyTest_a.ps1"
     return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
 def sandboxed(image: str) -> dict[str, str]:
-    """Return the fields of a process start in an AppContainer."""
     name = image.rsplit("\\", 1)[-1]
     return {"Image": image, "OriginalFileName": name, "IntegrityLevel": "AppContainer"}
 
 
 def start_type(service: str, details: str) -> dict[str, str]:
-    """Return the fields of a write to a service's start type."""
     target = rf"{CONTROL}\Services\{service}\Start"
     return {"TargetObject": target, "Details": details}
 
@@ -731,6 +743,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", new_key(rf"{CREDENTIALS}\{{a}}"), ""),
         ("RegistryEvent", new_key(rf"{PRE_LOGON}\{{a}}"), LOGGED),
         ("RegistryEvent", new_key(rf"{MENUS}\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{SHELL}\DragDropHandlers\{{a}}"), LOGGED),
+        ("RegistryEvent", new_key(rf"{SHELL}\CopyHookHandlers\{{a}}"), LOGGED),
         ("RegistryEvent", new_key(rf"{HELPERS}\{{a}}"), "T1176.001"),
         ("RegistryEvent", new_key(TIME_PROVIDER), None),
         (
@@ -882,7 +896,8 @@ def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]
 
     One with another field, such as a command line or a target, is judged in
     sysmon/selection.csv instead, bar an integrity level, as any program can start
-    another at a lower one. In an and rule an image load is judged by the file loaded.
+    another at a lower one. An and rule is judged by the file loaded, or by the
+    process opening another, where it has one.
     """
     found = []
     for node in root.iter():
@@ -897,7 +912,8 @@ def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]
                 continue
             images = [c for c in group if c.tag in IMAGE_FIELDS]
             if and_rule:
-                images = [c for c in images if c.tag == "ImageLoaded"] or images
+                judged = {"ImageLoaded", "SourceImage"}
+                images = [c for c in images if c.tag in judged] or images
             for name, path in lolbas:
                 hits = [
                     condition_matches(c.get("condition", "is"), c.text or "", path)
@@ -932,6 +948,18 @@ CERTUTIL = [("Certutil.exe", r"C:\Windows\System32\certutil.exe")]
             '<Rule groupRelation="and"><Image condition="is">C:\\x.exe</Image>'
             '<ImageLoaded condition="begin with">C:\\Windows\\</ImageLoaded></Rule>',
             True,
+        ),
+        (
+            '<Rule groupRelation="and"><SourceImage condition="begin with">'
+            'C:\\Windows\\</SourceImage><TargetImage condition="is">C:\\x.exe'
+            "</TargetImage></Rule>",
+            True,
+        ),
+        (
+            '<Rule groupRelation="and"><SourceImage condition="is">C:\\x.exe'
+            '</SourceImage><TargetImage condition="begin with">C:\\Windows\\'
+            "</TargetImage></Rule>",
+            False,
         ),
         (
             '<Rule groupRelation="or"><Image condition="begin with">C:\\Windows\\'

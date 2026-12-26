@@ -47,8 +47,9 @@ jobs:
           $found | Format-Table -AutoSize -Wrap
           if ($found) { exit 1 }
       # The WEF window's fit test needs a screen as tall as an admin workstation's.
-      # Set-DisplayResolution exists on Windows Server only.
+      # Set-DisplayResolution exists on Windows Server only. Skipped after a lint failure, it would fail that test too.
       - name: Raise the screen resolution
+        if: ${{ !cancelled() }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
