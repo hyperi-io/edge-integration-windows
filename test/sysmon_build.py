@@ -153,6 +153,8 @@ def checkout(name: str) -> Path:
             ["git", "fetch", "--quiet", "--depth", "1", source["repo"], commit],
             cwd=staging,
         )
+        # Changed line endings would fail the sha256 pins.
+        run(["git", "config", "core.autocrlf", "false"], cwd=staging)
         run(["git", "checkout", "--quiet", "--detach", "FETCH_HEAD"], cwd=staging)
         staging.rename(path)
     head = run(["git", "rev-parse", "HEAD"], cwd=path).strip()
