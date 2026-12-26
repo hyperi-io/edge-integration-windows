@@ -383,7 +383,8 @@ def name_by_path(module: str) -> str:
         ValueError: If a test is not `is` with one plain file name, or is in an
             exclusion, which a file of that name in any folder would then satisfy.
     """
-    if 'onmatch="exclude"' in module and "<OriginalFileName" in module:
+    exclusion = re.search(r"""onmatch\s*=\s*["']exclude""", module)
+    if exclusion and "<OriginalFileName" in module:
         raise ValueError("an exclusion tests OriginalFileName: write a pinned copy")
     changed = re.sub(
         r'<OriginalFileName\b([^>]*)\bcondition="is"([^>]*)>\s*([^<\\;]+?)\s*'
@@ -408,7 +409,11 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if path.startswith(IMAGE_LOAD_DIR):
-                    module = name_by_path(source.read_text(encoding="utf-8"))
+                    try:
+                        module = name_by_path(source.read_text(encoding="utf-8"))
+                    except ValueError as error:
+                        error.add_note(path)
+                        raise
                     target.write_text(module, encoding="utf-8", newline="\n")
                 else:
                     shutil.copyfile(source, target)

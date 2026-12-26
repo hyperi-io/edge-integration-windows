@@ -95,14 +95,14 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 
 ## What it costs
 
-`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 TCP connects. Medians of `-Repeat 3` on a 2 vCPU Windows 11 build 26300 VM:
+`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 TCP connects. Medians of `-Repeat 5` on a GitHub-hosted Windows Server 2025 runner:
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---|---|---|
-| off | 9,082 | 0 | 0 |
-| low | 11,423 | 3,922 | 909 |
-| medium | 11,625 | 1,656 | 904 |
-| high | 11,992 | 2,359 | 1,324 |
+| off | 3,947 | 0 | 0 |
+| low | 4,467 | 656 | 529 |
+| medium | 4,444 | 406 | 540 |
+| high | 4,602 | 344 | 935 |
 
 Low used more CPU than medium in every round. It has the most filter conditions of the three ([`sysmon/hyperi-sysmon-low.xml`](../sysmon/hyperi-sysmon-low.xml)), and Sysmon tests each event against them, so the level sets what is logged, not what Sysmon spends. One host and one workload, so read these as relative, not as a sizing guide.
 
