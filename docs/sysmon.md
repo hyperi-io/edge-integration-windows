@@ -82,7 +82,7 @@ DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon
 |---|---|
 | `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
 | `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup, bar those by Defender for Endpoint (`MsSense.exe`) of names an attacker can't use (OCSP and CRL hosts and the local machine), and reverse lookups, for their volume. |
+| `full` | Every lookup except those by Defender for Endpoint (`MsSense.exe`), of OCSP and CRL hosts or the local machine, and reverse lookups. |
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
@@ -100,10 +100,10 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---:|---:|---:|
-| off | 3,282 | 0 | 0 |
-| low | 3,748 | 594 | 557 |
-| medium | 3,700 | 359 | 542 |
-| high | 3,714 | 312 | 942 |
+| off | 2,859 | 0 | 0 |
+| low | 3,223 | 469 | 519 |
+| medium | 3,132 | 172 | 519 |
+| high | 3,193 | 281 | 930 |
 
 Low used more CPU than medium in all five rounds. Each round ran low, medium, then high, after one run that wasn't measured. This is one host and one workload, too little to size a host from.
 
