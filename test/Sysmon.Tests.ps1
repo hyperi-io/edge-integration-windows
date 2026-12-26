@@ -129,6 +129,34 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker).exe\Debugger" -and $t.Event.RuleName -like '*T1546.012*' }
         }
         @{
+            Name    = 'security service disabled, with its ATT&CK tag'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                # A made-up service whose name starts like Defender for Endpoint's, so no real one is touched.
+                $key = "HKLM:\SYSTEM\CurrentControlSet\Services\Sense$($t.Marker)"
+                New-Item -Path $key | Out-Null
+                Set-ItemProperty -LiteralPath $key -Name Start -Value 4 -Type DWord
+                Remove-Item -LiteralPath $key -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\Sense$($t.Marker)\Start" -and $t.Event.RuleName -like '*T1685*' }
+        }
+        @{
+            Name    = 'persistence: Run value named like an excluded one'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+                if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+                $name = "$($t.Marker)\services\BITS\Start"
+                New-ItemProperty -LiteralPath $key -Name $name -Value 3 -PropertyType DWord | Out-Null
+                Remove-ItemProperty -LiteralPath $key -Name $name
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker)\services\BITS\Start" }
+        }
+        @{
             Name    = 'persistence: Run key value'
             EventId = 13
             Fires   = 'low', 'medium', 'high'

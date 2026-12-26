@@ -4,7 +4,7 @@
     <RuleGroup name="" groupRelation="or">
       <FileCreate onmatch="exclude">
         <Rule groupRelation="and">
-          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image> <!--Outlook will write on every close, external tampering is still important-->
+          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files\Microsoft Office\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\Office16\OUTLOOK.EXE</Image> <!--Outlook will write on every close, external tampering is still important-->
           <TargetFilename condition="end with">\AppData\Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename> <!--https://labs.f-secure.com/archive/malicous-outlook-rules/-->
         </Rule>
       </FileCreate>

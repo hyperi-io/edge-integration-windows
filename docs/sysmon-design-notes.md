@@ -13,7 +13,15 @@ Sysmon drops an event that matches an exclusion, and malware picks its own file 
 
 So no exclusion trusts an image by `end with` or `contains`, a parent process, a bare command line, a pipe name or a per-user install folder. Where an upstream module did, a `*_pinned.xml` copy anchors each image to its install path, or the module is not used. Per-user installs (`AppData`, OneDrive, Teams) are out because malware running as the user can write there.
 
-The exclusions the HyperCollector 2.x config added fail the same test, so none of them are here. `test_no_exclusion_trusts_a_loose_image` fails on an exclusion with an image that doesn't pin the process acting. An image that is only the target or the parent doesn't count, bar `csrss.exe` and .NET's `ngentask.exe` and `mscorsvw.exe` as parents. `sysmon/selection.csv` has the reason for each.
+The exclusions the HyperCollector 2.x config added fail the same test, so none of them are here. `test_no_exclusion_is_loose` fails on an exclusion that a process can pick its own way into. An exclusion needs one of these:
+
+- the image of the process acting, or the file it writes, in an administrator-only folder
+- the full path of a machine registry value, as a `Run` value can be named to match the end of any path
+- a DNS name, for the reason below
+- `csrss.exe` as the parent, with its command line, because it is a protected process
+- one of four access masks that only query a process
+- a registry key being created, as the value set in it is logged
+- the `AppContainer` integrity level, whose sandbox stops a process reading or writing the user's own files and settings
 
 [LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level or DNS tier, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
 
@@ -25,7 +33,7 @@ Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay l
 
 DNS exclusions keep names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
 
-Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, so `whoami.exe` keeps its T1033 tag at every level, and a fire test checks that. `FIRST` merges the rules on disabled security services ahead of the rule on any service's `Start` value, so they keep their T1685 tag.
+Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, so `whoami.exe` keeps its T1033 tag at every level, and a fire test checks that. `FIRST` merges the rules on security services, Sysmon, the event log and Defender's autologgers ahead of the rule on any `Start` value, so they keep their T1685 tag.
 
 Overlays add, never remove. An overlay's include rules join a level's include filter for that event where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs that event in full, which is how `dc` turns on raw disk reads. Any exclusion rule fails the build. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
 

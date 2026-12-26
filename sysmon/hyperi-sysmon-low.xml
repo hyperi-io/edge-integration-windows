@@ -8,6 +8,15 @@
   <EventFiltering>
     <RuleGroup groupRelation="or" name="">
       <RegistryEvent onmatch="include">
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SYSTEM\CurrentControlSet\Services\EventLog\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\SenseAuditLogger\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\SenseEventLog\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\DefenderApiLogger\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\DefenderAuditLogger\</TargetObject>
+        <!--Sysmon's service and driver keys, such as Sysmon64 and SysmonDrv, under CurrentControlSet or any ControlSet00x-->
+        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Services\Sysmon</TargetObject>
         <!--https://twitter.com/JohnLaTwC/status/1415295021041979392-->
         <!--https://docs.microsoft.com/en-us/windows/win32/api/winsvc/nf-winsvc-changeserviceconfiga-->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
@@ -204,9 +213,6 @@
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\SYSTEM\;\Services\EventLog;MaxSize</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SYSTEM\CurrentControlSet\Services\EventLog\</TargetObject>
-        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\</TargetObject>
-        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1112,technique_name=Modify Registry">\Microsoft\Windows\CurrentVersion\Explorer\SharedTaskScheduler</TargetObject>
         <TargetObject condition="contains all" name="technique_id=T1112,technique_name=Modify Registry">\Microsoft\Windows\CurrentVersion\Explorer\AppKey\;\ShellExecute</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1112,technique_name=Modify Registry">\Microsoft\Windows\CurrentVersion\Explorer\ShellIconOverlayIdentifiers</TargetObject>
@@ -246,10 +252,6 @@
         <TargetObject condition="end with" name="technique_id=T1547.005,technique_name=Security Support Provider">\SYSTEM\CurrentControlSet\Control\Lsa\Security Packages</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1547.005,technique_name=Security Support Provider">\SYSTEM\CurrentControlSet\Control\Lsa\OSConfig\Security Packages</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1556.002,technique_name=Password Filter DLL">\SYSTEM\CurrentControlSet\Control\Lsa\Notification Packages</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\SenseAuditLogger\</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\SenseEventLog\</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\DefenderApiLogger\</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Control\WMI\Autologger\DefenderAuditLogger\</TargetObject>
         <!--Winsock and Winsock2-->
         <TargetObject condition="begin with">hklm\system\mounteddevices\</TargetObject>
         <!--MDE-->
@@ -388,8 +390,6 @@
         <TargetObject condition="end with" name="technique_id=T1569.002,technique_name=Service Execution">\PsService\EulaAccepted</TargetObject>
         <TargetObject condition="end with" name="undefined">\PsShutDown\EulaAccepted</TargetObject>
         <TargetObject condition="end with" name="undefined">\PsSuspend\EulaAccepted</TargetObject>
-        <!--Sysmon's service and driver keys, such as Sysmon64 and SysmonDrv, under CurrentControlSet or any ControlSet00x-->
-        <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Services\Sysmon</TargetObject>
         <!--Terminal service execution-->
         <TargetObject condition="begin with" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp\InitialProgram</TargetObject>
         <!--MDE-->
@@ -1082,7 +1082,7 @@
           <Image condition="excludes any">runscripthelper.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files\Microsoft Office\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\Office16\OUTLOOK.EXE</Image>
           <!--Outlook will write on every close, external tampering is still important-->
           <TargetFilename condition="end with">\AppData\Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
           <!--https://labs.f-secure.com/archive/malicous-outlook-rules/-->
@@ -1588,17 +1588,6 @@
         <Image condition="is">C:\Program Files\Cylance\Optics\CyOptics.exe</Image>
         <!--CylanceSvc-->
         <Image condition="is">C:\Program Files\Cylance\Desktop\CylanceSvc.exe</Image>
-        <!--SECTION: InternetExplorer-->
-        <TargetObject condition="end with">Toolbar\WebBrowser</TargetObject>
-        <!--Microsoft:IE: Extraneous activity-->
-        <TargetObject condition="end with">Toolbar\WebBrowser\ITBar7Height</TargetObject>
-        <!--Microsoft:IE: Extraneous activity-->
-        <TargetObject condition="end with">Toolbar\ShellBrowser\ITBar7Layout</TargetObject>
-        <!--Microsoft:Windows:Explorer: Extraneous activity-->
-        <TargetObject condition="end with">Internet Explorer\Toolbar\Locked</TargetObject>
-        <!--Microsoft:Windows:Explorer: Extraneous activity-->
-        <TargetObject condition="end with">ShellBrowser</TargetObject>
-        <!--Microsoft:InternetExplorer: Noise-->
         <Image condition="is">C:\Program Files (x86)\Ivanti\Workspace Control\pfwsmgr.exe</Image>
         <Image condition="is">C:\Program Files\RES Software\Workspace Manager\pfwsmgr.exe</Image>
         <Image condition="begin with">C:\Program Files (x86)\Kaspersky Lab\Kaspersky Internet Security </Image>
@@ -1650,25 +1639,23 @@
         <!--WIDCOMM:Bluetooth-->
         <Image condition="is">C:\Program Files\WIDCOMM\Bluetooth Software\btwdins.exe</Image>
         <!--Constantly writes to HKLM-->
-        <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_32\Start</TargetObject>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\explorer.exe;C:\Program Files\Internet Explorer\iexplore.exe;C:\Program Files (x86)\Internet Explorer\iexplore.exe</Image>
+          <TargetObject condition="contains any">\Internet Explorer\Toolbar\WebBrowser\ITBar7Height;\Internet Explorer\Toolbar\ShellBrowser\ITBar7Layout;\Internet Explorer\Toolbar\Locked</TargetObject>
+        </Rule>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_32\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 7-->
-        <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_64\Start</TargetObject>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_64\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 7-->
-        <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_32\Start</TargetObject>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v4.0.30319_32\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 10-->
-        <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_64\Start</TargetObject>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v4.0.30319_64\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 10-->
-        <TargetObject condition="end with">\services\DeviceAssociationService\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
-        <TargetObject condition="end with">\services\BITS\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
-        <TargetObject condition="end with">\services\TrustedInstaller\Start</TargetObject>
-        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
-        <TargetObject condition="end with">\services\tunnel\Start</TargetObject>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\tunnel\Start</TargetObject>
         <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <!-- Automatic and manual. Disabled (4) is logged. -->
         <Rule groupRelation="and">
-          <TargetObject condition="end with">\services\UsoSvc\Start</TargetObject>
+          <TargetObject condition="is any">HKLM\System\CurrentControlSet\Services\BITS\Start;HKLM\System\CurrentControlSet\Services\DeviceAssociationService\Start;HKLM\System\CurrentControlSet\Services\TrustedInstaller\Start;HKLM\System\CurrentControlSet\Services\UsoSvc\Start</TargetObject>
           <Details condition="is any">DWORD (0x00000002);DWORD (0x00000003)</Details>
         </Rule>
         <Image condition="is any">C:\Program Files\Microsoft Office\root\integration\integrator.exe;C:\Program Files (x86)\Microsoft Office\root\integration\integrator.exe</Image>
@@ -1681,36 +1668,15 @@
         <EventType condition="is">CreateKey</EventType>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->
-        <TargetObject condition="end with">\CurrentVersion\App Paths</TargetObject>
-        <!--Microsoft:Windows: Remove noise from the "\Windows\CurrentVersion\App Paths" wildcard-->
-        <TargetObject condition="end with">\CurrentVersion\Image File Execution Options</TargetObject>
-        <!--Microsoft:Windows: Remove noise from the "\Windows\CurrentVersion\Image File Execution Options" wildcard-->
-        <TargetObject condition="end with">\CurrentVersion\Shell Extensions\Cached</TargetObject>
-        <!--Microsoft:Windows: Remove noise from the "\CurrentVersion\Shell Extensions\Cached" wildcard-->
-        <TargetObject condition="end with">\CurrentVersion\Shell Extensions\Approved</TargetObject>
-        <!--Microsoft:Windows: Remove noise from the "\CurrentVersion\Shell Extensions\Approved" wildcard-->
-        <TargetObject condition="end with">}\PreviousPolicyAreas</TargetObject>
+        <Rule groupRelation="and">
+          <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\</TargetObject>
+          <TargetObject condition="end with">}\PreviousPolicyAreas</TargetObject>
+        </Rule>
         <!--Microsoft:Windows: Remove noise from \Winlogon\GPExtensions by svchost.exe-->
-        <TargetObject condition="end with">\Lsa\OfflineJoin\CurrentValue</TargetObject>
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Control\Lsa\OfflineJoin\CurrentValue</TargetObject>
         <!--Microsoft:Windows: Sensitive value during domain join-->
-        <TargetObject condition="end with">\Components\TrustedInstaller\Events</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Winlogon-->
-        <TargetObject condition="end with">\Components\TrustedInstaller</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Winlogon-->
-        <TargetObject condition="end with">\Components\Wlansvc</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Winlogon-->
-        <TargetObject condition="end with">\Components\Wlansvc\Events</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Winlogon-->
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\</TargetObject>
         <!--Microsoft:Windows: Remove noise monitoring installations run as system-->
-        <TargetObject condition="end with">\Directory\shellex</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Classes-->
-        <TargetObject condition="end with">\Directory\shellex\DragDropHandlers</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Classes-->
-        <TargetObject condition="end with">\Drive\shellex</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Classes-->
-        <TargetObject condition="end with">\Drive\shellex\DragDropHandlers</TargetObject>
-        <!--Microsoft:Windows: Remove noise monitoring Classes-->
         <TargetObject condition="is">HKLM\SOFTWARE\Policies\Microsoft\SystemCertificates\Root\Certificates</TargetObject>
         <Image condition="is">C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe</Image>
         <!--Microsoft:Windows: Remove noise from Windows 10 Cortana | Credit @ion-storm-->
@@ -2214,10 +2180,6 @@
         <Image condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe</Image>
         <Image condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe</Image>
         <Image condition="is">C:\Windows\Microsoft.Net\Framework64\v3.0\WPF\PresentationFontCache.exe</Image>
-        <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe</ParentImage>
-        <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\ngentask.exe</ParentImage>
-        <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe</ParentImage>
-        <ParentImage condition="is">C:\Windows\Microsoft.NET\Framework\v4.0.30319\ngentask.exe</ParentImage>
         <Rule groupRelation="and">
           <Image condition="is">C:\Windows\system32\svchost.exe</Image>
           <CommandLine condition="is">C:\Windows\system32\svchost.exe -k appmodel -s StateRepository</CommandLine>
@@ -4086,14 +4048,11 @@
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
         </Rule>
-        <!-- .NET's class library, which every start of Windows PowerShell loads. -->
+        <!-- .NET's class library, which every start of Windows PowerShell loads. The folder's name ends in _32, _64 or _ARM64. -->
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_32\mscorlib\</ImageLoaded>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_64\mscorlib\</ImageLoaded>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_</ImageLoaded>
+          <ImageLoaded condition="end with">\mscorlib.ni.dll</ImageLoaded>
         </Rule>
       </ImageLoad>
     </RuleGroup>

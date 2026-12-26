@@ -104,6 +104,9 @@ def test_selection_rows_are_complete() -> None:
         assert module.reason, f"{module.path}: no reason"
         assert module.path not in seen, f"{module.path}: listed twice"
         seen.add(module.path)
+    ours = roots[sysmon_build.OURS]
+    files = {str(p.relative_to(ours)) for p in ours.glob("*/*.xml")}
+    assert files <= seen, "modules with no selection row"
 
 
 @pytest.mark.parametrize(
@@ -220,41 +223,74 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
-# Users can write to the three Windows folders it leaves out.
 ADMIN_ROOT = re.compile(
-    r"c:\\(program files( \(x86\))?\\\w|windows\\(?!temp\\|tasks\\|tracing\\)"
+    r"c:\\((program files( \(x86\))?|windows)\\\w"
     r"|programdata\\microsoft\\windows defender)",
     re.IGNORECASE,
 )
+# Folders under it that ordinary users can write to.
+USER_WRITABLE = (
+    "c:\\windows\\temp\\",
+    "c:\\windows\\tasks\\",
+    "c:\\windows\\tracing\\",
+    "c:\\windows\\system32\\spool\\drivers\\color\\",
+    "c:\\windows\\system32\\tasks\\",
+    "c:\\windows\\syswow64\\tasks\\",
+)
+MACHINE_KEY = re.compile(r"hklm\\\w", re.IGNORECASE)
 # No file on disk can take either name.
 KERNEL_IMAGES = frozenset({"System", "<unknown process>"})
-# selection.csv says why these can be trusted as a parent.
-TRUSTED_PARENTS = ("csrss.exe", "mscorsvw.exe", "ngentask.exe")
+# docs/sysmon-design-notes.md says why each can stand alone.
+TRUSTED = frozenset(
+    {
+        ("EventType", "CreateKey"),
+        ("GrantedAccess", "0x1000"),
+        ("GrantedAccess", "0x101000"),
+        ("GrantedAccess", "0x101400"),
+        ("GrantedAccess", "0x1400"),
+        ("IntegrityLevel", "AppContainer"),
+        ("ParentImage", r"C:\Windows\System32\csrss.exe"),
+    }
+)
 
 
-def loose_images(root: ET.Element) -> list[str]:
-    """Return each exclusion on an image that no administrator-only image anchors.
+def loose_exclusions(root: ET.Element) -> list[str]:
+    """Return each exclusion that a process can pick its own way into.
 
-    The process that acts is the anchor. One that is only a target or a parent
-    says nothing about who is acting. A file that is loaded must be pinned too,
-    or any library can take its name.
+    An anchor is something it can't pick: its image in an administrator-only
+    folder, a file written there, a full machine registry path, a DNS name or
+    an entry in TRUSTED. A file that is loaded must be pinned as well, or any
+    library can take its name.
     """
 
     def pinned(node: ET.Element) -> bool:
         value = (node.text or "").strip()
         condition = node.get("condition", "is")
+        top = MACHINE_KEY if node.tag == "TargetObject" else ADMIN_ROOT
+
+        def safe(part: str) -> bool:
+            path = part.lower()
+            return bool(top.match(part)) and not any(
+                path.startswith(folder)
+                or (condition not in ("is", "is any") and folder.startswith(path))
+                for folder in USER_WRITABLE
+            )
+
         if condition == "is any":
-            return all(ADMIN_ROOT.match(part) for part in value.split(";"))
+            return all(safe(part) for part in value.split(";"))
         if condition == "contains all":
-            return any(ADMIN_ROOT.match(part) for part in value.split(";"))
+            return any(safe(part) for part in value.split(";"))
         if condition == "is" and value in KERNEL_IMAGES:
             return True
-        return condition in ("is", "begin with") and bool(ADMIN_ROOT.match(value))
+        return condition in ("is", "begin with") and safe(value)
 
     def anchors(node: ET.Element) -> bool:
-        if node.tag == "ParentImage":
-            return (node.text or "").strip().lower().endswith(TRUSTED_PARENTS)
-        return node.tag in ("Image", "SourceImage") and pinned(node)
+        if node.tag in ("Image", "SourceImage", "TargetFilename", "TargetObject"):
+            return pinned(node)
+        exact = node.get("condition", "is") == "is"
+        return node.tag == "QueryName" or (
+            exact and (node.tag, (node.text or "").strip()) in TRUSTED
+        )
 
     found = []
     for event in root.iter():
@@ -264,10 +300,9 @@ def loose_images(root: ET.Element) -> list[str]:
             together = rule.tag == "Rule" and rule.get("groupRelation") == "and"
             conditions = list(rule) if rule.tag == "Rule" else [rule]
             for group in [conditions] if together else [[c] for c in conditions]:
-                images = [c for c in group if c.tag in IMAGE_FIELDS]
-                loaded = [c for c in images if c.tag == "ImageLoaded"]
-                if images and not (
-                    any(anchors(c) for c in images) and all(pinned(c) for c in loaded)
+                loaded = [c for c in group if c.tag == "ImageLoaded"]
+                if not any(anchors(c) for c in group) or (
+                    loaded and not any(pinned(c) for c in loaded)
                 ):
                     found.append(f"{event.tag}: {[c.text for c in group]}")
     return found
@@ -276,10 +311,8 @@ def loose_images(root: ET.Element) -> list[str]:
 @pytest.mark.parametrize(
     "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
 )
-def test_no_exclusion_trusts_a_loose_image(
-    rendered: dict[str, Path], level: str
-) -> None:
-    assert loose_images(ET.parse(rendered[level]).getroot()) == []
+def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
+    assert loose_exclusions(ET.parse(rendered[level]).getroot()) == []
 
 
 @pytest.mark.parametrize(
@@ -287,6 +320,9 @@ def test_no_exclusion_trusts_a_loose_image(
     [
         ('<Image condition="is">C:\\Program Files\\Vendor\\a.exe</Image>', False),
         ('<Image condition="begin with">C:\\Windows\\Temp\\</Image>', True),
+        ('<Image condition="begin with">C:\\Windows\\Temp</Image>', True),
+        ('<Image condition="begin with">C:\\Windows\\System32\\</Image>', True),
+        ('<Image condition="is">C:\\Windows\\Tasks\\a.exe</Image>', True),
         ('<Image condition="end with">a.exe</Image>', True),
         ('<Image condition="image">a.exe</Image>', True),
         ('<Image condition="contains">unknown process</Image>', True),
@@ -309,14 +345,33 @@ def test_no_exclusion_trusts_a_loose_image(
             '<ImageLoaded condition="end with">\\a.dll</ImageLoaded></Rule>',
             True,
         ),
-        ('<TargetObject condition="end with">\\a</TargetObject>', False),
+        (
+            '<Rule groupRelation="and"><Image condition="is">C:\\Windows\\a.exe</Image>'
+            '<ImageLoaded condition="begin with">C:\\Windows\\a\\</ImageLoaded>'
+            '<ImageLoaded condition="end with">\\a.dll</ImageLoaded></Rule>',
+            False,
+        ),
+        ('<Image condition="begin with">C:\\Windows\\</Image>', True),
+        ('<TargetObject condition="end with">\\a</TargetObject>', True),
+        ('<TargetObject condition="is">HKLM\\System\\a</TargetObject>', False),
+        ('<TargetObject condition="is any">HKLM\\a;HKU\\a</TargetObject>', True),
+        ('<TargetFilename condition="is">C:\\Windows\\a</TargetFilename>', False),
+        ('<ParentImage condition="end with">\\csrss.exe</ParentImage>', True),
+        (
+            '<ParentImage condition="is">C:\\Users\\a\\csrss.exe</ParentImage>',
+            True,
+        ),
+        ('<CommandLine condition="is">a.exe /a</CommandLine>', True),
+        ('<PipeName condition="is">\\a</PipeName>', True),
+        ("<GrantedAccess>0x1400</GrantedAccess>", False),
+        ("<GrantedAccess>0x1fffff</GrantedAccess>", True),
     ],
 )
-def test_loose_images_finds_one(exclusion: str, loose: bool) -> None:
+def test_loose_exclusions_finds_one(exclusion: str, loose: bool) -> None:
     root = ET.fromstring(
         f'<Sysmon><Event onmatch="exclude">{exclusion}</Event></Sysmon>'
     )
-    assert bool(loose_images(root)) is loose
+    assert bool(loose_exclusions(root)) is loose
 
 
 @pytest.mark.parametrize(
@@ -401,6 +456,9 @@ def event_tag(config: Path, name: str, fields: dict[str, str]) -> str | None:
     A rule with no name returns an empty string, and so does an event that a
     config with no include filter for it logs. A condition on a field that is
     not in fields does not match.
+
+    Raises:
+        ValueError: If the config has no filter for the event.
     """
 
     def hit(rule: ET.Element) -> bool:
@@ -415,6 +473,8 @@ def event_tag(config: Path, name: str, fields: dict[str, str]) -> str | None:
     rules: dict[str | None, list[ET.Element]] = {}
     for event in ET.parse(config).getroot().iter(name):
         rules.setdefault(event.get("onmatch"), []).extend(event)
+    if not rules:
+        raise ValueError(f"{config.name} has no {name} filter")
     if any(hit(rule) for rule in rules.get("exclude", [])):
         return None
     if "include" not in rules:
@@ -448,6 +508,7 @@ NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
         *((r"C:\Tools\powershell.exe", path, "T1055") for path in RUNTIME),
         (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
+        (POWERSHELL, rf"{NATIVE_IMAGES}_ARM64\mscorlib\0a\mscorlib.ni.dll", None),
         (
             r"C:\Tools\a.exe",
             rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll",
@@ -481,22 +542,56 @@ def test_image_load_is_logged_or_not(
 
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-UPDATE_SERVICE = r"HKLM\System\CurrentControlSet\Services\UsoSvc\Start"
+CONTROL = r"HKLM\System\CurrentControlSet"
+RUN = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+TOOLBAR = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Internet Explorer\Toolbar\Locked"
+AUTOLOGGER = rf"{CONTROL}\Control\WMI\Autologger\DefenderApiLogger\Start"
+MSCORSVW = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscorsvw.exe"
+DISABLED = "DWORD (0x00000004)"
+MANUAL = "DWORD (0x00000003)"
+
+
+def start_type(service: str, details: str) -> dict[str, str]:
+    """Return the fields of a write to a service's start type."""
+    target = rf"{CONTROL}\Services\{service}\Start"
+    return {"TargetObject": target, "Details": details}
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
 @pytest.mark.parametrize(
     ("event", "fields", "technique"),
     [
+        ("RegistryEvent", start_type("UsoSvc", DISABLED), "T1685"),
+        ("RegistryEvent", start_type("UsoSvc", MANUAL), None),
+        ("RegistryEvent", start_type("BITS", DISABLED), ""),
+        ("RegistryEvent", start_type("BITS", MANUAL), None),
+        ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
+        ("RegistryEvent", start_type("EventLog", DISABLED), "T1685.001"),
+        ("RegistryEvent", {"TargetObject": AUTOLOGGER}, "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{RUN}\ShellBrowser"}, "T1547.001"),
         (
             "RegistryEvent",
-            {"TargetObject": UPDATE_SERVICE, "Details": "DWORD (0x00000004)"},
-            "T1685",
+            {"TargetObject": rf"{RUN}\a\services\BITS\Start", "Details": MANUAL},
+            "",
         ),
         (
             "RegistryEvent",
-            {"TargetObject": UPDATE_SERVICE, "Details": "DWORD (0x00000003)"},
+            {"TargetObject": TOOLBAR, "Image": r"C:\Windows\explorer.exe"},
             None,
+        ),
+        (
+            "RegistryEvent",
+            {"TargetObject": TOOLBAR, "Image": r"C:\Tools\a.exe"},
+            "T1176.001",
+        ),
+        (
+            "ProcessCreate",
+            {
+                "Image": r"C:\Windows\System32\certutil.exe",
+                "OriginalFileName": "CertUtil.exe",
+                "ParentImage": MSCORSVW,
+            },
+            "",
         ),
         (
             "CreateRemoteThread",

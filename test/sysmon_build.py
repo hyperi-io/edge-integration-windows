@@ -36,7 +36,12 @@ DNS_DIR = "22_dns_query/"
 CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
 # A rule on any service's start type would otherwise match these events first.
 FIRST = frozenset(
-    {"12_13_14_registry_event/include_windows_disabling_security_services.xml"}
+    {
+        "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_mde_autologger_tampering.xml",
+        "12_13_14_registry_event/include_sysmon.xml",
+        "12_13_14_registry_event/include_windows_disabling_security_services.xml",
+    }
 )
 IMAGE_LOAD_DIR = "7_image_load/"
 ARCHITECTURES = {

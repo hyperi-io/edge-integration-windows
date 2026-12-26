@@ -100,12 +100,12 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---:|---:|---:|
-| off | 3,947 | 0 | 0 |
-| low | 4,467 | 656 | 529 |
-| medium | 4,444 | 406 | 540 |
-| high | 4,602 | 344 | 935 |
+| off | 3,282 | 0 | 0 |
+| low | 3,748 | 594 | 557 |
+| medium | 3,700 | 359 | 542 |
+| high | 3,714 | 312 | 942 |
 
-Low ran first in every round, straight after Sysmon was installed, so its CPU can include Sysmon starting up. This is one host and one workload, too little to size a host from.
+Low used more CPU than medium in all five rounds. Each round ran low, medium, then high, after one run that wasn't measured. This is one host and one workload, too little to size a host from.
 
 ## Where the rules come from
 
