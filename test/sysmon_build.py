@@ -156,34 +156,10 @@ def checkout(name: str) -> Path:
     return path
 
 
-def _fetch(url: str, path: Path, sha256: str, *, executable: bool = False) -> Path:
-    """Return path, downloading url there first if absent, checked against sha256.
-
-    A download is checked before it enters the cache, so a bad one is not kept.
-
-    Raises:
-        RuntimeError: If the sha256 of the file differs from the pin.
-    """
-    if path.exists():
-        data = path.read_bytes()
-    else:
-        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
-            data = response.read()
-    found = hashlib.sha256(data).hexdigest()
-    if found != sha256:
-        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {sha256}")
-    if not path.exists():
-        CACHE.mkdir(exist_ok=True)
-        staging = path.with_suffix(".part")
-        staging.write_bytes(data)
-        if executable:
-            staging.chmod(0o755)
-        staging.rename(path)
-    return path
-
-
 def tool() -> Path:
     """Return the merge tool for this platform, checked against its pinned sha256.
+
+    A download is checked before it enters the cache, so a bad one is not kept.
 
     Raises:
         RuntimeError: If no binary is pinned for this platform, or the sha256
@@ -195,7 +171,22 @@ def tool() -> Path:
     if wanted is None:
         raise RuntimeError(f"sysmon/sources.toml pins no merge tool for {key}")
     url = f"{pin()['repo']}/releases/download/{pin()['release']}/sysmon-modular-{key}"
-    return _fetch(url, CACHE / f"{pin()['release']}-{key}", wanted, executable=True)
+    path = CACHE / f"{pin()['release']}-{key}"
+    if path.exists():
+        data = path.read_bytes()
+    else:
+        with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
+            data = response.read()
+    found = hashlib.sha256(data).hexdigest()
+    if found != wanted:
+        raise RuntimeError(f"{path} has sha256 {found}, and the pin is {wanted}")
+    if not path.exists():
+        CACHE.mkdir(exist_ok=True)
+        staging = path.with_suffix(".part")
+        staging.write_bytes(data)
+        staging.chmod(0o755)
+        staging.rename(path)
+    return path
 
 
 def selection() -> list[Module]:
