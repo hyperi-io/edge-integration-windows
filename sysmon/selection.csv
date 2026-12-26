@@ -470,6 +470,7 @@ module,source,low,medium,high,reviewed,reason
 3_network_connection_initiated/exclude_owncloud_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_owncloud.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 8_create_remote_thread/exclude_google_chrome_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_google_chrome.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 7_image_load/exclude_dotnet_load_powershell_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_dotnet_load_powershell.xml with each .NET runtime file at its install path in place of its OriginalFileName"
+7_image_load/include_mshta_jscript9legacy.xml,hyperi,y,y,y,y,"mshta.exe loading jscript9legacy.dll, whose OriginalFileName is jscript9.dll, so sysmon-modular's jscript9.dll rule misses it as a path test"
 12_13_14_registry_event/exclude_windows_generic_binaries_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_windows_generic_binaries.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 11_file_create/exclude_microsoft_services_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_microsoft_services.xml without the WRITABLE.TST file name, which any process can give a file"
 12_13_14_registry_event/exclude_noise_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_noise.xml without {CAFEEFAC- CLSIDs, which a COM hijack can register"

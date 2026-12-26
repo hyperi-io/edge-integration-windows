@@ -220,16 +220,19 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
-@pytest.mark.parametrize("level", sysmon_build.LEVELS)
-def test_image_load_rules_test_paths_alone(
-    rendered: dict[str, Path], level: str
-) -> None:
+@pytest.mark.parametrize(
+    "config",
+    [sysmon_build.reference(level) for level in sysmon_build.LEVELS]
+    + [sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()],
+    ids=lambda config: config.stem,
+)
+def test_image_load_rules_test_paths_alone(config: Path) -> None:
     fields = {
         node.tag
-        for event in ET.parse(rendered[level]).getroot().iter("ImageLoad")
+        for event in ET.parse(config).getroot().iter("ImageLoad")
         for node in event.iter()
     }
-    assert fields - {"ImageLoad", "Rule"} == {"Image", "ImageLoaded"}
+    assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded"}
 
 
 @pytest.mark.parametrize(
@@ -251,16 +254,29 @@ def test_name_by_path(before: str, after: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "rule",
+    ("module", "message"),
     [
-        '<OriginalFileName condition="is any">a.dll;b.dll</OriginalFileName>',
-        '<OriginalFileName condition="is">a.dll;b.dll</OriginalFileName>',
-        "<OriginalFileName>a.dll</OriginalFileName>",
+        (
+            '<OriginalFileName condition="is any">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="is">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        ("<OriginalFileName>a.dll</OriginalFileName>", "no path form"),
+        (
+            '<ImageLoad onmatch="exclude">'
+            '<OriginalFileName condition="is">a.dll</OriginalFileName></ImageLoad>',
+            "pinned copy",
+        ),
     ],
 )
-def test_name_by_path_rejects_a_test_it_cannot_change(rule: str) -> None:
-    with pytest.raises(ValueError, match="no path form"):
-        sysmon_build.name_by_path(rule)
+def test_name_by_path_rejects_a_test_it_cannot_change(
+    module: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        sysmon_build.name_by_path(module)
 
 
 def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]:

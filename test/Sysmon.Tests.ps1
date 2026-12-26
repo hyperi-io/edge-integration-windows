@@ -205,6 +205,17 @@ BeforeDiscovery {
             }
         }
         @{
+            Name    = '.NET runtime loaded by PowerShell, which is excluded'
+            EventId = 7
+            Fires   = @()
+            Trigger = {
+                param($t)
+                $shell = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
+                $t.ShellId = $shell.Id
+            }
+            Match   = { param($t) $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit)\.dll$' -and $t.Event.ProcessId -eq $t.ShellId }
+        }
+        @{
             Name    = 'named pipe with a RemCom name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'

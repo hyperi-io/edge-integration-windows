@@ -4258,6 +4258,10 @@
           <ImageLoaded condition="end with">\urlmon.dll</ImageLoaded>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiutils.dll</ImageLoaded>
+        <Rule groupRelation="and">
+          <ImageLoaded condition="end with" name="technique_id=T1218.005,technique_name=Mshta">\jscript9legacy.dll</ImageLoaded>
+          <Image condition="end with">mshta.exe</Image>
+        </Rule>
         <ImageLoaded condition="is">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
         <ImageLoaded condition="is">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
         <ImageLoaded condition="is">c:\windows\system32\wlbsctrl.dll</ImageLoaded>

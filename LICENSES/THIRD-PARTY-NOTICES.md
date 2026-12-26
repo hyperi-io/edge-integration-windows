@@ -4,7 +4,7 @@ The Sysmon configurations in `sysmon/` are built from these sources. Each module
 
 | Source | Licence | Used for |
 |---|---|---|
-| [sysmon-modular](https://github.com/olafhartong/sysmon-modular), Olaf Hartong and contributors | MIT, text in `LICENSES/sysmon-modular-MIT.txt` | The module framework, the merge tool and most modules, some adapted (`*_pinned.xml`, `*_no_lolbas.xml`) |
+| [sysmon-modular](https://github.com/olafhartong/sysmon-modular), Olaf Hartong and contributors | MIT, text in `LICENSES/sysmon-modular-MIT.txt` | The module framework, the merge tool and most modules, some adapted (`*_pinned.xml`, `*_no_lolbas.xml`, and the image load rules as they are built) |
 | [sysmon-config](https://github.com/NextronSystems/sysmon-config), Florian Roth and Nextron Systems, forked from SwiftOnSecurity's sysmon-config | Creative Commons Attribution 4.0, as stated in its header | Rules in `sysmon/modules/*/include_nextron_*.xml` |
 | [windows_event_logging](https://github.com/AustralianCyberSecurityCentre/windows_event_logging), Australian Cyber Security Centre | BSD-3-Clause, text in `LICENSES/windows_event_logging-BSD-3-Clause.txt` | Rules in `sysmon/modules/*/include_acsc_*.xml` |
 | [LOLBAS](https://github.com/LOLBAS-Project/LOLBAS) | GPL-3.0 | Read by a test at a pinned commit, never copied in |

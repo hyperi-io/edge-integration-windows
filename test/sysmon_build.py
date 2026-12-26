@@ -1,9 +1,9 @@
 """Build the Sysmon configs from sysmon/selection.csv.
 
 Each level is one merge of the modules its column selects: sysmon-modular's at
-the commit pinned in sysmon/sources.toml, and ours in sysmon/modules/. The merge
-tool comes from the same upstream release and is checked against its pinned
-sha256 before every run.
+the commit pinned in sysmon/sources.toml, and ours in sysmon/modules/. Image load
+rules on a file's stored name become rules on its path. The merge tool comes from
+the same upstream release and is checked against its pinned sha256 before every run.
 
     uv run --locked python sysmon_build.py render
 """
@@ -377,11 +377,14 @@ def name_by_path(module: str) -> str:
     """Return an image load module with OriginalFileName tests made path tests.
 
     One OriginalFileName test on image loads makes Sysmon check the signature of
-    every file Windows loads. A test on the path makes it check none.
+    every file Windows loads. A test on the path does not.
 
     Raises:
-        ValueError: If a test is not `is` with one plain file name.
+        ValueError: If a test is not `is` with one plain file name, or is in an
+            exclusion, which a file of that name in any folder would then satisfy.
     """
+    if 'onmatch="exclude"' in module and "<OriginalFileName" in module:
+        raise ValueError("an exclusion tests OriginalFileName: write a pinned copy")
     changed = re.sub(
         r'<OriginalFileName\b([^>]*)\bcondition="is"([^>]*)>\s*([^<\\;]+?)\s*'
         r"</OriginalFileName>",
