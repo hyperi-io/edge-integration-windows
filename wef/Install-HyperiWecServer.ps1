@@ -64,7 +64,8 @@ hyperi-wef-sql.
 
 .PARAMETER TlsCheck
 Take the TLS check's results from every domain host, in hyperi-wef-tls. A host
-without the check reports that log unreadable: docs/tls.md.
+that joins sends what that log already holds. One without the check can't join:
+docs/tls.md.
 
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
@@ -174,7 +175,7 @@ function Get-GroupAce {
     return "(A;;GA;;;$sid)"
 }
 
-# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101).
+# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101), or fails to join where that is the only log (event 102).
 $overlays = [ordered]@{ dc = '(A;;GA;;;DD)' }
 if ($DnsServerGroup) { $overlays.dc += Get-GroupAce $DnsServerGroup }
 if ($WebServerGroup) { $overlays.webserver = Get-GroupAce $WebServerGroup }
@@ -184,7 +185,9 @@ foreach ($overlay in $overlays.Keys) {
     $source = "hyperi-wef-overlay-$overlay.xml"
     [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot $source) -Raw -Encoding UTF8
     $overlayQueries = @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
-    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
+    # The check writes its first results before a host can join hyperi-wef-tls, as the log is new too.
+    $existing = $ReadExistingEvents -or $overlay -eq 'tls'
+    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $existing -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
 }
 
 if ($SubscriptionPath) {

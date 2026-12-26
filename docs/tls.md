@@ -106,7 +106,7 @@ The log has three kinds of record:
 
 Between daily runs an unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout of [record.schema.json](../compliance/schema/record.schema.json). `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver how often to expect a summary. Alert after a few missed ones, as a host with the check removed sends no more records.
 
-To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host without the check reports that log unreadable, as [event 101](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
+To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
 
 ## What stops misuse
 

@@ -130,6 +130,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 | 104 | The host reached the subscription manager. |
 | 100 | It created the subscription and is forwarding. |
 | 101 | It created the subscription but can't read some of its logs. Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. |
+| 102 | It couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, the TLS check isn't installed there yet. |
 | 105 | It could not reach the subscription manager. The message gives the address and an error code. Code 5, access denied, usually means the subscription does not allow the host's group. |
 | none | The GPO has not applied. `gpresult /r /scope computer` lists the GPOs that did. |
 

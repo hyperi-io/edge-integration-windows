@@ -211,6 +211,8 @@ Describe 'Install-HyperiWecServer' {
         $written.Query.QueryList.Query.Path | Should -Contain $Path
         $written.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
         $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
+        # The TLS check's first results are in its log before a host can join, and no other overlay sends old events.
+        $written.Root.ReadExistingEvents | Should -Be $(if ($Overlay -eq 'tls') { 'true' } else { 'false' })
     }
 
     It 'writes no subscription file under -WhatIf' {
@@ -391,12 +393,12 @@ Describe 'New-HyperiHubIdentity' {
 Describe 'Test-HyperiWefFlow' {
     It 'warns on event 101 with the words of the event, and restores the pilot' {
         # Stand-ins for a pilot whose newest forwarding event is a 101, with no waiting.
-        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef-tls is created' } }
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef is created' } }
         Set-Item -Path 'function:Start-Sleep' -Value {}
         $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
-        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef-tls is created'
+        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 
