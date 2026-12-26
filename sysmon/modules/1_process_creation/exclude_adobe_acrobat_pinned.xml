@@ -5,10 +5,10 @@
       <ProcessCreate onmatch="exclude">
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
-          <CommandLine condition="contains any">/CR;channel=</CommandLine>
+          <CommandLine condition="contains any">/CR;channel=</CommandLine> <!--Adobe:AcrobatReader: Uninteresting sandbox subprocess-->
         </Rule>
-        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image>
-        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image> <!--Adobe:Acrobat: Sandbox subprocess, still evaluating security exposure-->
+        <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image> <!--Adobe:AcrobatReader: Sandbox subprocess, still evaluating security exposure-->
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\LogTransport2.exe</Image>
       </ProcessCreate>
     </RuleGroup>

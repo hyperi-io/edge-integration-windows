@@ -7,6 +7,15 @@
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
         </Rule>
+        <!-- .NET's class library, which every start of Windows PowerShell loads. -->
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_32\mscorlib\</ImageLoaded>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_64\mscorlib\</ImageLoaded>
+        </Rule>
       </ImageLoad>
     </RuleGroup>
   </EventFiltering>

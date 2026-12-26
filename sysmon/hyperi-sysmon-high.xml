@@ -869,6 +869,8 @@
           <SourceImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</SourceImage>
           <TargetImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</TargetImage>
           <GrantedAccess condition="is any">0x100000;0x1401</GrantedAccess>
+          <!--SYNCHRONIZE access to its children -->
+          <!--PROCESS_QUERY_LIMITED_INFORMATION,PROCESS_QUERY_INFORMATION and PROCESS_TERMINATE access to its children-->
         </Rule>
       </ProcessAccess>
     </RuleGroup>
@@ -1081,7 +1083,9 @@
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is any">C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE;C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
+          <!--Outlook will write on every close, external tampering is still important-->
           <TargetFilename condition="end with">\AppData\Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
+          <!--https://labs.f-secure.com/archive/malicous-outlook-rules/-->
         </Rule>
         <Image condition="is">C:\Windows\System32\smss.exe</Image>
         <!-- Microsoft:Windows: Session Manager SubSystem: Creates swapfile.sys,pagefile.sys,hiberfile.sys-->
@@ -1647,13 +1651,21 @@
         <Image condition="is">C:\Program Files\WIDCOMM\Bluetooth Software\btwdins.exe</Image>
         <!--Constantly writes to HKLM-->
         <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_32\Start</TargetObject>
+        <!--Microsoft:dotNet: Windows 7-->
         <TargetObject condition="end with">\services\clr_optimization_v2.0.50727_64\Start</TargetObject>
+        <!--Microsoft:dotNet: Windows 7-->
         <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_32\Start</TargetObject>
+        <!--Microsoft:dotNet: Windows 10-->
         <TargetObject condition="end with">\services\clr_optimization_v4.0.30319_64\Start</TargetObject>
+        <!--Microsoft:dotNet: Windows 10-->
         <TargetObject condition="end with">\services\DeviceAssociationService\Start</TargetObject>
+        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\BITS\Start</TargetObject>
+        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\TrustedInstaller\Start</TargetObject>
+        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <TargetObject condition="end with">\services\tunnel\Start</TargetObject>
+        <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
         <!-- Automatic and manual. Disabled (4) is logged. -->
         <Rule groupRelation="and">
           <TargetObject condition="end with">\services\UsoSvc\Start</TargetObject>
@@ -2364,9 +2376,12 @@
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe</Image>
           <CommandLine condition="contains any">/CR;channel=</CommandLine>
+          <!--Adobe:AcrobatReader: Uninteresting sandbox subprocess-->
         </Rule>
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\AcroCEF\AcroCEF.exe</Image>
+        <!--Adobe:Acrobat: Sandbox subprocess, still evaluating security exposure-->
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroCEF\RdrCEF.exe</Image>
+        <!--Adobe:AcrobatReader: Sandbox subprocess, still evaluating security exposure-->
         <Image condition="is">C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\LogTransport2.exe</Image>
       </ProcessCreate>
     </RuleGroup>
@@ -3617,6 +3632,15 @@
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <ImageLoaded condition="is any">C:\Windows\System32\mscoree.dll;C:\Windows\SysWOW64\mscoree.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework64\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\Framework\v4.0.30319\clrjit.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreei.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\mscoreeis.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clr.dll;C:\Windows\Microsoft.NET\FrameworkArm64\v4.0.30319\clrjit.dll</ImageLoaded>
+        </Rule>
+        <!-- .NET's class library, which every start of Windows PowerShell loads. -->
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_32\mscorlib\</ImageLoaded>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <ImageLoaded condition="begin with">C:\Windows\assembly\NativeImages_v4.0.30319_64\mscorlib\</ImageLoaded>
         </Rule>
       </ImageLoad>
     </RuleGroup>

@@ -428,6 +428,7 @@ def event_tag(config: Path, name: str, fields: dict[str, str]) -> str | None:
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
 DOTNET = r"C:\Windows\Microsoft.NET"
+NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -438,6 +439,14 @@ DOTNET = r"C:\Windows\Microsoft.NET"
         (POWERSHELL, r"C:\Windows\System32\mscoree.dll", None),
         (POWERSHELL_32, rf"{DOTNET}\Framework\v4.0.30319\clrjit.dll", None),
         (POWERSHELL_32, r"C:\Windows\SysWOW64\mscoree.dll", None),
+        (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
+        (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
+        (
+            r"C:\Tools\a.exe",
+            rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll",
+            "T1055",
+        ),
+        (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", "T1055"),
         (POWERSHELL, r"C:\Tools\clr.dll", "T1055"),
         (r"C:\Tools\a.exe", rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", "T1055"),
         (
