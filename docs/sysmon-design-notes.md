@@ -4,23 +4,17 @@ What each level logs and how to install it is in [Sysmon](sysmon.md). What Hyper
 
 ## No exclusion an attacker can satisfy
 
-Sysmon drops an event that matches an exclusion, and malware picks its own file name, folder, parent, command line and pipe name. So an exclusion stays when it matches something an attacker cannot set without being an administrator first:
-
-- an image matched with `is` or `begin with` under a folder that needs administrator rights to write, such as `C:\Program Files\` or `C:\Windows\System32\`
-- a read-only access mask, for process access
-- a kernel pseudo-image, such as `System`
-- one of those paired with a narrower condition in an AND rule
-
-So no exclusion trusts an image by `end with` or `contains`, a parent process, a bare command line, a pipe name or a per-user install folder. Where an upstream module did, a `*_pinned.xml` copy anchors each image to its install path, or the module is not used. Per-user installs (`AppData`, OneDrive, Teams) are out because malware running as the user can write there.
-
-The exclusions the HyperCollector 2.x config added fail the same test, so none of them are here. `test_no_exclusion_is_loose` fails on an exclusion that a process can pick its own way into. An exclusion needs one of these:
+Sysmon drops an event that matches an exclusion, and malware picks its own file name, folder, parent, command line and pipe name. So an exclusion stays when it has one of these, which an attacker can't set without being an administrator first:
 
 - the image of the process acting, or the file it writes, in an administrator-only folder
+- a kernel pseudo-image, such as `System`
 - the full path of a machine registry value, as a `Run` value can be named to match the end of any path
 - a DNS name, for the reason below
 - `csrss.exe` as the parent, with its command line, because it is a protected process that can't be named as a false parent. `services.exe` is the same, and every `svchost.exe` exclusion wants it as the parent
 - one of four access masks that only query a process
 - a registry key being created, as the value set in it is logged. Keys that work empty are logged: `MiniNt`, which stops the event log, and those that register an AMSI provider, a credential provider or a browser helper object
+
+`test_no_exclusion_is_loose` fails on an exclusion with none of them. A pipe name, a bare command line, an image matched by `end with` or `contains`, and a per-user install (`AppData`, OneDrive, Teams) don't count. Where an upstream module trusts one, a `*_pinned.xml` copy anchors each image to its install path, or the module isn't used. The exclusions the HyperCollector 2.x config added fail the same test, so none of them are here.
 
 [LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level or DNS tier, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
 

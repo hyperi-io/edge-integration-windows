@@ -82,7 +82,7 @@ DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon
 |---|---|
 | `targeted` | Lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services. |
 | `standard` | As `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths. |
-| `full` | Every lookup, bar those by Defender for Endpoint (`MsSense.exe`) and of names an attacker can't use: OCSP and CRL hosts, reverse lookups and the local machine. |
+| `full` | Every lookup, bar those by Defender for Endpoint (`MsSense.exe`) of names an attacker can't use (OCSP and CRL hosts and the local machine), and reverse lookups, for their volume. |
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
