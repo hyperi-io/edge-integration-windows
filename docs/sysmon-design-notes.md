@@ -31,6 +31,12 @@ Overlays add, never remove. An overlay's include rules join a level's include fi
 
 DCSync is a directory replication request, logged as Security event 4662 when Directory Service Access auditing is on. That belongs in the WEF event selection.
 
+## Image loads are matched by path
+
+Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One `OriginalFileName` test makes Sysmon check the signature of the files Windows loads, whatever their name. On fresh GitHub runners that was 48 files on Windows Server 2022 and 24 on 2025. With path tests alone it was none.
+
+The cost is that a Windows library copied under another name isn't logged. The build turns sysmon-modular's `OriginalFileName` includes into path tests. It stops on one in an exclusion, because a file of that name in any folder would then be excluded. `test_image_load_rules_test_paths_alone` fails on any other field.
+
 ## The installer trusts nothing it did not check
 
 The installer stages the config and binary under `%SystemRoot%\Temp`, in a folder SYSTEM and Administrators can write and nobody else can. It holds a read-only lock on each file from the moment it hashes or checks it until Sysmon has loaded it, so nothing can swap a file in between. The binary needs a valid Authenticode signature from Microsoft Corporation, chained to Microsoft Root Certificate Authority 2010 or 2011 by thumbprint.

@@ -220,6 +220,152 @@ def test_no_exclusion_anchors_an_image_at_a_shared_root(
     assert found == []
 
 
+@pytest.mark.parametrize(
+    "config",
+    [sysmon_build.reference(level) for level in sysmon_build.LEVELS]
+    + [sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()],
+    ids=lambda config: config.stem,
+)
+def test_image_load_rules_test_paths_alone(config: Path) -> None:
+    fields = {
+        node.tag
+        for event in ET.parse(config).getroot().iter("ImageLoad")
+        for node in event.iter()
+    }
+    assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded"}
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (
+            '<OriginalFileName condition="is">clr.dll</OriginalFileName>',
+            '<ImageLoaded condition="end with">\\clr.dll</ImageLoaded>',
+        ),
+        (
+            '<OriginalFileName name="T1" condition="is"> a.dll </OriginalFileName>',
+            '<ImageLoaded name="T1" condition="end with">\\a.dll</ImageLoaded>',
+        ),
+        (
+            '<OriginalFileName condition="is" name="T1">a.dll</OriginalFileName>',
+            '<ImageLoaded condition="end with" name="T1">\\a.dll</ImageLoaded>',
+        ),
+        ('<Image condition="is">a.exe</Image>', '<Image condition="is">a.exe</Image>'),
+    ],
+)
+def test_name_by_path(before: str, after: str) -> None:
+    assert sysmon_build.name_by_path(before) == after
+
+
+@pytest.mark.parametrize(
+    ("module", "message"),
+    [
+        (
+            '<OriginalFileName condition="is any">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="is">a.dll;b.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="contains">a.dll</OriginalFileName>',
+            "no path form",
+        ),
+        (
+            '<OriginalFileName condition="is">b\\a.dll</OriginalFileName>',
+            "no path form",
+        ),
+        ("<OriginalFileName>a.dll</OriginalFileName>", "no path form"),
+        (
+            '<ImageLoad onmatch="exclude">'
+            '<OriginalFileName condition="is">a.dll</OriginalFileName></ImageLoad>',
+            "pinned copy",
+        ),
+        (
+            "<ImageLoad onmatch = 'exclude'>"
+            '<OriginalFileName condition="is">a.dll</OriginalFileName></ImageLoad>',
+            "pinned copy",
+        ),
+    ],
+)
+def test_name_by_path_rejects_a_test_it_cannot_change(
+    module: str, message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        sysmon_build.name_by_path(module)
+
+
+def image_load_tag(config: Path, image: str, loaded: str) -> str | None:
+    """Return the name of the rule that logs an image load, or None if none does.
+
+    A rule with no name returns an empty string.
+    """
+    fields = {"Image": image, "ImageLoaded": loaded}
+
+    def hit(rule: ET.Element) -> bool:
+        group = list(rule) if rule.tag == "Rule" else [rule]
+        hits = [
+            condition_matches(c.get("condition", "is"), c.text or "", fields[c.tag])
+            for c in group
+        ]
+        return all(hits) if rule.get("groupRelation") == "and" else any(hits)
+
+    rules: dict[str | None, list[ET.Element]] = {"include": [], "exclude": []}
+    for event in ET.parse(config).getroot().iter("ImageLoad"):
+        rules[event.get("onmatch")].extend(event)
+    if any(hit(rule) for rule in rules["exclude"]):
+        return None
+    for rule in rules["include"]:
+        if hit(rule):
+            return next((n for e in rule.iter() if (n := e.get("name"))), "")
+    return None
+
+
+POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+DOTNET = r"C:\Windows\Microsoft.NET"
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    ("image", "loaded", "technique"),
+    [
+        (POWERSHELL, rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", None),
+        (POWERSHELL, r"C:\Windows\System32\mscoree.dll", None),
+        (POWERSHELL_32, rf"{DOTNET}\Framework\v4.0.30319\clrjit.dll", None),
+        (POWERSHELL_32, r"C:\Windows\SysWOW64\mscoree.dll", None),
+        (POWERSHELL, r"C:\Tools\clr.dll", "T1055"),
+        (r"C:\Tools\a.exe", rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", "T1055"),
+        (
+            r"C:\Windows\System32\mshta.exe",
+            r"C:\Windows\System32\jscript9.dll",
+            "T1218",
+        ),
+        (
+            r"C:\Windows\System32\mshta.exe",
+            r"C:\Windows\System32\jscript9legacy.dll",
+            "T1218.005",
+        ),
+        (
+            r"C:\Windows\System32\rundll32.exe",
+            r"C:\Windows\System32\comsvcs.dll",
+            "T1003.004",
+        ),
+        (r"C:\Tools\a.exe", r"C:\Windows\System32\kernel32.dll", None),
+    ],
+)
+def test_image_load_is_logged_or_not(
+    level: str, image: str, loaded: str, technique: str | None
+) -> None:
+    tag = image_load_tag(sysmon_build.reference(level), image, loaded)
+    if technique is None:
+        assert tag is None
+    else:
+        assert tag is not None
+        assert technique in tag
+
+
 def trusted_lolbas(root: ET.Element, lolbas: list[tuple[str, str]]) -> list[str]:
     """Return each exclusion made only of image conditions that matches a LOLBAS path.
 

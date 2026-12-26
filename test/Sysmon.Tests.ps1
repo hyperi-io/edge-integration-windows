@@ -191,6 +191,33 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
         }
         @{
+            Name    = 'task scheduler library loaded, with its ATT&CK tag'
+            EventId = 7
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $task = Start-Process -FilePath "$env:SystemRoot\System32\schtasks.exe" -ArgumentList '/query', '/tn', $t.Marker -WindowStyle Hidden -Wait -PassThru
+                $t.TaskId = $task.Id
+            }
+            Match   = {
+                param($t)
+                $t.Event.ImageLoaded -like '*\taskschd.dll' -and $t.Event.ProcessId -eq $t.TaskId -and $t.Event.RuleName -like '*T1053*'
+            }
+        }
+        @{
+            Name    = '.NET runtime loaded by PowerShell, which is excluded'
+            EventId = 7
+            Fires   = @()
+            Trigger = {
+                param($t)
+                $t.ShellIds = foreach ($folder in 'System32', 'SysWOW64') {
+                    $shell = Start-Process -FilePath "$env:SystemRoot\$folder\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
+                    $shell.Id
+                }
+            }
+            Match   = { param($t) $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit)\.dll$' -and $t.Event.ProcessId -in $t.ShellIds }
+        }
+        @{
             Name    = 'named pipe with a RemCom name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'
