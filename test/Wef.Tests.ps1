@@ -362,7 +362,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         New-ItemProperty -Path "$hosts\pc01.example.com" -Name Bookmark -Value '<BookmarkList/>' -Force | Out-Null
         try {
             $changed = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -ContentFormat Events -Confirm:$false
-            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -Be 'Change' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -BeLike 'Change*' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
             (& wecutil.exe gs $id /f:xml) -join "`n" | Should -Not -Match 'RenderedText'
             (Get-ItemProperty -Path "$hosts\pc01.example.com").Bookmark | Should -Be '<BookmarkList/>'
         }

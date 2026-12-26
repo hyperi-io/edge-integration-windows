@@ -319,13 +319,21 @@ $configure = {
                 }
                 continue
             }
+            $note = ''
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
                     # Changed in place, as deleting one loses each host's place in its logs.
-                    if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
-                    else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
+                    try {
+                        if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
+                        else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
+                    }
+                    catch {
+                        # 15080: saved, and Windows couldn't start it. The next run retries it.
+                        if ($LASTEXITCODE -ne 15080) { throw }
+                        $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
+                    }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
                     $key.SetValue($id, $hash)
                     $key.Dispose()
@@ -337,7 +345,7 @@ $configure = {
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
             }
-            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })"
+            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
