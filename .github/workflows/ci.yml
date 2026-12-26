@@ -48,6 +48,10 @@ jobs:
       - name: shellcheck
         run: shellcheck build-zip.sh
       - name: ansible-lint
-        run: ansible-lint
+        # From GitHub, as a Galaxy outage would fail every lint.
+        run: |
+          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
+          ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          ansible-lint --offline
       - name: actionlint
         run: actionlint
