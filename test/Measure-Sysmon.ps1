@@ -95,6 +95,9 @@ $results = @()
 for ($round = 1; $round -le $Repeat; $round++) {
     & $installer -Uninstall | Out-Null
     $results += Measure-Run -Name 'off' -Count $Count -Round $round
+    # One run unmeasured, so the first level isn't charged for Sysmon starting up.
+    & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$($Levels[0]).xml") -AcceptEula | Out-Null
+    Invoke-Workload -Count $Count
     foreach ($level in $Levels) {
         & $installer -ConfigPath (Join-Path $sysmon "hyperi-sysmon-$level.xml") -AcceptEula | Out-Null
         $results += Measure-Run -Name $level -Count $Count -Round $round
