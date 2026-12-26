@@ -98,7 +98,7 @@ Every level already logs writes under `\inetpub\` and `\wwwroot\`, of `.aspx`, `
 `test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 TCP connects. Medians of `-Repeat 5` on a GitHub-hosted Windows Server 2025 runner:
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
-|---|---|---|---|
+|---|---:|---:|---:|
 | off | 3,947 | 0 | 0 |
 | low | 4,467 | 656 | 529 |
 | medium | 4,444 | 406 | 540 |
@@ -108,7 +108,7 @@ Low used more CPU than medium in every round. It has the most filter conditions 
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes one kind of rule in its modules: an image load test on `OriginalFileName` becomes a test on the file's path. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|

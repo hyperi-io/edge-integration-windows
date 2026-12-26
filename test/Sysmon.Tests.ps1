@@ -210,10 +210,12 @@ BeforeDiscovery {
             Fires   = @()
             Trigger = {
                 param($t)
-                $shell = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
-                $t.ShellId = $shell.Id
+                $t.ShellIds = foreach ($folder in 'System32', 'SysWOW64') {
+                    $shell = Start-Process -FilePath "$env:SystemRoot\$folder\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
+                    $shell.Id
+                }
             }
-            Match   = { param($t) $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit)\.dll$' -and $t.Event.ProcessId -eq $t.ShellId }
+            Match   = { param($t) $t.Event.ImageLoaded -match '\\(mscoree|mscoreei|clr|clrjit)\.dll$' -and $t.Event.ProcessId -in $t.ShellIds }
         }
         @{
             Name    = 'named pipe with a RemCom name'
