@@ -31,7 +31,7 @@ Some events are cheaper to log whole than to filter well. Every driver load (eve
 
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
-DNS exclusions keep names an attacker cannot use: OCSP and CRL hosts, reverse lookups and the local machine. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
+DNS exclusions are for names an attacker can't use: OCSP and CRL hosts and the local machine. Reverse lookups are also excluded, for their volume, so DNS tunnelling through a reverse zone the attacker owns isn't logged. Lookups of Microsoft, Office 365, CDN and advertising names stay logged, because attackers host payloads and command channels on those services too.
 
 Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, with the rule on every service's registry key, so `whoami.exe` keeps its T1033 tag at every level, and a fire test checks that. `FIRST` merges the rules on security services, Sysmon, the event log and Defender's autologgers ahead of the rule on any `Start` value, so they keep their T1685 tag.
 

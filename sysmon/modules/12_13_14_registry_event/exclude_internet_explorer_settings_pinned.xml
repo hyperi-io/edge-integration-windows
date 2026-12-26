@@ -6,6 +6,7 @@
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\explorer.exe;C:\Program Files\Internet Explorer\iexplore.exe;C:\Program Files (x86)\Internet Explorer\iexplore.exe</Image>
           <TargetObject condition="contains any">\Internet Explorer\Toolbar\WebBrowser\ITBar7Height;\Internet Explorer\Toolbar\ShellBrowser\ITBar7Layout;\Internet Explorer\Toolbar\Locked</TargetObject>
+          <TargetObject condition="excludes">\CurrentVersion\</TargetObject>
         </Rule>
       </RegistryEvent>
     </RuleGroup>

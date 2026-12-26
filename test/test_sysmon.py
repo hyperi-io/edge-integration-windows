@@ -552,6 +552,8 @@ MANUAL = "DWORD (0x00000003)"
 
 
 TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
+TASKMGR = r"C:\Windows\System32\Taskmgr.exe"
+LSASS = r"C:\Windows\System32\lsass.exe"
 MININT = rf"{CONTROL}\Control\MiniNt"
 WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
 SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
@@ -583,6 +585,24 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", start_type("BITS", MANUAL), None),
         ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
         ("RegistryEvent", start_type("EventLog", DISABLED), "T1685.001"),
+        (
+            "RegistryEvent",
+            {
+                "TargetObject": rf"{RUN}\a\Internet Explorer\Toolbar\Locked",
+                "Image": r"C:\Windows\explorer.exe",
+            },
+            "",
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1FFFFF"},
+            "T1003",
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1400"},
+            None,
+        ),
         ("RegistryEvent", {"TargetObject": AUTOLOGGER}, "T1685"),
         ("RegistryEvent", {"TargetObject": TIME_PROVIDER}, "T1547.003"),
         ("RegistryEvent", {"TargetObject": MININT, "EventType": "CreateKey"}, ""),

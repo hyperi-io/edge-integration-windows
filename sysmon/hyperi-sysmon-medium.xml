@@ -830,7 +830,11 @@
         <SourceImage condition="is">C:\Windows\SysWOW64\wbem\WmiPrvSE.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Google\Update\GoogleUpdate.exe</SourceImage>
         <SourceImage condition="is">C:\Windows\LTSvc\LTSVC.exe</SourceImage>
-        <SourceImage condition="is">C:\Windows\System32\Taskmgr.exe</SourceImage>
+        <!-- Task Manager can write a dump of LSASS, so opening that is logged. -->
+        <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Windows\System32\Taskmgr.exe</SourceImage>
+          <TargetImage condition="is not">C:\Windows\System32\lsass.exe</TargetImage>
+        </Rule>
         <SourceImage condition="is">C:\Windows\System32\VBoxService.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\VMware\VMware Tools\vmtoolsd.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Citrix\System32\wfshell.exe</SourceImage>
@@ -1641,6 +1645,7 @@
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\explorer.exe;C:\Program Files\Internet Explorer\iexplore.exe;C:\Program Files (x86)\Internet Explorer\iexplore.exe</Image>
           <TargetObject condition="contains any">\Internet Explorer\Toolbar\WebBrowser\ITBar7Height;\Internet Explorer\Toolbar\ShellBrowser\ITBar7Layout;\Internet Explorer\Toolbar\Locked</TargetObject>
+          <TargetObject condition="excludes">\CurrentVersion\</TargetObject>
         </Rule>
         <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_32\Start</TargetObject>
         <!--Microsoft:dotNet: Windows 7-->
