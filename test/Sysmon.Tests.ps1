@@ -547,6 +547,59 @@ Describe 'Install-HyperiSysmon records what it loaded' {
     }
 }
 
+Describe 'Install-HyperiSysmon when a step fails' {
+    BeforeAll {
+        # Its functions alone, without running it.
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:Installer, [ref]$null, [ref]$null)
+        foreach ($function in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($function.Extent.Text)) }
+        $script:Work = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        New-Item -ItemType Directory -Path $script:Work | Out-Null
+        $script:Broken = Join-Path $script:Work 'broken.cmd'
+        Set-Content -LiteralPath $script:Broken -Value '@echo the driver is blocked', '@exit /b 5'
+        $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        # Read by the installer's own Get-LoadedConfigHash.
+        $script:DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
+    }
+
+    AfterAll { Remove-Item -LiteralPath $script:Work -Recurse -Force }
+
+    It 'puts the old Sysmon back when the new one does not install' {
+        & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
+        $installed = Get-InstalledSysmon
+        $previous = Copy-InstalledSysmon -Path $installed.Path -Staging $script:Work
+        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+        Get-InstalledSysmon | Should -BeNullOrEmpty
+        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low -Previous $previous } | Should -Throw "*$($installed.Version) is back*the driver is blocked*"
+        (Get-Service -Name $installed.Name).Status | Should -Be 'Running'
+        (Get-InstalledSysmon).Version | Should -Be $installed.Version
+        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
+    }
+
+    It 'says so when neither installs' {
+        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low -Previous $script:Broken } | Should -Throw '*has no Sysmon*'
+    }
+
+    It 'fails a first install as it did' {
+        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low } | Should -Throw '*exited 5*the driver is blocked*'
+    }
+
+    It '<What> where Sysmon can''t delete its service and Windows says <Code>' -ForEach @(
+        @{ What = 'finishes'; Code = 0; Said = '' }
+        @{ What = 'finishes'; Code = 1060; Said = '' }
+        @{ What = 'names what to do'; Code = 1072; Said = '*holds it open*restart*' }
+        @{ What = 'fails'; Code = 5; Said = '*exited 1*DeleteService failed*' }
+    ) {
+        $half = Join-Path $script:Work 'half.cmd'
+        Set-Content -LiteralPath $half -Value '@echo DeleteService failed', '@exit /b 1'
+        $asked = @{ Delete = @(); Answer = $Code }
+        Set-Item -Path 'function:sc.exe' -Value { if ($args[0] -eq 'delete') { $asked.Delete += $args[1]; cmd.exe /c "exit $($asked.Answer)" } else { cmd.exe /c 'exit 1060' } }.GetNewClosure()
+        Set-Item -Path 'function:Start-Sleep' -Value {}
+        $run = { Invoke-Sysmon -Path $half -Arguments '-accepteula', '-u' }
+        if ($Said) { $run | Should -Throw $Said } else { $run | Should -Not -Throw }
+        $asked.Delete | Should -Be 'half'
+    }
+}
+
 Describe 'Install-HyperiSysmon -Uninstall' {
     BeforeAll {
         $script:Removed = & $script:Installer -Uninstall
