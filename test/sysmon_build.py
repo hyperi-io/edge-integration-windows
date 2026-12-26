@@ -19,7 +19,8 @@ import tempfile
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -34,6 +35,7 @@ OURS = "hyperi"
 DNS_DIR = "22_dns_query/"
 # Include modules that match every event. They merge last, after the tagged rules.
 CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
+TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
 ARCHITECTURES = {
     "x86_64": "amd64",
     "amd64": "amd64",
@@ -372,6 +374,63 @@ def render_dns(tier: str, output: Path) -> None:
     merge(dns_modules(tier), output)
 
 
+def attack_rows() -> dict[str, list[tuple[str, str]]]:
+    """Return each module's (match, rule name) rows from sysmon/attack.csv.
+
+    The rule name is empty where no technique fits.
+    """
+    rows: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    with (SYSMON / "attack.csv").open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            name = f"technique_id={row['technique_id']},"
+            name += f"technique_name={row['technique_name']}"
+            rows[row["module"]].append(
+                (row["match"], name if row["technique_id"] else "")
+            )
+    return rows
+
+
+def condition_text(rule: ET.Element) -> str:
+    """Return a rule's conditions as the text sysmon/attack.csv matches on."""
+    if rule.tag == "Rule":
+        return " && ".join(condition_text(c) for c in rule if isinstance(c.tag, str))
+    return f"{rule.tag}[{rule.get('condition', 'is')}]{_text(rule)}".lower()
+
+
+def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
+    """Yield each include rule that has no technique id, nor its group.
+
+    Sysmon names an event after the condition that matched, so each condition
+    of an either-or rule needs its own id.
+    """
+    for group in root.iter("RuleGroup"):
+        for rule in group.iterfind("*[@onmatch='include']/*"):
+            if any(TECHNIQUE.search(n.get("name", "")) for n in (group, rule)):
+                continue
+            either = rule.tag == "Rule" and rule.get("groupRelation") != "and"
+            for part in rule.iterfind("*") if either else [rule]:
+                if not any(TECHNIQUE.search(n.get("name", "")) for n in part.iter()):
+                    yield part
+
+
+def label(module: str, root: ET.Element) -> list[int | None]:
+    """Name a module's unlabelled rules after their technique.
+
+    Returns:
+        The sysmon/attack.csv row each rule took, by its place among the
+        module's rows, or None for a rule no row matches.
+    """
+    rows = attack_rows()[module]
+    taken: list[int | None] = []
+    for rule in unlabelled(root):
+        text = condition_text(rule)
+        found = next((i for i, (match, _) in enumerate(rows) if match in text), None)
+        taken.append(found)
+        if found is not None and rows[found][1]:
+            rule.set("name", rows[found][1])
+    return taken
+
+
 def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
     """Merge module files, each at its path under one tree, into a Sysmon config."""
     with tempfile.TemporaryDirectory() as scratch:
@@ -383,7 +442,12 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
             for path, source in modules:
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+                module = ET.parse(source, parser)
+                if label(path, module.getroot()):
+                    module.write(target, encoding="utf-8")
+                else:
+                    shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
                 writer.writerow([path, 0 if path in CATCH_ALL else 1])
         run(

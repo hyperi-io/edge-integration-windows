@@ -9,9 +9,9 @@
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="include">
         <Image condition="image">dllhost.exe</Image>
-        <Image condition="image">hh.exe</Image>
+        <Image condition="image" name="technique_id=T1218.001,technique_name=Compiled HTML File">hh.exe</Image>
         <Image condition="image">klist.exe</Image>
-        <Image condition="image">schtasks.exe</Image>
+        <Image condition="image" name="technique_id=T1053.005,technique_name=Scheduled Task">schtasks.exe</Image>
         <Image condition="image">taskkill.exe</Image>
         <Image condition="image" name="technique_id=T1218.005,technique_name=Mshta">mshta.exe</Image>
         <Image condition="image" name="technique_id=T1218.010,technique_name=Regsvr32">regsvr32.exe</Image>
@@ -66,7 +66,7 @@
         <Image condition="image">driverquery.exe</Image>
         <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">dsquery.exe</Image>
         <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">AdFind.exe</Image>
-        <Image condition="image">infDefaultInstall.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">infDefaultInstall.exe</Image>
         <Image condition="image">javaw.exe</Image>
         <Image condition="image">javaws.exe</Image>
         <Image condition="image" name="technique_id=T1543.003,technique_name=Windows Service">mmc.exe</Image>

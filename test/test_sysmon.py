@@ -142,6 +142,65 @@ def test_ledger_accounts_for_every_source_rule(source: str) -> None:
     assert set(rows) - wanted == set(), f"ledger rows for rules {source} no longer has"
 
 
+def test_every_rule_has_an_attack_decision() -> None:
+    modules: dict[str, Path] = {}
+    for level in sysmon_build.LEVELS:
+        modules.update(sysmon_build.level_modules(level))
+    for tier in TIERS:
+        modules.update(sysmon_build.dns_modules(tier))
+    for paths in sysmon_build.overlays().values():
+        modules.update({p: sysmon_build.SYSMON / "modules" / p for p in paths})
+    rows = sysmon_build.attack_rows()
+    assert rows.keys() <= modules.keys(), "attack.csv rows for modules no level merges"
+    for module, path in modules.items():
+        taken = sysmon_build.label(module, ET.parse(path).getroot())
+        assert None not in taken, f"{module}: a rule with no attack.csv row"
+        unused = set(range(len(rows.get(module, [])))) - set(taken)
+        assert not unused, f"{module}: attack.csv rows no rule takes: {unused}"
+    for name in {name for found in rows.values() for _, name in found if name}:
+        assert re.fullmatch(
+            r"technique_id=T\d{4}(\.\d{3})?,technique_name=\S.*", name
+        ), name
+
+
+NAMED = 'name="technique_id=T1003,technique_name=OS Credential Dumping"'
+
+
+@pytest.mark.parametrize(
+    ("group", "rule", "found"),
+    [
+        ("", "<Image>a</Image>", ["image[is]a"]),
+        ("", f"<Image {NAMED}>a</Image>", []),
+        (NAMED, "<Image>a</Image>", []),
+        ('name="Proxy changes"', "<Image>a</Image>", ["image[is]a"]),
+        (
+            "",
+            f'<Rule groupRelation="or"><Image {NAMED}>a</Image><Image>b</Image></Rule>',
+            ["image[is]b"],
+        ),
+        (
+            "",
+            f'<Rule groupRelation="and"><Image {NAMED}>a</Image></Rule>',
+            [],
+        ),
+        (
+            "",
+            '<Rule groupRelation="and"><Image>a</Image><Image>b</Image></Rule>',
+            ["image[is]a && image[is]b"],
+        ),
+    ],
+)
+def test_unlabelled_finds_rules_with_no_technique(
+    group: str, rule: str, found: list[str]
+) -> None:
+    root = ET.fromstring(
+        f'<Sysmon><RuleGroup {group}><ProcessCreate onmatch="include">{rule}'
+        "</ProcessCreate></RuleGroup></Sysmon>"
+    )
+    rules = sysmon_build.unlabelled(root)
+    assert [sysmon_build.condition_text(r) for r in rules] == found
+
+
 def test_ledger_decisions_are_complete() -> None:
     for row in sysmon_build.ledger():
         where = f"{row.source} {row.rule}"

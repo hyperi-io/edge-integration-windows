@@ -231,20 +231,20 @@
           <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
           <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
           <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
           <CallTrace condition="contains">unknown</CallTrace>
           <SourceImage condition="contains">winword.exe</SourceImage>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
           <CallTrace condition="contains">unknown</CallTrace>
           <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
           <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
           <TargetImage condition="end with">\lsass.exe</TargetImage>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
           <TargetImage condition="end with">\msmpeng.exe</TargetImage>
         </Rule>
@@ -403,9 +403,9 @@
         <TargetFilename condition="end with" name="AI agent skill definitions">skill.md</TargetFilename>
         <!--Skill definition files -->
         <TargetFilename condition="contains" name="technique_id=T1546.011,technique_name=Application Shimming">C:\Windows\AppPatch\Custom</TargetFilename>
-        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.003,technique_name=Windows Command Shell">.bat</TargetFilename>
         <!--Batch scripting-->
-        <TargetFilename condition="end with">.cmd</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.003,technique_name=Windows Command Shell">.cmd</TargetFilename>
         <!--Batch scripting: Batch scripts can also use the .cmd extension | Credit: @mmazanec -->
         <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.chm</TargetFilename>
         <!--Scripting, thanks to Darkoperator-->
@@ -420,12 +420,12 @@
           <TargetFilename condition="contains">\Extensions\</TargetFilename>
           <TargetFilename condition="end with">\manifest.json</TargetFilename>
         </Rule>
-        <TargetFilename condition="contains all">C:\Users\;\.azure\accesstokens.json</TargetFilename>
-        <TargetFilename condition="contains all">C:\Users\;\.aws\credentials</TargetFilename>
-        <TargetFilename condition="contains all">C:\Users\;\config\gcloud</TargetFilename>
-        <TargetFilename condition="contains all">C:\Users\;\.alibabacloud\credentials</TargetFilename>
-        <TargetFilename condition="contains all">C:\Users\;\.kube\config</TargetFilename>
-        <TargetFilename condition="contains all">C:\Users\;\.ssh\</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">C:\Users\;\.azure\accesstokens.json</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">C:\Users\;\.aws\credentials</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">C:\Users\;\config\gcloud</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">C:\Users\;\.alibabacloud\credentials</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">C:\Users\;\.kube\config</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1552.004,technique_name=Private Keys">C:\Users\;\.ssh\</TargetFilename>
         <Rule groupRelation="and" name="technique_id=T1003.003,technique_name=NTDS">
           <TargetFilename condition="end with">\ntds.dit</TargetFilename>
           <TargetFilename condition="is not">C:\Windows\NTDS\ntds.dit</TargetFilename>
@@ -525,9 +525,9 @@
         <!--Group policy [ More information: http://www.hexacorn.com/blog/2017/01/07/beyond-good-ol-run-key-part-52/ ] -->
         <TargetFilename condition="end with" name="technique_id=T1218.005,technique_name=Mshta">.hta</TargetFilename>
         <!--Scripting-->
-        <TargetFilename condition="end with">.iso</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1553.005,technique_name=Mark-of-the-Web Bypass">.iso</TargetFilename>
         <!--often ignored by AV/EDR but opens like a zip file in windows-->
-        <TargetFilename condition="end with">.img</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1553.005,technique_name=Mark-of-the-Web Bypass">.img</TargetFilename>
         <!--often ignored by AV/EDR but opens like a zip file in windows-->
         <TargetFilename condition="end with" name="technique_id=T1059.007,technique_name=JavaScript">.js</TargetFilename>
         <!--Scripting-->
@@ -535,7 +535,7 @@
         <!--Scripting-->
         <TargetFilename condition="end with" name="technique_id=T1059.007,technique_name=JavaScript">.jse</TargetFilename>
         <!--JScript Encoded-->
-        <TargetFilename condition="end with">.kirbi</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1558,technique_name=Steal or Forge Kerberos Tickets">.kirbi</TargetFilename>
         <!--Mimikatz or kekeo default kerberos ticket file extention-->
         <TargetFilename condition="end with" name="technique_id=T1187,technique_name=Forced Authentication">.lnk</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1187,technique_name=Forced Authentication">.scf</TargetFilename>
@@ -547,58 +547,58 @@
           <TargetFilename condition="contains any">\Microsoft\Windows Defender Advanced Threat Protection\Cache\;\Microsoft\Windows Defender Advanced Threat Protection\DataCollection\;\Microsoft\Windows Defender Advanced Threat Protection\Downloads\</TargetFilename>
           <Image condition="excludes any">\Windows Defender Advanced Threat Protection\;\Windows Defender\</Image>
         </Rule>
-        <TargetFilename condition="end with">.application</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1127.002,technique_name=ClickOnce">.application</TargetFilename>
         <!--Microsoft:ClickOnce: [ https://blog.netspi.com/all-you-need-is-one-a-clickonce-love-story/ ] -->
-        <TargetFilename condition="end with">.appref-ms</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1127.002,technique_name=ClickOnce">.appref-ms</TargetFilename>
         <!--Microsoft:ClickOnce application | Credit @ion-storm -->
         <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution">.*proj</TargetFilename>
         <!--Microsoft:MSBuild:Script More information: https://twitter.com/subTee/status/885919612969394177-->
         <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution">.sln</TargetFilename>
         <!--Microsoft:MSBuild:Script More information: https://twitter.com/subTee/status/885919612969394177-->
-        <TargetFilename condition="end with">.settingcontent-ms</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File">.settingcontent-ms</TargetFilename>
         <!--Microsoft:Windows:SettingContent-MS (https://posts.specterops.io/the-tale-of-settingcontent-ms-files-f1ea253e4d39)-->
-        <TargetFilename condition="end with">.docm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.docm</TargetFilename>
         <!--Microsoft:Office:Word: With Macro-->
-        <TargetFilename condition="end with">.pptm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.pptm</TargetFilename>
         <!--Microsoft:Office:PowerPoint: With Macro-->
-        <TargetFilename condition="end with">.xlsm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xlsm</TargetFilename>
         <!--Microsoft:Office:Excel: With Macro-->
-        <TargetFilename condition="end with">.xlm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xlm</TargetFilename>
         <!--Microsoft:Office:Excel: Legacy Excel With Macro-->
-        <TargetFilename condition="end with">.dotm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.dotm</TargetFilename>
         <!--Microsoft:Office:Word: Template With Macro-->
-        <TargetFilename condition="end with">.xltm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xltm</TargetFilename>
         <!--Microsoft:Office:Excel: Template With Macro-->
-        <TargetFilename condition="end with">.potm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.potm</TargetFilename>
         <!--Microsoft:Office:PowerPoint: Template With Macro-->
-        <TargetFilename condition="end with">.ppsm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.ppsm</TargetFilename>
         <!--Microsoft:Office:PowerPoint: Slideshow With Macro-->
-        <TargetFilename condition="end with">.sldm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.sldm</TargetFilename>
         <!--Microsoft:Office:PowerPoint: Slide With Macro-->
-        <TargetFilename condition="end with">.xlam</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xlam</TargetFilename>
         <!--Microsoft:Office:Excel: Add-in Possibly With Macro-->
-        <TargetFilename condition="end with">.xla</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xla</TargetFilename>
         <!--Microsoft:Office:Excel: Add-in Possibly With Macro-->
         <!--Info on how these are abused: https://www.vmray.com/cyber-security-blog/forgotten-ms-office-features-used-deliver-malware/-->
-        <TargetFilename condition="end with">.iqy</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1559.002,technique_name=Dynamic Data Exchange">.iqy</TargetFilename>
         <!--Microsoft:Office:Excel: IQY file used to pull down dropper-->
-        <TargetFilename condition="end with">.slk</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1559.002,technique_name=Dynamic Data Exchange">.slk</TargetFilename>
         <!--Microsoft:Office:Excel: SLK file used for command execution-->
-        <TargetFilename condition="contains">\Content.Outlook\</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1566.001,technique_name=Spearphishing Attachment">\Content.Outlook\</TargetFilename>
         <!--Microsoft:Outlook: attachments-->
         <!--PRIVACY WARNING-->
-        <TargetFilename condition="contains">Roaming\Microsoft\Outlook\VbaProject.OTM</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1137,technique_name=Office Application Startup">Roaming\Microsoft\Outlook\VbaProject.OTM</TargetFilename>
         <!--https://www.mdsec.co.uk/2020/11/a-fresh-outlook-on-mail-based-persistence/-->
-        <TargetFilename condition="end with">.rwz</TargetFilename>
-        <TargetFilename condition="contains">Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1137.005,technique_name=Outlook Rules">.rwz</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1137,technique_name=Office Application Startup">Roaming\Microsoft\Outlook\Outlook.xml</TargetFilename>
         <!--https://labs.f-secure.com/archive/malicous-outlook-rules/ works in combination with exclude_outlook_profile.xml -->
         <TargetFilename condition="end with">.rft</TargetFilename>
-        <TargetFilename condition="end with">.jsp</TargetFilename>
-        <TargetFilename condition="end with">.jspx</TargetFilename>
-        <TargetFilename condition="end with">.asp</TargetFilename>
-        <TargetFilename condition="end with">.aspx</TargetFilename>
-        <TargetFilename condition="end with">.php</TargetFilename>
-        <TargetFilename condition="end with">.war</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.jsp</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.jspx</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.asp</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.aspx</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.php</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.war</TargetFilename>
         <TargetFilename condition="end with">.ace</TargetFilename>
         <!-- https://www.bleepingcomputer.com/news/security/over-100-exploits-found-for-19-year-old-winrar-rce-bug/ -->
         <TargetFilename condition="begin with" name="technique_id=T1059.001,technique_name=PowerShell">C:\Windows\System32\WindowsPowerShell</TargetFilename>
@@ -609,18 +609,18 @@
         <!--PowerShell [ More information: http://www.hexacorn.com/blog/2014/08/27/beyond-good-ol-run-key-part-16/ ] -->
         <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.ps2</TargetFilename>
         <!--PowerShell -->
-        <TargetFilename condition="end with">.py</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python">.py</TargetFilename>
         <!--Python [ More information: https://attack.mitre.org/wiki/Group/G0035 ] -->
-        <TargetFilename condition="end with">.pyc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python">.pyc</TargetFilename>
         <!--Python compiled code -->
-        <TargetFilename condition="end with">.pyw</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python">.pyw</TargetFilename>
         <!--Python script to be ran with console suppressed -->
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">\AppData\Roaming\FileZilla\;sitemanager.xml</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">\Documents\SuperPuTTY\;Sessions.xml</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">\AppData\Roaming\doctl\;config.yaml</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files">\.oci\;config</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.004,technique_name=Private Keys">\.oci\;.pem</TargetFilename>
-        <TargetFilename condition="end with">.rdp</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">.rdp</TargetFilename>
         <Image condition="image" name="technique_id=T1218.011,technique_name=Rundll32">rundll32.exe</Image>
         <!-- Thanks to @c_APT-ure -->
         <TargetFilename condition="begin with" name="technique_id=T1053.005,technique_name=Scheduled Task">C:\Windows\System32\Tasks</TargetFilename>
@@ -630,9 +630,9 @@
         <!--Mitre T1053-->
         <!--Microsoft:ScheduledTasks-->
         <TargetFilename condition="is" name="technique_id=T1565.001,technique_name=Stored Data Manipulation">C:\Windows\System32\drivers\etc\hosts</TargetFilename>
-        <TargetFilename condition="is" name="Mission-important security configuration changes">C:\Windows\System32\inetsrv\config\applicationHost.config</TargetFilename>
-        <TargetFilename condition="is" name="Mission-important security configuration changes">C:\Windows\SysWOW64\inetsrv\config\applicationHost.config</TargetFilename>
-        <Rule groupRelation="and" name="Mission-important security configuration changes">
+        <TargetFilename condition="is" name="technique_id=T1505.004,technique_name=IIS Components">C:\Windows\System32\inetsrv\config\applicationHost.config</TargetFilename>
+        <TargetFilename condition="is" name="technique_id=T1505.004,technique_name=IIS Components">C:\Windows\SysWOW64\inetsrv\config\applicationHost.config</TargetFilename>
+        <Rule groupRelation="and" name="technique_id=T1505.004,technique_name=IIS Components">
           <TargetFilename condition="contains any">\inetpub\;\wwwroot\</TargetFilename>
           <TargetFilename condition="end with">\web.config</TargetFilename>
         </Rule>
@@ -652,11 +652,11 @@
           <Image condition="image">taskmgr.exe</Image>
         </Rule>
         <TargetFilename condition="end with">.url</TargetFilename>
-        <TargetFilename condition="end with">.vb</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.vb</TargetFilename>
         <!--VisualBasicScripting files-->
-        <TargetFilename condition="end with">.vbe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.vbe</TargetFilename>
         <!--VisualBasicScripting files-->
-        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.vbs</TargetFilename>
         <!--VisualBasicScripting files-->
         <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">.vsix</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1176.002,technique_name=IDE Extensions">\Users\;\.vscode\extensions\extensions.json</TargetFilename>
@@ -692,37 +692,37 @@
         <TargetFilename condition="contains" name="technique_id=T1047,technique_name=Windows Management Instrumentation">\AppData\Temp\</TargetFilename>
         <Image condition="begin with">\device\harddiskvolumeshadowcopy</Image>
         <TargetFilename condition="begin with">c:\program files\powershell\7\</TargetFilename>
-        <TargetFilename condition="contains">\hive_sam_</TargetFilename>
-        <TargetFilename condition="contains">\sam-20</TargetFilename>
-        <TargetFilename condition="contains">\sam-haxx</TargetFilename>
-        <TargetFilename condition="contains">\sam.save</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1003.002,technique_name=Security Account Manager">\hive_sam_</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1003.002,technique_name=Security Account Manager">\sam-20</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1003.002,technique_name=Security Account Manager">\sam-haxx</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1003.002,technique_name=Security Account Manager">\sam.save</TargetFilename>
         <TargetFilename condition="contains">c:\users\public\</TargetFilename>
-        <TargetFilename condition="end with">.ashx</TargetFilename>
-        <TargetFilename condition="end with">.cmdline</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.ashx</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1027.004,technique_name=Compile After Delivery">.cmdline</TargetFilename>
         <TargetFilename condition="end with">.dmg</TargetFilename>
         <TargetFilename condition="end with">.dmp</TargetFilename>
         <TargetFilename condition="end with">.dump</TargetFilename>
         <TargetFilename condition="end with">.jnlp</TargetFilename>
-        <TargetFilename condition="end with">.job</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1053.005,technique_name=Scheduled Task">.job</TargetFilename>
         <TargetFilename condition="end with">.ocx</TargetFilename>
-        <TargetFilename condition="end with">.pl</TargetFilename>
-        <TargetFilename condition="end with">.proj</TargetFilename>
-        <TargetFilename condition="end with">.scr</TargetFilename>
-        <TargetFilename condition="end with">.wsc</TargetFilename>
-        <TargetFilename condition="end with">.wsf</TargetFilename>
-        <TargetFilename condition="end with">.wsh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.pl</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1127.001,technique_name=MSBuild">.proj</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1546.002,technique_name=Screensaver">.scr</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsf</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsh</TargetFilename>
         <TargetFilename condition="end with">\vmware\vmware tools\tools.conf</TargetFilename>
-        <TargetFilename condition="end with">\windows\system32\kiwissp.log</TargetFilename>
-        <TargetFilename condition="end with">\windows\system32\mimilsa.log</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1547.005,technique_name=Security Support Provider">\windows\system32\kiwissp.log</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory">\windows\system32\mimilsa.log</TargetFilename>
         <TargetFilename condition="contains">:\programdata\.</TargetFilename>
-        <TargetFilename condition="contains">:\windows\tasks</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1053.005,technique_name=Scheduled Task">:\windows\tasks</TargetFilename>
         <TargetFilename condition="end with">.ade</TargetFilename>
         <TargetFilename condition="end with">.adp</TargetFilename>
         <TargetFilename condition="end with">.app</TargetFilename>
-        <TargetFilename condition="end with">.asa</TargetFilename>
-        <TargetFilename condition="end with">.asax</TargetFilename>
-        <TargetFilename condition="end with">.asmx</TargetFilename>
-        <TargetFilename condition="end with">.bas</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.asa</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.asax</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.asmx</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.bas</TargetFilename>
         <TargetFilename condition="end with">.cdx</TargetFilename>
         <TargetFilename condition="end with">.cer</TargetFilename>
         <TargetFilename condition="end with">.class</TargetFilename>
@@ -764,13 +764,13 @@
         <TargetFilename condition="end with">.mdw</TargetFilename>
         <TargetFilename condition="end with">.mdz</TargetFilename>
         <TargetFilename condition="end with">.mht</TargetFilename>
-        <TargetFilename condition="end with">.msc</TargetFilename>
-        <TargetFilename condition="end with">.msh</TargetFilename>
-        <TargetFilename condition="end with">.msh1</TargetFilename>
-        <TargetFilename condition="end with">.msh1xml</TargetFilename>
-        <TargetFilename condition="end with">.msh2</TargetFilename>
-        <TargetFilename condition="end with">.msh2xml</TargetFilename>
-        <TargetFilename condition="end with">.mshxml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1218.014,technique_name=MMC">.msc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.msh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.msh1</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.msh1xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.msh2</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.msh2xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.mshxml</TargetFilename>
         <TargetFilename condition="end with">.ops</TargetFilename>
         <TargetFilename condition="end with">.osd</TargetFilename>
         <TargetFilename condition="end with">.pcd</TargetFilename>
@@ -779,22 +779,22 @@
         <TargetFilename condition="end with">.prf</TargetFilename>
         <TargetFilename condition="end with">.prg</TargetFilename>
         <TargetFilename condition="end with">.printer</TargetFilename>
-        <TargetFilename condition="end with">.ps1xml</TargetFilename>
-        <TargetFilename condition="end with">.ps2xml</TargetFilename>
-        <TargetFilename condition="end with">.psc1</TargetFilename>
-        <TargetFilename condition="end with">.psc2</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.ps1xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.ps2xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.psc1</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.psc2</TargetFilename>
         <TargetFilename condition="end with">.rem</TargetFilename>
         <TargetFilename condition="end with">.rsp</TargetFilename>
-        <TargetFilename condition="end with">.sdb</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1546.011,technique_name=Application Shimming">.sdb</TargetFilename>
         <TargetFilename condition="end with">.shb</TargetFilename>
         <TargetFilename condition="end with">.shs</TargetFilename>
-        <TargetFilename condition="end with">.shtm</TargetFilename>
-        <TargetFilename condition="end with">.shtml</TargetFilename>
-        <TargetFilename condition="end with">.stm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.shtm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.shtml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell">.stm</TargetFilename>
         <TargetFilename condition="end with">.vpb</TargetFilename>
         <TargetFilename condition="end with">.vsmacros</TargetFilename>
         <TargetFilename condition="end with">.vsw</TargetFilename>
-        <TargetFilename condition="end with">.ws</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.ws</TargetFilename>
         <TargetFilename condition="end with">.xamlx</TargetFilename>
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
@@ -970,7 +970,7 @@
         <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">\CurrentVersion\Run</TargetObject>
         <!--Microsoft:Windows: Run keys, incld RunOnce, RunOnceEx, RunServices, RunServicesOnce [Also covers terminal server] -->
         <!--MDE-->
-        <TargetObject condition="contains">\Group Policy\Scripts</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1037,technique_name=Boot or Logon Initialization Scripts">\Group Policy\Scripts</TargetObject>
         <!--Microsoft:Windows: Group policy scripts-->
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1037,technique_name=Boot or Logon Initialization Scripts">\Windows\System\Scripts</TargetObject>
@@ -978,11 +978,11 @@
         <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">\Policies\Explorer\Run</TargetObject>
         <!--Microsoft:Windows -->
         <!--MDE-->
-        <TargetObject condition="end with">\ServiceDll</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1543.003,technique_name=Windows Service">\ServiceDll</TargetObject>
         <!--Microsoft:Windows: Points to a service's DLL [ https://blog.cylance.com/windows-registry-persistence-part-1-introduction-attack-phases-and-windows-services ] -->
-        <TargetObject condition="end with">\ImagePath</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1543.003,technique_name=Windows Service">\ImagePath</TargetObject>
         <!--Microsoft:Windows: Points to a service's EXE [ https://github.com/crypsisgroup/Splunkmon/blob/master/sysmon.cfg ] -->
-        <TargetObject condition="end with">\Start</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1543.003,technique_name=Windows Service">\Start</TargetObject>
         <!--Microsoft:Windows: Services start mode changes (Disabled, Automatically, Manual)-->
         <TargetObject condition="begin with" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\Notify</TargetObject>
         <!--Microsoft:Windows: Autorun location [ https://www.cylance.com/windows-registry-persistence-part-2-the-run-keys-and-search-order ] -->
@@ -998,10 +998,10 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\Uihostl</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Drivers32</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\Drivers32</TargetObject>
         <!--Microsoft:Windows: Legacy driver loading | Credit @ion-storm -->
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32</TargetObject>
         <!--Microsoft:Windows: Legacy driver loading | Credit @ion-storm -->
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">HKLM\SYSTEM\;Control\Session Manager\BootExecute</TargetObject>
@@ -1014,12 +1014,12 @@
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\Explorer\FileExts</TargetObject>
         <!--Microsoft:Windows: Changes to file extension mapping-->
-        <TargetObject condition="contains">\shell\install\command</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\shell\install\command</TargetObject>
         <!--Microsoft:Windows: Sensitive subkey under file associations and CLSID that map to launch command-->
-        <TargetObject condition="contains">\shell\open\command</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\shell\open\command</TargetObject>
         <!--Microsoft:Windows: Sensitive subkey under file associations and CLSID that map to launch command-->
         <!--MDE-->
-        <TargetObject condition="contains">\shell\open\ddeexec</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\shell\open\ddeexec</TargetObject>
         <!--Microsoft:Windows: Sensitive subkey under file associations and CLSID that map to launch command-->
         <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders\Startup</TargetObject>
         <!--MDE-->
@@ -1066,19 +1066,19 @@
         <!-- @Cyb3rWard0g and  https://twitter.com/_xpn_/status/1268712093928378368-->
         <TargetObject condition="contains" name="technique_id=T1546.008,technique_name=Accessibility Features">\Environment\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\setup\cmdline</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SYSTEM\setup\cmdline</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\setup\upgrade</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SYSTEM\setup\upgrade</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">Software\microsoft\ctf\langbaraddin\;\Enable</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1546,technique_name=Event Triggered Execution">Software\microsoft\ctf\langbaraddin\;\Enable</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">Software\microsoft\ctf\langbaraddin\;\FilePath</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1546,technique_name=Event Triggered Execution">Software\microsoft\ctf\langbaraddin\;\FilePath</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains">Software\policies\microsoft\windows\control panel\desktop\scrnsave.exe</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.002,technique_name=Screensaver">Software\policies\microsoft\windows\control panel\desktop\scrnsave.exe</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\Software\Classes\protocols\filter\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">HKLM\Software\Classes\protocols\filter\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\Software\Classes\protocols\handler\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">HKLM\Software\Classes\protocols\handler\</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\SYSTEM\;\Services\EventLog;Retention</TargetObject>
         <!--MDE-->
@@ -1150,21 +1150,21 @@
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\Email</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\HTTP Password</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1552.002,technique_name=Credentials in Registry">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\HTTP Password</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\HTTP User</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\IMAP Password</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1552.002,technique_name=Credentials in Registry">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\IMAP Password</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\IMAP User</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\MAPI Provider</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\POP3 Password</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1552.002,technique_name=Credentials in Registry">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\POP3 Password</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\POP3 User</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\SMTP Password</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1552.002,technique_name=Credentials in Registry">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\SMTP Password</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">SOFTWARE\Microsoft\Office\;\Outlook\Profiles\;\9375CFF0413111d3B88A00104B2A6676\;\SMTP User</TargetObject>
         <!--MDE-->
@@ -1175,17 +1175,17 @@
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1137.004,technique_name=Outlook Home Page">software\microsoft\office\;\outlook\webview\;\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">software\microsoft\office\;\word\options\globaldotname</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1137.001,technique_name=Office Template Macros">software\microsoft\office\;\word\options\globaldotname</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">software\microsoft\office\;\common\internet\server cache\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">software\;microsoft\office\;\addins\</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1137.006,technique_name=Add-ins">software\;microsoft\office\;\addins\</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all">software\;microsoft\office\;\Common\COM Compatibility</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains">\Security\Trusted Documents\TrustRecords</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1204.002,technique_name=Malicious File">\Security\Trusted Documents\TrustRecords</TargetObject>
         <!--Microsoft:Office: Trusted Documents, Macros Enabled-->
-        <TargetObject condition="contains">\Security\Trusted Documents\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1204.002,technique_name=Malicious File">\Security\Trusted Documents\</TargetObject>
         <!--Microsoft:Office: Trusted Documents, Macros Enabled-->
         <TargetObject condition="end with">\UrlUpdateInfo</TargetObject>
         <!--Microsoft:Office:ClickOnce: [ https://subt0x10.blogspot.com/2016/12/mimikatz-delivery-via-clickonce-with.html ] -->
@@ -1193,13 +1193,13 @@
         <!--MDE-->
         <TargetObject condition="contains">software\microsoft\windows\currentversion\explorer\recentdocs\.xlsx\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Clients\Mail\Microsoft Outlook\DllPath</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1137,technique_name=Office Application Startup">HKLM\SOFTWARE\Clients\Mail\Microsoft Outlook\DllPath</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Clients\Mail\Microsoft Outlook\DllPathEx</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1137,technique_name=Office Application Startup">HKLM\SOFTWARE\Clients\Mail\Microsoft Outlook\DllPathEx</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains">software\microsoft\Office test\special\perf\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.002,technique_name=Office Test">software\microsoft\Office test\special\perf\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all">software\microsoft\office\;\Options\OPEN</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1137.006,technique_name=Add-ins">software\microsoft\office\;\Options\OPEN</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1137.006,technique_name=Add-ins">\Microsoft\Office;\PowerPoint\Addins</TargetObject>
         <!--Microsoft:Office: PowerPoint add-ins-->
@@ -1216,11 +1216,11 @@
         <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\DisableUnsafeLocationsInPV</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\DisableAttachementsInPV</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit\ProcessCreationIncludeCmdLine_Enabled</TargetObject>
-        <TargetObject condition="end with" name="Proxy configuration changes">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyEnable</TargetObject>
-        <TargetObject condition="end with" name="Proxy configuration changes">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyServer</TargetObject>
-        <TargetObject condition="end with" name="Proxy configuration changes">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\AutoConfigURL</TargetObject>
-        <TargetObject condition="end with" name="Proxy configuration changes">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\AutoDetect</TargetObject>
-        <TargetObject condition="end with" name="Proxy configuration changes">\Software\Policies\Microsoft\Windows\CurrentVersion\Internet Settings\ProxySettingsPerUser</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyEnable</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\ProxyServer</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\AutoConfigURL</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\Software\Microsoft\Windows\CurrentVersion\Internet Settings\AutoDetect</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\Software\Policies\Microsoft\Windows\CurrentVersion\Internet Settings\ProxySettingsPerUser</TargetObject>
         <TargetObject condition="is" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\MaxInstanceCount</TargetObject>
         <!--MDE-->
         <TargetObject condition="is" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services\RaunSolicit</TargetObject>
@@ -1245,7 +1245,7 @@
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\SAM\</TargetObject>
         <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -1266,8 +1266,8 @@
         <TargetObject condition="end with" name="technique_id=T1569.002,technique_name=Service Execution">\PsLogList\EulaAccepted</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1098,technique_name=Account Manipulation">\PsPasswd\EulaAccepted</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1569.002,technique_name=Service Execution">\PsService\EulaAccepted</TargetObject>
-        <TargetObject condition="end with" name="undefined">\PsShutDown\EulaAccepted</TargetObject>
-        <TargetObject condition="end with" name="undefined">\PsSuspend\EulaAccepted</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1529,technique_name=System Shutdown/Reboot">\PsShutDown\EulaAccepted</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\PsSuspend\EulaAccepted</TargetObject>
         <!--Sysmon's service and driver keys, such as Sysmon64 and SysmonDrv, under CurrentControlSet or any ControlSet00x-->
         <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Services\Sysmon</TargetObject>
         <!--Terminal service execution-->
@@ -1277,7 +1277,7 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1218,technique_name=System Binary Proxy Execution">HKLM\Software\Microsoft\WAB\DLLPath</TargetObject>
         <!--AppPaths hijacking-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Control.exe</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Control.exe</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1546.009,technique_name=AppCert DLLs">HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\AppCertDlls</TargetObject>
         <!--Microsoft:Windows: Credit to @Hexacorn [ http://www.hexacorn.com/blog/2013/01/19/beyond-good-ol-run-key-part-3/ ] -->
@@ -1317,12 +1317,12 @@
           <Image condition="excludes any">Google\Chrome\Application\chrome.exe;Zoom\bin\Zoom.exe;slack\slack.exe;Mozilla Firefox\firefox.exe</Image>
         </Rule>
         <!--Credential providers-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1556,technique_name=Modify Authentication Process">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider</TargetObject>
         <!--Wildcard, includes Credental Providers and Credential Provider Filters-->
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Plap Providers</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1556,technique_name=Modify Authentication Process">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Plap Providers</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SYSTEM\CurrentControlSet\Control\Lsa</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1003,technique_name=OS Credential Dumping">HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\</TargetObject>
         <!--Microsoft:Windows: Changes to WDigest-UseLogonCredential for password scraping [ https://www.trustedsec.com/april-2015/dumping-wdigest-creds-with-meterpreter-mimikatzkiwi-in-windows-8-1/ ] -->
@@ -1429,21 +1429,21 @@
         <TargetObject condition="contains all" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\software\policies\microsoft\windowsfirewall\;\globallyopenports</TargetObject>
         <!--MDE-->
         <!--Windows internals integrity monitoring-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.012,technique_name=Image File Execution Options Injection">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options</TargetObject>
         <!--Microsoft:Windows: Malware likes changing IFEO-->
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT</TargetObject>
         <!--Microsoft:Windows: Event log system integrity and ACLs-->
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Safeboot</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1688,technique_name=Safe Mode Boot">HKLM\SYSTEM\CurrentControlSet\Control\Safeboot</TargetObject>
         <!--Microsoft:Windows: Services approved to load in safe mode-->
         <!--MDE-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Winlogon</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">HKLM\SYSTEM\CurrentControlSet\Control\Winlogon</TargetObject>
         <!--Microsoft:Windows: Providers notified by WinLogon-->
         <!--MDE-->
         <TargetObject condition="end with">\FriendlyName</TargetObject>
         <!--Microsoft:Windows: New devices connected and remembered-->
-        <TargetObject condition="is">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\InProgress\(Default)</TargetObject>
+        <TargetObject condition="is" name="technique_id=T1218.007,technique_name=Msiexec">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\InProgress\(Default)</TargetObject>
         <!--Microsoft:Windows: See when WindowsInstaller is engaged-->
         <Rule groupRelation="and">
           <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System</TargetObject>
@@ -1526,8 +1526,8 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKLM\SOFTWARE\Microsoft\Security Center\UacDisableNotify</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKLM\SOFTWARE\Microsoft\Security Center\UpdatesDisableNotify</TargetObject>
-        <TargetObject condition="contains all" name="UACMe Dir Prep">HKU;Environment</TargetObject>
-        <TargetObject condition="contains all" name="UACMe Dir Prep">HKLM;Environment</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKU;Environment</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1548.002,technique_name=Bypass User Account Control">HKLM;Environment</TargetObject>
         <TargetObject condition="is">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Setup\ServiceStartup</TargetObject>
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Services\Pending\</TargetObject>
         <!--MDE-->
@@ -1536,10 +1536,10 @@
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired\</TargetObject>
         <!--MDE-->
         <!--Winsock and Winsock2-->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services\WinSock</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546,technique_name=Event Triggered Execution">HKLM\SYSTEM\CurrentControlSet\Services\WinSock</TargetObject>
         <!--Microsoft:Windows: Wildcard, includes Winsock and Winsock2-->
         <!--MDE-->
-        <TargetObject condition="end with">\ProxyServer</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090,technique_name=Proxy">\ProxyServer</TargetObject>
         <!--Microsoft:Windows: System and user proxy server-->
         <TargetObject condition="contains" name="technique_id=T1047,technique_name=Windows Management Instrumentation">SYSTEM\CurrentControlSet\Control\CrashControl</TargetObject>
         <!--MDE-->
@@ -1552,188 +1552,188 @@
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1047,technique_name=Windows Management Instrumentation">HKLM\SYSTEM\;Control\WMI\Security</TargetObject>
         <!--MDE-->
-        <Image condition="end with">\regedit.exe</Image>
-        <TargetObject condition="begin with">hklm\software\classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\</TargetObject>
-        <TargetObject condition="begin with">hklm\software\classes\wow6432node\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\</TargetObject>
-        <TargetObject condition="begin with">hklm\software\microsoft\windows defender\exclusions</TargetObject>
-        <TargetObject condition="begin with">hklm\software\microsoft\windows nt\currentversion\aedebug</TargetObject>
-        <TargetObject condition="begin with">hklm\software\microsoft\windows nt\currentversion\windows\appinit_dlls\</TargetObject>
-        <TargetObject condition="begin with">hklm\software\microsoft\windows\currentversion\app paths\</TargetObject>
-        <TargetObject condition="begin with">hklm\software\microsoft\windows\currentversion\policies\system\</TargetObject>
-        <TargetObject condition="begin with">hklm\software\wow6432node\microsoft\windows nt\currentversion\windows\appinit_dlls\</TargetObject>
-        <TargetObject condition="begin with">hklm\system\currentcontrolset\control\securityproviders</TargetObject>
-        <TargetObject condition="begin with">hklm\system\currentcontrolset\control\session manager\bootexecute</TargetObject>
-        <TargetObject condition="begin with">hklm\system\currentcontrolset\enum\root\legacy_</TargetObject>
-        <TargetObject condition="contains">\command\</TargetObject>
-        <TargetObject condition="contains">\ddeexec\</TargetObject>
+        <Image condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\regedit.exe</Image>
+        <TargetObject condition="begin with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">hklm\software\classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">hklm\software\classes\wow6432node\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">hklm\software\microsoft\windows defender\exclusions</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546,technique_name=Event Triggered Execution">hklm\software\microsoft\windows nt\currentversion\aedebug</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.010,technique_name=AppInit DLLs">hklm\software\microsoft\windows nt\currentversion\windows\appinit_dlls\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546,technique_name=Event Triggered Execution">hklm\software\microsoft\windows\currentversion\app paths\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1112,technique_name=Modify Registry">hklm\software\microsoft\windows\currentversion\policies\system\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1546.010,technique_name=AppInit DLLs">hklm\software\wow6432node\microsoft\windows nt\currentversion\windows\appinit_dlls\</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1112,technique_name=Modify Registry">hklm\system\currentcontrolset\control\securityproviders</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">hklm\system\currentcontrolset\control\session manager\bootexecute</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1543.003,technique_name=Windows Service">hklm\system\currentcontrolset\enum\root\legacy_</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\command\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">\ddeexec\</TargetObject>
         <TargetObject condition="contains">\keyboard layout\preload</TargetObject>
         <TargetObject condition="contains">\keyboard layout\substitutes</TargetObject>
-        <TargetObject condition="contains">\microsoft\terminal server client\default\mru</TargetObject>
-        <TargetObject condition="contains">\microsoft\terminal server client\servers\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">\microsoft\terminal server client\default\mru</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">\microsoft\terminal server client\servers\</TargetObject>
         <TargetObject condition="contains">\software\microsoft\windows\currentversion\explorer\typedpaths\</TargetObject>
-        <TargetObject condition="contains">browser helper objects\</TargetObject>
-        <TargetObject condition="contains">classes\*\</TargetObject>
-        <TargetObject condition="contains">classes\allfilesystemobjects\</TargetObject>
-        <TargetObject condition="contains">classes\directory\</TargetObject>
-        <TargetObject condition="contains">classes\drive\</TargetObject>
-        <TargetObject condition="contains">classes\folder\</TargetObject>
-        <TargetObject condition="contains">classes\protocols\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions">browser helper objects\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\*\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\allfilesystemobjects\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\directory\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\drive\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\folder\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\protocols\</TargetObject>
         <TargetObject condition="contains">compatibility assistant\store\</TargetObject>
-        <TargetObject condition="contains">contextmenuhandlers\</TargetObject>
-        <TargetObject condition="contains">control\print\environments\windows x64\drivers</TargetObject>
-        <TargetObject condition="contains">currentversion\run</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">contextmenuhandlers\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">control\print\environments\windows x64\drivers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">currentversion\run</TargetObject>
         <TargetObject condition="contains">currentversion\shell</TargetObject>
-        <TargetObject condition="contains">currentversion\windows\load</TargetObject>
-        <TargetObject condition="contains">currentversion\windows\run</TargetObject>
-        <TargetObject condition="contains">currentversion\winlogon\shell</TargetObject>
-        <TargetObject condition="contains">currentversion\winlogon\system</TargetObject>
-        <TargetObject condition="contains">exefile</TargetObject>
-        <TargetObject condition="contains">group policy\scripts</TargetObject>
-        <TargetObject condition="contains">internet explorer\extensions\</TargetObject>
-        <TargetObject condition="contains">internet explorer\toolbar\</TargetObject>
-        <TargetObject condition="contains">microsoft\cryptography\oid\</TargetObject>
-        <TargetObject condition="contains">microsoft\cryptography\providers\trust\</TargetObject>
-        <TargetObject condition="contains">microsoft\office\outlook\addins\</TargetObject>
-        <TargetObject condition="contains">office test\</TargetObject>
-        <TargetObject condition="contains">policies\explorer\run</TargetObject>
-        <TargetObject condition="contains">security\trusted documents\trustrecords</TargetObject>
-        <TargetObject condition="contains">software\microsoft\windows\currentversion\internet settings\proxyenable</TargetObject>
-        <TargetObject condition="contains">userinitmprlogonscript</TargetObject>
-        <TargetObject condition="contains">windows\system\scripts</TargetObject>
-        <TargetObject condition="contains">wow6432node\microsoft\cryptography\oid\</TargetObject>
-        <TargetObject condition="contains">wow6432node\microsoft\cryptography\providers\trust\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">currentversion\windows\load</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">currentversion\windows\run</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">currentversion\winlogon\shell</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">currentversion\winlogon\system</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">exefile</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1037,technique_name=Boot or Logon Initialization Scripts">group policy\scripts</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions">internet explorer\extensions\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions">internet explorer\toolbar\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">microsoft\cryptography\oid\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">microsoft\cryptography\providers\trust\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\outlook\addins\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.002,technique_name=Office Test">office test\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">policies\explorer\run</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1204.002,technique_name=Malicious File">security\trusted documents\trustrecords</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1090,technique_name=Proxy">software\microsoft\windows\currentversion\internet settings\proxyenable</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1037.001,technique_name=Logon Script (Windows)">userinitmprlogonscript</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1037,technique_name=Boot or Logon Initialization Scripts">windows\system\scripts</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">wow6432node\microsoft\cryptography\oid\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">wow6432node\microsoft\cryptography\providers\trust\</TargetObject>
         <TargetObject condition="contains">{86c86720-42a0-1069-a2e8-08002b30309d}</TargetObject>
-        <TargetObject condition="contains all">\software\microsoft\office\;\outlook\webview\;url</TargetObject>
-        <TargetObject condition="end with">\3\1206</TargetObject>
-        <TargetObject condition="end with">\3\1809</TargetObject>
-        <TargetObject condition="end with">\3\2500</TargetObject>
-        <TargetObject condition="end with">\control\ci\config\vulnerabledriverblocklistenable</TargetObject>
-        <TargetObject condition="end with">\control\deviceguard\hypervisorenforcedcodeintegrity</TargetObject>
-        <TargetObject condition="end with">\control\deviceguard\scenarios\hypervisorenforcedcodeintegrity\enabled</TargetObject>
-        <TargetObject condition="end with">\disableantispyware</TargetObject>
-        <TargetObject condition="end with">\disableantivirus</TargetObject>
-        <TargetObject condition="end with">\disablebehaviormonitoring</TargetObject>
-        <TargetObject condition="end with">\disableioavprotection</TargetObject>
-        <TargetObject condition="end with">\disableonaccessprotection</TargetObject>
-        <TargetObject condition="end with">\disablerealtimemonitoring</TargetObject>
-        <TargetObject condition="end with">\disablescanonrealtimeenable</TargetObject>
-        <TargetObject condition="end with">\disablesecuritysettingscheck</TargetObject>
-        <TargetObject condition="end with">\donotallowexceptions</TargetObject>
-        <TargetObject condition="end with">\enablebho</TargetObject>
-        <TargetObject condition="end with">\enablefirewall</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1137.004,technique_name=Outlook Home Page">\software\microsoft\office\;\outlook\webview\;url</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\3\1206</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\3\1809</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\3\2500</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\control\ci\config\vulnerabledriverblocklistenable</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\control\deviceguard\hypervisorenforcedcodeintegrity</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\control\deviceguard\scenarios\hypervisorenforcedcodeintegrity\enabled</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disableantispyware</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disableantivirus</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disablebehaviormonitoring</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disableioavprotection</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disableonaccessprotection</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disablerealtimemonitoring</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\disablescanonrealtimeenable</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\disablesecuritysettingscheck</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1686.003,technique_name=Windows Host Firewall">\donotallowexceptions</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1176.001,technique_name=Browser Extensions">\enablebho</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1686.003,technique_name=Windows Host Firewall">\enablefirewall</TargetObject>
         <TargetObject condition="end with">\eulaaccepted</TargetObject>
-        <TargetObject condition="end with">\fdenytsconnections</TargetObject>
-        <TargetObject condition="end with">\hidden</TargetObject>
-        <TargetObject condition="end with">\hidefileext</TargetObject>
-        <TargetObject condition="end with">\inprocserver32\(default)</TargetObject>
-        <TargetObject condition="end with">\localserver32\(default)</TargetObject>
-        <TargetObject condition="end with">\microsoft\windows\deviceguard\hypervisorenforcedcodeintegrity</TargetObject>
-        <TargetObject condition="end with">\minint</TargetObject>
-        <TargetObject condition="end with">\open\command\delegateexecute</TargetObject>
-        <TargetObject condition="end with">\reporting\disableenhancednotifications</TargetObject>
-        <TargetObject condition="end with">\scriptleturl\(default)</TargetObject>
-        <TargetObject condition="end with">\showsuperhidden</TargetObject>
-        <TargetObject condition="end with">\spynet\disableblockatfirstseen</TargetObject>
-        <TargetObject condition="end with">\spynetreporting</TargetObject>
-        <TargetObject condition="end with">\submitsamplesconsent</TargetObject>
-        <TargetObject condition="end with">\treatas\(default)</TargetObject>
-        <TargetObject condition="end with">control\terminal server\fsinglesessionperuser</TargetObject>
-        <TargetObject condition="end with">control\terminal server\winstations\rdp-tcp\portnumber</TargetObject>
-        <TargetObject condition="end with">hklm\software\microsoft\security center\</TargetObject>
-        <TargetObject condition="end with">hklm\software\microsoft\windows\currentversion\policies\system\enablelua</TargetObject>
-        <TargetObject condition="end with">hklm\software\microsoft\windows\currentversion\policies\system\localaccounttokenfilterpolicy</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">\fdenytsconnections</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1564.001,technique_name=Hidden Files and Directories">\hidden</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1564.001,technique_name=Hidden Files and Directories">\hidefileext</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\inprocserver32\(default)</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\localserver32\(default)</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\microsoft\windows\deviceguard\hypervisorenforcedcodeintegrity</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\minint</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">\open\command\delegateexecute</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\reporting\disableenhancednotifications</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\scriptleturl\(default)</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1564.001,technique_name=Hidden Files and Directories">\showsuperhidden</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\spynet\disableblockatfirstseen</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\spynetreporting</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\submitsamplesconsent</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\treatas\(default)</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">control\terminal server\fsinglesessionperuser</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">control\terminal server\winstations\rdp-tcp\portnumber</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">hklm\software\microsoft\security center\</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">hklm\software\microsoft\windows\currentversion\policies\system\enablelua</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">hklm\software\microsoft\windows\currentversion\policies\system\localaccounttokenfilterpolicy</TargetObject>
         <TargetObject condition="end with">lastloggedonuser</TargetObject>
-        <TargetObject condition="end with">rdp-tcp\portnumber</TargetObject>
-        <TargetObject condition="end with">services\portproxy\v4tov4</TargetObject>
-        <TargetObject condition="end with">software\microsoft\windows\currentversion\policies\explorer\hidescahealth</TargetObject>
-        <TargetObject condition="end with">user shell folders\startup</TargetObject>
-        <Rule groupRelation="and">
+        <TargetObject condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">rdp-tcp\portnumber</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1090.001,technique_name=Internal Proxy">services\portproxy\v4tov4</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">software\microsoft\windows\currentversion\policies\explorer\hidescahealth</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">user shell folders\startup</TargetObject>
+        <Rule groupRelation="and" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">
           <TargetObject condition="begin with">hklm\system\currentcontrolset\control\print\environments\windows x64\drivers</TargetObject>
           <TargetObject condition="end with">configuration file</TargetObject>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">
           <TargetObject condition="begin with">hklm\system\currentcontrolset\control\print\environments\windows x64\drivers</TargetObject>
           <TargetObject condition="end with">data file</TargetObject>
         </Rule>
-        <TargetObject condition="contains">classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\instance</TargetObject>
-        <TargetObject condition="contains">classes\clsid\{7ed96837-96f0-4812-b211-f13c24117ed3}\instance</TargetObject>
-        <TargetObject condition="contains">classes\clsid\{abe3b9a4-257d-4b97-bd1a-294af496222e}\instance</TargetObject>
-        <TargetObject condition="contains">classes\clsid\{ac757296-3522-4e11-9862-c17be5a1767e}\instance</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\clsid\{083863f1-70de-11d0-bd40-00a0c911ce86}\instance</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\clsid\{7ed96837-96f0-4812-b211-f13c24117ed3}\instance</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\clsid\{abe3b9a4-257d-4b97-bd1a-294af496222e}\instance</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">classes\clsid\{ac757296-3522-4e11-9862-c17be5a1767e}\instance</TargetObject>
         <TargetObject condition="contains">clients\mail</TargetObject>
-        <TargetObject condition="contains">control panel\desktop\scrnsave.exe</TargetObject>
-        <TargetObject condition="contains">control\terminal server\addins</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\font drivers</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\windows\iconservicelib</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\appsetup</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\taskman</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\userinit</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows nt\currentversion\winlogon\vmapplet</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\credential provider filters</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\credential providers</TargetObject>
-        <TargetObject condition="contains">hklm\software\microsoft\windows\currentversion\authentication\plap providers</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\authentication packages</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\notification packages</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\osconfig\security packages</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\lsa\security packages</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\networkprovider\order</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\print\monitors</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\print\providers</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\safeboot\alternateshell</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\securityproviders\securityproviders</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\servicecontrolmanagerextension</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\appcertdlls</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\bootexecute</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\execute</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\knowndlls</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\s0initialcommand</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\session manager\setupexecute</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\fdenytsconnections</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\wds\rdpwd\startupprograms</TargetObject>
-        <TargetObject condition="contains">hklm\system\currentcontrolset\control\terminal server\winstations\rdp-tcp\</TargetObject>
-        <TargetObject condition="contains">hklm\system\setup\cmdline</TargetObject>
-        <TargetObject condition="contains">microsoft\active setup\installed components</TargetObject>
-        <TargetObject condition="contains">microsoft\command processor\autorun</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.002,technique_name=Screensaver">control panel\desktop\scrnsave.exe</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">control\terminal server\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\software\microsoft\windows nt\currentversion\font drivers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\software\microsoft\windows nt\currentversion\windows\iconservicelib</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">hklm\software\microsoft\windows nt\currentversion\winlogon\appsetup</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\software\microsoft\windows nt\currentversion\winlogon\gpextensions</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">hklm\software\microsoft\windows nt\currentversion\winlogon\taskman</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">hklm\software\microsoft\windows nt\currentversion\winlogon\userinit</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">hklm\software\microsoft\windows nt\currentversion\winlogon\vmapplet</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1556,technique_name=Modify Authentication Process">hklm\software\microsoft\windows\currentversion\authentication\credential provider filters</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1556,technique_name=Modify Authentication Process">hklm\software\microsoft\windows\currentversion\authentication\credential providers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1556,technique_name=Modify Authentication Process">hklm\software\microsoft\windows\currentversion\authentication\plap providers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.002,technique_name=Authentication Package">hklm\system\currentcontrolset\control\lsa\authentication packages</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1556.002,technique_name=Password Filter DLL">hklm\system\currentcontrolset\control\lsa\notification packages</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.005,technique_name=Security Support Provider">hklm\system\currentcontrolset\control\lsa\osconfig\security packages</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.005,technique_name=Security Support Provider">hklm\system\currentcontrolset\control\lsa\security packages</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1556.008,technique_name=Network Provider DLL">hklm\system\currentcontrolset\control\networkprovider\order</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.010,technique_name=Port Monitors">hklm\system\currentcontrolset\control\print\monitors</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\system\currentcontrolset\control\print\providers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1688,technique_name=Safe Mode Boot">hklm\system\currentcontrolset\control\safeboot\alternateshell</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.005,technique_name=Security Support Provider">hklm\system\currentcontrolset\control\securityproviders\securityproviders</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1543.003,technique_name=Windows Service">hklm\system\currentcontrolset\control\servicecontrolmanagerextension</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.009,technique_name=AppCert DLLs">hklm\system\currentcontrolset\control\session manager\appcertdlls</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">hklm\system\currentcontrolset\control\session manager\bootexecute</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">hklm\system\currentcontrolset\control\session manager\execute</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1574.001,technique_name=DLL">hklm\system\currentcontrolset\control\session manager\knowndlls</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">hklm\system\currentcontrolset\control\session manager\s0initialcommand</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">hklm\system\currentcontrolset\control\session manager\setupexecute</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">hklm\system\currentcontrolset\control\terminal server\fdenytsconnections</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\system\currentcontrolset\control\terminal server\wds\rdpwd\startupprograms</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">hklm\system\currentcontrolset\control\terminal server\winstations\rdp-tcp\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">hklm\system\setup\cmdline</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.014,technique_name=Active Setup">microsoft\active setup\installed components</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">microsoft\command processor\autorun</TargetObject>
         <TargetObject condition="contains">microsoft\internet explorer\desktop\components</TargetObject>
-        <TargetObject condition="contains">microsoft\internet explorer\explorer bars</TargetObject>
-        <TargetObject condition="contains">microsoft\office\access\addins</TargetObject>
-        <TargetObject condition="contains">microsoft\office\excel\addins</TargetObject>
-        <TargetObject condition="contains">microsoft\office\outlook\addins</TargetObject>
-        <TargetObject condition="contains">microsoft\office\powerpoint\addins</TargetObject>
-        <TargetObject condition="contains">microsoft\office\word\addins</TargetObject>
-        <TargetObject condition="contains">microsoft\terminal server client</TargetObject>
-        <TargetObject condition="contains">microsoft\vba\monitors</TargetObject>
-        <TargetObject condition="contains">microsoft\windows ce services\autostartonconnect</TargetObject>
-        <TargetObject condition="contains">microsoft\windows ce services\autostartondisconnect</TargetObject>
-        <TargetObject condition="contains">microsoft\windows nt\currentversion\drivers32</TargetObject>
-        <TargetObject condition="contains">microsoft\windows nt\currentversion\image file execution options</TargetObject>
-        <TargetObject condition="contains">microsoft\windows nt\currentversion\windows\appinit_dlls</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\aedebug</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\app paths\</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\sharedtaskscheduler</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shell extensions</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shellexecutehooks</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\explorer\shellserviceobjects</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions">microsoft\internet explorer\explorer bars</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\access\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\excel\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\outlook\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\powerpoint\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137.006,technique_name=Add-ins">microsoft\office\word\addins</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">microsoft\terminal server client</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1137,technique_name=Office Application Startup">microsoft\vba\monitors</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">microsoft\windows ce services\autostartonconnect</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">microsoft\windows ce services\autostartondisconnect</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">microsoft\windows nt\currentversion\drivers32</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.012,technique_name=Image File Execution Options Injection">microsoft\windows nt\currentversion\image file execution options</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.010,technique_name=AppInit DLLs">microsoft\windows nt\currentversion\windows\appinit_dlls</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">microsoft\windows\currentversion\aedebug</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">microsoft\windows\currentversion\app paths\</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">microsoft\windows\currentversion\explorer\sharedtaskscheduler</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">microsoft\windows\currentversion\explorer\shell extensions</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">microsoft\windows\currentversion\explorer\shellexecutehooks</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">microsoft\windows\currentversion\explorer\shelliconoverlayidentifiers</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">microsoft\windows\currentversion\explorer\shellserviceobjects</TargetObject>
         <TargetObject condition="contains">microsoft\windows\currentversion\explorer\tbden</TargetObject>
-        <TargetObject condition="contains">microsoft\windows\currentversion\systemrestore</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1490,technique_name=Inhibit System Recovery">microsoft\windows\currentversion\systemrestore</TargetObject>
         <TargetObject condition="contains">microsoft\windows\currentversion\windowsupdate\setup\servicestartup\</TargetObject>
-        <TargetObject condition="contains">services\winsock2\parameters\namespace_catalog5\catalog_entries</TargetObject>
-        <TargetObject condition="contains">services\winsock2\parameters\namespace_catalog5\catalog_entries64</TargetObject>
-        <TargetObject condition="contains">services\winsock2\parameters\protocol_catalog9\catalog_entries</TargetObject>
-        <TargetObject condition="contains">services\winsock2\parameters\protocol_catalog9\catalog_entries64</TargetObject>
-        <TargetObject condition="contains">software\classes\.cmd</TargetObject>
-        <TargetObject condition="contains">software\classes\.exe</TargetObject>
-        <TargetObject condition="contains">software\classes\filter</TargetObject>
-        <TargetObject condition="contains">software\microsoft\ctf\langbaraddin</TargetObject>
-        <TargetObject condition="contains">software\microsoft\internet explorer\urlsearchhooks</TargetObject>
-        <TargetObject condition="contains">software\microsoft\windows nt\currentversion\appcompatflags\custom</TargetObject>
-        <TargetObject condition="contains">software\microsoft\windows nt\currentversion\appcompatflags\installedsdb</TargetObject>
-        <TargetObject condition="contains">software\microsoft\windows\currentversion\policies\system\shell</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">services\winsock2\parameters\namespace_catalog5\catalog_entries</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">services\winsock2\parameters\namespace_catalog5\catalog_entries64</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">services\winsock2\parameters\protocol_catalog9\catalog_entries</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">services\winsock2\parameters\protocol_catalog9\catalog_entries64</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">software\classes\.cmd</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association">software\classes\.exe</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">software\classes\filter</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution">software\microsoft\ctf\langbaraddin</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions">software\microsoft\internet explorer\urlsearchhooks</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.011,technique_name=Application Shimming">software\microsoft\windows nt\currentversion\appcompatflags\custom</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1546.011,technique_name=Application Shimming">software\microsoft\windows nt\currentversion\appcompatflags\installedsdb</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.004,technique_name=Winlogon Helper DLL">software\microsoft\windows\currentversion\policies\system\shell</TargetObject>
         <TargetObject condition="contains">software\winrar</TargetObject>
-        <TargetObject condition="end with">\launchprotected</TargetObject>
-        <TargetObject condition="end with">\runasppl</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\launchprotected</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\runasppl</TargetObject>
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
@@ -1768,7 +1768,7 @@
         </Rule>
         <TargetFilename condition="end with">.lnk</TargetFilename>
         <!--Shortcut file | Credit @ion-storm -->
-        <TargetFilename condition="contains">Content.Outlook</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1566.001,technique_name=Spearphishing Attachment">Content.Outlook</TargetFilename>
         <!--Microsoft:Outlook: Attachments-->
         <!--PRIVACY WARNING-->
         <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell">.ps1</TargetFilename>
@@ -1789,7 +1789,7 @@
         <!--VisualBasicScripting files-->
         <TargetFilename condition="end with">.vbs</TargetFilename>
         <!--VisualBasicScripting files-->
-        <TargetFilename condition="contains">startup</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">startup</TargetFilename>
         <TargetFilename condition="end with">.chm</TargetFilename>
         <TargetFilename condition="end with">.doc</TargetFilename>
         <TargetFilename condition="end with">.jse</TargetFilename>
@@ -1797,7 +1797,7 @@
         <TargetFilename condition="end with">.sct</TargetFilename>
         <TargetFilename condition="end with">.wsc</TargetFilename>
         <TargetFilename condition="end with">.wsf</TargetFilename>
-        <TargetFilename condition="end with">:newads</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1564.004,technique_name=NTFS File Attributes">:newads</TargetFilename>
       </FileCreateStreamHash>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -1992,7 +1992,7 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <PipeEvent onmatch="include">
-        <PipeName condition="begin with">\demon_pipe</PipeName>
+        <PipeName condition="begin with" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\demon_pipe</PipeName>
         <Rule groupRelation="and">
           <PipeName condition="begin with">\</PipeName>
           <EventType>CreatePipe</EventType>
@@ -2025,7 +2025,7 @@
         <PipeName condition="begin with" name="technique_id=T1021.002,technique_name=SMB/Windows Admin Shares">\PSEXESVC</PipeName>
         <PipeName condition="begin with" name="technique_id=T1049,technique_name=System Network Connections Discovery">\srvsvc</PipeName>
         <!--session enumeration-->
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">
           <PipeName condition="begin with">\TSVCPIPE</PipeName>
         </Rule>
         <PipeName condition="begin with" name="technique_id=T1033,technique_name=System Owner/User Discovery">\winreg</PipeName>
@@ -2074,9 +2074,9 @@
         <Image condition="contains">:\users\public\</Image>
         <Image condition="contains">:\windows\system32\tasks\</Image>
         <Image condition="contains">:\windows\tasks\</Image>
-        <Image condition="contains">\microsoft\windows\start menu\programs\startup\</Image>
-        <Image condition="end with">\scrcons.exe</Image>
-        <Rule groupRelation="and">
+        <Image condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">\microsoft\windows\start menu\programs\startup\</Image>
+        <Image condition="end with" name="technique_id=T1546.003,technique_name=Windows Management Instrumentation Event Subscription">\scrcons.exe</Image>
+        <Rule groupRelation="and" name="technique_id=T1552.004,technique_name=Private Keys">
           <EventType condition="is">connectpipe</EventType>
           <PipeName condition="is">\microsoft##wid\tsql\query</PipeName>
         </Rule>
@@ -2879,7 +2879,7 @@
           <CommandLine condition="contains any">cl;clear-log</CommandLine>
         </Rule>
         <Rule groupRelation="or" name="Indicator Removal">
-          <OriginalFileName condition="is" name="Event Log Access">wevtutil.exe</OriginalFileName>
+          <OriginalFileName condition="is" name="technique_id=T1685.005,technique_name=Clear Windows Event Logs">wevtutil.exe</OriginalFileName>
           <!-- read and (possibly) modify the Windows Eventlog, not inherently malicious -->
           <OriginalFileName condition="is" name="technique_id=T1070,technique_name=Indicator Removal">fsutil.exe</OriginalFileName>
           <!-- Can be used to zero out files https://lolbas-project.github.io/lolbas/Binaries/fsutil/ -->
@@ -3274,203 +3274,203 @@
           <TargetFilename condition="contains">\Microsoft\Windows Defender Advanced Threat Protection\</TargetFilename>
           <Image condition="excludes any">\Windows Defender Advanced Threat Protection\;\Windows Defender\</Image>
         </Rule>
-        <TargetFilename condition="contains all">C:\Program Files\Microsoft SQL Server;\Shared\ErrorDumps</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion">C:\Program Files\Microsoft SQL Server;\Shared\ErrorDumps</TargetFilename>
         <!--Writable for all users-->
-        <TargetFilename condition="contains all">C:\Program Files\Microsoft SQL Server;\DataDumps</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion">C:\Program Files\Microsoft SQL Server;\DataDumps</TargetFilename>
         <!--Writable for all users-->
-        <TargetFilename condition="contains all">C:\Program Files (X86)\Microsoft SQL Server\;Shared\ErrorDumps</TargetFilename>
+        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion">C:\Program Files (X86)\Microsoft SQL Server\;Shared\ErrorDumps</TargetFilename>
         <!--Writable for all users-->
         <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="contains all">C:\PS-Transcripts\;PowerShell_transcript</TargetFilename>
           <!--Default PowerShell transcript folder-->
           <TargetFilename condition="contains">.txt</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Program Files\Qualys\QualysAgent</TargetFilename>
           <!--Writable for all users-->
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="contains">\Downloads\</TargetFilename>
           <!--User Download folder-->
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="contains">\Appdata\Local\Temp\</TargetFilename>
           <!--User Temp folder-->
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="contains">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
           <!--Microsoft Outlook Temp folder-->
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Intel</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Mozilla</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\chocolatey\logs</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\DeviceSync</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\PlayReady</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\User Account Pictures</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Crypto\DSS\MachineKeys</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\NetFramework\BreadcrumbStore</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Office\Heartbeat</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows\WER\ReportQueue</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows\WER\Temp</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Intel</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Mozilla</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\chocolatey\logs</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\DeviceSync</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\PlayReady</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\User Account Pictures</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Crypto\DSS\MachineKeys</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\NetFramework\BreadcrumbStore</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Office\Heartbeat</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\ReportArchive</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\ReportQueue</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\Temp</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\Tasks</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\tracing</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\Registration\CRMLog</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\System32\Tasks</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\System32\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
           <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
-        <TargetFilename condition="contains">:\programdata\.</TargetFilename>
-        <TargetFilename condition="contains">:\windows\tasks</TargetFilename>
-        <TargetFilename condition="contains">\microsoft\windows\start menu\programs\startup\</TargetFilename>
-        <TargetFilename condition="end with">.bas</TargetFilename>
-        <TargetFilename condition="end with">.bat</TargetFilename>
-        <TargetFilename condition="end with">.chm</TargetFilename>
-        <TargetFilename condition="end with">.com</TargetFilename>
-        <TargetFilename condition="end with">.cpl</TargetFilename>
-        <TargetFilename condition="end with">.csh</TargetFilename>
-        <TargetFilename condition="end with">.hta</TargetFilename>
-        <TargetFilename condition="end with">.js</TargetFilename>
-        <TargetFilename condition="end with">.jse</TargetFilename>
-        <TargetFilename condition="end with">.ksh</TargetFilename>
-        <TargetFilename condition="end with">.mht</TargetFilename>
-        <TargetFilename condition="end with">.msh</TargetFilename>
-        <TargetFilename condition="end with">.msh1</TargetFilename>
-        <TargetFilename condition="end with">.msh1xml</TargetFilename>
-        <TargetFilename condition="end with">.msh2</TargetFilename>
-        <TargetFilename condition="end with">.msh2xml</TargetFilename>
-        <TargetFilename condition="end with">.mshxml</TargetFilename>
-        <TargetFilename condition="end with">.ocx</TargetFilename>
-        <TargetFilename condition="end with">.pl</TargetFilename>
-        <TargetFilename condition="end with">.ps1</TargetFilename>
-        <TargetFilename condition="end with">.ps1xml</TargetFilename>
-        <TargetFilename condition="end with">.ps2</TargetFilename>
-        <TargetFilename condition="end with">.ps2xml</TargetFilename>
-        <TargetFilename condition="end with">.psc1</TargetFilename>
-        <TargetFilename condition="end with">.psc2</TargetFilename>
-        <TargetFilename condition="end with">.scr</TargetFilename>
-        <TargetFilename condition="end with">.sct</TargetFilename>
-        <TargetFilename condition="end with">.sys</TargetFilename>
-        <TargetFilename condition="end with">.vb</TargetFilename>
-        <TargetFilename condition="end with">.vbe</TargetFilename>
-        <TargetFilename condition="end with">.vbs</TargetFilename>
-        <TargetFilename condition="end with">.ws</TargetFilename>
-        <TargetFilename condition="end with">.wsc</TargetFilename>
-        <TargetFilename condition="end with">.wsf</TargetFilename>
-        <TargetFilename condition="end with">.wsh</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">:\programdata\.</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">:\windows\tasks</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">\microsoft\windows\start menu\programs\startup\</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.bas</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.bat</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.chm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.com</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.cpl</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.csh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.hta</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.js</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.jse</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ksh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.mht</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.msh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.msh1</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.msh1xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.msh2</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.msh2xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.mshxml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ocx</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.pl</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ps1</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ps1xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ps2</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ps2xml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.psc1</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.psc2</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.scr</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.sct</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.sys</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.vb</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.vbe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.vbs</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.ws</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.wsc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.wsf</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.wsh</TargetFilename>
         <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
       </FileDeleteDetected>
     </RuleGroup>
@@ -3501,7 +3501,7 @@
         <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job">taskeng.exe</Image>
         <Image condition="begin with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">C:\WINDOWS\system32\wbem\scrcons.exe</Image>
         <Image condition="image" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiprvse.exe</Image>
-        <Image condition="image">wevtutil.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">wevtutil.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">pcalua.exe</Image>
         <!--Microsoft:Windows: Program Compatibility Assistant)-->
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">cscript.exe</Image>
@@ -3586,7 +3586,7 @@
         <!--User Download folder-->
         <TargetFilename condition="contains">\Appdata\Local\Temp\</TargetFilename>
         <!--User Temp folder-->
-        <TargetFilename condition="contains">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1566.001,technique_name=Spearphishing Attachment">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
         <!--Microsoft Outlook Temp folder-->
         <TargetFilename condition="contains all" name="technique_id=T1176.002,technique_name=IDE Extensions">\Users\;\.vscode\extensions\</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1176.002,technique_name=IDE Extensions">\Users\;\.vscode-insiders\extensions\</TargetFilename>
@@ -3608,59 +3608,59 @@
         <TargetFilename condition="begin with">C:\Windows\System32\Tasks</TargetFilename>
         <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
         <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
-        <Image condition="image">acrord32.exe</Image>
-        <Image condition="image">calc.exe</Image>
-        <Image condition="image">certoc.exe</Image>
-        <Image condition="image">certreq.exe</Image>
-        <Image condition="image">eqnedt32.exe</Image>
-        <Image condition="image">esentutl.exe</Image>
-        <Image condition="image">finger.exe</Image>
-        <Image condition="image">msohtmed.exe</Image>
-        <Image condition="image">mspaint.exe</Image>
-        <Image condition="image">notepad.exe</Image>
-        <Image condition="image">onenote.exe</Image>
-        <Image condition="image">onenoteim.exe</Image>
-        <Image condition="image">onenotem.exe</Image>
-        <Image condition="image">rdrcef.exe</Image>
-        <Image condition="image">visio.exe</Image>
-        <Image condition="image">wordpad.exe</Image>
-        <Image condition="image">wordview.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">acrord32.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">calc.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certoc.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">certreq.exe</Image>
+        <Image condition="image" name="technique_id=T1203,technique_name=Exploitation for Client Execution">eqnedt32.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">esentutl.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">finger.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">msohtmed.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">mspaint.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">notepad.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenote.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenoteim.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">onenotem.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">rdrcef.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">visio.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">wordpad.exe</Image>
+        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File">wordview.exe</Image>
         <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
         <TargetFilename condition="begin with">c:\users\public\</TargetFilename>
         <TargetFilename condition="begin with">c:\windows\debug\</TargetFilename>
         <TargetFilename condition="begin with">c:\windows\fonts\</TargetFilename>
         <TargetFilename condition="begin with">c:\windows\help\</TargetFilename>
         <TargetFilename condition="begin with">c:\windows\logs\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\system32\spool\printers\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\system32\spool\servers\</TargetFilename>
+        <TargetFilename condition="begin with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">c:\windows\system32\spool\printers\</TargetFilename>
+        <TargetFilename condition="begin with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">c:\windows\system32\spool\servers\</TargetFilename>
         <TargetFilename condition="contains all">c:\users\;\contacts\</TargetFilename>
         <TargetFilename condition="contains all">c:\users\;\music\</TargetFilename>
         <TargetFilename condition="contains all">c:\users\;\pictures\</TargetFilename>
         <TargetFilename condition="contains all">c:\users\;\videos\</TargetFilename>
-        <TargetFilename condition="end with">.7z.exe</TargetFilename>
-        <TargetFilename condition="end with">.doc.exe</TargetFilename>
-        <TargetFilename condition="end with">.docm.exe</TargetFilename>
-        <TargetFilename condition="end with">.docx.exe</TargetFilename>
-        <TargetFilename condition="end with">.htm.exe</TargetFilename>
-        <TargetFilename condition="end with">.html.exe</TargetFilename>
-        <TargetFilename condition="end with">.iso.exe</TargetFilename>
-        <TargetFilename condition="end with">.pdf.exe</TargetFilename>
-        <TargetFilename condition="end with">.ppt.exe</TargetFilename>
-        <TargetFilename condition="end with">.pptx.exe</TargetFilename>
-        <TargetFilename condition="end with">.rar.exe</TargetFilename>
-        <TargetFilename condition="end with">.rtf.exe</TargetFilename>
-        <TargetFilename condition="end with">.txt.exe</TargetFilename>
-        <TargetFilename condition="end with">.xls.exe</TargetFilename>
-        <TargetFilename condition="end with">.xlsm.exe</TargetFilename>
-        <TargetFilename condition="end with">.xlsx.exe</TargetFilename>
-        <TargetFilename condition="end with">.zip.exe</TargetFilename>
-        <TargetFilename condition="end with">\bamboozledr.exe</TargetFilename>
-        <TargetFilename condition="end with">\createprocessasppl.exe</TargetFilename>
-        <TargetFilename condition="end with">\entenloader.exe</TargetFilename>
-        <TargetFilename condition="end with">\evtmutehook.dll</TargetFilename>
-        <TargetFilename condition="end with">\sharpevtmute.exe</TargetFilename>
-        <TargetFilename condition="end with">\sysmoneop.exe</TargetFilename>
-        <TargetFilename condition="end with">\sysmonquiet.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.7z.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.doc.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.docm.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.docx.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.htm.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.html.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.iso.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.pdf.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.ppt.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.pptx.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.rar.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.rtf.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.txt.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.xls.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.xlsm.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.xlsx.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension">.zip.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\bamboozledr.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\createprocessasppl.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\entenloader.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\evtmutehook.dll</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\sharpevtmute.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\sysmoneop.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\sysmonquiet.exe</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">.sys</TargetFilename>
       </FileExecutableDetected>
     </RuleGroup>
@@ -3746,11 +3746,11 @@
         <!-- Research needed on how many of these tools are capable of making a network connection - see ipconfig.exe -->
         <Rule groupRelation="or" name="Unusual Connection">
           <Image condition="image">dllhost.exe</Image>
-          <Image condition="image">hh.exe</Image>
+          <Image condition="image" name="technique_id=T1218.001,technique_name=Compiled HTML File">hh.exe</Image>
           <!--Microsoft:Windows: HTML Helper-->
           <Image condition="image">klist.exe</Image>
           <!--Microsoft:Windows: show cached kerberos tickets -->
-          <Image condition="image">schtasks.exe</Image>
+          <Image condition="image" name="technique_id=T1053.005,technique_name=Scheduled Task">schtasks.exe</Image>
           <!--Microsoft:Windows: Command and Scripting Interpreter to local and remote tasks -->
           <Image condition="image">taskkill.exe</Image>
           <!--Microsoft:Windows: Kill processes, has remote ability -->
@@ -3911,14 +3911,14 @@
         <!--Microsoft:WindowsManagementInstrumentation: Credit @Cyb3rOps [ https://gist.github.com/Neo23x0/a4b4af9481e01e749409 ] -->
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">wscript.exe</Image>
         <!--Microsoft:WindowsScriptingHost: | Credit @arekfurt -->
-        <Image condition="image">driverquery.exe</Image>
+        <Image condition="image" name="technique_id=T1082,technique_name=System Information Discovery">driverquery.exe</Image>
         <!--Microsoft:Windows: Remote recognisance of system configuration, oudated/vulnerable drivers -->
         <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">dsquery.exe</Image>
         <!--Microsoft: Query Active Directory -->
         <Image condition="image" name="technique_id=T1069,technique_name=Permission Groups Discovery">AdFind.exe</Image>
-        <Image condition="image">hh.exe</Image>
+        <Image condition="image" name="technique_id=T1218.001,technique_name=Compiled HTML File">hh.exe</Image>
         <!--Microsoft:Windows: HTML Help Executable, opens CHM files -->
-        <Image condition="image">infDefaultInstall.exe</Image>
+        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">infDefaultInstall.exe</Image>
         <!--Microsoft: [ https://github.com/huntresslabs/evading-autoruns ] | Credit @KyleHanslovan -->
         <Image condition="image">javaw.exe</Image>
         <!--Java: Monitor usage of vulnerable application and init from JAR files -->
@@ -3946,7 +3946,7 @@
         <!--Microsoft:Windows: Kill processes, has remote ability -->
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">replace.exe</Image>
         <!--May need tuning on servers-->
-        <Rule groupRelation="and" name="Outbound SMB anomalous connections">
+        <Rule groupRelation="and" name="technique_id=T1021.002,technique_name=SMB/Windows Admin Shares">
           <Protocol condition="is">tcp</Protocol>
           <DestinationPort condition="is">445</DestinationPort>
           <ProcessId condition="is not">4</ProcessId>
@@ -4024,7 +4024,7 @@
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\SysWOW64</Image>
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution">SyncAppvPublishingServer.exe</Image>
         <!--TOR - Frequently used by malware-->
-        <Image condition="image">tor.exe</Image>
+        <Image condition="image" name="technique_id=T1090.003,technique_name=Multi-hop Proxy">tor.exe</Image>
         <!--Tor [ https://www.hybrid-analysis.com/sample/800bf028a23440134fc834efc5c1e02cc70f05b2e800bbc285d7c92a4b126b1c?environmentId=100 ] -->
         <!--Ports: Tor-->
         <DestinationPort condition="is" name="technique_id=T1571,technique_name=Non-Standard Port">1723</DestinationPort>
@@ -4037,34 +4037,34 @@
         <!--Tor protocol [ http://www.computerworlduk.com/tutorial/security/tor-enterprise-2016-blocking-malware-darknet-use-rogue-nodes-3633907/ ] -->
         <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management">5985</DestinationPort>
         <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management">5986</DestinationPort>
-        <DestinationPort condition="is">143</DestinationPort>
+        <DestinationPort condition="is" name="technique_id=T1071.003,technique_name=Mail Protocols">143</DestinationPort>
         <Image condition="begin with">\</Image>
         <Image condition="begin with">c:\intel</Image>
         <Image condition="begin with">c:\perflogs</Image>
         <Image condition="begin with">c:\recycle</Image>
         <Image condition="begin with">c:\windows\fonts</Image>
         <Image condition="begin with">c:\windows\system32\config</Image>
-        <Image condition="image">calc.exe</Image>
-        <Image condition="image">calculatorapp.exe</Image>
-        <Image condition="image">cmstp.exe</Image>
-        <Image condition="image">findstr.exe</Image>
-        <Image condition="image">gfxdownloadwrapper.exe</Image>
-        <Image condition="image">makecab.exe</Image>
-        <Image condition="image">mstsc.exe</Image>
-        <Image condition="image">nc.exe</Image>
-        <Image condition="image">nc64.exe</Image>
-        <Image condition="image">ncat.exe</Image>
-        <Image condition="image">netcat.exe</Image>
-        <Image condition="image">nmap.exe</Image>
-        <Image condition="image">powershell_ise.exe</Image>
-        <Image condition="image">procdump.exe</Image>
-        <Image condition="image">procdump64.exe</Image>
-        <Image condition="image">psexec64.exe</Image>
-        <Image condition="image">psinfo.exe</Image>
-        <Image condition="image">pwsh.exe</Image>
-        <Image condition="image">rdcman.exe</Image>
-        <Image condition="image">winlogon.exe</Image>
-        <Image condition="image">wsl.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">calc.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">calculatorapp.exe</Image>
+        <Image condition="image" name="technique_id=T1218.003,technique_name=CMSTP">cmstp.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">findstr.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">gfxdownloadwrapper.exe</Image>
+        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">makecab.exe</Image>
+        <Image condition="image" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">mstsc.exe</Image>
+        <Image condition="image" name="technique_id=T1095,technique_name=Non-Application Layer Protocol">nc.exe</Image>
+        <Image condition="image" name="technique_id=T1095,technique_name=Non-Application Layer Protocol">nc64.exe</Image>
+        <Image condition="image" name="technique_id=T1095,technique_name=Non-Application Layer Protocol">ncat.exe</Image>
+        <Image condition="image" name="technique_id=T1095,technique_name=Non-Application Layer Protocol">netcat.exe</Image>
+        <Image condition="image" name="technique_id=T1046,technique_name=Network Service Discovery">nmap.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">powershell_ise.exe</Image>
+        <Image condition="image" name="technique_id=T1003.001,technique_name=LSASS Memory">procdump.exe</Image>
+        <Image condition="image" name="technique_id=T1003.001,technique_name=LSASS Memory">procdump64.exe</Image>
+        <Image condition="image" name="technique_id=T1569.002,technique_name=Service Execution">psexec64.exe</Image>
+        <Image condition="image" name="technique_id=T1082,technique_name=System Information Discovery">psinfo.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">pwsh.exe</Image>
+        <Image condition="image" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">rdcman.exe</Image>
+        <Image condition="image" name="technique_id=T1055,technique_name=Process Injection">winlogon.exe</Image>
+        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">wsl.exe</Image>
         <Image condition="image">wt.exe</Image>
       </NetworkConnect>
     </RuleGroup>
@@ -4155,8 +4155,8 @@
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">mstask.dll</ImageLoaded>
         <!---Thanks to Carlos Perez-->
         <ImageLoaded condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">wshom.ocx</ImageLoaded>
-        <OriginalFileName condition="is">scrrun.dll</OriginalFileName>
-        <OriginalFileName condition="is">vbscript.dll</OriginalFileName>
+        <OriginalFileName condition="is" name="technique_id=T1059.005,technique_name=Visual Basic">scrrun.dll</OriginalFileName>
+        <OriginalFileName condition="is" name="technique_id=T1059.005,technique_name=Visual Basic">vbscript.dll</OriginalFileName>
         <ImageLoaded condition="contains any" name="technique_id=T1003,technique_name=OS Credential Dumping">dbghelp.dll;dbgcore.dll</ImageLoaded>
         <!--https://github.com/SigmaHQ/sigma/blob/master/rules/windows/image_load/image_load_dll_dbghelp_dbgcore_susp_load.yml-->
         <!--Detect execution of HTA using the IE Javascript engine to bypass AMSI-->
@@ -4266,9 +4266,9 @@
           <OriginalFileName condition="is">urlmon.dll</OriginalFileName>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiutils.dll</ImageLoaded>
-        <ImageLoaded condition="is">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
-        <ImageLoaded condition="is">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
-        <ImageLoaded condition="is">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
+        <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
+        <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
+        <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
       </ImageLoad>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
