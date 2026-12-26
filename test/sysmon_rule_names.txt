@@ -75,6 +75,7 @@ rule=include_hp_critical_services
 rule=include_hta_scripts
 rule=include_html_smuggling
 rule=include_hybrid_connection_manager
+rule=include_hyperi_port_proxy
 rule=include_hyperi_tls_check
 rule=include_image_file_exec_options
 rule=include_installutil

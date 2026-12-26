@@ -1244,8 +1244,6 @@
         <TargetObject condition="begin with" name="rule=include_sensitive_hive_registry_changes">HKLM\SAM\</TargetObject>
         <TargetObject condition="begin with" name="rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\SAM\</TargetObject>
-        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="rule=include_sip_trust_provider_hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="rule=include_sip_trust_provider_hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -1736,10 +1734,13 @@
         <TargetObject condition="end with" name="rule=include_acsc_autoruns">\runasppl</TargetObject>
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
+        <TargetObject condition="contains" name="rule=include_hyperi_port_proxy">\Services\PortProxy\</TargetObject>
         <Rule groupRelation="and" name="rule=include_hyperi_tls_check">
           <TargetObject condition="begin with">HKLM\SOFTWARE\HyperI\TlsCheck</TargetObject>
           <User condition="is not">NT SERVICE\HyperITlsCheck</User>
         </Rule>
+        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3500,7 +3501,7 @@
         <Image condition="image" name="rule=include_living_off_the_land">taskeng.exe</Image>
         <Image condition="begin with" name="rule=include_living_off_the_land">C:\WINDOWS\system32\wbem\scrcons.exe</Image>
         <Image condition="image" name="rule=include_living_off_the_land">wmiprvse.exe</Image>
-        <Image condition="image" name="rule=include_living_off_the_land">wevtutil.exe</Image>
+        <Image condition="image">wevtutil.exe</Image>
         <Image condition="image" name="rule=include_living_off_the_land">pcalua.exe</Image>
         <!--Microsoft:Windows: Program Compatibility Assistant)-->
         <Image condition="image" name="rule=include_living_off_the_land">cscript.exe</Image>

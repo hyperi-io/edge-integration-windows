@@ -232,6 +232,19 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
         }
         @{
+            Name    = 'port forward, with its ATT&CK tag and not the one of any service key'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\PortProxy\v4tov4\tcp'
+                if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+                Set-ItemProperty -LiteralPath $key -Name $t.Marker -Value 'probe'
+                Remove-ItemProperty -LiteralPath $key -Name $t.Marker
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\PortProxy\v4tov4\tcp\$($t.Marker)" -and $t.Event.RuleName -like '*T1090.001*' }
+        }
+        @{
             Name    = 'named pipe with a RemCom name'
             EventId = 17
             Fires   = 'low', 'medium', 'high'

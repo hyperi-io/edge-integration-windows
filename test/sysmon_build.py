@@ -33,8 +33,14 @@ UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
 # Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
 DNS_DIR = "22_dns_query/"
-# Include modules that match every event. They merge last, after the tagged rules.
-CATCH_ALL = frozenset({"1_process_creation/include_every_process.xml"})
+# Include modules so broad that their rules match before narrower ones with a
+# technique. They merge last.
+CATCH_ALL = frozenset(
+    {
+        "1_process_creation/include_every_process.xml",
+        "12_13_14_registry_event/include_services.xml",
+    }
+)
 TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
 ARCHITECTURES = {
     "x86_64": "amd64",

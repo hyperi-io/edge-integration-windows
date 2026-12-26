@@ -1,6 +1,5 @@
 channel,provider,event_id,technique_ids
 Application,,15281,T1505.001
-Application,,15457,T1505.001
 Application,,18456,T1110
 Application,ASP.NET 2.0.50727.0,1309,T1190
 Application,ASP.NET 2.0.50727.0,1316,T1190

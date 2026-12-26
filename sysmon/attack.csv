@@ -11,7 +11,7 @@ module,match,technique_id,technique_name
 11_file_create/include_acsc_dangerous_types.xml,].msh,T1059.001,PowerShell
 11_file_create/include_acsc_dangerous_types.xml,].ps,T1059.001,PowerShell
 11_file_create/include_acsc_dangerous_types.xml,].bas,T1059.005,Visual Basic
-11_file_create/include_acsc_dangerous_types.xml,].ws,T1059.005,Visual Basic
+11_file_create/include_acsc_dangerous_types.xml,].ws,T1059,Command and Scripting Interpreter
 11_file_create/include_acsc_dangerous_types.xml,].msc,T1218.014,MMC
 11_file_create/include_acsc_dangerous_types.xml,].sdb,T1546.011,Application Shimming
 11_file_create/include_acsc_dangerous_types.xml,,,
@@ -29,6 +29,7 @@ module,match,technique_id,technique_name
 11_file_create/include_kirbi.xml,,T1558,Steal or Forge Kerberos Tickets
 11_file_create/include_microsoft_clickonce.xml,,T1127.002,ClickOnce
 11_file_create/include_microsoft_settingcontent-ms.xml,,T1204.002,Malicious File
+11_file_create/include_ms_office_documents_with_macros.xml,.xlm,T1059,Command and Scripting Interpreter
 11_file_create/include_ms_office_documents_with_macros.xml,,T1059.005,Visual Basic
 11_file_create/include_ms_office_excel_iqy_slk.xml,,T1559.002,Dynamic Data Exchange
 11_file_create/include_nextron_dumps_scripts_tools.xml,\hive_sam_,T1003.002,Security Account Manager
@@ -40,7 +41,7 @@ module,match,technique_id,technique_name
 11_file_create/include_nextron_dumps_scripts_tools.xml,].pl,T1059,Command and Scripting Interpreter
 11_file_create/include_nextron_dumps_scripts_tools.xml,].proj,T1127.001,MSBuild
 11_file_create/include_nextron_dumps_scripts_tools.xml,].scr,T1546.002,Screensaver
-11_file_create/include_nextron_dumps_scripts_tools.xml,].ws,T1059.005,Visual Basic
+11_file_create/include_nextron_dumps_scripts_tools.xml,].ws,T1059,Command and Scripting Interpreter
 11_file_create/include_nextron_dumps_scripts_tools.xml,\kiwissp.log,T1547.005,Security Support Provider
 11_file_create/include_nextron_dumps_scripts_tools.xml,\mimilsa.log,T1003.001,LSASS Memory
 11_file_create/include_nextron_dumps_scripts_tools.xml,,,
@@ -162,6 +163,7 @@ module,match,technique_id,technique_name
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\donotallowexceptions,T1686.003,Windows Host Firewall
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\enablefirewall,T1686.003,Windows Host Firewall
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\hidescahealth,T1685,Disable or Modify Tools
+12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\hidefileext,T1112,Modify Registry
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\hid,T1564.001,Hidden Files and Directories
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\showsuperhidden,T1564.001,Hidden Files and Directories
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\minint,T1685.001,Disable or Modify Windows Event Log
@@ -182,7 +184,6 @@ module,match,technique_id,technique_name
 12_13_14_registry_event/include_sysinternals.xml,\psshutdown\,T1529,System Shutdown/Reboot
 12_13_14_registry_event/include_sysinternals.xml,\pssuspend\,T1685,Disable or Modify Tools
 12_13_14_registry_event/include_windows_app_path_hijack.xml,,T1548.002,Bypass User Account Control
-12_13_14_registry_event/include_windows_credential_providers.xml,control\lsa,T1547,Boot or Logon Autostart Execution
 12_13_14_registry_event/include_windows_credential_providers.xml,,T1556,Modify Authentication Process
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,image file execution options,T1546.012,Image File Execution Options Injection
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,\winevt,T1685.001,Disable or Modify Windows Event Log
@@ -218,17 +219,19 @@ module,match,technique_id,technique_name
 17_18_pipe_event/include_tsvcpipe.xml,,T1021.001,Remote Desktop Protocol
 1_process_creation/include_ai_agent_execution.xml,,,
 1_process_creation/include_every_process.xml,,,
-1_process_creation/include_living_off_the_land.xml,wevtutil.exe,T1685.005,Clear Windows Event Logs
+1_process_creation/include_living_off_the_land.xml,wevtutil.exe,T1654,Log Enumeration
 22_dns_query/include_suspicious_processes.xml,hh.exe,T1218.001,Compiled HTML File
 22_dns_query/include_suspicious_processes.xml,infdefaultinstall.exe,T1218,System Binary Proxy Execution
 22_dns_query/include_suspicious_processes.xml,schtasks.exe,T1053.005,Scheduled Task
 22_dns_query/include_suspicious_processes.xml,,,
+26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml,:\windows\tasks,T1070.009,Clear Persistence
+26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml,\startup\,T1070.009,Clear Persistence
 26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml,,T1070.004,File Deletion
 26_file_delete_detected/include_microsoft_sql_server.xml,,T1070.004,File Deletion
 26_file_delete_detected/include_qualys.xml,,T1070.004,File Deletion
 26_file_delete_detected/include_user_writable_folders.xml,,T1070.004,File Deletion
 26_file_delete_detected/include_writable_folders.xml,,T1070.004,File Deletion
-29_file_executable_detected/include_living_off_the_land.xml,,T1105,Ingress Tool Transfer
+29_file_executable_detected/include_living_off_the_land.xml,wevtutil.exe,,
 29_file_executable_detected/include_nextron_executable_drops.xml,acrord32.exe,T1204.002,Malicious File
 29_file_executable_detected/include_nextron_executable_drops.xml,rdrcef.exe,T1204.002,Malicious File
 29_file_executable_detected/include_nextron_executable_drops.xml,]onenote,T1204.002,Malicious File
@@ -242,6 +245,7 @@ module,match,technique_id,technique_name
 29_file_executable_detected/include_nextron_executable_drops.xml,image[image],T1105,Ingress Tool Transfer
 29_file_executable_detected/include_nextron_executable_drops.xml,[end with].,T1036.007,Double File Extension
 29_file_executable_detected/include_nextron_executable_drops.xml,evtmute,T1685.001,Disable or Modify Windows Event Log
+29_file_executable_detected/include_nextron_executable_drops.xml,\sysmoneop.exe,T1068,Exploitation for Privilege Escalation
 29_file_executable_detected/include_nextron_executable_drops.xml,[end with]\,T1685,Disable or Modify Tools
 29_file_executable_detected/include_nextron_executable_drops.xml,system32\spool\,T1068,Exploitation for Privilege Escalation
 29_file_executable_detected/include_nextron_executable_drops.xml,,,
@@ -279,6 +283,7 @@ module,match,technique_id,technique_name
 3_network_connection_initiated/include_outbound_smb_connections.xml,,T1021.002,SMB/Windows Admin Shares
 3_network_connection_initiated/include_tor.xml,,T1090.003,Multi-hop Proxy
 5_process_ended/include_users_and_temp_folders.xml,,,
+7_image_load/include_macros.xml,scrrun.dll,T1059,Command and Scripting Interpreter
 7_image_load/include_macros.xml,,T1059.005,Visual Basic
 7_image_load/include_nextron_dll_hijack.xml,,T1574.001,DLL
 7_image_load/include_urlmonitor.xml,,,

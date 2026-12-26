@@ -563,7 +563,7 @@
         <!--Microsoft:Office:PowerPoint: With Macro-->
         <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xlsm</TargetFilename>
         <!--Microsoft:Office:Excel: With Macro-->
-        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.xlm</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.xlm</TargetFilename>
         <!--Microsoft:Office:Excel: Legacy Excel With Macro-->
         <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.dotm</TargetFilename>
         <!--Microsoft:Office:Word: Template With Macro-->
@@ -708,9 +708,9 @@
         <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.pl</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1127.001,technique_name=MSBuild">.proj</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1546.002,technique_name=Screensaver">.scr</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsc</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsf</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.wsh</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.wsc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.wsf</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.wsh</TargetFilename>
         <TargetFilename condition="end with">\vmware\vmware tools\tools.conf</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1547.005,technique_name=Security Support Provider">\windows\system32\kiwissp.log</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory">\windows\system32\mimilsa.log</TargetFilename>
@@ -794,7 +794,7 @@
         <TargetFilename condition="end with">.vpb</TargetFilename>
         <TargetFilename condition="end with">.vsmacros</TargetFilename>
         <TargetFilename condition="end with">.vsw</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic">.ws</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">.ws</TargetFilename>
         <TargetFilename condition="end with">.xamlx</TargetFilename>
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
@@ -1244,8 +1244,6 @@
         <TargetObject condition="begin with" name="technique_id=T1003.002,technique_name=Security Account Manager">HKLM\SAM\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets">HKLM\SECURITY\SAM\</TargetObject>
-        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking">HKLM\SOFTWARE\WOW6432Node\Microsoft\Cryptography\OID</TargetObject>
@@ -1322,7 +1320,7 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1556,technique_name=Modify Authentication Process">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Plap Providers</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution">HKLM\SYSTEM\CurrentControlSet\Control\Lsa</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1556,technique_name=Modify Authentication Process">HKLM\SYSTEM\CurrentControlSet\Control\Lsa</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1003,technique_name=OS Credential Dumping">HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\</TargetObject>
         <!--Microsoft:Windows: Changes to WDigest-UseLogonCredential for password scraping [ https://www.trustedsec.com/april-2015/dumping-wdigest-creds-with-meterpreter-mimikatzkiwi-in-windows-8-1/ ] -->
@@ -1624,7 +1622,7 @@
         <TargetObject condition="end with">\eulaaccepted</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">\fdenytsconnections</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1564.001,technique_name=Hidden Files and Directories">\hidden</TargetObject>
-        <TargetObject condition="end with" name="technique_id=T1564.001,technique_name=Hidden Files and Directories">\hidefileext</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\hidefileext</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\inprocserver32\(default)</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking">\localserver32\(default)</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\microsoft\windows\deviceguard\hypervisorenforcedcodeintegrity</TargetObject>
@@ -1736,10 +1734,13 @@
         <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\runasppl</TargetObject>
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1090.001,technique_name=Internal Proxy">\Services\PortProxy\</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <TargetObject condition="begin with">HKLM\SOFTWARE\HyperI\TlsCheck</TargetObject>
           <User condition="is not">NT SERVICE\HyperITlsCheck</User>
         </Rule>
+        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
+        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -2879,7 +2880,7 @@
           <CommandLine condition="contains any">cl;clear-log</CommandLine>
         </Rule>
         <Rule groupRelation="or" name="Indicator Removal">
-          <OriginalFileName condition="is" name="technique_id=T1685.005,technique_name=Clear Windows Event Logs">wevtutil.exe</OriginalFileName>
+          <OriginalFileName condition="is" name="technique_id=T1654,technique_name=Log Enumeration">wevtutil.exe</OriginalFileName>
           <!-- read and (possibly) modify the Windows Eventlog, not inherently malicious -->
           <OriginalFileName condition="is" name="technique_id=T1070,technique_name=Indicator Removal">fsutil.exe</OriginalFileName>
           <!-- Can be used to zero out files https://lolbas-project.github.io/lolbas/Binaries/fsutil/ -->
@@ -3433,8 +3434,8 @@
           <TargetFilename condition="contains any">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
         </Rule>
         <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">:\programdata\.</TargetFilename>
-        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">:\windows\tasks</TargetFilename>
-        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion">\microsoft\windows\start menu\programs\startup\</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1070.009,technique_name=Clear Persistence">:\windows\tasks</TargetFilename>
+        <TargetFilename condition="contains" name="technique_id=T1070.009,technique_name=Clear Persistence">\microsoft\windows\start menu\programs\startup\</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.bas</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.bat</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion">.chm</TargetFilename>
@@ -3500,7 +3501,7 @@
         <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job">taskeng.exe</Image>
         <Image condition="begin with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">C:\WINDOWS\system32\wbem\scrcons.exe</Image>
         <Image condition="image" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmiprvse.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer">wevtutil.exe</Image>
+        <Image condition="image">wevtutil.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">pcalua.exe</Image>
         <!--Microsoft:Windows: Program Compatibility Assistant)-->
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">cscript.exe</Image>
@@ -3658,7 +3659,7 @@
         <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\entenloader.exe</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\evtmutehook.dll</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\sharpevtmute.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\sysmoneop.exe</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">\sysmoneop.exe</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">\sysmonquiet.exe</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation">.sys</TargetFilename>
       </FileExecutableDetected>
@@ -4154,7 +4155,7 @@
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation">mstask.dll</ImageLoaded>
         <!---Thanks to Carlos Perez-->
         <ImageLoaded condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">wshom.ocx</ImageLoaded>
-        <OriginalFileName condition="is" name="technique_id=T1059.005,technique_name=Visual Basic">scrrun.dll</OriginalFileName>
+        <OriginalFileName condition="is" name="technique_id=T1059,technique_name=Command and Scripting Interpreter">scrrun.dll</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1059.005,technique_name=Visual Basic">vbscript.dll</OriginalFileName>
         <ImageLoaded condition="contains any" name="technique_id=T1003,technique_name=OS Credential Dumping">dbghelp.dll;dbgcore.dll</ImageLoaded>
         <!--https://github.com/SigmaHQ/sigma/blob/master/rules/windows/image_load/image_load_dll_dbghelp_dbgcore_susp_load.yml-->
