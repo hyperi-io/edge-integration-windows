@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   # Installs Sysmon with each level's config and fires the detections. A
-  # public repo runs on both Windows Server versions, a private one on one.
+  # public repo runs on both Windows Server versions and Windows 11 on ARM64, a
+  # private one on one.
   sysmon:
     name: sysmon (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022", "windows-11-arm"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
     defaults:
       run:
         # Windows PowerShell 5.1, the version every supported host has.
@@ -49,7 +50,7 @@ jobs:
       # The WEF window's fit test needs a screen as tall as an admin workstation's.
       # Set-DisplayResolution exists on Windows Server only. Skipped after a lint failure, it would fail that test too.
       - name: Raise the screen resolution
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.runner != 'windows-11-arm' }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -60,7 +61,7 @@ jobs:
         run: |
           Import-Module Pester -MinimumVersion 5.5.0
           $config = New-PesterConfiguration
-          $config.Run.Path = 'test/Sysmon.Tests.ps1', 'test/Wef.Tests.ps1'
+          $config.Run.Path = @('test/Sysmon.Tests.ps1'; if ($env:PROCESSOR_ARCHITECTURE -ne 'ARM64') { 'test/Wef.Tests.ps1' })
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
