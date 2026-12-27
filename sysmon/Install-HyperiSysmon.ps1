@@ -35,8 +35,8 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
-RuleName, off the name of the rule's file. Left out, a host keeps what it has,
-and one with no labels gets none. The configs without labels are in unlabelled\
+RuleName, off the name of the rule's file. A rule that fits no technique has
+neither. Left out, a host keeps what it has, and one with no labels gets none. The configs without labels are in unlabelled\
 beside this script. A config of your own has none there, so it loads as it is,
 with a warning if its rules have technique ids.
 
@@ -259,10 +259,12 @@ function Remove-AttackLabel {
     param([string]$ConfigFile)
 
     $folder = Join-Path $PSScriptRoot 'unlabelled'
+    if (-not (Test-Path -LiteralPath $folder)) { throw "Configs without ATT&CK labels not found: $folder" }
     $wanted = Get-NamelessConfig -Path $ConfigFile
-    foreach ($copy in @(Get-ChildItem -LiteralPath $folder -Filter 'hyperi-sysmon-*.xml' -File -ErrorAction SilentlyContinue)) {
+    foreach ($copy in @(Get-ChildItem -LiteralPath $folder -Filter 'hyperi-sysmon-*.xml' -File)) {
         if ((Get-NamelessConfig -Path $copy.FullName) -ceq $wanted) {
-            Copy-Item -LiteralPath $copy.FullName -Destination $ConfigFile -WhatIf:$false
+            # Copy-Item would bring a read-only attribute with it.
+            [IO.File]::WriteAllBytes($ConfigFile, [IO.File]::ReadAllBytes($copy.FullName))
             return
         }
     }
@@ -383,7 +385,12 @@ function Save-Label {
     $machine = Get-LocalMachine
     try {
         $key = $machine.CreateSubKey($StateKey)
-        try { $key.SetValue('AttackLabels', $Labels) } finally { $key.Dispose() }
+        try {
+            # -ConfigPath is the same file with labels or without, so its hash would say this change had loaded.
+            if ($key.GetValue('AttackLabels') -ne $Labels) { $key.DeleteValue('ConfigFileHash', $false) }
+            $key.SetValue('AttackLabels', $Labels)
+        }
+        finally { $key.Dispose() }
     }
     finally { $machine.Dispose() }
 }
@@ -546,6 +553,8 @@ try {
     $config = Join-Path $staging 'sysmon-config.xml'
     # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
+    # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
+    [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
     $labels = $AttackLabels
     # The record comes first, as someone may have edited the loaded rules.

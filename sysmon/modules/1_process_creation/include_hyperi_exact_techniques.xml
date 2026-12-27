@@ -3,11 +3,6 @@
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ProcessCreate onmatch="include">
-        <Rule groupRelation="and" name="technique_id=T1003.002,technique_name=Security Account Manager">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any">save ;export </CommandLine>
-          <CommandLine condition="contains any">hklm\sam;hklm\security;hklm\system;hkey_local_machine\sam;hkey_local_machine\security;hkey_local_machine\system</CommandLine>
-        </Rule>
         <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
           <CommandLine condition="contains">comsvcs</CommandLine>
           <CommandLine condition="contains any">minidump;#24;#+</CommandLine>
@@ -22,6 +17,21 @@
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
           <CommandLine condition="contains">/ad</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1531,technique_name=Account Access Removal">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains any">/del;/active:n</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1098,technique_name=Account Manipulation">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/active</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1087.002,technique_name=Domain Account">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/do</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1087.001,technique_name=Local Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>

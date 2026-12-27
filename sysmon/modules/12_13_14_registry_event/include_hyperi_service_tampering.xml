@@ -8,7 +8,11 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
-          <TargetObject condition="contains any">\Services\mpssvc\Start;\Services\BFE\Start</TargetObject>
+          <TargetObject condition="end with">\Services\mpssvc\Start</TargetObject>
+          <Details condition="is">DWORD (0x00000004)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
+          <TargetObject condition="end with">\Services\BFE\Start</TargetObject>
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery">

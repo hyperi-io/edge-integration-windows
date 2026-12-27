@@ -71,7 +71,7 @@ The host also has no Sysmon if Windows can't delete Sysmon's service, because it
 
 ## ATT&CK labels
 
-Sysmon writes the name of the rule that matched in each event's `RuleName`. With `-AttackLabels on` that name has the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique, and with `off` it names the file the rule came from. The rules log the same events either way.
+Sysmon writes the name of the rule that matched in each event's `RuleName`. With `-AttackLabels on` that name has the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique, and with `off` it names the file the rule came from. A rule that fits no technique has no name, or one of its own, either way. So does an event no include rule matched, such as a named pipe at high. The rules log the same events either way.
 
 | `-AttackLabels` | `RuleName` of `whoami.exe` starting |
 |---|---|
@@ -127,14 +127,16 @@ The three levels' CPU times overlap from round to round. Each round measured Sys
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes one kind of rule in its modules: an image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. It stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes its copy of a module in three ways. `sysmon/corrections.toml` fixes rules that match the wrong thing, and `sysmon/attack.csv` gives a rule its ATT&CK technique. An image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. The build stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|
 | `sysmon/selection.csv` | Each module, which levels take it, and why. |
 | `sysmon/ledger.csv` | Each Nextron and ACSC rule, kept or dropped, and why. |
 | `sysmon/modules/` | HyperI modules. Each says what it logs, or names the module it adapts. |
+| `sysmon/corrections.toml` | Each text changed in a sysmon-modular module, and why. |
+| `sysmon/attack.csv` | The ATT&CK technique of each rule whose module gives none. |
 
-The level configs are generated. Edit a module or `selection.csv`, then run `uv run --locked python sysmon_build.py render` in `test/`. A config that is out of date fails the tests.
+The level configs are generated. Edit a module or one of these files, then run `uv run --locked python sysmon_build.py render` in `test/`. A config that is out of date fails the tests.
 
 The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for the Sysmon version pinned in `sysmon/sources.toml`, and each level must log what the level below it does. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a GitHub Windows runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.

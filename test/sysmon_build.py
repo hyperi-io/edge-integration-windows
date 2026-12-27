@@ -10,7 +10,9 @@ the same upstream release and is checked against its pinned sha256 before every 
 
 import argparse
 import csv
+import functools
 import hashlib
+import json
 import platform
 import re
 import shutil
@@ -27,6 +29,7 @@ from typing import Any, NamedTuple
 
 HERE = Path(__file__).parent
 SYSMON = HERE.parent / "sysmon"
+ATTACK = HERE.parent / "attack"
 CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
@@ -37,6 +40,11 @@ DNS_DIR = "22_dns_query/"
 # technique. They merge last.
 CATCH_ALL = frozenset(
     {
+        "11_file_create/include_desktop.xml",
+        "11_file_create/include_downloaded_files.xml",
+        "11_file_create/include_executables.xml",
+        "15_file_create_stream_hash/include_suspicious_locations.xml",
+        "17_18_pipe_event/include_all.xml",
         "1_process_creation/include_every_process.xml",
         "1_process_creation/include_explorer.xml",
         "12_13_14_registry_event/include_services.xml",
@@ -50,6 +58,7 @@ FIRST = frozenset(
         "10_process_access/include_nextron_access_patterns.xml",
         "11_file_create/include_startup_items.xml",
         "1_process_creation/include_hyperi_exact_techniques.xml",
+        "1_process_creation/include_registry_hive_dump.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
         "12_13_14_registry_event/include_hyperi_service_tampering.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",
@@ -424,19 +433,29 @@ def name_by_path(module: str) -> str:
     return changed
 
 
+@functools.cache
+def techniques() -> dict[str, str]:
+    """Return the name of each ATT&CK technique, by its id."""
+    lists = json.loads((ATTACK / "attack.json").read_text(encoding="utf-8"))
+    return {i: technique["name"] for i, technique in lists["techniques"].items()}
+
+
+@functools.cache
 def attack_rows() -> dict[str, list[tuple[str, str]]]:
     """Return each module's (match, rule name) rows from sysmon/attack.csv.
 
     The rule name is empty where no technique fits.
+
+    Raises:
+        KeyError: If ATT&CK has no such technique.
     """
     rows: dict[str, list[tuple[str, str]]] = defaultdict(list)
     with (SYSMON / "attack.csv").open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
-            name = f"technique_id={row['technique_id']},"
-            name += f"technique_name={row['technique_name']}"
-            rows[row["module"]].append(
-                (row["match"], name if row["technique_id"] else "")
-            )
+            name = ""
+            if found := row["technique_id"]:
+                name = f"technique_id={found},technique_name={techniques()[found]}"
+            rows[row["module"]].append((row["match"], name))
     return rows
 
 
@@ -452,6 +471,12 @@ def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
 
     Sysmon names an event after the condition that matched, so each condition
     of an either-or rule needs its own id.
+
+    Args:
+        root: A module, as read_module returns it.
+
+    Yields:
+        The rule, or the condition of an either-or rule.
     """
     for group in root.iter("RuleGroup"):
         for rule in group.iterfind("*[@onmatch='include']/*"):
@@ -467,14 +492,45 @@ def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
                     yield part
 
 
+def technique_on_rule(root: ET.Element) -> None:
+    """Put the technique of a named "and" rule's condition on the rule.
+
+    Sysmon names the event after the rule where it has a name.
+
+    Args:
+        root: A module, changed in place.
+    """
+    for rule in root.iter("Rule"):
+        name = rule.get("name", "")
+        if rule.get("groupRelation") != "and" or not name or TECHNIQUE.search(name):
+            continue
+        for part in rule:
+            if TECHNIQUE.search(part.get("name", "")):
+                rule.set("name", part.get("name", ""))
+                break
+
+
+def current_name(name: str) -> str:
+    """Return a rule name with its technique named as ATT&CK does now."""
+    found = TECHNIQUE.search(name)
+    if not found or found[1] not in techniques():
+        return name
+    wanted = f"technique_name={techniques()[found[1]]}"
+    return re.sub(r"technique_name=.*?(?=,\w+=|$)", lambda _: wanted, name)
+
+
 def label(module: str, root: ET.Element) -> list[int | None]:
-    """Name a module's unlabelled rules after their technique.
+    """Name a module's rules after their technique.
+
+    Args:
+        module: The module's path, as sysmon/attack.csv has it.
+        root: The module, changed in place.
 
     Returns:
         The sysmon/attack.csv row each rule took, by its place among the
         module's rows, or None for a rule no row matches.
     """
-    rows = attack_rows()[module]
+    rows = attack_rows().get(module, [])
     taken: list[int | None] = []
     for rule in unlabelled(root):
         text = condition_text(rule)
@@ -482,6 +538,9 @@ def label(module: str, root: ET.Element) -> list[int | None]:
         taken.append(found)
         if found is not None and rows[found][1]:
             rule.set("name", rows[found][1])
+    for node in root.iter():
+        if node.get("name"):
+            node.set("name", current_name(node.get("name", "")))
     return taken
 
 
@@ -492,6 +551,7 @@ def plain_name(name: str, module: str) -> str:
     return kept or f"rule={Path(module).stem}"
 
 
+@functools.cache
 def corrections() -> dict[str, list[tuple[str, str]]]:
     """Return each module's (from, to) texts from sysmon/corrections.toml."""
     found: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -504,13 +564,20 @@ def corrections() -> dict[str, list[tuple[str, str]]]:
 def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
     """Return a module as the build uses it, and whether that differs from its file.
 
+    Args:
+        path: The module's path, as sysmon/corrections.toml has it.
+        source: The file to read.
+
+    Returns:
+        The module, and True where a correction or a path test changed it.
+
     Raises:
         ValueError: If a correction's text is gone, or an image load test on
             OriginalFileName has no path form.
     """
     original = source.read_text(encoding="utf-8")
     text = original
-    for wrong, right in corrections()[path]:
+    for wrong, right in corrections().get(path, []):
         if wrong not in text:
             raise ValueError(f"{path} no longer has {wrong}: see corrections.toml")
         text = text.replace(wrong, right)
@@ -531,6 +598,11 @@ def merge(
 
     Without labels, a rule named after its ATT&CK technique is named after its
     module file.
+
+    Args:
+        modules: Each module's path in the tree, and its file.
+        output: The config to write.
+        labels: Whether rules keep their technique in their name.
     """
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
@@ -542,11 +614,15 @@ def merge(
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 module, changed = read_module(path, source)
-                changed |= bool(label(path, module))
-                for rule in [] if labels else module.iter():
-                    if "technique_id=" in rule.get("name", ""):
-                        rule.set("name", plain_name(rule.get("name", ""), path))
-                        changed = True
+                before = ET.tostring(module)
+                label(path, module)
+                if labels:
+                    technique_on_rule(module)
+                else:
+                    for rule in module.iter():
+                        if "technique_id=" in rule.get("name", ""):
+                            rule.set("name", plain_name(rule.get("name", ""), path))
+                changed |= before != ET.tostring(module)
                 if changed:
                     ET.ElementTree(module).write(target, encoding="utf-8")
                 else:
@@ -605,20 +681,31 @@ def dns_reference(tier: str, *, labels: bool = True) -> Path:
     return committed(labels=labels) / "dns" / f"hyperi-dns-{tier}.xml"
 
 
-def write_all(*, labels: bool) -> list[Path]:
-    """Rewrite every committed config with ATT&CK labels, or every one without."""
+def write_all(folder: Path, *, labels: bool) -> list[Path]:
+    """Write every level, DNS tier and overlay to a folder.
+
+    Args:
+        folder: Where they go, committed(labels=labels) for the ones in the repo.
+        labels: Whether rules keep their technique in their name.
+
+    Returns:
+        The files written.
+    """
+    home = committed(labels=labels)
     written = []
-    for folder in ("dns", "overlays"):
-        (committed(labels=labels) / folder).mkdir(parents=True, exist_ok=True)
+
+    def place(reference: Path) -> Path:
+        written.append(folder / reference.relative_to(home))
+        written[-1].parent.mkdir(parents=True, exist_ok=True)
+        return written[-1]
+
     for level in LEVELS:
-        written.append(reference(level, labels=labels))
-        render(level, written[-1], labels=labels)
+        render(level, place(reference(level, labels=labels)), labels=labels)
     for tier in dns_tiers()["tiers"]:
-        written.append(dns_reference(tier, labels=labels))
-        render_dns(tier, written[-1], labels=labels)
+        render_dns(tier, place(dns_reference(tier, labels=labels)), labels=labels)
     for name in overlays():
-        written.append(overlay_reference(name, labels=labels))
-        render_overlay(name, written[-1], labels=labels)
+        output = place(overlay_reference(name, labels=labels))
+        render_overlay(name, output, labels=labels)
     return written
 
 
@@ -627,8 +714,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["render"])
     parser.parse_args()
-    for path in write_all(labels=True) + write_all(labels=False):
-        print(f"wrote {path.relative_to(HERE.parent)}")
+    for labels in (True, False):
+        for path in write_all(committed(labels=labels), labels=labels):
+            print(f"wrote {path.relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":

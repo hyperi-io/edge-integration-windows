@@ -116,20 +116,41 @@ def test_the_shared_lists_are_one_release() -> None:
     assert f"$ListsHash = '{digest}'" in script, "update $ListsHash with the copy"
 
 
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("sysmon/attack.csv", ("module", "match")),
+        ("wef/hyperi-wef-attack.csv", ("channel", "provider", "event_id")),
+    ],
+)
+def test_a_technique_list_has_whole_rows_and_no_two_alike(
+    name: str, key: tuple[str, ...]
+) -> None:
+    with (ROOT / name).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle, restkey="extra", restval="missing"))
+    assert rows
+    assert [r for r in rows if "extra" in r or "missing" in r.values()] == []
+    keys = [tuple(row[column] for column in key) for row in rows]
+    assert len(keys) == len(set(keys))
+
+
 def sysmon_techniques() -> set[str]:
     """Return the technique ids in the names of the Sysmon configs' rules."""
-    names = [
-        node.get("name", "")
-        for path in (ROOT / "sysmon").rglob("hyperi-*.xml")
-        for node in ET.parse(path).iter()
-    ]
-    return {i for name in names for i in re.findall(r"technique_id=([^,]*)", name)}
+    found: set[str] = set()
+    for path in (ROOT / "sysmon").rglob("hyperi-*.xml"):
+        for node in ET.parse(path).iter():
+            found.update(re.findall(r"technique_id=([^,]*)", node.get("name", "")))
+    return found
 
 
 def wef_techniques() -> set[str]:
     """Return the technique ids of the WEF lookup file."""
-    with (ROOT / "wef" / "hyperi-wef-attack.csv").open(encoding="utf-8") as handle:
-        return {i for r in csv.DictReader(handle) for i in r["technique_ids"].split()}
+    found: set[str] = set()
+    path = ROOT / "wef" / "hyperi-wef-attack.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            found.update(row["technique_ids"].split())
+    return found
 
 
 @pytest.mark.parametrize("techniques", [sysmon_techniques, wef_techniques])

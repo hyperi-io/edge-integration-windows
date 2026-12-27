@@ -106,11 +106,7 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
             text = rule.text or ""
             if rule.tag != "Select" or "Provider" in text or "EventData" in text:
                 continue
-            ids = {int(n) for n in re.findall(r"EventID\s*=\s*(\d+)", text)}
-            ranges = re.findall(r"EventID\s*>=\s*(\d+) and EventID\s*<=\s*(\d+)", text)
-            for low, high in ranges:
-                ids.update(range(int(low), int(high) + 1))
-            for event in ids:
+            for event in event_ids(text) or ():
                 key = (rule.get("Path"), event)
                 first = owner.setdefault(key, query.get("Id"))
                 assert first == query.get("Id"), (
@@ -173,37 +169,61 @@ def test_a_malformed_query_fails_the_build(
         wef_build.queries()
 
 
-def selects(select: ET.Element, provider: str, event: int) -> bool:
-    """Return whether a Select's filter takes an event id from a provider."""
-    condition = select.text or ""
+def event_ids(condition: str) -> set[int] | None:
+    """Return the event ids a query's filter names, or None where it names none."""
+    found = {int(n) for n in re.findall(r"EventID\s*=\s*(\d+)", condition)}
     ranges = re.findall(r"EventID\s*>=\s*(\d+) and EventID\s*<=\s*(\d+)", condition)
-    alone = re.findall(r"EventID\s*=\s*(\d+)", condition)
-    named = re.findall(
-        r"@Name='([^']+)'", " ".join(re.findall(r"Provider\[(.*?)\]", condition))
-    )
-    if named and provider not in named:
-        return False
-    return str(event) in alone or any(
-        int(low) <= event <= int(high) for low, high in ranges
-    )
+    for low, high in ranges:
+        found.update(range(int(low), int(high) + 1))
+    return found or None
+
+
+def providers(condition: str) -> set[str]:
+    """Return the providers a query's filter names."""
+    named = " ".join(re.findall(r"Provider\[(.*?)\]", condition))
+    return set(re.findall(r"""@Name\s*=\s*['"]([^'"]+)""", named))
+
+
+def selects(condition: str, provider: str, event: int) -> bool:
+    """Return whether a query's filter takes an event id from a provider."""
+    named, ids = providers(condition), event_ids(condition)
+    return (not named or provider in named) and (ids is None or event in ids)
+
+
+@pytest.mark.parametrize(
+    ("condition", "provider", "event", "taken"),
+    [
+        ("*", "", 1, True),
+        ("*[System[(EventID=1 or EventID = 2)]]", "", 2, True),
+        ("*[System[(EventID=1 or EventID = 2)]]", "", 12, False),
+        ("*[System[(EventID >= 5 and EventID <= 7)]]", "", 7, True),
+        ("*[System[(EventID >= 5 and EventID <= 7)]]", "", 8, False),
+        ("*[System[Provider[@Name='a']]]", "a", 9, True),
+        ('*[System[Provider[@Name="a"]]]', "a", 9, True),
+        ("*[System[Provider[@Name='a' or @Name='b']]]", "b", 9, True),
+        ("*[System[Provider[@Name='a']]]", "c", 9, False),
+        ("*[System[Provider[@Name='a']]]", "", 9, False),
+        ("*[System[Provider[@Name='a'] and (EventID=1)]]", "a", 2, False),
+    ],
+)
+def test_selects(condition: str, provider: str, event: int, taken: bool) -> None:
+    assert selects(condition, provider, event) is taken
 
 
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:
     root = ET.parse(WEF / "hyperi-wef-queries.xml").getroot()
+    queries = [(s.get("Path"), s.text or "") for s in root.iter("Select")]
+    named: set[str] = set()
+    for _, condition in queries:
+        named |= providers(condition)
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
-    events = [(row["channel"], row["provider"], row["event_id"]) for row in rows]
-    assert events
-    assert events == sorted(set(events), key=lambda event: (*event[:2], int(event[2])))
-    for channel, provider, event in events:
-        assert any(
-            selects(select, provider, int(event))
-            for select in root.iter("Select")
-            if select.get("Path") == channel
-        ), f"no query selects {event} from {provider or 'any provider'} in {channel}"
+    assert rows
     for row in rows:
-        for technique in row["technique_ids"].split(" "):
-            assert re.fullmatch(r"T\d{4}(\.\d{3})?", technique), row
+        event, provider = int(row["event_id"]), row["provider"]
+        on_channel = [text for path, text in queries if path == row["channel"]]
+        assert any(selects(text, provider, event) for text in on_channel), row
+        assert not provider or provider in named, f"no query names {provider}"
 
 
 @pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])

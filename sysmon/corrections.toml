@@ -15,6 +15,30 @@ from = 'condition="contains any">ls;dir<'
 to = 'condition="contains any">/c ls;/c dir;/c "ls;/c "dir<'
 
 [[correction]]
+module = "1_process_creation/include_registry_hive_dump.xml"
+reason = "An export of any key under SYSTEM matched, and only the whole hive has the boot key"
+from = '>HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM<'
+to = '>HKLM\SYSTEM ;HKLM\SYSTEM";HKEY_LOCAL_MACHINE\SYSTEM ;HKEY_LOCAL_MACHINE\SYSTEM"<'
+
+[[correction]]
+module = "1_process_creation/include_firewall_disable_commands.xml"
+reason = "ATT&CK has a technique for the Windows firewall"
+from = 'technique_id=T1685,'
+to = 'technique_id=T1686.003,'
+
+[[correction]]
+module = "12_13_14_registry_event/include_windows_firewall_tampering.xml"
+reason = "ATT&CK has a technique for the Windows firewall"
+from = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="begin with">HKLM\SYSTEM\'
+to = 'technique_id=T1686.003,technique_name=Windows Host Firewall" condition="begin with">HKLM\SYSTEM\'
+
+[[correction]]
+module = "12_13_14_registry_event/include_windows_firewall_tampering.xml"
+reason = "ATT&CK has a technique for the Windows firewall"
+from = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="contains all">'
+to = 'technique_id=T1686.003,technique_name=Windows Host Firewall" condition="contains all">'
+
+[[correction]]
 module = "29_file_executable_detected/include_living_off_the_land.xml"
 reason = "Every program with at.exe at the end of its name matched"
 from = 'condition="contains any">at.exe;At.exe<'

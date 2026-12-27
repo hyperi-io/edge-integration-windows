@@ -156,8 +156,6 @@
         <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File">.mst</TargetFilename>
         <TargetFilename condition="begin with">C:\Users\Default</TargetFilename>
         <!--Microsoft:Windows: Changes to default user profile-->
-        <TargetFilename condition="contains">Desktop</TargetFilename>
-        <!--Files on the Desktop-->
         <TargetFilename condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution">AppData\Local\Microsoft\CLR_v2.0\UsageLogs\</TargetFilename>
         <!--Dotnet v2 binary started-->
         <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution">\UsageLogs\cscript.exe.log</TargetFilename>
@@ -167,9 +165,6 @@
         <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution">\UsageLogs\svchost.exe.log</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution">\UsageLogs\regsvr32.exe.log</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution">\UsageLogs\rundll32.exe.log</TargetFilename>
-        <TargetFilename condition="contains">\Downloads\</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <!--PRIVACY WARNING-->
         <TargetFilename condition="begin with" name="technique_id=T1547.006,technique_name=Kernel Modules and Extensions">C:\Windows\System32\Drivers</TargetFilename>
         <!--Microsoft: Drivers dropped here-->
         <TargetFilename condition="begin with" name="technique_id=T1547.006,technique_name=Kernel Modules and Extensions">C:\Windows\SysWOW64\Drivers</TargetFilename>
@@ -204,8 +199,6 @@
           <Image condition="excludes">Appdata\Local\signal\</Image>
           <!--self updates are trusted-->
         </Rule>
-        <TargetFilename condition="end with">.exe</TargetFilename>
-        <!--Executable-->
         <TargetFilename condition="begin with" name="technique_id=T1484.001,technique_name=Group Policy Modification">C:\Windows\System32\GroupPolicy\Machine\Scripts</TargetFilename>
         <!--Group policy [ More information: http://www.hexacorn.com/blog/2017/01/07/beyond-good-ol-run-key-part-52/ ] -->
         <TargetFilename condition="begin with" name="technique_id=T1484.001,technique_name=Group Policy Modification">C:\Windows\System32\GroupPolicy\User\Scripts</TargetFilename>
@@ -330,7 +323,7 @@
         <TargetFilename condition="begin with" name="technique_id=T1574.010,technique_name=Services File Permissions Weakness">C:\Windows\</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1547.006,technique_name=Kernel Modules and Extensions">.sys</TargetFilename>
         <!--System driver files-->
-        <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=OS Credential Dumping: LSASS Memory">
+        <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
           <!-- Capture LSASS dump from task manager -->
           <TargetFilename condition="contains">lsass</TargetFilename>
           <TargetFilename condition="contains any">dmp;DMP</TargetFilename>
@@ -484,6 +477,13 @@
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
         <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
+        <TargetFilename condition="contains">Desktop</TargetFilename>
+        <!--Files on the Desktop-->
+        <TargetFilename condition="contains">\Downloads\</TargetFilename>
+        <!--Downloaded files. Does not include "Run" files in IE-->
+        <!--PRIVACY WARNING-->
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <!--Executable-->
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -563,7 +563,11 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
-          <TargetObject condition="contains any">\Services\mpssvc\Start;\Services\BFE\Start</TargetObject>
+          <TargetObject condition="end with">\Services\mpssvc\Start</TargetObject>
+          <Details condition="is">DWORD (0x00000004)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
+          <TargetObject condition="end with">\Services\BFE\Start</TargetObject>
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery">
@@ -678,11 +682,11 @@
         <TargetObject condition="contains" name="technique_id=T1003.002,technique_name=Security Account Manager">System\CurrentControlSet\Services\VSS</TargetObject>
         <!--System\CurrentControlSet\Services\VSS-->
         <TargetObject condition="contains" name="technique_id=T1098,technique_name=Account Manipulation">\services\Netlogon\Parameters\DisablePasswordChange</TargetObject>
-        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=Appinit DLLs">HKLM\SOFTWARE\;Microsoft\Windows NT\CurrentVersion\Windows\Appinit_Dlls</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=AppInit DLLs">HKLM\SOFTWARE\;Microsoft\Windows NT\CurrentVersion\Windows\Appinit_Dlls</TargetObject>
         <!--Microsoft:Windows: [ https://msdn.microsoft.com/en-us/library/windows/desktop/dd744762(v=vs.85).aspx ] -->
         <!--MDE-->
-        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=Appinit DLLs">HKLM\SOFTWARE\;Microsoft\Windows NT\CurrentVersion\Windows\loadappinit_dlls</TargetObject>
-        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=Appinit DLLs">\SYSTEM\;\Services\DNS\Parameters\ServerLevelPluginDll</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=AppInit DLLs">HKLM\SOFTWARE\;Microsoft\Windows NT\CurrentVersion\Windows\loadappinit_dlls</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1546.010,technique_name=AppInit DLLs">\SYSTEM\;\Services\DNS\Parameters\ServerLevelPluginDll</TargetObject>
         <!--MDE-->
         <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools">SOFTWARE\Microsoft\.NETFramework\ETWEnabled</TargetObject>
         <!-- @Cyb3rWard0g and  https://twitter.com/_xpn_/status/1268712093928378368-->
@@ -924,7 +928,7 @@
           <Image condition="excludes any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe;C:\Program Files\Zoom\bin\Zoom.exe;C:\Program Files (x86)\Zoom\bin\Zoom.exe;C:\Program Files\Slack\slack.exe;C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <TargetObject condition="contains" name="technique_id=T1056.001,technique_name=Input Capture - Keylogging">\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\humanInterfaceDevice</TargetObject>
+          <TargetObject condition="contains" name="technique_id=T1056.001,technique_name=Keylogging">\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\humanInterfaceDevice</TargetObject>
           <Image condition="excludes any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe;C:\Program Files\Zoom\bin\Zoom.exe;C:\Program Files (x86)\Zoom\bin\Zoom.exe;C:\Program Files\Slack\slack.exe;C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
         </Rule>
         <!--Credential providers-->
@@ -967,16 +971,16 @@
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\software\policies\microsoft\windows advanced threat protection\</TargetObject>
         <!--MDE-->
         <!--Microsoft Firewall tampering-->
-        <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\StandardProfile\AuthorizedApplications\List</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1686.003,technique_name=Windows Host Firewall">HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\StandardProfile\AuthorizedApplications\List</TargetObject>
         <!--Windows Firewall authorized applications | Credit @ion-storm -->
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\SOFTWARE\Microsoft\Security Center\FirewallDisableNotify</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\SOFTWARE\Microsoft\Security Center\FirewallOverride</TargetObject>
-        <TargetObject condition="contains all" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\software\policies\microsoft\windowsfirewall\;\authorizedapplications</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1686.003,technique_name=Windows Host Firewall">HKLM\software\policies\microsoft\windowsfirewall\;\authorizedapplications</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\software\policies\microsoft\windowsfirewall\;\authorizedapplications\list</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1686.003,technique_name=Windows Host Firewall">HKLM\software\policies\microsoft\windowsfirewall\;\authorizedapplications\list</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains all" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\software\policies\microsoft\windowsfirewall\;\globallyopenports</TargetObject>
+        <TargetObject condition="contains all" name="technique_id=T1686.003,technique_name=Windows Host Firewall">HKLM\software\policies\microsoft\windowsfirewall\;\globallyopenports</TargetObject>
         <!--MDE-->
         <!--Windows internals integrity monitoring-->
         <TargetObject condition="begin with" name="technique_id=T1546.012,technique_name=Image File Execution Options Injection">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options</TargetObject>
@@ -1013,10 +1017,10 @@
         <!--MDE-->
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Profiles</TargetObject>
         <!--Microsoft:Windows: | Credit @ion-storm -->
-        <TargetObject condition="begin with" name="technique_id=T1547.010,technique_name=Boot or Logon Autostart Execution - Port Monitors">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Ports</TargetObject>
+        <TargetObject condition="begin with" name="technique_id=T1547.010,technique_name=Port Monitors">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Ports</TargetObject>
         <!--Microsoft:Windows: Printer port changes as used in CVE-2020-1048 [ https://windows-internals.com/printdemon-cve-2020-1048/ ] -->
         <!--MDE-->
-        <TargetObject condition="contains" name="technique_id=T1547.010,technique_name=Boot or Logon Autostart Execution - Port Monitors">\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Ports</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1547.010,technique_name=Port Monitors">\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Ports</TargetObject>
         <!--Microsoft:Windows: Printer port changes as used in CVE-2020-1048 [ https://windows-internals.com/printdemon-cve-2020-1048/ ] -->
         <!--Windows Powershell logging tampering -->
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging</TargetObject>
@@ -1296,166 +1300,21 @@
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
-      <ProcessAccess onmatch="include">
-        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
-          <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
-          <CallTrace condition="contains">unknown</CallTrace>
-          <SourceImage condition="contains">winword.exe</SourceImage>
-        </Rule>
-        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
-          <CallTrace condition="contains">unknown</CallTrace>
-          <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
-          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
-          <TargetImage condition="end with">\lsass.exe</TargetImage>
-        </Rule>
-        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
-          <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
-          <TargetImage condition="end with">\msmpeng.exe</TargetImage>
-        </Rule>
-        <TargetImage condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory">:\windows\system32\lsass.exe</TargetImage>
-        <TargetImage condition="end with" name="technique_id=T1003,technique_name=OS Credential Dumping">:\windows\system32\winlogon.exe</TargetImage>
-        <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping">dbghelp.dll</CallTrace>
-        <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping">dbgcore.dll</CallTrace>
-        <TargetImage condition="contains">Desktop</TargetImage>
-        <!--Files on the Desktop-->
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\csrss.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\wininit.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\winlogon.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\services.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x21410</GrantedAccess>
-        <!-- misc::detours in Mimikatz, thanks @Carlos_Perez -->
-        <!-- In some environments this causes HIGH CPU usage by sysmon, remove this module when that occurs -->
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1FFFFF</GrantedAccess>
-          <!--Expect EDRs/AVs to also trigger this-->
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1010</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x143A</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="image" name="technique_id=T1003,technique_name=OS Credential Dumping">lsass.exe</TargetImage>
-          <!--https://pentestlab.blog/2018/05/15/lateral-movement-winrm/-->
-          <SourceImage condition="image" name="technique_id=T1003,technique_name=OS Credential Dumping">wsmprovhost.exe</SourceImage>
-        </Rule>
-        <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
-        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
-          <SourceImage condition="contains all">C:\Program Files;\Microsoft Office\Root\Office</SourceImage>
-          <CallTrace condition="contains">\Microsoft Shared\VBA</CallTrace>
-        </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains all" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
-          <!--@darkquassar-->
-          <GrantedAccess condition="contains any" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
-        </Rule>
-        <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
-        <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
-        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x0800</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME -->
-        <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping">0x0810</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
-        <GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x0820</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
-        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x800</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME -->
-        <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping">0x810</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
-        <GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x820</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\PerfLogs\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\$Recycle.bin\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Intel\Logs\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Default\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Public\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\NetworkService\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Fonts\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Debug\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Media\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Help\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\addins\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\repair\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\security\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\system32\config\systemprofile\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">VolumeShadowCopy</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\htdocs\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\wwwroot\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\Temp\</SourceImage>
-        <Rule groupRelation="and">
-          <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\</SourceImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains" name="technique_id=T1059.001,technique_name=PowerShell">System.Management.Automation.ni.dll</CallTrace>
-          <SourceImage condition="is not">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</SourceImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <!-- https://medium.com/falconforce/falconfriday-direct-system-calls-and-cobalt-strike-bofs-0xff14-741fa8e1bdd6 -->
-          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\ntdll.dll</CallTrace>
-          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
-          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
-        </Rule>
-      </ProcessAccess>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
       <ProcessCreate onmatch="include">
         <Rule groupRelation="and" name="technique_id=T1003.002,technique_name=Security Account Manager">
           <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any">save ;export </CommandLine>
-          <CommandLine condition="contains any">hklm\sam;hklm\security;hklm\system;hkey_local_machine\sam;hkey_local_machine\security;hkey_local_machine\system</CommandLine>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SAM;HKEY_LOCAL_MACHINE\SAM</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1003.004,technique_name=LSA Secrets">
+          <OriginalFileName condition="is">reg.exe</OriginalFileName>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SECURITY;HKEY_LOCAL_MACHINE\SECURITY</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1003,technique_name=OS Credential Dumping">
+          <OriginalFileName condition="is">reg.exe</OriginalFileName>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SYSTEM ;HKLM\SYSTEM&#34;;HKEY_LOCAL_MACHINE\SYSTEM ;HKEY_LOCAL_MACHINE\SYSTEM&#34;</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
           <CommandLine condition="contains">comsvcs</CommandLine>
@@ -1471,6 +1330,21 @@
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
           <CommandLine condition="contains">/ad</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1531,technique_name=Account Access Removal">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains any">/del;/active:n</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1098,technique_name=Account Manipulation">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/active</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1087.002,technique_name=Domain Account">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/do</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1087.001,technique_name=Local Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
@@ -1550,7 +1424,7 @@
         </Rule>
         <OriginalFileName condition="is" name="technique_id=T1546.011,technique_name=Application Shimming">sdbinst.exe</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1197,technique_name=BITS Jobs">bitsadmin.exe</OriginalFileName>
-        <Rule groupRelation="and" name="Eventviewer Bypass UAC">
+        <Rule groupRelation="and" name="technique_id=T1548.002,technique_name=Bypass User Account Control">
           <ParentImage condition="image" name="technique_id=T1548.002,technique_name=Bypass User Account Control">eventvwr.exe</ParentImage>
           <!-- eventvwr.exe launching child process other than mmc.exe -->
           <Image condition="is not">c:\windows\system32\mmc.exe</Image>
@@ -1602,19 +1476,19 @@
         <!-- https://www.fireeye.com/content/dam/fireeye-www/blog/pdfs/dosfuscation-report.pdf  -->
         <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information">../../</CommandLine>
         <!--https://twitter.com/julianpentest/status/1270595517794451456-->
-        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
           <OriginalFileName condition="is">netsh.exe</OriginalFileName>
           <CommandLine condition="contains all">advfirewall;state;off</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
           <CommandLine condition="contains">Set-NetFirewallProfile</CommandLine>
           <CommandLine condition="contains all">Enabled;False</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
           <OriginalFileName condition="is any">sc.exe;net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains all">stop;MpsSvc</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="Fltmc">
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <OriginalFileName condition="is" name="technique_id=T1685,technique_name=Disable or Modify Tools">fltMC.exe</OriginalFileName>
           <CommandLine condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools">unload;detach</CommandLine>
         </Rule>
@@ -1632,7 +1506,7 @@
           <OriginalFileName condition="is">dsmod.exe</OriginalFileName>
           <CommandLine condition="contains all">group;-addmbr</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="InstallUtil">
+        <Rule groupRelation="and" name="technique_id=T1218.004,technique_name=InstallUtil">
           <OriginalFileName condition="is" name="technique_id=T1218.004,technique_name=InstallUtil">InstallUtil.exe</OriginalFileName>
           <CommandLine condition="contains all" name="technique_id=T1218.004,technique_name=InstallUtil">/logfile=;/LogToConsole=false;/U</CommandLine>
         </Rule>
@@ -2008,11 +1882,11 @@
           <OriginalFileName condition="is">rundll32.exe</OriginalFileName>
           <CommandLine condition="contains all">comsvcs.dll;MiniDump</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="Mavinject">
+        <Rule groupRelation="and" name="technique_id=T1218,technique_name=System Binary Proxy Execution">
           <OriginalFileName condition="contains any" name="technique_id=T1218,technique_name=System Binary Proxy Execution">Mavinject.exe;mavinject64.exe</OriginalFileName>
           <CommandLine condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution">/INJECTRUNNING</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="CMSTP">
+        <Rule groupRelation="and" name="technique_id=T1218.003,technique_name=CMSTP">
           <OriginalFileName condition="is" name="technique_id=T1218.003,technique_name=CMSTP">CMSTP.exe</OriginalFileName>
           <!--Microsoft Connection Manager Profile Installer-->
           <CommandLine condition="contains any" name="technique_id=T1218.003,technique_name=CMSTP">/ni;/s</CommandLine>
@@ -2024,21 +1898,6 @@
         <ParentImage condition="image" name="technique_id=T1137,technique_name=Office Application Startup">outlook.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1137,technique_name=Office Application Startup">msaccess.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1137,technique_name=Office Application Startup">mspub.exe</ParentImage>
-        <Rule groupRelation="and" name="technique_id=T1003.002,technique_name=Security Account Manager">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SAM;HKEY_LOCAL_MACHINE\SAM</CommandLine>
-        </Rule>
-        <Rule groupRelation="and" name="technique_id=T1003.004,technique_name=LSA Secrets">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SECURITY;HKEY_LOCAL_MACHINE\SECURITY</CommandLine>
-        </Rule>
-        <Rule groupRelation="and" name="technique_id=T1003,technique_name=OS Credential Dumping">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM</CommandLine>
-        </Rule>
         <OriginalFileName condition="contains any" name="technique_id=T1218.009,technique_name=Regsvcs/Regasm">regsvcs.exe;regasm.exe</OriginalFileName>
         <Rule groupRelation="and" name="technique_id=T1053.005,technique_name=Scheduled Task">
           <OriginalFileName condition="is">schtasks.exe</OriginalFileName>
@@ -2170,7 +2029,7 @@
           <CommandLine condition="contains all" name="technique_id=T1218.002,technique_name=Control Panel">control;/name</CommandLine>
           <CommandLine condition="contains all" name="technique_id=T1218.002,technique_name=Control Panel">rundll32.exe;shell32.dll;Control_RunDLL</CommandLine>
         </Rule>
-        <Rule groupRelation="and" name="Windows Defender tampering">
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <Image condition="image" name="technique_id=T1685,technique_name=Disable or Modify Tools">MpCmdRun.exe</Image>
           <!-- Credit @viss http://www.offensiveops.io/tools/incapacitating-windows-defender/ -->
           <CommandLine condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools">Add-MpPreference;RemoveDefinitions;DisableIOAVProtection</CommandLine>
@@ -2196,7 +2055,7 @@
         <!--Run a bash command as root-->
         <CommandLine condition="contains all" name="technique_id=T1218,technique_name=System Binary Proxy Execution">wsl.exe;--exec bash</CommandLine>
         <!--This will execute a command within the distro -->
-        <Rule groupRelation="and" name="Remote Copy via wsl">
+        <Rule groupRelation="and" name="technique_id=T1202,technique_name=Indirect Command Execution">
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution">wsl.exe;--exec bash</CommandLine>
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution">/dev/tcp</CommandLine>
         </Rule>
@@ -2204,6 +2063,161 @@
         <ParentImage condition="is" name="technique_id=T1204,technique_name=User Execution">C:\Windows\explorer.exe</ParentImage>
         <Image condition="contains">\</Image>
       </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessAccess onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
+          <CallTrace condition="contains">unknown</CallTrace>
+          <SourceImage condition="contains">winword.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <CallTrace condition="contains">unknown</CallTrace>
+          <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory">
+          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
+          <TargetImage condition="end with">\lsass.exe</TargetImage>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
+          <TargetImage condition="end with">\msmpeng.exe</TargetImage>
+        </Rule>
+        <TargetImage condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory">:\windows\system32\lsass.exe</TargetImage>
+        <TargetImage condition="end with" name="technique_id=T1003,technique_name=OS Credential Dumping">:\windows\system32\winlogon.exe</TargetImage>
+        <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping">dbghelp.dll</CallTrace>
+        <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping">dbgcore.dll</CallTrace>
+        <TargetImage condition="contains">Desktop</TargetImage>
+        <!--Files on the Desktop-->
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\csrss.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\wininit.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\winlogon.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\services.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x21410</GrantedAccess>
+        <!-- misc::detours in Mimikatz, thanks @Carlos_Perez -->
+        <!-- In some environments this causes HIGH CPU usage by sysmon, remove this module when that occurs -->
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1FFFFF</GrantedAccess>
+          <!--Expect EDRs/AVs to also trigger this-->
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1010</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="technique_id=T1003,technique_name=OS Credential Dumping">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x143A</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="image" name="technique_id=T1003,technique_name=OS Credential Dumping">lsass.exe</TargetImage>
+          <!--https://pentestlab.blog/2018/05/15/lateral-movement-winrm/-->
+          <SourceImage condition="image" name="technique_id=T1003,technique_name=OS Credential Dumping">wsmprovhost.exe</SourceImage>
+        </Rule>
+        <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <SourceImage condition="contains all">C:\Program Files;\Microsoft Office\Root\Office</SourceImage>
+          <CallTrace condition="contains">\Microsoft Shared\VBA</CallTrace>
+        </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains all" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
+          <!--@darkquassar-->
+          <GrantedAccess condition="contains any" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
+        </Rule>
+        <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
+        <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
+        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x0800</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME -->
+        <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping">0x0810</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
+        <GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x0820</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
+        <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing">0x800</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME -->
+        <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping">0x810</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
+        <GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x820</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\PerfLogs\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\$Recycle.bin\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Intel\Logs\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Default\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\Public\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Users\NetworkService\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Fonts\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Debug\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Media\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\Help\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\addins\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\repair\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\security\</SourceImage>
+        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading">C:\Windows\system32\config\systemprofile\</SourceImage>
+        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">VolumeShadowCopy</SourceImage>
+        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\htdocs\</SourceImage>
+        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\wwwroot\</SourceImage>
+        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\Temp\</SourceImage>
+        <Rule groupRelation="and">
+          <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading">\AppData\</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains" name="technique_id=T1059.001,technique_name=PowerShell">System.Management.Automation.ni.dll</CallTrace>
+          <SourceImage condition="is not">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <!-- https://medium.com/falconforce/falconfriday-direct-system-calls-and-cobalt-strike-bofs-0xff14-741fa8e1bdd6 -->
+          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\ntdll.dll</CallTrace>
+          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
+          <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
+        </Rule>
+      </ProcessAccess>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessAccess onmatch="exclude">
@@ -2490,12 +2504,6 @@
         <!--Powershell-->
         <TargetFilename condition="end with">.reg</TargetFilename>
         <!--Registry File-->
-        <TargetFilename condition="contains">Downloads</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <TargetFilename condition="contains">AppData</TargetFilename>
-        <TargetFilename condition="contains">Temp</TargetFilename>
-        <TargetFilename condition="contains">ProgramData</TargetFilename>
-        <TargetFilename condition="contains">Users</TargetFilename>
         <TargetFilename condition="end with">.vb</TargetFilename>
         <!--VisualBasicScripting files-->
         <TargetFilename condition="end with">.vbe</TargetFilename>
@@ -2511,6 +2519,12 @@
         <TargetFilename condition="end with">.wsc</TargetFilename>
         <TargetFilename condition="end with">.wsf</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1564.004,technique_name=NTFS File Attributes">:newads</TargetFilename>
+        <TargetFilename condition="contains">Downloads</TargetFilename>
+        <!--Downloaded files. Does not include "Run" files in IE-->
+        <TargetFilename condition="contains">AppData</TargetFilename>
+        <TargetFilename condition="contains">Temp</TargetFilename>
+        <TargetFilename condition="contains">ProgramData</TargetFilename>
+        <TargetFilename condition="contains">Users</TargetFilename>
       </FileCreateStreamHash>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3677,7 +3691,7 @@
           <Image condition="excludes any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell_ise.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="end with" name="technique_id=T1037.005,technique_name=Boot or Logon Initialization Scripts - Startup Items">bginfo.exe</Image>
+          <Image condition="end with" name="technique_id=T1037.005,technique_name=Startup Items">bginfo.exe</Image>
           <ImageLoaded condition="contains any">System.ni.dll;System.Core.ni.dll</ImageLoaded>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1197,technique_name=BITS Jobs">bitsproxy.dll</ImageLoaded>
@@ -3770,7 +3784,7 @@
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
           <ImageLoaded condition="end with">\VBEUI.DLL</ImageLoaded>
         </Rule>
-        <Rule groupRelation="and" name="technique_id=T1137.001,technique_name=Office Application Startup - Office Template Macros">
+        <Rule groupRelation="and" name="technique_id=T1137.001,technique_name=Office Template Macros">
           <!-- Credit to  @HeirhabarovT -->
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
           <ImageLoaded condition="end with">\OUTLVBA.DLL</ImageLoaded>

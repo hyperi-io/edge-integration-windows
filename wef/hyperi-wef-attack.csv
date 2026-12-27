@@ -30,7 +30,6 @@ Microsoft-Windows-Windows Firewall With Advanced Security/Firewall,,2099,T1686.0
 Security,,1100,T1685.001
 Security,,1102,T1685.005
 Security,,4625,T1110
-Security,,4662,T1003.006
 Security,,4697,T1543.003
 Security,,4719,T1685.001
 Security,,4720,T1136
@@ -41,7 +40,6 @@ Security,,4728,T1098.007
 Security,,4732,T1098.007
 Security,,4733,T1531
 Security,,4756,T1098.007
-Security,,4769,T1558.003
 Security,,4771,T1110
 Security,,4778,T1021.001
 Security,,4794,T1098

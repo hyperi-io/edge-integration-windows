@@ -156,8 +156,6 @@
         <TargetFilename condition="end with" name="rule=include_dangerous_attachment_extensions">.mst</TargetFilename>
         <TargetFilename condition="begin with">C:\Users\Default</TargetFilename>
         <!--Microsoft:Windows: Changes to default user profile-->
-        <TargetFilename condition="contains">Desktop</TargetFilename>
-        <!--Files on the Desktop-->
         <TargetFilename condition="contains" name="rule=include_dotnet">AppData\Local\Microsoft\CLR_v2.0\UsageLogs\</TargetFilename>
         <!--Dotnet v2 binary started-->
         <TargetFilename condition="end with" name="rule=include_dotnet">\UsageLogs\cscript.exe.log</TargetFilename>
@@ -167,9 +165,6 @@
         <TargetFilename condition="end with" name="rule=include_dotnet">\UsageLogs\svchost.exe.log</TargetFilename>
         <TargetFilename condition="end with" name="rule=include_dotnet">\UsageLogs\regsvr32.exe.log</TargetFilename>
         <TargetFilename condition="end with" name="rule=include_dotnet">\UsageLogs\rundll32.exe.log</TargetFilename>
-        <TargetFilename condition="contains">\Downloads\</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <!--PRIVACY WARNING-->
         <TargetFilename condition="begin with" name="rule=include_drivers_added">C:\Windows\System32\Drivers</TargetFilename>
         <!--Microsoft: Drivers dropped here-->
         <TargetFilename condition="begin with" name="rule=include_drivers_added">C:\Windows\SysWOW64\Drivers</TargetFilename>
@@ -204,8 +199,6 @@
           <Image condition="excludes">Appdata\Local\signal\</Image>
           <!--self updates are trusted-->
         </Rule>
-        <TargetFilename condition="end with">.exe</TargetFilename>
-        <!--Executable-->
         <TargetFilename condition="begin with" name="rule=include_group_policy_changes">C:\Windows\System32\GroupPolicy\Machine\Scripts</TargetFilename>
         <!--Group policy [ More information: http://www.hexacorn.com/blog/2017/01/07/beyond-good-ol-run-key-part-52/ ] -->
         <TargetFilename condition="begin with" name="rule=include_group_policy_changes">C:\Windows\System32\GroupPolicy\User\Scripts</TargetFilename>
@@ -484,6 +477,13 @@
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
         <TargetFilename condition="begin with" name="rule=include_hyperi_tls_check">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
+        <TargetFilename condition="contains">Desktop</TargetFilename>
+        <!--Files on the Desktop-->
+        <TargetFilename condition="contains">\Downloads\</TargetFilename>
+        <!--Downloaded files. Does not include "Run" files in IE-->
+        <!--PRIVACY WARNING-->
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <!--Executable-->
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -563,7 +563,11 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="rule=include_hyperi_service_tampering">
-          <TargetObject condition="contains any">\Services\mpssvc\Start;\Services\BFE\Start</TargetObject>
+          <TargetObject condition="end with">\Services\mpssvc\Start</TargetObject>
+          <Details condition="is">DWORD (0x00000004)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_hyperi_service_tampering">
+          <TargetObject condition="end with">\Services\BFE\Start</TargetObject>
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <Rule groupRelation="and" name="rule=include_hyperi_service_tampering">
@@ -1296,166 +1300,21 @@
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
-      <ProcessAccess onmatch="include">
-        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
-          <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
-          <CallTrace condition="contains">unknown</CallTrace>
-          <SourceImage condition="contains">winword.exe</SourceImage>
-        </Rule>
-        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
-          <CallTrace condition="contains">unknown</CallTrace>
-          <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
-          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
-          <TargetImage condition="end with">\lsass.exe</TargetImage>
-        </Rule>
-        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
-          <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
-          <TargetImage condition="end with">\msmpeng.exe</TargetImage>
-        </Rule>
-        <TargetImage condition="end with" name="rule=include_acsc_lsass_winlogon">:\windows\system32\lsass.exe</TargetImage>
-        <TargetImage condition="end with" name="rule=include_acsc_lsass_winlogon">:\windows\system32\winlogon.exe</TargetImage>
-        <CallTrace condition="contains" name="rule=include_debugging">dbghelp.dll</CallTrace>
-        <CallTrace condition="contains" name="rule=include_debugging">dbgcore.dll</CallTrace>
-        <TargetImage condition="contains">Desktop</TargetImage>
-        <!--Files on the Desktop-->
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\csrss.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\wininit.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\winlogon.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\services.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <GrantedAccess name="rule=include_hook_check">0x21410</GrantedAccess>
-        <!-- misc::detours in Mimikatz, thanks @Carlos_Perez -->
-        <!-- In some environments this causes HIGH CPU usage by sysmon, remove this module when that occurs -->
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1FFFFF</GrantedAccess>
-          <!--Expect EDRs/AVs to also trigger this-->
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1F1FFF</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x1010</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
-          <!--Mitre T1098-->
-          <!--Mitre T1550.002-->
-          <!--Mitre T1003-->
-          <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess>0x143A</GrantedAccess>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetImage condition="image" name="rule=include_lsass_access">lsass.exe</TargetImage>
-          <!--https://pentestlab.blog/2018/05/15/lateral-movement-winrm/-->
-          <SourceImage condition="image" name="rule=include_lsass_access">wsmprovhost.exe</SourceImage>
-        </Rule>
-        <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
-        <Rule groupRelation="and" name="rule=include_office_process_injection">
-          <SourceImage condition="contains all">C:\Program Files;\Microsoft Office\Root\Office</SourceImage>
-          <CallTrace condition="contains">\Microsoft Shared\VBA</CallTrace>
-        </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains all" name="rule=include_possible_dll_injection">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
-          <!--@darkquassar-->
-          <GrantedAccess condition="contains any" name="rule=include_possible_dll_injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
-        </Rule>
-        <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
-        <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x0800</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME -->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x0810</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x0820</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x800</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME -->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x810</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
-        <GrantedAccess name="rule=include_process_suspend_resume">0x820</GrantedAccess>
-        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\PerfLogs\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\$Recycle.bin\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Intel\Logs\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\Default\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\Public\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\NetworkService\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Fonts\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Debug\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Media\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Help\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\addins\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\repair\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\security\</SourceImage>
-        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\system32\config\systemprofile\</SourceImage>
-        <SourceImage condition="contains" name="rule=include_suspicious_locations">VolumeShadowCopy</SourceImage>
-        <SourceImage condition="contains" name="rule=include_suspicious_locations">\htdocs\</SourceImage>
-        <SourceImage condition="contains" name="rule=include_suspicious_locations">\wwwroot\</SourceImage>
-        <SourceImage condition="contains" name="rule=include_suspicious_locations">\Temp\</SourceImage>
-        <Rule groupRelation="and">
-          <SourceImage condition="contains" name="rule=include_suspicious_locations">\AppData\</SourceImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains" name="rule=include_suspicious_powershell">System.Management.Automation.ni.dll</CallTrace>
-          <SourceImage condition="is not">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</SourceImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <!-- https://medium.com/falconforce/falconfriday-direct-system-calls-and-cobalt-strike-bofs-0xff14-741fa8e1bdd6 -->
-          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\ntdll.dll</CallTrace>
-          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
-          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
-        </Rule>
-      </ProcessAccess>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
       <ProcessCreate onmatch="include">
-        <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
+        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
           <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any">save ;export </CommandLine>
-          <CommandLine condition="contains any">hklm\sam;hklm\security;hklm\system;hkey_local_machine\sam;hkey_local_machine\security;hkey_local_machine\system</CommandLine>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SAM;HKEY_LOCAL_MACHINE\SAM</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
+          <OriginalFileName condition="is">reg.exe</OriginalFileName>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SECURITY;HKEY_LOCAL_MACHINE\SECURITY</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
+          <OriginalFileName condition="is">reg.exe</OriginalFileName>
+          <CommandLine condition="contains any"> save ; export </CommandLine>
+          <CommandLine condition="contains any">HKLM\SYSTEM ;HKLM\SYSTEM&#34;;HKEY_LOCAL_MACHINE\SYSTEM ;HKEY_LOCAL_MACHINE\SYSTEM&#34;</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
           <CommandLine condition="contains">comsvcs</CommandLine>
@@ -1471,6 +1330,21 @@
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
           <CommandLine condition="contains">/ad</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains any">/del;/active:n</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/active</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
+          <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
+          <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="contains">/do</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
@@ -2024,21 +1898,6 @@
         <ParentImage condition="image" name="rule=include_msoffice">outlook.exe</ParentImage>
         <ParentImage condition="image" name="rule=include_msoffice">msaccess.exe</ParentImage>
         <ParentImage condition="image" name="rule=include_msoffice">mspub.exe</ParentImage>
-        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SAM;HKEY_LOCAL_MACHINE\SAM</CommandLine>
-        </Rule>
-        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SECURITY;HKEY_LOCAL_MACHINE\SECURITY</CommandLine>
-        </Rule>
-        <Rule groupRelation="and" name="rule=include_registry_hive_dump">
-          <OriginalFileName condition="is">reg.exe</OriginalFileName>
-          <CommandLine condition="contains any"> save ; export </CommandLine>
-          <CommandLine condition="contains any">HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM</CommandLine>
-        </Rule>
         <OriginalFileName condition="contains any" name="rule=include_regsvcs_regasm">regsvcs.exe;regasm.exe</OriginalFileName>
         <Rule groupRelation="and" name="rule=include_scheduled_task_creation">
           <OriginalFileName condition="is">schtasks.exe</OriginalFileName>
@@ -2204,6 +2063,161 @@
         <ParentImage condition="is" name="rule=include_explorer">C:\Windows\explorer.exe</ParentImage>
         <Image condition="contains">\</Image>
       </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessAccess onmatch="include">
+        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
+          <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
+          <CallTrace condition="contains">unknown</CallTrace>
+          <SourceImage condition="contains">winword.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
+          <CallTrace condition="contains">unknown</CallTrace>
+          <GrantedAccess condition="contains any">0x1028;0x1fffff</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
+          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
+          <TargetImage condition="end with">\lsass.exe</TargetImage>
+        </Rule>
+        <Rule groupRelation="and" name="rule=include_nextron_access_patterns">
+          <SourceImage condition="end with">\werfaultsecure.exe</SourceImage>
+          <TargetImage condition="end with">\msmpeng.exe</TargetImage>
+        </Rule>
+        <TargetImage condition="end with" name="rule=include_acsc_lsass_winlogon">:\windows\system32\lsass.exe</TargetImage>
+        <TargetImage condition="end with" name="rule=include_acsc_lsass_winlogon">:\windows\system32\winlogon.exe</TargetImage>
+        <CallTrace condition="contains" name="rule=include_debugging">dbghelp.dll</CallTrace>
+        <CallTrace condition="contains" name="rule=include_debugging">dbgcore.dll</CallTrace>
+        <TargetImage condition="contains">Desktop</TargetImage>
+        <!--Files on the Desktop-->
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\csrss.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\wininit.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\winlogon.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_dumphashes">C:\Windows\system32\services.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <GrantedAccess name="rule=include_hook_check">0x21410</GrantedAccess>
+        <!-- misc::detours in Mimikatz, thanks @Carlos_Perez -->
+        <!-- In some environments this causes HIGH CPU usage by sysmon, remove this module when that occurs -->
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1FFFFF</GrantedAccess>
+          <!--Expect EDRs/AVs to also trigger this-->
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1F1FFF</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x1010</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="is" name="rule=include_lsass_access">C:\Windows\system32\lsass.exe</TargetImage>
+          <!--Mitre T1098-->
+          <!--Mitre T1550.002-->
+          <!--Mitre T1003-->
+          <!-- depending on what you're running on your host, this might be noisy-->
+          <GrantedAccess>0x143A</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetImage condition="image" name="rule=include_lsass_access">lsass.exe</TargetImage>
+          <!--https://pentestlab.blog/2018/05/15/lateral-movement-winrm/-->
+          <SourceImage condition="image" name="rule=include_lsass_access">wsmprovhost.exe</SourceImage>
+        </Rule>
+        <!-- Credit to @Antonlovesdnb https://blog.pwntario.com/team-posts/antons-posts/hunting-malicious-macros-->
+        <Rule groupRelation="and" name="rule=include_office_process_injection">
+          <SourceImage condition="contains all">C:\Program Files;\Microsoft Office\Root\Office</SourceImage>
+          <CallTrace condition="contains">\Microsoft Shared\VBA</CallTrace>
+        </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains all" name="rule=include_possible_dll_injection">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
+          <!--@darkquassar-->
+          <GrantedAccess condition="contains any" name="rule=include_possible_dll_injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
+        </Rule>
+        <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
+        <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x0800</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME -->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x0810</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x0820</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x800</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME -->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x810</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
+        <GrantedAccess name="rule=include_process_suspend_resume">0x820</GrantedAccess>
+        <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\PerfLogs\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\$Recycle.bin\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Intel\Logs\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\Default\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\Public\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Users\NetworkService\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Fonts\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Debug\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Media\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\Help\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\addins\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\repair\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\security\</SourceImage>
+        <SourceImage condition="begin with" name="rule=include_suspicious_locations">C:\Windows\system32\config\systemprofile\</SourceImage>
+        <SourceImage condition="contains" name="rule=include_suspicious_locations">VolumeShadowCopy</SourceImage>
+        <SourceImage condition="contains" name="rule=include_suspicious_locations">\htdocs\</SourceImage>
+        <SourceImage condition="contains" name="rule=include_suspicious_locations">\wwwroot\</SourceImage>
+        <SourceImage condition="contains" name="rule=include_suspicious_locations">\Temp\</SourceImage>
+        <Rule groupRelation="and">
+          <SourceImage condition="contains" name="rule=include_suspicious_locations">\AppData\</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains" name="rule=include_suspicious_powershell">System.Management.Automation.ni.dll</CallTrace>
+          <SourceImage condition="is not">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</SourceImage>
+        </Rule>
+        <Rule groupRelation="and">
+          <!-- https://medium.com/falconforce/falconfriday-direct-system-calls-and-cobalt-strike-bofs-0xff14-741fa8e1bdd6 -->
+          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\ntdll.dll</CallTrace>
+          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
+          <CallTrace condition="not begin with" name="rule=include_syscalls">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
+        </Rule>
+      </ProcessAccess>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessAccess onmatch="exclude">
@@ -2490,12 +2504,6 @@
         <!--Powershell-->
         <TargetFilename condition="end with">.reg</TargetFilename>
         <!--Registry File-->
-        <TargetFilename condition="contains">Downloads</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <TargetFilename condition="contains">AppData</TargetFilename>
-        <TargetFilename condition="contains">Temp</TargetFilename>
-        <TargetFilename condition="contains">ProgramData</TargetFilename>
-        <TargetFilename condition="contains">Users</TargetFilename>
         <TargetFilename condition="end with">.vb</TargetFilename>
         <!--VisualBasicScripting files-->
         <TargetFilename condition="end with">.vbe</TargetFilename>
@@ -2511,6 +2519,12 @@
         <TargetFilename condition="end with">.wsc</TargetFilename>
         <TargetFilename condition="end with">.wsf</TargetFilename>
         <TargetFilename condition="end with" name="rule=include_nextron_streams">:newads</TargetFilename>
+        <TargetFilename condition="contains">Downloads</TargetFilename>
+        <!--Downloaded files. Does not include "Run" files in IE-->
+        <TargetFilename condition="contains">AppData</TargetFilename>
+        <TargetFilename condition="contains">Temp</TargetFilename>
+        <TargetFilename condition="contains">ProgramData</TargetFilename>
+        <TargetFilename condition="contains">Users</TargetFilename>
       </FileCreateStreamHash>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
