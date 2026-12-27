@@ -954,6 +954,22 @@ FIREWALL_APPS = rf"{FIREWALL_POLICY}\StandardProfile\AuthorizedApplications\List
 SYSTEM32 = r"C:\Windows\System32"
 CODE_POLICY = rf"{SYSTEM32}\CodeIntegrity\CIPolicies\Active\a.cip"
 LSA = rf"{CONTROL}\Control\Lsa"
+OFF = "DWORD (0x00000000)"
+ON = "DWORD (0x00000001)"
+SETTINGS = "SystemSettingsAdminFlows.exe"
+VIRTUALIZATION = "EnableVirtualizationBasedSecurity"
+INTEGRITY = "HypervisorEnforcedCodeIntegrity"
+MACHINE_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft"
+GUARD = rf"{MACHINE_POLICY}\Windows\DeviceGuard"
+USER_POLICY = r"HKU\S-1-5-21-1\Software\Policies\Microsoft"
+RESTORE = rf"{MACHINE}\Windows NT\CurrentVersion\SystemRestore"
+SHELL_FOLDERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\User Shell Folders"
+VARIABLES = r"HKU\S-1-5-21-1\Environment"
+RUN_BOX = r"HKU\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU"
+PRINTERS = rf"{CONTROL}\Control\Print\Environments\Windows x64"
+HIDDEN_USER = (
+    rf"{MACHINE}\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\Userlist\a"
+)
 NO_DEFINITIONS = {
     "Image": MPCMDRUN,
     "OriginalFileName": "MpCmdRun.exe",
@@ -973,6 +989,15 @@ def command(name: str, arguments: str, parent: str = "") -> dict[str, str]:
         "CommandLine": f"{image} {arguments}",
         "ParentImage": parent or r"C:\Program Files\a\a.exe",
     }
+
+
+def stored(name: str, arguments: str = "") -> dict[str, str]:
+    """Return a process start whose file name differs from the one stored in it."""
+    return {"OriginalFileName": name, "Image": r"C:\a\a.exe", "CommandLine": arguments}
+
+
+def registry(target: str, details: str = "", kind: str = "SetValue") -> dict[str, str]:
+    return {"TargetObject": target, "Details": details, "EventType": kind}
 
 
 def svchost(parent: str) -> dict[str, str]:
@@ -1292,6 +1317,181 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("ProcessCreate", chrome_helper(CHROME), None),
         ("ProcessCreate", chrome_helper(WORD), "T1137"),
+        ("ProcessCreate", command("wmic.exe", "process call create a"), "T1047"),
+        ("ProcessCreate", command("wmic.exe", "shadowcopy delete"), "T1490"),
+        ("ProcessCreate", command("wmic.exe", "process a delete"), "T1047"),
+        ("ProcessCreate", stored("gprslt.exe", "/z"), "T1615"),
+        ("ProcessCreate", stored("drvqry.exe"), "T1082"),
+        ("ProcessCreate", stored("finger.exe", "a@example.com"), "T1105"),
+        ("ProcessCreate", stored("PrintBrm.exe", "-b -d a -f b"), "T1105"),
+        ("ProcessCreate", {"Image": r"C:\Tools\createdump.exe"}, ""),
+        ("ProcessCreate", stored("WerFaultSecure.exe", "/h /pid 1"), "T1685"),
+        ("ProcessCreate", command(SETTINGS, "Defender RTP 1"), "T1685"),
+        ("ProcessCreate", command("cipher.exe", r"/w:C:\a"), "T1485"),
+        ("ProcessCreate", command("conhost.exe", "--headless a.exe"), "T1564.003"),
+        (
+            "ProcessCreate",
+            command("conhost.exe", "--headless --signal 0x1 --server 0x2"),
+            "",
+        ),
+        (
+            "ProcessCreate",
+            command("pwsh.exe", "[Convert]::FromBase64String('a')"),
+            "T1027.010",
+        ),
+        (
+            "ProcessCreate",
+            {
+                "Image": r"C:\Windows\System32\OpenSSH\sftp.exe",
+                "CommandLine": 'sftp -o ProxyCommand="a.exe" .',
+            },
+            "T1202",
+        ),
+        ("ProcessCreate", command("reg.exe", r"add HKCU\a /v b /d c"), "T1112"),
+        ("ProcessCreate", command("reg.exe", r"delete HKCU\a /f"), "T1112"),
+        ("ProcessCreate", command("reg.exe", r"import C:\a.reg"), "T1112"),
+        ("ProcessCreate", command("reg.exe", r"export HKCU\a C:\a.reg"), "T1012"),
+        (
+            "ProcessCreate",
+            command("reg.exe", r"query HKCU\Software\Classes\.reg"),
+            "T1012",
+        ),
+        ("ProcessCreate", command("reg.exe", r"add HKCU\a /v b /d /e /f"), "T1112"),
+        ("ProcessCreate", command("regedit.exe", r"/s C:\a.reg"), "T1112"),
+        ("ProcessCreate", command("regedit.exe", r"/e C:\a.reg HKCU\a"), "T1012"),
+        (
+            "ProcessCreate",
+            command("regedit.exe", r"/s C:\a.txt:b.reg"),
+            "T1564.004",
+        ),
+        ("ProcessCreate", command("regedit.exe", r"/s C:\a.bin:b.reg"), "T1564.004"),
+        ("ProcessCreate", command("regedit.exe", r"/s C:\a.txt"), "T1112"),
+        ("ProcessCreate", command("regedit.exe", ""), "T1012"),
+        (
+            "ProcessCreate",
+            command(
+                "powershell.exe", "New-Service a; [Convert]::FromBase64String('a')"
+            ),
+            "T1543.003",
+        ),
+        (
+            "ProcessCreate",
+            command("powershell.exe", "FromBase64String('a')"),
+            "T1027.010",
+        ),
+        ("ProcessCreate", command("pwsh.exe", "IO.Compression.GzipStream"), "T1027"),
+        ("ProcessCreate", command("cmd.exe", "/c tar --gzip -cf a b"), "T1059.003"),
+        ("ProcessCreate", command("cmd.exe", "/c a"), "T1059.003"),
+        (
+            "FileCreate",
+            {"Image": r"C:\a\createdump.exe", "TargetFilename": r"C:\a\b.dmp"},
+            "",
+        ),
+        (
+            "FileCreate",
+            {"Image": r"C:\a\procdump.exe", "TargetFilename": r"C:\a\b.dmp"},
+            "T1003.001",
+        ),
+        ("RegistryEvent", registry(rf"{GUARD}\HVCIMATRequired", OFF), None),
+        ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", ON), ""),
+        ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", OFF), "T1685"),
+        (
+            "RegistryEvent",
+            registry(
+                rf"{CONTROL}\Control\DeviceGuard\Scenarios\{INTEGRITY}",
+                kind="DeleteKey",
+            ),
+            "T1685",
+        ),
+        (
+            "RegistryEvent",
+            registry(
+                rf"{CONTROL}\Control\DeviceGuard\Scenarios\{INTEGRITY}\Enabled", OFF
+            ),
+            "T1685",
+        ),
+        (
+            "ProcessCreate",
+            command("regedit.exe", r'/e"C:\a.reg" HKCU\a'),
+            "T1012",
+        ),
+        ("ProcessCreate", command("cscript.exe", r"C:\a.vbs"), "T1059"),
+        ("ProcessCreate", command("wscript.exe", r"C:\a.js"), "T1059"),
+        ("ProcessCreate", command("certutil.exe", "-decode a b"), "T1140"),
+        ("ProcessCreate", command("certutil.exe", "-encode a b"), "T1027.013"),
+        ("ProcessCreate", command("certutil.exe", "-urlcache -f a b"), "T1105"),
+        ("ProcessCreate", command("certutil.exe", '"/decode" a b'), "T1140"),
+        (
+            "ProcessCreate",
+            command("certutil.exe", "-urlcache -f http://a/decode/-encode b"),
+            "T1105",
+        ),
+        ("ProcessCreate", command("certutil.exe", "-addstore root a"), "T1553.004"),
+        ("ProcessCreate", command("certutil.exe", "-exportPFX root a b"), "T1552.004"),
+        ("ProcessCreate", command("certutil.exe", "-dump a"), "T1202"),
+        (
+            "ProcessCreate",
+            command("netsh.exe", "advfirewall firewall delete rule name=a"),
+            "T1686.003",
+        ),
+        ("ProcessCreate", stored("a.exe", "http://a.example.com"), ""),
+        ("ProcessCreate", stored("a.exe", "--replace"), ""),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Users\Public\a.exe", "CommandLine": "a http://a"},
+            "T1036",
+        ),
+        ("FileCreate", {"TargetFilename": r"C:\Users\Public\a.txt"}, ""),
+        ("FileCreate", {"TargetFilename": r"C:\Windows\Temp\a.txt"}, ""),
+        ("FileCreate", {"TargetFilename": r"C:\Users\Public\a.bat"}, "T1059.003"),
+        ("RegistryEvent", registry(rf"{GUARD}\LsaCfgFlags", OFF), "T1685"),
+        ("RegistryEvent", registry(rf"{GUARD}\LsaCfgFlags", ON), None),
+        ("RegistryEvent", registry(rf"{GUARD}\a", kind="DeleteValue"), "T1685"),
+        ("RegistryEvent", registry(rf"{LSA}\LsaCfgFlags", OFF), "T1685"),
+        (
+            "RegistryEvent",
+            registry(rf"{CONTROL}\Control\DeviceGuard\{VIRTUALIZATION}", OFF),
+            "T1685",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{USER_POLICY}\Windows\PowerShell\ScriptBlockLogging\a", OFF),
+            "T1685",
+        ),
+        (
+            "RegistryEvent",
+            registry(
+                rf"{USER_POLICY}\PowerShellCore\Transcription\a", kind="DeleteValue"
+            ),
+            "T1685",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{MACHINE_POLICY}\Windows\PowerShell\ScriptBlockLogging\a", ON),
+            "",
+        ),
+        ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", ON), "T1490"),
+        ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", OFF), None),
+        ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", kind="DeleteValue"), None),
+        ("RegistryEvent", registry(rf"{RESTORE}\DisableConfig", ON), "T1490"),
+        ("RegistryEvent", registry(rf"{RESTORE}\LastIndex", ON), None),
+        ("RegistryEvent", registry(rf"{SHELL_FOLDERS}\Common Startup"), "T1547.001"),
+        ("RegistryEvent", registry(rf"{SHELL_FOLDERS}\Startup"), "T1547.001"),
+        (
+            "RegistryEvent",
+            registry(rf"{VARIABLES}\UserInitMprLogonScript"),
+            "T1037.001",
+        ),
+        ("RegistryEvent", registry(rf"{VARIABLES}\windir"), "T1548.002"),
+        ("RegistryEvent", registry(rf"{VARIABLES}\COR_PROFILER_PATH"), "T1574.012"),
+        ("RegistryEvent", registry(rf"{PRINTERS}\Drivers\a"), "T1547"),
+        ("RegistryEvent", registry(rf"{VARIABLES}\a"), ""),
+        ("RegistryEvent", registry(r"HKU\S-1-5-21-1\Volatile Environment\a"), ""),
+        ("RegistryEvent", registry(r"HKU\S-1-5-21-1\Software\Environments\a"), None),
+        ("RegistryEvent", registry(RUN_BOX, kind="DeleteKey"), "T1070.003"),
+        ("RegistryEvent", registry(rf"{RUN_BOX}\a", kind="DeleteValue"), "T1070.003"),
+        ("RegistryEvent", registry(rf"{RUN_BOX}\a"), "T1204.004"),
+        ("RegistryEvent", registry(HIDDEN_USER, OFF), "T1564.002"),
     ],
 )
 def test_event_is_logged_or_not(

@@ -1,0 +1,45 @@
+<Sysmon schemaversion="4.50">
+  <!-- Registry changes that show one technique, merged ahead of the rules on a whole key. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <!-- Credential Guard and the protection it runs on, turned off or taken away -->
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <TargetObject condition="contains any">\DeviceGuard\EnableVirtualizationBasedSecurity;\DeviceGuard\HypervisorEnforcedCodeIntegrity;\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity\Enabled;\DeviceGuard\LsaCfgFlags;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <Details condition="is">DWORD (0x00000000)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\DeviceGuard\HypervisorEnforcedCodeIntegrity;\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <EventType condition="is any">DeleteKey;DeleteValue</EventType>
+        </Rule>
+        <!-- A policy turning memory integrity on, which another rule takes for tampering -->
+        <TargetObject condition="end with">\Policies\Microsoft\Windows\DeviceGuard\HypervisorEnforcedCodeIntegrity</TargetObject>
+        <!-- PowerShell logging turned off or taken away, for one user or in PowerShell 7 too -->
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+          <Details condition="is">DWORD (0x00000000)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+          <EventType condition="is any">DeleteKey;DeleteValue</EventType>
+        </Rule>
+        <!-- Any other change to it, such as a policy turning it on -->
+        <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+        <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery">
+          <EventType condition="is">SetValue</EventType>
+          <TargetObject condition="contains any">\SystemRestore\DisableSR;\SystemRestore\DisableConfig</TargetObject>
+          <Details condition="is not">DWORD (0x00000000)</Details>
+        </Rule>
+        <TargetObject condition="end with" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder">\User Shell Folders\Common Startup</TargetObject>
+        <TargetObject condition="end with" name="technique_id=T1037.001,technique_name=Logon Script (Windows)">\Environment\UserInitMprLogonScript</TargetObject>
+        <!-- A scheduled task that runs as an administrator takes its path from this variable. -->
+        <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">\Environment\windir</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1574.012,technique_name=COR_PROFILER">\Environment\COR_PROFILER;\Environment\CORECLR_PROFILER</TargetObject>
+        <Rule groupRelation="and" name="technique_id=T1070.003,technique_name=Clear Command History">
+          <EventType condition="is any">DeleteKey;DeleteValue</EventType>
+          <TargetObject condition="contains">\Explorer\RunMRU</TargetObject>
+        </Rule>
+      </RegistryEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

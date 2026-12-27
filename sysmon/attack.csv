@@ -56,6 +56,7 @@ module,match,technique_id
 11_file_create/include_security_configuration_changes.xml,,T1505.004
 11_file_create/include_url.xml,,
 11_file_create/include_visual_basic_scripts.xml,,T1059.005
+11_file_create/include_writable_folders.xml,,
 12_13_14_registry_event/include_acsc_autoruns.xml,windows x64\drivers,T1547
 12_13_14_registry_event/include_acsc_autoruns.xml,classes\clsid\,T1546.015
 12_13_14_registry_event/include_acsc_autoruns.xml,scrnsave.exe,T1546.002
@@ -108,6 +109,7 @@ module,match,technique_id
 12_13_14_registry_event/include_autoruns_and_startup_keys.xml,\drivers32,T1547
 12_13_14_registry_event/include_autoruns_and_startup_keys.xml,\shell\,T1546.001
 12_13_14_registry_event/include_autoruns_and_startup_keys.xml,,T1543.003
+12_13_14_registry_event/include_environment_mod.xml,\environment\,
 12_13_14_registry_event/include_environment_mod.xml,\setup\,T1547
 12_13_14_registry_event/include_environment_mod.xml,langbaraddin,T1546
 12_13_14_registry_event/include_environment_mod.xml,scrnsave.exe,T1546.002
@@ -192,7 +194,6 @@ module,match,technique_id
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,installer\inprogress,T1218.007
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,,
 12_13_14_registry_event/include_windows_networking.xml,,
-12_13_14_registry_event/include_windows_uac_tampering.xml,;environment,T1548.002
 12_13_14_registry_event/include_windows_uac_tampering.xml,,
 12_13_14_registry_event/include_windowsupdate_autostart.xml,,
 12_13_14_registry_event/include_winsock.xml,\proxyserver,T1090
@@ -219,7 +220,11 @@ module,match,technique_id
 17_18_pipe_event/include_tsvcpipe.xml,,T1021.001
 1_process_creation/include_ai_agent_execution.xml,,
 1_process_creation/include_every_process.xml,,
+1_process_creation/include_hyperi_system_tools.xml,,
+12_13_14_registry_event/include_hyperi_exact_techniques.xml,scriptblocklogging,
+12_13_14_registry_event/include_hyperi_exact_techniques.xml,hypervisorenforcedcodeintegrity,
 1_process_creation/include_living_off_the_land.xml,wevtutil.exe,T1654
+1_process_creation/include_suspicious_powershell.xml,,
 22_dns_query/include_suspicious_processes.xml,hh.exe,T1218.001
 22_dns_query/include_suspicious_processes.xml,infdefaultinstall.exe,T1218
 22_dns_query/include_suspicious_processes.xml,schtasks.exe,T1053.005

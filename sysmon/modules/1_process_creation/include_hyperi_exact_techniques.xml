@@ -49,6 +49,31 @@
           <CommandLine condition="end with"> user</CommandLine>
           <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
         </Rule>
+        <Rule groupRelation="and" name="technique_id=T1686.003,technique_name=Windows Host Firewall">
+          <OriginalFileName condition="is">netsh.exe</OriginalFileName>
+          <CommandLine condition="contains">firewall</CommandLine>
+          <CommandLine condition="contains any"> add ; delete ; set ; import ; reset</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information">
+          <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
+          <CommandLine condition="contains any"> -decode; /decode;"-decode;"/decode</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File">
+          <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
+          <CommandLine condition="contains any"> -encode; /encode;"-encode;"/encode</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1105,technique_name=Ingress Tool Transfer">
+          <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
+          <CommandLine condition="contains any">urlcache;verifyctl</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1553.004,technique_name=Install Root Certificate">
+          <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
+          <CommandLine condition="contains all">addstore;root</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1552.004,technique_name=Private Keys">
+          <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
+          <CommandLine condition="contains">exportpfx</CommandLine>
+        </Rule>
       </ProcessCreate>
     </RuleGroup>
   </EventFiltering>

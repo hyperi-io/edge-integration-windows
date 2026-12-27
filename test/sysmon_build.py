@@ -39,13 +39,18 @@ DNS_DIR = "22_dns_query/"
 # Include modules so broad that their rules match before narrower ones with a
 # technique. They merge last, in this order.
 CATCH_ALL = (
+    "11_file_create/include_writable_folders.xml",
     "11_file_create/include_system_drive.xml",
     "11_file_create/include_desktop.xml",
     "11_file_create/include_downloaded_files.xml",
     "11_file_create/include_executables.xml",
     "15_file_create_stream_hash/include_suspicious_locations.xml",
     "17_18_pipe_event/include_all.xml",
+    "1_process_creation/include_hyperi_encoded_commands.xml",
+    "1_process_creation/include_shells.xml",
+    "1_process_creation/include_powershell_7.xml",
     "1_process_creation/include_explorer.xml",
+    "1_process_creation/include_suspicious_powershell.xml",
     "1_process_creation/include_every_process.xml",
     "12_13_14_registry_event/include_services.xml",
 )
@@ -59,6 +64,7 @@ FIRST = frozenset(
         "11_file_create/include_startup_items.xml",
         "12_13_14_registry_event/include_bypass_uac.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_hyperi_exact_techniques.xml",
         "12_13_14_registry_event/include_hyperi_service_tampering.xml",
         "12_13_14_registry_event/include_hyperi_tls_check.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",

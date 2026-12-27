@@ -497,7 +497,6 @@ foreach ($screen in @(
 }
 
 $editor = @(
-    @{ Name = 'audit-import'; Gpo = 'audit policy'; Path = 'Policies', 'Windows Settings', 'Security Settings', 'Advanced Audit Policy Configuration', 'Audit Policies', 'Logon/Logoff' }
     @{ Name = 'audit-force'; Gpo = 'audit policy'; Path = 'Policies', 'Windows Settings', 'Security Settings', 'Local Policies', 'Security Options'; Row = 'Audit: Force audit policy subcategory*'; Height = 330 }
     @{ Name = 'audit-startup'; Gpo = 'audit policy'; Path = 'Policies', 'Windows Settings', 'Scripts (Startup/Shutdown)'; Open = 'Startup'; Dialog = 'Startup Properties'; Tab = 'PowerShell Scripts' }
     @{ Name = 'client-manager'; Gpo = 'WEF client'; Path = 'Policies', 'Administrative Templates*', 'Windows Components', 'Event Forwarding'; Row = 'Configure target Subscription Manager' }
