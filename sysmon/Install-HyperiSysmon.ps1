@@ -136,8 +136,11 @@ function Copy-SysmonSource {
     if ($Source -match '^http://') { throw "$Source is not HTTPS." }
     if ($Source -match '^https://') {
         $archive = Join-Path $Staging 'Sysmon.zip'
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing
+        $protocols = [int][Net.ServicePointManager]::SecurityProtocol
+        # TLS 1.2, and 1.3 (12288) where it was on. 0 leaves the choice to Windows.
+        if ($protocols) { [Net.ServicePointManager]::SecurityProtocol = ($protocols -band 12288) -bor [int][Net.SecurityProtocolType]::Tls12 }
+        try { Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing }
+        finally { [Net.ServicePointManager]::SecurityProtocol = $protocols }
         $Source = $archive
     }
     if (-not (Test-Path -LiteralPath $Source)) {
@@ -474,7 +477,9 @@ try {
     $standalone = $installed -and -not $installed.BuiltIn
     $action = 'Unchanged'
     $builtIn = Get-BuiltInSysmonPath
-    if ($UseBuiltIn -and -not $builtIn -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable')) {
+    if ($UseBuiltIn -and -not $builtIn) {
+        # A preview stops here, as the built-in Sysmon isn't there to compare.
+        if (-not $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable, and change to the built-in Sysmon')) { return }
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
         catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
         $builtIn = Get-BuiltInSysmonPath
@@ -504,8 +509,8 @@ try {
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
             try { Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging }
             catch {
-                # Deployment tools detect Sysmon by this record, so it says what runs after a failure too.
-                if ((Get-LoadedConfigHash) -eq $wanted) { Save-State -ConfigFileHash $configFileHash } else { Remove-State }
+                # With no record, deployment tools try again and the next run reloads the config.
+                Remove-State
                 throw
             }
             $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }

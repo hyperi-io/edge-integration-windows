@@ -124,5 +124,8 @@ try {
         }
     }
 }
-finally { & $installer -Uninstall | Out-Null }
+finally {
+    # A warning, so this doesn't hide the error that ended the rounds.
+    try { & $installer -Uninstall | Out-Null } catch { Write-Warning "$_" }
+}
 $results
