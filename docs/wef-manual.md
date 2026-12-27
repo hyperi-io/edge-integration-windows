@@ -36,9 +36,9 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 4. Under Preferences, Control Panel Settings, Services, add a service: startup Automatic, service name `WinRM`, service action Start service. It starts WinRM at the next policy refresh, where System Services would wait for a restart.
 
    ![The WinRM service item](images/manual/client-service.png)
-5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational` and `Microsoft-Windows-LSA/Operational`. Windows ships them off.
+5. Under Preferences, Windows Settings, Registry, set `Enabled` = 1 (DWORD, Update) in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>` for `Microsoft-Windows-CAPI2/Operational`, `Microsoft-Windows-DriverFrameworks-UserMode/Operational`, `Microsoft-Windows-LSA/Operational` and `Microsoft-Windows-TaskScheduler/Operational`. Windows ships them off.
 
-   ![The three Enabled registry items](images/manual/client-registry.png)
+   ![Three of the four Enabled registry items](images/manual/client-registry.png)
 6. In the same Registry branch, set `ChannelAccess` (String) to `O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)` on `Microsoft-Windows-SMBClient/Operational`, and `O:BAG:SYD:(A;;0x7;;;BA)(A;;0x2;;;AU)(A;;0x1;;;S-1-5-32-573)` on `Microsoft-Windows-CAPI2/Operational`. Windows ships both without read for Event Log Readers. Type the value by hand: Set-GPPrefRegistryValue drops its last bracket.
 
 The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.
@@ -82,7 +82,7 @@ Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, wi
 
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
-1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 128 bit encryption" and "AES 256 bit".
+1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
 2. At an elevated prompt, map the collector's SPN to it and write the keytab. `+rndpass` sets a random password, so none is typed:
 
    ```console
@@ -130,6 +130,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 | 104 | The host reached the subscription manager. |
 | 100 | It created the subscription and is forwarding. |
 | 101 | It created the subscription but can't read some of its logs. Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. |
+| 102 | It couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, the TLS check isn't installed there yet. |
 | 105 | It could not reach the subscription manager. The message gives the address and an error code. Code 5, access denied, usually means the subscription does not allow the host's group. |
 | none | The GPO has not applied. `gpresult /r /scope computer` lists the GPOs that did. |
 

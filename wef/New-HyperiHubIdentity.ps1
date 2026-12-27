@@ -6,8 +6,8 @@ Create the Kerberos identity EdgeStream Hub uses to receive WEF: a service accou
 Creates or reuses an AD user, maps host/<hub FQDN>@<REALM> to it with ktpass,
 adds the http/<hub FQDN> SPN that WinRM clients ask for, and writes the keytab
 the hub admin installs. ktpass sets a random password on
-the account, so no password is typed or shown. The account allows AES only and
-its password never expires. Running this again gives a new key, and the hub
+the account, so no password is typed or shown. The account allows AES-256 only,
+so each host must too, and its password never expires. Running this again gives a new key, and the hub
 then needs the new keytab.
 
 Run on a domain-joined host with the ActiveDirectory module and ktpass, as a
@@ -97,8 +97,9 @@ if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service acc
         -Description "Kerberos identity of EdgeStream Hub ($HubFqdn) for WEF" -AccountPassword (Get-RandomSecret) `
         -Enabled $true -PasswordNeverExpires $true -CannotChangePassword $true
 }
-if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES only')) {
-    Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES128, AES256
+if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES-256 only')) {
+    # The keytab has an AES-256 key alone, so a ticket of any other type can't be decrypted.
+    Set-ADUser -Server $server -Identity $AccountName -KerberosEncryptionType AES256
 }
 
 function New-AdminOnlySecurity {

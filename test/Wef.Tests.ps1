@@ -197,19 +197,22 @@ Describe 'Install-HyperiWecServer' {
     }
 
     It 'sends the <Overlay> overlay to <Allowed> only' -ForEach @(
-        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
+        @{ Overlay = 'tls'; Parameter = 'TlsCheck'; Value = $true; Path = 'HyperI-Compliance'; Allowed = '(A;;GA;;;DC)(A;;GA;;;DD)' }
     ) {
         $folder = Join-Path $TestDrive $Overlay
-        $group = @{ $Parameter = 'S-1-5-21-1-2-3-1234' }
-        & $script:Installer @group -SubscriptionPath $folder | Out-Null
+        $asked = @{ $Parameter = $Value }
+        & $script:Installer @asked -SubscriptionPath $folder | Out-Null
         $written = Get-Written -Folder $folder -Id "hyperi-wef-$Overlay"
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-overlay-$Overlay.xml") -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
         $written.Query.QueryList.Query.Path | Should -Contain $Path
         $written.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
         $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
+        # The TLS check's first results are in its log before a host can join, and no other overlay sends old events.
+        $written.Root.ReadExistingEvents | Should -Be $(if ($Overlay -eq 'tls') { 'true' } else { 'false' })
     }
 
     It 'writes no subscription file under -WhatIf' {
@@ -218,11 +221,100 @@ Describe 'Install-HyperiWecServer' {
         Test-Path -LiteralPath $folder | Should -BeFalse
     }
 
-    It 'leaves out the webserver and sql overlays without their groups' {
+    It 'leaves out the webserver, sql and tls overlays unasked' {
         $folder = Join-Path $TestDrive 'no-groups'
         & $script:Installer -SubscriptionPath $folder | Out-Null
         Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-webserver.xml') | Should -BeFalse
         Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-sql.xml') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-tls.xml') | Should -BeFalse
+    }
+}
+
+# On a domain controller the SYSVOL share is the real one.
+Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
+    BeforeAll {
+        # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
+        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @() }
+        $share = Join-Path $TestDrive 'sysvol'
+        New-Item -ItemType Directory -Path $share | Out-Null
+        New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
+        $GpoStandIn.Shared = $true
+        $commands = @{
+            'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = 'localhost'; DistinguishedName = 'DC=example,DC=com' } }
+            'Get-GPO'                  = { $GpoStandIn.Made[$args[3]] }
+            'New-GPO'                  = {
+                $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled' }
+                $GpoStandIn.Made[$args[3]] = $made
+                $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
+                $made
+            }
+            'Get-ADObject'             = { $GpoStandIn.Object }
+            'Set-GPRegistryValue'      = {}
+            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
+            'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
+        }
+        foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
+        $script:GpoScript = Join-Path $script:Wef 'New-HyperiWefGpo.ps1'
+        $script:Own = Join-Path $TestDrive 'our profile.json'
+        Set-Content -LiteralPath $script:Own -Value '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}'
+        Set-Content -LiteralPath $script:Own -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
+    }
+
+    AfterAll { if ($GpoStandIn.Shared) { Remove-SmbShare -Name 'SYSVOL' -Force } }
+
+    It 'makes one GPO with <What>, which a host can run' -ForEach @(
+        @{ What = 'a built-in profile'; Prefix = 'BuiltIn'; Given = @{ TlsProfileName = 'cnsa2-strict' }; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1' }
+        @{ What = 'a profile of your own'; Prefix = 'Own'; Given = $null; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1', 'profile.json' }
+    ) {
+        if (-not $Given) { $Given = @{ TlsProfilePath = $script:Own } }
+        $made = & $script:GpoScript -TlsCheck -Prefix $Prefix @Given
+        $made.DisplayName | Should -Be "$Prefix TLS check"
+        # By the domain's name, which is localhost here, and never the domain controller's.
+        $folder = "\\localhost\SYSVOL\localhost\Policies\{$($made.Id)}\Machine\Scripts"
+        $found = Get-ChildItem -LiteralPath "$folder\Startup"
+        $found.Name | Sort-Object | Should -Be ($Files | Sort-Object)
+        $found | ForEach-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue } | Should -BeNullOrEmpty
+        $GpoStandIn.Object.versionNumber | Should -Be 1
+        $GpoStandIn.Object.gPCMachineExtensionNames | Should -BeLike '*{42B5FAAE-6536-11D2-AE5A-0000F87571E3}*'
+        $line = Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -like '0Parameters=*' }
+        $line | Should -Be $(if ($Files -contains 'profile.json') { "0Parameters=-ProfilePath `"$folder\Startup\profile.json`"" } else { '0Parameters=-ProfileName cnsa2-strict' })
+        # What Group Policy starts, with -WhatIf, so a file or a name that is wrong stops it here.
+        $start = "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\Install-HyperiTlsCheck.ps1`" $($line -replace '\A0Parameters=') -WhatIf"
+        (Start-Process -FilePath powershell.exe -ArgumentList $start -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0
+    }
+
+    It 'makes it beside the other two' {
+        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -TlsCheck -Prefix 'Three'
+        $made.DisplayName | Should -Be 'Three audit policy', 'Three WEF client', 'Three TLS check'
+    }
+
+    It 'turns on each log the subscription reads that Windows ships off' {
+        $GpoStandIn.Logs = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Logs' | Out-Null
+        $read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
+        $off = @(Get-WinEvent -ListLog $read -ErrorAction SilentlyContinue | Where-Object { -not $_.IsEnabled }).LogName
+        $off | Should -Contain 'Microsoft-Windows-TaskScheduler/Operational'
+        # DNS-Client logs every lookup, so it stays off.
+        $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
+    }
+
+    It 'makes no GPO for <What>' -ForEach @(
+        @{ What = 'a profile name it does not have'; Given = @{ TlsCheck = $true; TlsProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile that is not a JSON object'; Given = @{ TlsCheck = $true }; Text = '[1]'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile that is not JSON'; Given = @{ TlsCheck = $true }; Text = '{'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile with no version'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours"}'; Said = "*can't be used: the profile is not valid" }
+        @{ What = 'a profile with a name nothing knows'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours","version":"1","groups":{"allow":["x25519x"]}}'; Said = '*x25519x is not a known name' }
+        @{ What = 'a profile without -TlsCheck'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsProfileName = 'cnsa2' }; Said = '*need -TlsCheck*' }
+        @{ What = 'a run that asks for none'; Given = @{}; Said = 'Give -SubscriptionManager*' }
+    ) {
+        $asked = $Given.Clone()
+        if ($Text) {
+            $asked['TlsProfilePath'] = Join-Path $TestDrive 'broken.json'
+            Set-Content -LiteralPath $asked['TlsProfilePath'] -Value $Text
+        }
+        $before = $GpoStandIn.Made.Count
+        { & $script:GpoScript @asked } | Should -Throw $Said
+        $GpoStandIn.Made.Count | Should -Be $before
     }
 }
 
@@ -260,8 +352,30 @@ Describe 'Collector on Windows Server 2019 and later' {
         (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
     }
 
+    It 'changes a subscription in place, so each host keeps its place in its logs' {
+        $id = 'hyperi-wef'
+        $hosts = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions\$id\EventSources"
+        $old = (& wecutil.exe gs $id /f:xml) -join "`n"
+        $old | Should -Match 'RenderedText'
+        # What the collector keeps for a host that has connected.
+        New-Item -Path "$hosts\pc01.example.com" -Force | Out-Null
+        New-ItemProperty -Path "$hosts\pc01.example.com" -Name Bookmark -Value '<BookmarkList/>' -Force | Out-Null
+        try {
+            $changed = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -ContentFormat Events -Confirm:$false
+            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -BeLike 'Change*' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (& wecutil.exe gs $id /f:xml) -join "`n" | Should -Not -Match 'RenderedText'
+            (Get-ItemProperty -Path "$hosts\pc01.example.com").Bookmark | Should -Be '<BookmarkList/>'
+        }
+        finally {
+            Remove-Item -Path "$hosts\pc01.example.com" -Force -ErrorAction SilentlyContinue
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
+        }
+    }
+
     It 'passes a subscription only while it is active' {
-        foreach ($check in @($script:Checks | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })) {
+        $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })
+        $checks | Should -Not -BeNullOrEmpty
+        foreach ($check in $checks) {
             $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
             $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
         }
@@ -296,9 +410,38 @@ Describe 'New-HyperiHubIdentity' {
         $result.Spns | Should -Be 'host/hub.example.com', 'http/hub.example.com'
         Test-Path -LiteralPath $keytab | Should -BeFalse
     }
+
+    It 'allows the account the one encryption type its keytab has a key for' {
+        $asked = @{}
+        $record = { param($Call, $Switch, $Name) if ($Call -contains $Switch) { $asked[$Name] = @($Call[[array]::IndexOf($Call, $Switch) + 1]) } }.GetNewClosure()
+        Set-Item -Path 'function:global:New-ADUser' -Value {}
+        Set-Item -Path 'function:global:Set-ADUser' -Value { & $record $args '-KerberosEncryptionType' 'Account' }.GetNewClosure()
+        Set-Item -Path 'function:global:ktpass.exe' -Value {
+            & $record $args '/crypto' 'Keytab'
+            Set-Content -LiteralPath $args[[array]::IndexOf($args, '/out') + 1] -Value 'a keytab'
+            cmd.exe /c 'exit 0'
+        }.GetNewClosure()
+        $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
+        try { & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'hub.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
+        finally { Remove-Item -Path 'Function:\global:ktpass.exe' }
+        Test-Path -LiteralPath $keytab | Should -BeTrue
+        $asked['Keytab'] | Should -Be 'AES256-SHA1'
+        $asked['Account'] | Should -Be 'AES256'
+    }
 }
 
 Describe 'Test-HyperiWefFlow' {
+    It 'warns on event 101 with the words of the event, and restores the pilot' {
+        # Stand-ins for a pilot whose newest forwarding event is a 101, with no waiting.
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef is created' } }
+        Set-Item -Path 'function:Start-Sleep' -Value {}
+        $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
+        $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
+        $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
+        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
+        ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
+    }
+
     It 'plans the flow test without changing the pilot under -WhatIf' {
         $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -WhatIf)
         ($results | Where-Object { $_.Step -eq 'Reach pilot' }).Result | Should -Be 'Pass'

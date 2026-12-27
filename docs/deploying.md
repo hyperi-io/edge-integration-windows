@@ -1,6 +1,6 @@
-# Deploying Sysmon
+# Deploying
 
-The `sysmon` folder from the release zip is the whole package: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
+The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
 Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible role runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a medium host:
 
@@ -88,3 +88,24 @@ ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_acc
 | `hyperi_sysmon_state` | `present` | `absent` uninstalls Sysmon and removes the folder. |
 
 The example inventory reaches hosts over OpenSSH, which Windows Server 2019 and later include. WinRM works too, with `ansible_connection: psrp`. The role skips its install task in check mode.
+
+## TLS check
+
+The [TLS check](tls.md) is a package of its own: the `tls` folder with `compliance.json` from the `compliance` folder copied into it, and your `profile.json` if you have one. Add `-ProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
+
+```console
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1 -Uninstall
+```
+
+Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. It exits 0 with a warning where Windows hasn't finished that run after a minute. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
+
+```powershell
+$folder = 'C:\Program Files\HyperI\TlsCheck'
+$task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
+if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
+    $task.State -in 'Ready', 'Running', 'Queued' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
+    -not (Test-Path "$folder\profile.json")) { 'Installed' }
+```
+
+`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `$folder\profile.json` in place of the last test, or a changed profile isn't deployed. The Ansible role doesn't install the check.

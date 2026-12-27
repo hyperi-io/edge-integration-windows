@@ -4,7 +4,7 @@ Prove events reach a collector before the WEF client GPO is linked, using one pi
 
 .DESCRIPTION
 Run from an admin host. Over WinRM, it gives the pilot host a temporary
-subscription manager value (HyperI-FlowTest) and restarts WinRM so the
+subscription manager value (HyperI-FlowTest-...) and restarts WinRM so the
 forwarding client reads it. It waits for the pilot to reach the collector
 (Forwarding event 104 or 100, a Warn on 101 and a Fail on 105), writes a marker event, and looks for that marker
 in the collector's ForwardedEvents. Whatever happens, it then removes the value
@@ -59,7 +59,8 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $PolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
-$ValueName = 'HyperI-FlowTest'
+# Its own name, so a test never removes another's value.
+$ValueName = "HyperI-FlowTest-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 $Source = 'HyperI-WEF-Test'
 if (-not $Collector) { $Collector = ([regex]::Match($SubscriptionManager, '^Server=https?://(?<host>[^:/,]+)')).Groups['host'].Value }
 $marker = "HyperI WEF flow test $([guid]::NewGuid().ToString('N'))"
@@ -118,14 +119,17 @@ $started = Get-Date
 $before = $null
 try {
     # The forwarding client runs inside WinRM, which Windows clients ship stopped.
+    # Read before anything changes, so a step that fails part way is undone too.
     $before = Invoke-Pilot {
-        param($Key, $Name, $Value)
+        param($Key)
         $service = Get-Service -Name WinRM
-        $state = [pscustomobject]@{ KeyExisted = (Test-Path -LiteralPath $Key); Status = "$($service.Status)"; StartType = "$($service.StartType)" }
-        if (-not $state.KeyExisted) { New-Item -Path $Key -Force | Out-Null }
+        [pscustomobject]@{ KeyExisted = (Test-Path -LiteralPath $Key); Status = "$($service.Status)"; StartType = "$($service.StartType)" }
+    } -Arguments $PolicyKey
+    Invoke-Pilot {
+        param($Key, $Name, $Value)
+        if (-not (Test-Path -LiteralPath $Key)) { New-Item -Path $Key -Force | Out-Null }
         New-ItemProperty -LiteralPath $Key -Name $Name -Value $Value -PropertyType String -Force | Out-Null
-        if ($service.Status -ne 'Running') { Set-Service -Name WinRM -StartupType Manual; Start-Service -Name WinRM }
-        $state
+        if ((Get-Service -Name WinRM).Status -ne 'Running') { Set-Service -Name WinRM -StartupType Manual; Start-Service -Name WinRM }
     } -Arguments $PolicyKey, $ValueName, $SubscriptionManager
     Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType)"
     Invoke-PilotWinRMRestart
@@ -142,8 +146,8 @@ try {
     }
     if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
     if ($connected.Id -eq 105) { return Format-Result 'Pilot connects' Fail "Event 105: $($connected.Message)" }
-    # 101: created, but some channels unreadable, as before the client GPO adds NETWORK SERVICE to Event Log Readers.
-    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "Event 101: the pilot reached the collector, but some channels can't be read yet. The WEF client GPO adds NETWORK SERVICE to Event Log Readers, which fixes that after a restart." }
+    # 101: created, but with channels it can't read. The event's own text names the subscription.
+    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "The pilot reached the collector, but some channels can't be read. Before the WEF client GPO and a restart that is expected, as NETWORK SERVICE isn't in Event Log Readers yet. After that, check that Sysmon is installed there and that the host has restarted since the GPO set the logs' access. Event 101: $($connected.Message)" }
     else { Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector" }
 
     Invoke-Pilot {
@@ -164,7 +168,7 @@ try {
         param($Text)
         # Unfiltered and matched here: a filtered query against ForwardedEvents has stopped the Event Log service on some Server 2025 collectors.
         # The collector can't render the marker's message, so match its provider and raw XML instead.
-        Get-WinEvent -LogName ForwardedEvents -MaxEvents 500 -ErrorAction SilentlyContinue |
+        Get-WinEvent -LogName ForwardedEvents -MaxEvents 5000 -ErrorAction SilentlyContinue |
             Where-Object { $_.ProviderName -eq 'HyperI-WEF-Test' -and $_.ToXml() -like "*$Text*" } | Select-Object -First 1 TimeCreated, MachineName
     }
     while (-not $found -and (Get-Date) -lt $deadline) {
@@ -181,7 +185,8 @@ finally {
             Invoke-Pilot {
                 param($Key, $Name, $KeyExisted, $EventSource)
                 Remove-ItemProperty -LiteralPath $Key -Name $Name -ErrorAction SilentlyContinue
-                if (-not $KeyExisted) { Remove-Item -LiteralPath $Key -Force -ErrorAction SilentlyContinue }
+                # Another value there is another test's.
+                if (-not $KeyExisted) { Get-Item -LiteralPath $Key -ErrorAction SilentlyContinue | Where-Object { -not $_.ValueCount } | Remove-Item -Force -ErrorAction SilentlyContinue }
                 Remove-Item -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\$EventSource" -Recurse -Force -ErrorAction SilentlyContinue
             } -Arguments $PolicyKey, $ValueName, $before.KeyExisted, $Source
             if ($before.Status -ne 'Running') {

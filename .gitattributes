@@ -15,6 +15,16 @@
 /renovate.json   export-ignore
 /.releaserc.json export-ignore
 /test            export-ignore
+/compliance/cases export-ignore
+/compliance/config-cases export-ignore
+/compliance/services export-ignore
+/compliance/defaults export-ignore
 /PSScriptAnalyzerSettings.psd1 export-ignore
 /.ansible-lint   export-ignore
 /.hyperi-classification export-ignore
+
+# git archive writes the release's version into the script.
+/tls/Invoke-HyperiTlsCheck.ps1 export-subst
+
+# Copied by git archive from a hyperi-agent release, where it is written and reviewed.
+/compliance/** linguist-generated

@@ -118,6 +118,19 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
                 )
 
 
+@pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)
+def test_no_filter_names_an_account(path: Path) -> None:
+    # Windows translates built-in account names. A SID is the same in every language.
+    named = r"@Name=['\"]\w*(?:User|Group|Account|Member)Name['\"]\]\s*!?="
+    # A field by its position can hold a name. APPCRASH is a kind of error report.
+    placed = r"Data\[\d+\]\s*!?=\s*['\"](?!S-1-|[\d%]|APPCRASH['\"])"
+    rules = [
+        r.text or "" for r in ET.parse(path).iter() if r.tag in ("Select", "Suppress")
+    ]
+    assert rules
+    assert [rule for rule in rules if re.search(f"{named}|{placed}", rule)] == []
+
+
 def query_ids(path: Path) -> set[str]:
     return {query.get("Id") or "" for query in ET.parse(path).getroot()}
 

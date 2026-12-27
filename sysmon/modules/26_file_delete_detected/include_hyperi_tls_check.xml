@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.50">
+  <!-- Files deleted from the HyperI TLS check's folder. An update replaces them there too. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

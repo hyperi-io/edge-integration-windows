@@ -47,6 +47,7 @@ $Tabs = @(
             @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'DNS servers that are not domain controllers' }
             @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group' }
             @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group' }
+            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Collect the hourly TLS check''s results' }
         )
     }
     @{
@@ -66,13 +67,14 @@ $Tabs = @(
         Title  = 'Group policy'
         Script = 'New-HyperiWefGpo.ps1'
         Modes  = @('Windows', 'Linux')
-        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, unlinked. Linking them is your change-board step.'
+        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, and the TLS check GPO if you tick it, unlinked. Linking them is your change-board step.'
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
             @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain root, for DCSync' }
             @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD (5136-5141)' }
             @{ Name = 'DomainControllerReaders'; Kind = 'Switch'; Label = 'Let domain controllers forward: add NETWORK SERVICE to the domain''s Event Log Readers' }
+            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Add a third GPO that reports each host''s TLS settings hourly' }
             @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks, to stage before the collector is reachable' }
         )
     }
@@ -391,7 +393,7 @@ function Get-ServerPicker {
     $list = New-Object Windows.Forms.CheckedListBox
     $list.Name = 'List'
     $list.CheckOnClick = $true
-    $list.Height = 84
+    $list.Height = 48
     $list.Dock = 'Fill'
     $list.IntegralHeight = $false
     foreach ($item in (Get-Suggestion -Source 'Servers')) { [void]$list.Items.Add($item) }
@@ -419,8 +421,8 @@ function Get-DeployedGpo {
     param([string]$Prefix)
     try {
         Import-Module GroupPolicy -ErrorAction Stop
-        $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). With that prefix the script stops rather than overwrite them." }
+        $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
+        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite one it was asked to create." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }
