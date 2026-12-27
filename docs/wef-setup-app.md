@@ -42,6 +42,6 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Check tab](images/setup-app/4-windows-check-fields.png)
 
-For a Linux collector, choose **EdgeStream Hub or other** at step 2. The first tab becomes **Linux collector identity**: give the collector's FQDN, and the app creates its AD account, SPNs and keytab for the collector's admin. Steps 5 to 8 are the same.
+For a Linux collector, choose **EdgeStream Hub or other** at step 2. The first tab becomes **Linux collector identity**: give the collector's FQDN, and the app creates its AD account, SPNs and keytab for the collector's admin. A collector that takes Kerberos inside HTTPS needs a password in place of the keytab, which [the script makes](wef.md#kerberos-or-https) and this tab doesn't. Steps 5 to 8 are the same.
 
 ![Linux collector identity tab](images/setup-app/5-linux-linux-collector-identity-fields.png)

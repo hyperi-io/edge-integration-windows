@@ -33,9 +33,6 @@ Where to create the account. The default is the domain's Users container.
 .PARAMETER KeytabPath
 Where to write the keytab.
 
-.PARAMETER SkipPreflight
-Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is reachable.
-
 .PARAMETER PasswordFile
 The new file to write the password to. With -Rotate -Apply, the file -Rotate wrote.
 Delete it once the collector and the account both have the password.
@@ -67,6 +64,7 @@ A PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in DF
 build or install. Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
+#Requires -PSEdition Desktop
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'PasswordFile', Justification = 'A path. No parameter takes a password.')]
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Keytab')]
 param(
@@ -87,9 +85,6 @@ param(
 
     [Parameter(ParameterSetName = 'Keytab')]
     [string]$KeytabPath = (Join-Path (Get-Location) 'hosts-wec.keytab'),
-
-    [Parameter(ParameterSetName = 'Keytab')]
-    [switch]$SkipPreflight,
 
     [Parameter(Mandatory, ParameterSetName = 'Password')]
     [Parameter(Mandatory, ParameterSetName = 'Rotate')]
@@ -157,7 +152,7 @@ function New-AdminOnlySecurity {
 function Test-AdminOnly {
     param([IO.FileStream]$Stream)
     $trusted = 'S-1-5-18', 'S-1-5-32-544'
-    $security = if ($PSVersionTable.PSEdition -eq 'Desktop') { $Stream.GetAccessControl() } else { [IO.FileSystemAclExtensions]::GetAccessControl($Stream) }
+    $security = $Stream.GetAccessControl()
     $owner = $security.GetOwner([Security.Principal.SecurityIdentifier])
     $others = @($security.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Value -notin $trusted })
     return $owner -and $owner.Value -in $trusted -and -not $others
@@ -168,8 +163,7 @@ function Write-SecretFile {
     param([string]$Path, [string]$Text)
     $security = New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity)
     $rights = [Security.AccessControl.FileSystemRights]'Write, ReadPermissions'
-    if ($PSVersionTable.PSEdition -eq 'Desktop') { $stream = New-Object IO.FileStream($Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
-    else { $stream = [IO.FileSystemAclExtensions]::Create([IO.FileInfo]$Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
+    $stream = New-Object IO.FileStream($Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security)
     $written = $false
     try {
         if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read it. Name a file on an NTFS disk." }
@@ -394,13 +388,7 @@ foreach ($output in @(if ($PSCmdlet.ParameterSetName -eq 'Keytab') { 'KeytabPath
 }
 if ($PasswordFile -and -not $Apply -and (Test-Path -LiteralPath $PasswordFile)) { throw "$PasswordFile exists. Name a new file, as this one may hold a password in use." }
 
-if ($PSCmdlet.ParameterSetName -eq 'Keytab') {
-    if ($CollectorFqdn.Count -gt 1) { throw 'A keytab is for one collector. Give one name, or use -PasswordFile.' }
-    if (-not $SkipPreflight) {
-        $failed = @(& (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -CollectorFqdn $CollectorFqdn[0] -AccountName $AccountName | Where-Object { $_.Result -eq 'Fail' })
-        if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" }) -join "`n")" }
-    }
-}
+if ($PSCmdlet.ParameterSetName -eq 'Keytab' -and $CollectorFqdn.Count -gt 1) { throw 'A keytab is for one collector. Give one name, or use -PasswordFile.' }
 
 if (-not (Get-Command -Name Get-ADDomain -ErrorAction SilentlyContinue)) { throw 'This needs the ActiveDirectory module. Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' }
 $domain = Get-ADDomain
@@ -438,6 +426,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Rotate') {
         Set-ADUser -Server $server -Identity $account.DistinguishedName -Description ($Mark + $account.sAMAccountName)
     }
     return Get-Setting -Name $account.sAMAccountName -Secret $secret -Spn $names
+}
+
+foreach ($fqdn in $CollectorFqdn) {
+    if (-not @(Resolve-DnsName -Name $fqdn -Type A -ErrorAction SilentlyContinue | Where-Object { $_.Type -eq 'A' })) { Write-Warning "$fqdn has no A record. Hosts find the collector by this name, and Kerberos needs it." }
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Password') {
@@ -501,8 +493,7 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
     $target = $KeytabPath
     $stage = Join-Path (Split-Path -Parent $target) ".hyperi-keytab-$([guid]::NewGuid().ToString('N'))"
     $folderSecurity = New-AdminOnlySecurity (New-Object Security.AccessControl.DirectorySecurity) 'ContainerInherit, ObjectInherit'
-    if ($PSVersionTable.PSEdition -eq 'Desktop') { [void][IO.Directory]::CreateDirectory($stage, $folderSecurity) }
-    else { [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]$stage, $folderSecurity) }
+    [void][IO.Directory]::CreateDirectory($stage, $folderSecurity)
     try {
         # Fails on a disk that keeps no permissions, before ktpass changes the key.
         Write-SecretFile -Path (Join-Path $stage 'probe') -Text ''

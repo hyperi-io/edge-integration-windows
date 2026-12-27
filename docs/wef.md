@@ -9,9 +9,9 @@ The scripts in `wef/` run headless in the Windows PowerShell 5.1 built into Wind
 | `Install-HyperiWecServer.ps1` | An admin host, against collectors over WinRM (`-ComputerName`), or the collector itself | Sets up the collector service, WinRM on 5985 and its URL ACLs, the ForwardedEvents size and the subscriptions. `-TlsCheck` adds the subscription for the [TLS check](tls.md#what-it-sends). |
 | `New-HyperiWefGpo.ps1` | A host with GPMC and the AD module | Creates the audit policy GPO and the WEF client GPO, unlinked. `-AuditReplication` and `-AuditDirectoryChanges` add the domain-root audit entries DCSync and directory changes need, and `-DomainControllerReaders` lets domain controllers forward. `-TlsCheck` creates the GPO for the [TLS check](tls.md), alone or beside the other two. |
 | `Test-HyperiWefFlow.ps1` | The pilot host itself (`-PilotHost localhost`), or an admin host when the pilot has WinRM on | Proves a marker event reaches the collector before any GPO is linked, then restores the pilot. |
-| `New-HyperiCollectorIdentity.ps1` | A host with the AD module and ktpass | Creates a Linux collector's Kerberos service account and the keytab its admin installs, or with `-PasswordFile` a password for Kerberos inside HTTPS |
+| `New-HyperiCollectorIdentity.ps1` | A host with the AD module and ktpass | Creates a Linux collector's Kerberos account and its keytab, or its password with `-PasswordFile` |
 
-To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers. Link the GPOs to each stage's OU in turn.
+To set it up, roll out in stages: a few test hosts, then servers, then workstations, then domain controllers.
 
 1. Set up the collector. On a Windows collector:
 
@@ -28,7 +28,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
    ```
 
-   Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself: Windows clients ship with WinRM off, and the test turns it on for the run and back off afterwards. For a Linux collector add `-SkipCollectorCheck`, and search the collector's events for the marker it prints:
+   Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself. The test turns WinRM on for the run, and back off if it was off. For a Linux collector add `-SkipCollectorCheck`, and search the collector's events for the marker it prints:
 
    ```powershell
    .\Test-HyperiWefFlow.ps1 -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
@@ -40,13 +40,13 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -AuditDirectoryChanges -DomainControllerReaders
    ```
 
-   Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
+   Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Take it out of that group to undo it. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
 
    The two `-Audit` switches change the domain itself at once, whatever is linked. They run without `-SubscriptionManager` too, and create no GPO then. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs or someone audited the same objects by hand, as Windows joins such entries into one and the script can't tell whose it was.
 
    `-SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host then sends all its events to every one of them, so two share no load.
 
-3. Link them to the first stage's OU, which `New-GPLink` does:
+3. Link them to each stage's OU in turn:
 
    ```powershell
    New-GPLink -Name 'HyperI audit policy' -Target 'OU=WEF test,DC=example,DC=com'
@@ -123,7 +123,7 @@ A collector can also take Kerberos inside HTTPS, on 5986. Leave `IssuerCA` out o
 ```
 
 - Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone, and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
-- It returns the realm, the account, the salt and `CheckValue`: 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
+- It returns what the collector's admin types in: the realm, the account, the salt, the names, the hosts that may send (`Hosts`) and `CheckValue`, 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName, and `-Check` warns of both.
 - To change the password, run `-Rotate -PasswordFile .\new.password` and give the collector the new password beside the old one. A host the collector turns away can go quiet until its subscription next changes, as one on Windows Server 2025 did. Then run `-Rotate -Apply -PasswordFile .\new.password`, delete the file, and run `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out. Until then a host keeps sending its old ticket, and a 401 doesn't make it ask for a new one.
 - `-Remove -CollectorFqdn wec.example.com` deletes the account, if nothing else uses it.

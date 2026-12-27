@@ -3,11 +3,11 @@
 Check WEF setup before anything changes, or check a host once its GPOs apply.
 
 .DESCRIPTION
--Stage Preflight runs where the GPOs and any Linux collector identity are created: the
-modules are present, the domain answers, the subscription manager setting is
-well-formed, the collector resolves and listens, its certificate is good for an
-HTTPS address, its SPN is free or already the collector account's, and the audit policy file is valid. New-HyperiWefGpo.ps1 and
-New-HyperiCollectorIdentity.ps1 run it first unless given -SkipPreflight.
+-Stage Preflight runs where the GPOs are created: the modules are present, the
+domain answers, the subscription manager setting is well-formed, the collector
+resolves and listens, its certificate is good for an HTTPS address, its SPN is
+free or already the collector account's, and the audit policy file is valid.
+New-HyperiWefGpo.ps1 runs it first unless given -SkipPreflight.
 
 -Stage Host runs on an endpoint after rollout: WinRM is running, NETWORK
 SERVICE is in Event Log Readers, both GPOs applied, and the forwarding log
@@ -27,9 +27,6 @@ Preflight, Host or Collector.
 .PARAMETER SubscriptionManager
 The value the WEF client GPO will set. Checked when given.
 
-.PARAMETER CollectorFqdn
-A Linux collector's FQDN, for the name, port and SPN checks. Checked when given.
-
 .PARAMETER AccountName
 A Linux collector's service account, which may already hold its SPNs.
 
@@ -47,8 +44,6 @@ param(
     [string]$Stage,
 
     [string]$SubscriptionManager,
-
-    [string]$CollectorFqdn,
 
     [string]$AccountName = 'hyperi-wec',
 
@@ -130,17 +125,14 @@ function Test-ServerCertificate {
 }
 
 function Test-Preflight {
-    param([string]$SubscriptionManager, [string]$CollectorFqdn, [string]$AccountName, [bool]$AccountGiven)
+    param([string]$SubscriptionManager, [string]$AccountName, [bool]$AccountGiven)
 
     $tools = @{
         GroupPolicy     = 'Server: Install-WindowsFeature GPMC. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0'
         ActiveDirectory = 'Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0'
     }
-    # The collector's identity alone, -CollectorFqdn with no -SubscriptionManager, creates no GPO.
-    $gpoNeeded = $SubscriptionManager -or -not $CollectorFqdn
     foreach ($module in $tools.Keys) {
         if (Get-Module -ListAvailable -Name $module) { New-Check "$module module" Pass 'Installed' }
-        elseif ($module -eq 'GroupPolicy' -and -not $gpoNeeded) { New-Check "$module module" Warn "Not installed, and New-HyperiWefGpo.ps1 needs it. $($tools[$module])" }
         else { New-Check "$module module" Fail "Not installed. $($tools[$module])" }
     }
 
@@ -150,8 +142,7 @@ function Test-Preflight {
         catch { New-Check 'Domain' Fail "No domain controller answered: $($_.Exception.Message)" }
     }
 
-    $hub = $CollectorFqdn
-    $port = 0
+    $hub = ''
     $services = 'host', 'http'
     if ($SubscriptionManager) {
         $pattern = '^Server=(?<scheme>https?)://(?<host>[^:/,]+):(?<port>\d+)/wsman/SubscriptionManager/WEC(?<rest>(,(?!Server=)[A-Za-z]+=[^,]+)*)$'
@@ -166,7 +157,7 @@ function Test-Preflight {
             New-Check 'Subscription manager' Pass $SubscriptionManager
             # With no IssuerCA a host signs in with Kerberos inside HTTPS, and asks for http/ alone.
             if ($match.Groups['scheme'].Value -eq 'https') { $services = @(if ($match.Groups['rest'].Value -notmatch ',IssuerCA=') { 'http' }) }
-            if (-not $hub) { $hub = $match.Groups['host'].Value }
+            $hub = $match.Groups['host'].Value
             $port = [int]$match.Groups['port'].Value
         }
     }
@@ -178,14 +169,11 @@ function Test-Preflight {
             else { New-Check 'Collector name' Fail "$hub has no A record. Hosts find the collector by this name, and Kerberos needs it." }
         }
         catch { New-Check 'Collector name' Fail "$hub does not resolve. Hosts find the collector by this name, and Kerberos needs it." }
-        if ($port) {
-            $target = $match.Groups['host'].Value
-            if (Test-Port -Name $target -Port $port) {
-                New-Check 'Collector port' Pass "$target accepts TCP $port"
-                if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $target -Port $port -AsksForClient ($match.Groups['rest'].Value -match ',IssuerCA=') }
-            }
-            else { New-Check 'Collector port' Fail "$target does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
+        if (Test-Port -Name $hub -Port $port) {
+            New-Check 'Collector port' Pass "$hub accepts TCP $port"
+            if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $hub -Port $port -AsksForClient ($match.Groups['rest'].Value -match ',IssuerCA=') }
         }
+        else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         if ($domain) {
             $ownersOf = { param([string]$Spn) Get-ADObject -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName | ForEach-Object { $_.sAMAccountName } }
             foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
@@ -243,13 +231,17 @@ function Test-Endpoint {
     }
 
     # Each id by itself, as a subscription that keeps failing would fill a shared list. Newest first.
-    $events = @(foreach ($id in 100, 101, 102, 104, 105, 107) {
+    $events = @(foreach ($id in 100, 101, 102, 103, 104, 105, 107) {
             Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = $id } -MaxEvents 100 -ErrorAction SilentlyContinue
         }) | Sort-Object -Property TimeCreated -Descending
     $contact = @($events | Where-Object { $_.Id -in 104, 105 })
-    $made = @($events | Where-Object { $_.Id -in 100, 101, 102 })
-    # One line for each collector's address.
-    foreach ($group in ($contact | Group-Object { $_.Properties[0].Value })) {
+    $made = @($events | Where-Object { $_.Id -in 100, 101, 102, 103 })
+    # One line for each collector's address. One the policy no longer names keeps its last event until the log fills.
+    $policy = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
+    $named = if ($policy) { @($policy.GetValueNames() | ForEach-Object { $policy.GetValue($_) }) -join "`n" } else { '' }
+    $groups = @($contact | Group-Object { $_.Properties[0].Value })
+    $current = @($groups | Where-Object { $named.IndexOf($_.Name, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    foreach ($group in $(if ($current) { $current } else { $groups })) {
         $newest = $group.Group[0]
         if ($newest.Id -eq 104) { New-Check 'Forwarding' Pass "Reached $($group.Name) at $($newest.TimeCreated)" }
         else { New-Check 'Forwarding' Fail $newest.Message }
@@ -267,6 +259,7 @@ function Test-Endpoint {
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]
+        # 103 is a subscription the host has left.
         switch ($newest.Id) {
             100 { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated)" }
             101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal." }
@@ -309,7 +302,7 @@ $testCollector = {
 }
 
 switch ($Stage) {
-    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -CollectorFqdn $CollectorFqdn -AccountName $AccountName -AccountGiven $PSBoundParameters.ContainsKey('AccountName') }
+    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -AccountName $AccountName -AccountGiven $PSBoundParameters.ContainsKey('AccountName') }
     'Host' { Test-Endpoint -Prefix $Prefix }
     'Collector' {
         if (-not $ComputerName) { & $testCollector }

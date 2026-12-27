@@ -54,7 +54,7 @@ it covers fewer rights on the same objects, and it goes with them.
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
 which domain controllers use because they have no local groups. It is live on
 every DC at its next WinRM restart, before any GPO is linked. On its own it
-does this alone and creates no GPO.
+does this alone and creates no GPO. To undo it, take NETWORK SERVICE out of that group.
 
 .PARAMETER SecurityLogSizeMB
 The largest each host's Security log may grow to, set by the WEF client GPO. It

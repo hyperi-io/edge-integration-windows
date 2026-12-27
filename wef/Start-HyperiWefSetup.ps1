@@ -60,7 +60,6 @@ $Tabs = @(
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Service account'; Default = 'hyperi-wec' }
             @{ Name = 'OrganizationalUnit'; Kind = 'Combo'; Source = 'OUs'; Label = 'OU'; Hint = 'Leave empty for the Users container' }
             @{ Name = 'KeytabPath'; Kind = 'Path'; Label = 'Keytab file'; Default = (Join-Path (Get-Location) 'hosts-wec.keytab') }
-            @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks' }
         )
     }
     @{
@@ -102,7 +101,6 @@ $Tabs = @(
             }
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'None ticked checks this computer'; When = @{ Field = 'Stage'; Value = 'Collector' } }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
-            @{ Name = 'CollectorFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Linux collector FQDN'; Modes = @('Linux'); Hint = 'Checks its SPNs'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Default = 'hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI'; When = @{ Field = 'Stage'; Value = 'Host' } }
         )

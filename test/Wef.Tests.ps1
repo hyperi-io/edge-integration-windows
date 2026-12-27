@@ -118,11 +118,6 @@ Describe 'Test-HyperiWefSetup' {
         @($result | Where-Object { $_.Check -eq 'Collector SPN' } | ForEach-Object { $_.Result }) -join ' ' | Should -Be $Expected -Because ($result | Out-String -Width 250)
     }
 
-    It 'only warns about the GroupPolicy module when no GPO is made' {
-        $result = & $script:Checker -Stage Preflight -CollectorFqdn 'wec.example.com'
-        ($result | Where-Object { $_.Check -eq 'GroupPolicy module' }).Result | Should -BeIn 'Pass', 'Warn'
-    }
-
     It 'passes the audit policy file' {
         $result = & $script:Checker -Stage Preflight
         ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass'
@@ -200,17 +195,17 @@ Describe 'Test-HyperiWefSetup' {
         foreach ($described in @($events | Where-Object { $_.Id -ne 107 })) { $described.Description | Should -Match 'address %1\b' -Because $shown }
     }
 
-    It 'reads the subscription from the first field of events 100, 101 and 102' {
+    It 'reads the subscription from the first field of events 100 to 103' {
         $provider = (Get-WinEvent -ListLog 'Microsoft-Windows-Forwarding/Operational').OwningProviderName
-        $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 -and $_.Description }
+        $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Description }
         # An id can have more than one version. Windows writes the ones that have text.
-        @($events.Id | Sort-Object -Unique) | Should -Be 100, 101, 102
+        @($events.Id | Sort-Object -Unique) | Should -Be 100, 101, 102, 103
         foreach ($described in $events) { $described.Description | Should -Match 'subscription %1\b' -Because "$($described.Id): $($described.Template)" }
     }
 
     It 'says what to do for each subscription as it stands' {
         $logged = { param($Id, $Name, $Minutes) [pscustomobject]@{ Id = $Id; TimeCreated = (Get-Date).AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = @((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8))
+        $log = @((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9), (& $logged 100 'hyperi-wef-old' 10))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
             if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
@@ -228,6 +223,16 @@ Describe 'Test-HyperiWefSetup' {
         ($forwarding | Where-Object { $_.Detail -like 'Reached http://a at *' }).Result | Should -Be 'Pass'
         ($forwarding | Where-Object { $_.Detail -eq 'event 105 for http://b' }).Result | Should -Be 'Fail'
         ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn'
+        $result.Check | Should -Not -Contain 'Subscription hyperi-wef-old' -Because 'the host has left it'
+
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+        New-Item -Path $policy -Force | Out-Null
+        try {
+            New-ItemProperty -LiteralPath $policy -Name 1 -Value 'Server=http://a,Refresh=60' | Out-Null
+            $named = @(& $script:Checker -Stage Host | Where-Object { $_.Check -eq 'Forwarding' })
+        }
+        finally { Remove-Item -LiteralPath $policy -Force }
+        $named.Detail | Should -BeLike 'Reached http://a at *' -Because 'the policy no longer names http://b'
     }
 
     It 'reports every host check on a host with no WEF GPO' {
@@ -828,12 +833,12 @@ Describe 'New-HyperiCollectorIdentity' {
         @{ What = 'in a group'; With = @{ Description = 'Kerberos identity of the event collector wec.example.com'; MemberOf = @('CN=Backup') }; Said = '*the group CN=Backup*' }
     ) {
         $ad.Account = Get-Made $With
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false } | Should -Throw $Said
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -Confirm:$false } | Should -Throw $Said
         $ad.Calls | Should -BeNullOrEmpty
     }
 
     It 'previews a first keytab under -WhatIf and changes nothing' {
-        $result = & $script:Identity -CollectorFqdn 'Wec.Example.com' -KeytabPath $script:File -SkipPreflight -WhatIf
+        $result = & $script:Identity -CollectorFqdn 'Wec.Example.com' -KeytabPath $script:File -WhatIf
         $result.Principal | Should -BeExactly 'host/wec.example.com@EXAMPLE.COM'
         $result.Spns | Should -BeExactly 'host/wec.example.com', 'http/wec.example.com'
         $ad.Calls | Should -BeNullOrEmpty
@@ -853,7 +858,7 @@ Describe 'New-HyperiCollectorIdentity' {
             cmd.exe /c 'exit 0'
             "keylength 32 (0x$('ab' * 32))"
         }
-        $result = & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false
+        $result = & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -Confirm:$false
         $ad.Calls | Should -Be $Calls
         # The account may use the one encryption type its keytab has a key for.
         $ad.Crypto | Should -Be 'AES256-SHA1'
@@ -865,18 +870,12 @@ Describe 'New-HyperiCollectorIdentity' {
         Get-ChildItem -LiteralPath (Split-Path $script:File) -Filter '.hyperi-keytab-*' -Force | Should -BeNullOrEmpty
     }
 
-    It 'makes no keytab where the pre-flight fails' {
-        Set-Item -Path 'function:Get-Module' -Value {}
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -Confirm:$false } | Should -Throw '*nothing changed*ActiveDirectory module: Not installed*'
-        $ad.Calls | Should -BeNullOrEmpty
-    }
-
     It 'never shows the key ktpass prints' {
         $ad.Account = Get-Made @{ Description = 'Kerberos identity of the event collector wec.example.com' }
         # ktpass's own line for the key, from a run that fails after it.
         Set-Item -Path 'function:ktpass.exe' -Value { "keylength 32 (0x$('ab' * 32))"; 'Failed to set the password'; cmd.exe /c 'exit 1' }
         $problem = $null
-        try { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false }
+        try { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -Confirm:$false }
         catch { $problem = $_.Exception.Message }
         $problem | Should -BeLike 'ktpass exited 1*(key)*Failed to set the password*'
         $problem | Should -Not -Match 'abab'
@@ -915,6 +914,16 @@ Describe 'New-HyperiCollectorIdentity' {
         Set-Item -Path 'function:Get-ADObject' -Value { if ("$args" -like '*host/wec.example.com*') { [pscustomobject]@{ sAMAccountName = 'WEC$'; DistinguishedName = 'CN=WEC,DC=example,DC=com' } } }
         & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false -WarningVariable said -WarningAction SilentlyContinue | Out-Null
         $said | Should -BeLike '*CN=WEC,DC=example,DC=com*remoting*'
+    }
+
+    It 'warns of a collector with no A record, with <Parameter>' -ForEach @(
+        @{ Parameter = 'PasswordFile' }
+        @{ Parameter = 'KeytabPath' }
+    ) {
+        Set-Item -Path 'function:Resolve-DnsName' -Value { [pscustomobject]@{ Type = 'SOA' } }
+        $asked = @{ $Parameter = $script:File }
+        & $script:Identity -CollectorFqdn 'wec.example.com' @asked -WhatIf -WarningVariable said -WarningAction SilentlyContinue | Out-Null
+        $said | Should -BeLike 'wec.example.com has no A record*'
     }
 
     It 'passes a sound account, and changes nothing' {
