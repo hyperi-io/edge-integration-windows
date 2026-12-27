@@ -155,13 +155,16 @@ function Set-LogAccess {
         }
     }
     try {
-        if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it, and clear what is in it')) {
+        if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
             $log.SecurityDescriptor = $Access
             $log.SaveChanges()
             $changes.Add("$LogName log")
-            # Another account may have written what is there. Clearing an empty log would send event 104, which reads as tampering.
-            $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
-            if ($session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount) { $session.ClearLog($LogName) }
+        }
+        # With no saved results nothing there is the check's, and another account could write there until now. Clearing an empty log would send event 104, which reads as tampering.
+        $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
+        if (-not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
+            $session.ClearLog($LogName)
+            $changes.Add("$LogName log")
         }
     }
     finally { $log.Dispose() }

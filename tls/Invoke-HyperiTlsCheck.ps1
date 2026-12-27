@@ -80,16 +80,17 @@ $AskedVersions = @('TLSv1.0', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3')
 # The registry keys a scan reads.
 $SchannelKey = 'SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
 $PolicyKey = 'SOFTWARE\Policies\Microsoft\Cryptography\Configuration\SSL'
-$DefaultKey = 'SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local\SSL'
+$LocalKey = 'SYSTEM\CurrentControlSet\Control\Cryptography\Configuration\Local'
+$DefaultKey = "$LocalKey\SSL"
 $ProviderKey = 'SYSTEM\CurrentControlSet\Control\Cryptography\Providers\Microsoft SSL Protocol Provider\UM\00010002'
 $WindowsKey = 'SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 $SuiteTable = '00010002'
 $SignatureTable = '00010003'
 # SYSTEM, Administrators, TrustedInstaller, then an object's creator and owner, who is checked as its owner.
 $AdminSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
-# Who else a stock Windows lets write a key: Cryptographic Operators for the default lists and the keys below, and the Software Protection service.
+# Who else a stock Windows lets write a key: Cryptographic Operators for the key that holds the default lists and all below it, and the Software Protection service.
 $StockWriters = @{
-    $DefaultKey = 'S-1-5-32-569'
+    $LocalKey = 'S-1-5-32-569'
     $WindowsKey = 'S-1-5-80-123231216-2592883651-3715271367-3753151631-4175906628'
 }
 # Set a value, make a key or a link, delete, change the access list or the owner.
@@ -622,6 +623,8 @@ function Read-Profile {
         Deny-Document -Code 'profile_error' -Message "$(ConvertTo-CleanText -Value $odd[0] -Limit $MaxName) is not a key of a profile"
     }
     $where = Get-ProfileProblem -Document $Document
+    # A 1.0 there would make a copy of a built-in read as another profile.
+    if ('the profile', 'schema' -cnotcontains $where) { $Document['schema'] = 1 }
     $name = Get-Field -Table $Document -Name 'name'
     # Of several mistakes a built-in's name comes right after a name that isn't valid.
     if ('the profile', 'schema', 'name' -cnotcontains $where -and $BuiltIn.Contains($name) -and -not [string]::Equals((ConvertTo-JsonText -Value $Document -Sorted), (ConvertTo-JsonText -Value $BuiltIn[$name] -Sorted))) {
@@ -1085,7 +1088,7 @@ function Test-KeyTrust {
     # Whether no account can use a right in the mask on a key, bar administrators and those Windows itself lets write it.
     param([Microsoft.Win32.RegistryKey]$Key, [string]$Path, [int]$Mask, [string[]]$AlsoTrusted = @())
     $trusted = $AdminSids + $AlsoTrusted
-    if ("$Path\".StartsWith("$DefaultKey\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$DefaultKey] }
+    if ("$Path\".StartsWith("$LocalKey\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$LocalKey] }
     elseif ($Path -ceq $WindowsKey) { $trusted += $StockWriters[$WindowsKey] }
     $sddl = $Key.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
     return @(Get-UntrustedSid -Sddl $sddl -Mask $Mask -Trusted $trusted).Count -eq 0
