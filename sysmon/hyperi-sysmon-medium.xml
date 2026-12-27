@@ -595,8 +595,17 @@
           <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
         </Rule>
-        <!-- PowerShell logging, for one user or in PowerShell 7 too -->
-        <TargetObject condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+        <!-- PowerShell logging turned off or taken away, for one user or in PowerShell 7 too -->
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+          <Details condition="is">DWORD (0x00000000)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
+          <EventType condition="is any">DeleteKey;DeleteValue</EventType>
+        </Rule>
+        <!-- Any other change to it, such as a policy turning it on -->
+        <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery,rule=include_hyperi_exact_techniques">
           <TargetObject condition="contains any">\SystemRestore\DisableSR;\SystemRestore\DisableConfig</TargetObject>
           <Details condition="is not">DWORD (0x00000000)</Details>
@@ -1394,11 +1403,11 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any">-decode;/decode</CommandLine>
+          <CommandLine condition="contains any"> -decode; /decode;&#34;-decode;&#34;/decode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any">-encode;/encode</CommandLine>
+          <CommandLine condition="contains any"> -encode; /encode;&#34;-encode;&#34;/encode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>

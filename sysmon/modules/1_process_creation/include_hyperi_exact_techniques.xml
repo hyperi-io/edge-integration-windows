@@ -56,11 +56,11 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any">-decode;/decode</CommandLine>
+          <CommandLine condition="contains any"> -decode; /decode;"-decode;"/decode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any">-encode;/encode</CommandLine>
+          <CommandLine condition="contains any"> -encode; /encode;"-encode;"/encode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1105,technique_name=Ingress Tool Transfer">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>

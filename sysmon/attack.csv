@@ -222,6 +222,7 @@ module,match,technique_id
 1_process_creation/include_ai_agent_execution.xml,,
 1_process_creation/include_every_process.xml,,
 1_process_creation/include_hyperi_system_tools.xml,,
+12_13_14_registry_event/include_hyperi_exact_techniques.xml,scriptblocklogging,
 1_process_creation/include_living_off_the_land.xml,wevtutil.exe,T1654
 1_process_creation/include_suspicious_powershell.xml,,
 22_dns_query/include_suspicious_processes.xml,hh.exe,T1218.001

@@ -73,7 +73,7 @@ Event 104 means the host reached the subscription manager, and event 100 that it
 
 ## DNS servers
 
-`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory and computer account changes, certificate sign-ins with no strong mapping, denied Netlogon connections, copies of the directory database and the DNS server's logs (zones, records and plug-ins), delivered every 5 minutes. A host without the DNS Server role has no such logs and would report them unreadable (event 101), so domain controllers alone join this one.
+`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory and computer account changes, certificate sign-ins with no strong mapping, denied Netlogon connections, the directory database moved, created or detached (as a copy of it does) and the DNS server's logs (zones, records and plug-ins), delivered every 5 minutes. A host without the DNS Server role has no such logs and would report them unreadable (event 101), so domain controllers alone join this one.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 

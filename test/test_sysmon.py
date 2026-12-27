@@ -958,7 +958,8 @@ OFF = "DWORD (0x00000000)"
 ON = "DWORD (0x00000001)"
 SETTINGS = "SystemSettingsAdminFlows.exe"
 VIRTUALIZATION = "EnableVirtualizationBasedSecurity"
-GUARD = r"HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard"
+MACHINE_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft"
+GUARD = rf"{MACHINE_POLICY}\Windows\DeviceGuard"
 USER_POLICY = r"HKU\S-1-5-21-1\Software\Policies\Microsoft"
 RESTORE = rf"{MACHINE}\Windows NT\CurrentVersion\SystemRestore"
 SHELL_FOLDERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\User Shell Folders"
@@ -1368,7 +1369,12 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("ProcessCreate", command("certutil.exe", "-decode a b"), "T1140"),
         ("ProcessCreate", command("certutil.exe", "-encode a b"), "T1027.013"),
         ("ProcessCreate", command("certutil.exe", "-urlcache -f a b"), "T1105"),
-        ("ProcessCreate", command("certutil.exe", "-urlcache -f decode b"), "T1105"),
+        ("ProcessCreate", command("certutil.exe", '"/decode" a b'), "T1140"),
+        (
+            "ProcessCreate",
+            command("certutil.exe", "-urlcache -f http://a/decode/-encode b"),
+            "T1105",
+        ),
         ("ProcessCreate", command("certutil.exe", "-addstore root a"), "T1553.004"),
         ("ProcessCreate", command("certutil.exe", "-exportPFX root a b"), "T1552.004"),
         ("ProcessCreate", command("certutil.exe", "-dump a"), "T1202"),
@@ -1398,13 +1404,20 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         (
             "RegistryEvent",
-            registry(rf"{USER_POLICY}\Windows\PowerShell\ScriptBlockLogging\a"),
+            registry(rf"{USER_POLICY}\Windows\PowerShell\ScriptBlockLogging\a", OFF),
             "T1685",
         ),
         (
             "RegistryEvent",
-            registry(rf"{USER_POLICY}\PowerShellCore\Transcription\a"),
+            registry(
+                rf"{USER_POLICY}\PowerShellCore\Transcription\a", kind="DeleteValue"
+            ),
             "T1685",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{MACHINE_POLICY}\Windows\PowerShell\ScriptBlockLogging\a", ON),
+            "",
         ),
         ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", ON), "T1490"),
         ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", OFF), None),
