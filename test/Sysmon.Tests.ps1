@@ -675,11 +675,6 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
         $repaired.AttackLabels | Should -Be 'on'
         $repaired.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
     }
-
-    It 'keeps the labels of a release that recorded none' {
-        Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels
-        (& $script:Installer -ConfigPath $script:High -AcceptEula).AttackLabels | Should -Be 'on'
-    }
 }
 
 Describe 'Install-HyperiSysmon records what it loaded' {
@@ -733,8 +728,6 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $again = & $script:Installer -ConfigPath $script:Low -DnsTier full -Overlay webserver -AcceptEula
         $again.Action | Should -Be 'Unchanged'
         $again.AttackLabels | Should -Be 'off'
-        Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels
-        (& $script:Installer -ConfigPath $script:Low -DnsTier full -Overlay webserver -AcceptEula).AttackLabels | Should -Be 'off'
     }
 
     It 'loads its own copy without labels, not one planted beside the config' {

@@ -43,7 +43,7 @@ Sysmon tags an event with the `RuleName` of the first include rule that matches 
 
 With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...`. Where a module gives a rule none, `sysmon/attack.csv` does, and the build adds it to its own copy of the module. A row names a module and a piece of the rule's text, and the first row that matches wins. The technique's name comes from `attack/attack.json`. An empty id records that no technique fits, such as a rule on a file type alone. `test_every_rule_has_an_attack_decision` fails on a rule with no row, so a new sysmon-modular pin can't bring one in unnoticed.
 
-Sysmon can't change a rule's name as it runs, so each config is built twice, and the copy in `sysmon/unlabelled/` names each of those rules after its module file. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels. Without a record, from an earlier release or a config loaded by hand, it looks for `technique_id=` in the rules Sysmon has loaded.
+Sysmon can't change a rule's name as it runs, so each config is built twice, and the copy in `sysmon/unlabelled/` names each of those rules after its module file. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels, and a host with no record gets none.
 
 ## Image loads are matched by path
 

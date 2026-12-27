@@ -36,9 +36,10 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
 RuleName, off the name of the rule's file. A rule that fits no technique has
-neither. Left out, a host keeps what it has, and one with no labels gets none. The configs without labels are in unlabelled\
-beside this script. A config of your own has none there, so it loads as it is,
-with a warning if its rules have technique ids.
+neither. Left out, a host keeps what the last run gave it, and a new one is off.
+The configs without labels are in unlabelled\ beside this script. A config of
+your own has none there, so it loads as it is, with a warning if its rules have
+technique ids.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -353,14 +354,6 @@ function Get-RulesHash {
     finally { $sha.Dispose() }
 }
 
-function Test-LoadedAttackLabel {
-    # Sysmon keeps its rules' names in Rules as UTF-16. One character a byte finds them at any offset.
-    $value = Get-ItemProperty -LiteralPath $DriverParameters -Name Rules -ErrorAction SilentlyContinue
-    if (-not $value) { return $false }
-    $bytes = [Text.Encoding]::GetEncoding(28591)
-    return $bytes.GetString([byte[]]$value.Rules).Contains($bytes.GetString([Text.Encoding]::Unicode.GetBytes('technique_id=')))
-}
-
 function Get-LocalMachine {
     # The 64-bit view, so a 32-bit PowerShell, as some deployment agents start, does not write under WOW6432Node.
     return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
@@ -557,9 +550,8 @@ try {
     [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
     $labels = $AttackLabels
-    # The record comes first, as someone may have edited the loaded rules.
     if (-not $labels) { $labels = Get-Recorded -Name AttackLabels }
-    if (-not $labels) { $labels = if (Test-LoadedAttackLabel) { 'on' } else { 'off' } }
+    if (-not $labels) { $labels = 'off' }
     # Recorded before anything changes, so a run that fails after an uninstall keeps the choice.
     if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", "Record ATT&CK labels $labels")) { Save-Label -Labels $labels }
     $fragments = $PSScriptRoot
