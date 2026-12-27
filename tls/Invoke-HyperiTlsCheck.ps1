@@ -316,7 +316,7 @@ function Test-WholeNumber {
 function Test-Listed {
     # By code point, as -ccontains passes over a soft hyphen or a NUL.
     param([string[]]$List, [string]$Text)
-    return [Array]::IndexOf($List, $Text) -ge 0
+    return $null -ne $List -and [Array]::IndexOf($List, $Text) -ge 0
 }
 
 function Test-KeySet {
@@ -743,8 +743,8 @@ function Measure-AxisFact {
     if ($tested) { $seen = ConvertTo-KnownName @names -Values $Live.Values }
     $listed = @()
     if ($Live) { $listed = ConvertTo-KnownName @names -Values $Live.Listed }
-    $extra = @($seen | Where-Object { $values -cnotcontains $_ -and $listed -cnotcontains $_ })
-    $refused = @(if ($Key -ceq 'versions' -and $tested -and -not $cut) { $values | Where-Object { $AskedVersions -ccontains $_ -and $seen -cnotcontains $_ } })
+    $extra = @($seen | Where-Object { -not (Test-Listed -List $values -Text $_) -and -not (Test-Listed -List $listed -Text $_) })
+    $refused = @(if ($Key -ceq 'versions' -and $tested -and -not $cut) { $values | Where-Object { (Test-Listed -List $AskedVersions -Text $_) -and -not (Test-Listed -List $seen -Text $_) } })
     # What one address does says nothing of the one that didn't answer.
     $state = if (-not $Live) { '' }
     elseif (-not $tested) { 'failed' }
@@ -758,7 +758,7 @@ function Measure-AxisFact {
     }
     elseif ($values.Count -eq 0 -and $seen.Count -eq 0) { return Get-Verdict -Result 'other' -Code 'tls_off' -Detail 'TLS is off' -Wanted $wanted -Live $state }
     else {
-        $shown = @(foreach ($name in (ConvertTo-ShownName -Names $values)) { if ($refused -ccontains $name) { "$name (refused)" } else { $name } })
+        $shown = @(foreach ($name in (ConvertTo-ShownName -Names $values)) { if (Test-Listed -List $refused -Text $name) { "$name (refused)" } else { $name } })
         $shown += @(foreach ($name in (ConvertTo-ShownName -Names $extra)) { "$name (live)" })
         $verdict = Get-Verdict -Result 'pass' -Code 'met' -Found (Join-Name -Items $shown) -Wanted $wanted
     }
@@ -785,7 +785,7 @@ function Measure-AxisFact {
         if ($both.Refused.Count) { $parts += "not allowed: $(Join-Name -Items $both.Refused -Limit $MaxPart)" }
         if ($both.Expired.Count) { $parts += "no longer allowed: $(Join-Name -Items $both.Expired -Limit $MaxPart)" }
         if ($absent.Count) { $parts += "missing: $(Join-Name -Items $absent -Limit $MaxPart)" }
-        $inConfig = $absent.Count -or @($outside | Where-Object { $values -ccontains $_ }).Count
+        $inConfig = $absent.Count -or @($outside | Where-Object { Test-Listed -List $values -Text $_ }).Count
         $verdict.Result = 'fail'
         if (Test-VersionLimit -Fact $Fact -Key $Key -Axis $axis -Index $index -Absent $absent -Today $Today) {
             $verdict.Code = 'version_limit'
@@ -952,7 +952,7 @@ function Get-JudgedFact {
         $check = $Checks[$fact['check']]
         $key = "$($fact['target']['id'])/$($fact['check'])"
         $axis = $check['want']['profile']
-        $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today -InPart ($inPart -ccontains (Get-FactSide -Fact $fact))
+        $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today -InPart (Test-Listed -List $inPart -Text (Get-FactSide -Fact $fact))
         $lines = "code $($verdict.Code.Length):$($verdict.Code)`n$($verdict.Lines)"
         if ($worst.Contains($key)) { $lines = $worst[$key].Lines + $lines }
         if (-not $worst.Contains($key) -or (Test-Worse -Verdict $verdict -Than $worst[$key].Verdict)) {
@@ -1101,16 +1101,17 @@ function Read-MachineValue {
     $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
     $key = $null
     $at = ''
+    $safe = $true
     try {
         foreach ($part in $Path.Split('\')) {
+            if ($null -ne $key) { $safe = Test-KeyTrust -Key $key -Path $at -Mask $KeyAboveMask }
+            if (-not $safe) { break }
             $below = if ($at) { "$at\$part" } else { $part }
             $next = Open-MachineKey -Path $below
             if ($null -eq $next) { break }
-            $safe = $null -eq $key -or (Test-KeyTrust -Key $key -Path $at -Mask $KeyAboveMask)
             if ($null -ne $key) { $key.Dispose() }
             $key = $next
             $at = $below
-            if (-not $safe) { break }
         }
         $there = $at -ceq $Path
         $also = @(if ($there) { $AlsoTrusted })

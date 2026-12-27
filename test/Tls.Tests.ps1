@@ -50,19 +50,22 @@ Describe 'the shared test cases' {
 
 Describe 'text that only looks like a name' {
     It 'gives <Want> for <Why>' -TestCases @(
-        @{ Why = 'the name itself'; Group = 'MLKEM1024'; Want = 'met' }
-        @{ Why = 'a soft hyphen in it'; Group = "MLKEM1024$([char]0xAD)"; Want = 'missing' }
-        @{ Why = 'a NUL in it'; Group = "MLKEM1024$([char]0)"; Want = 'missing' }
+        @{ Why = 'the name itself'; Group = 'MLKEM1024'; Available = $null; Want = 'met' }
+        @{ Why = 'a soft hyphen in it'; Group = "MLKEM1024$([char]0xAD)"; Available = $null; Want = 'missing' }
+        @{ Why = 'a NUL in it'; Group = "MLKEM1024$([char]0)"; Available = $null; Want = 'missing' }
+        @{ Why = 'one this version lacks'; Group = 'MLKEM1024'; Available = @("MLKEM1024$([char]0xAD)"); Want = 'version_limit' }
     ) {
         $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\compliance\cases\met-strict.json'))) -MaxDepth 32
-        ($case['facts'] | Where-Object { $_['check'] -ceq 'tls.groups' })['values'] = @($Group)
+        $fact = $case['facts'] | Where-Object { $_['check'] -ceq 'tls.groups' }
+        $fact['values'] = @($Group)
+        if ($Available) { $fact['available'] = $Available }
         $given = Invoke-Judge -Scan $case -Shared $script:SharedDocument
         ($given.Records | Where-Object { $_['compliance']['control'] -ceq 'tls.groups' })['compliance']['status_code'] | Should -BeExactly $Want
     }
 
     It 'takes no profile key with a soft hyphen in it' {
         $document = ConvertFrom-JsonText -Text "{`"schema`":1.0,`"name`":`"ours`",`"version`":`"1`",`"extends`":`"cnsa2`",`"groups$([char]0xAD)`":`"x25519`"}"
-        { Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names'] } | Should -Throw 'groups? is not a key of a profile'
+        { Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names'] } | Should -Throw 'groups[?] is not a key of a profile'
         [void]$document.Remove("groups$([char]0xAD)")
         (Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names']).Name | Should -BeExactly 'ours'
     }
@@ -305,6 +308,7 @@ Describe 'this host' {
             $key = Open-MachineKey -Path 'SOFTWARE\HyperI-Test-Loose'
             try {
                 Test-KeyTrust -Key $key -Path $LocalKey -Mask $KeyWriteMask | Should -BeTrue
+                Test-KeyTrust -Key $key -Path "$LocalKey-Beside" -Mask $KeyWriteMask | Should -BeFalse
                 Test-KeyTrust -Key $key -Path (Split-Path -Path $LocalKey -Parent) -Mask $KeyWriteMask | Should -BeFalse
             }
             finally { $key.Dispose() }
