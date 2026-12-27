@@ -38,14 +38,20 @@ DNS_DIR = "22_dns_query/"
 CATCH_ALL = frozenset(
     {
         "1_process_creation/include_every_process.xml",
+        "1_process_creation/include_explorer.xml",
         "12_13_14_registry_event/include_services.xml",
     }
 )
 TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
-# A rule on any service's start type would otherwise match these events first.
+# Rules on one technique that a broader rule would otherwise match first.
 FIRST = frozenset(
     {
+        "10_process_access/include_acsc_lsass_winlogon.xml",
+        "10_process_access/include_nextron_access_patterns.xml",
+        "11_file_create/include_startup_items.xml",
+        "1_process_creation/include_hyperi_exact_techniques.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_hyperi_service_tampering.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",
         "12_13_14_registry_event/include_sysmon.xml",
         "12_13_14_registry_event/include_windows_disabling_security_services.xml",
@@ -345,10 +351,11 @@ def render_overlay(name: str, output: Path, *, labels: bool = True) -> None:
 def compose(config: Path, overlay: Path, output: Path) -> None:
     """Write a level config with an overlay applied, as the installer applies it.
 
-    An overlay include joins the level's include filter for that event, and
-    only where the level has one, because a new include filter would narrow an
-    event the level logs in full. An overlay's empty exclude logs the event in
-    full, so it removes the level's include filter.
+    An overlay include joins the level's include filter for that event, ahead of
+    its rules so the overlay's name wins. It joins only where the level has one,
+    because a new include filter would narrow an event the level logs in full.
+    An overlay's empty exclude logs the event in full, so it removes the level's
+    include filter.
 
     Raises:
         ValueError: If the overlay carries an exclusion rule.
@@ -374,7 +381,7 @@ def compose(config: Path, overlay: Path, output: Path) -> None:
                 if (child.tag, "exclude") not in groups:
                     filtering.append(group)
             elif (child.tag, "include") in groups:
-                groups[(child.tag, "include")][1].extend(list(child))
+                groups[(child.tag, "include")][1][:0] = list(child)
     tree.write(output, encoding="unicode")
 
 
@@ -448,10 +455,14 @@ def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
     """
     for group in root.iter("RuleGroup"):
         for rule in group.iterfind("*[@onmatch='include']/*"):
+            if not isinstance(rule.tag, str):
+                continue  # A comment.
             if any(TECHNIQUE.search(n.get("name", "")) for n in (group, rule)):
                 continue
             either = rule.tag == "Rule" and rule.get("groupRelation") != "and"
             for part in rule.iterfind("*") if either else [rule]:
+                if not isinstance(part.tag, str):
+                    continue
                 if not any(TECHNIQUE.search(n.get("name", "")) for n in part.iter()):
                     yield part
 
@@ -481,6 +492,38 @@ def plain_name(name: str, module: str) -> str:
     return kept or f"rule={Path(module).stem}"
 
 
+def corrections() -> dict[str, list[tuple[str, str]]]:
+    """Return each module's (from, to) texts from sysmon/corrections.toml."""
+    found: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    with (SYSMON / "corrections.toml").open("rb") as handle:
+        for row in tomllib.load(handle)["correction"]:
+            found[row["module"]].append((row["from"], row["to"]))
+    return found
+
+
+def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
+    """Return a module as the build uses it, and whether that differs from its file.
+
+    Raises:
+        ValueError: If a correction's text is gone, or an image load test on
+            OriginalFileName has no path form.
+    """
+    original = source.read_text(encoding="utf-8")
+    text = original
+    for wrong, right in corrections()[path]:
+        if wrong not in text:
+            raise ValueError(f"{path} no longer has {wrong}: see corrections.toml")
+        text = text.replace(wrong, right)
+    if path.startswith(IMAGE_LOAD_DIR):
+        try:
+            text = name_by_path(text)
+        except ValueError as error:
+            error.add_note(path)
+            raise
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    return ET.fromstring(text, parser), text != original
+
+
 def merge(
     modules: Sequence[tuple[str, Path]], output: Path, *, labels: bool = True
 ) -> None:
@@ -498,17 +541,7 @@ def merge(
             for path, source in modules:
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                text = source.read_text(encoding="utf-8")
-                changed = False
-                if path.startswith(IMAGE_LOAD_DIR):
-                    try:
-                        text = name_by_path(text)
-                    except ValueError as error:
-                        error.add_note(path)
-                        raise
-                    changed = True
-                parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
-                module = ET.fromstring(text, parser)
+                module, changed = read_module(path, source)
                 changed |= bool(label(path, module))
                 for rule in [] if labels else module.iter():
                     if "technique_id=" in rule.get("name", ""):

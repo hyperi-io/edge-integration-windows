@@ -48,7 +48,7 @@ module,match,technique_id,technique_name
 11_file_create/include_outlook_attachments.xml,,T1566.001,Spearphishing Attachment
 11_file_create/include_outlook_persistence.xml,].rwz,T1137.005,Outlook Rules
 11_file_create/include_outlook_persistence.xml,,T1137,Office Application Startup
-11_file_create/include_overlooked_extensions.xml,].rft,,
+11_file_create/include_overlooked_extensions.xml,].rtf,,
 11_file_create/include_overlooked_extensions.xml,].ace,,
 11_file_create/include_overlooked_extensions.xml,,T1505.003,Web Shell
 11_file_create/include_python_scripts.xml,,T1059.006,Python

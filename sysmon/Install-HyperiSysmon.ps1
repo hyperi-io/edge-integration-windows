@@ -220,8 +220,10 @@ function Add-Overlay {
                 }
             }
             elseif ($levelInclude) {
+                # Ahead of the level's rules, as Sysmon names an event after the first that matches.
+                $first = $levelInclude.FirstChild
                 foreach ($rule in @($filter.SelectNodes('*'))) {
-                    [void]$levelInclude.AppendChild($document.ImportNode($rule, $true))
+                    [void]$levelInclude.InsertBefore($document.ImportNode($rule, $true), $first)
                 }
             }
         }

@@ -254,7 +254,7 @@ def test_every_rule_has_an_attack_decision() -> None:
     rows = sysmon_build.attack_rows()
     assert rows.keys() <= modules.keys(), "attack.csv rows for modules no level merges"
     for module, path in modules.items():
-        taken = sysmon_build.label(module, ET.parse(path).getroot())
+        taken = sysmon_build.label(module, sysmon_build.read_module(module, path)[0])
         assert None not in taken, f"{module}: a rule with no attack.csv row"
         unused = set(range(len(rows.get(module, [])))) - set(taken)
         assert not unused, f"{module}: attack.csv rows no rule takes: {unused}"
@@ -875,6 +875,24 @@ POLICY_TEST = r"C:\Users\a\AppData\Local\Temp\__PSScriptPolicyTest_a.ps1"
 POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\{a}"
 
 
+EVENT_AUTOLOGGER = rf"{CONTROL}\Control\WMI\Autologger\EventLog-System\Start"
+CONSENT = r"Windows\CurrentVersion\CapabilityAccessManager\ConsentStore"
+WEBCAM = rf"HKU\S-1-5-21-1\SOFTWARE\Microsoft\{CONSENT}\webcam\a"
+FAKE_CHROME = r"C:\Users\a\Google\Chrome\Application\chrome.exe"
+COMSVCS = r"C:\Windows\System32\comsvcs.dll, MiniDump 600 C:\a.dmp full"
+EXPLORER = r"C:\Windows\explorer.exe"
+
+
+def command(name: str, arguments: str, parent: str = "") -> dict[str, str]:
+    image = rf"C:\Windows\System32\{name}"
+    return {
+        "Image": image,
+        "OriginalFileName": name,
+        "CommandLine": f"{image} {arguments}",
+        "ParentImage": parent or r"C:\Program Files\a\a.exe",
+    }
+
+
 def svchost(parent: str) -> dict[str, str]:
     image = r"C:\Windows\system32\svchost.exe"
     command = f"{image} -k netsvcs"
@@ -913,7 +931,11 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", start_type("BITS", MANUAL), None),
         ("RegistryEvent", start_type("BITS", AUTOMATIC), None),
         ("RegistryEvent", start_type("TrustedInstaller", DISABLED), "T1543.003"),
-        ("RegistryEvent", start_type("DeviceAssociationService", DISABLED), "T1543.003"),
+        (
+            "RegistryEvent",
+            start_type("DeviceAssociationService", DISABLED),
+            "T1543.003",
+        ),
         ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
         ("RegistryEvent", {"TargetObject": rf"{POLICY}\PreviousPolicyAreas"}, None),
         ("RegistryEvent", {"TargetObject": rf"{POLICY}\DllName"}, "T1484.001"),
@@ -921,7 +943,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "ProcessAccess",
             {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1FFFFF"},
-            "T1003",
+            "T1003.001",
         ),
         (
             "ProcessAccess",
@@ -962,10 +984,32 @@ def start_type(service: str, details: str) -> dict[str, str]:
             },
             "T1059.003",
         ),
+        ("RegistryEvent", start_type("WdFilter", DISABLED), "T1685"),
+        ("RegistryEvent", start_type("mpssvc", DISABLED), "T1686.003"),
+        ("RegistryEvent", start_type("VSS", DISABLED), "T1490"),
+        ("RegistryEvent", {"TargetObject": EVENT_AUTOLOGGER}, "T1685.001"),
+        ("RegistryEvent", {"NewName": MININT, "TargetObject": "a"}, "T1685.001"),
+        ("RegistryEvent", {"TargetObject": WEBCAM, "Image": FAKE_CHROME}, "T1125"),
+        ("RegistryEvent", {"TargetObject": WEBCAM, "Image": CHROME}, None),
+        ("FileCreate", {"TargetFilename": r"C:\a\Startup\a.lnk"}, "T1547.001"),
+        ("FileCreate", {"TargetFilename": r"C:\a\a.csproj"}, "T1127"),
+        ("ProcessCreate", command("reg.exe", r"save HKLM\SAM C:\a"), "T1003.002"),
+        ("ProcessCreate", command("reg.exe", r"query HKLM\SAM"), "T1012"),
+        ("ProcessCreate", command("rundll32.exe", COMSVCS), "T1003.001"),
+        ("ProcessCreate", command("net.exe", "user a b /add"), "T1136.001"),
+        ("ProcessCreate", command("net1.exe", "user a b /add /dom"), "T1136.002"),
+        ("ProcessCreate", command("net.exe", "user"), "T1087.001"),
+        ("ProcessCreate", command("netstat.exe", "-ano"), "T1049"),
+        ("ProcessCreate", command("at.exe", "\\\\a 12:00 a.exe"), "T1053.002"),
+        ("ProcessCreate", command("cmd.exe", r"/c dir C:\a"), "T1083"),
+        ("ProcessCreate", command("whoami.exe", "", EXPLORER), "T1033"),
+        ("ProcessCreate", command("a.exe", "--tools", EXPLORER), "T1204"),
+        ("ProcessAccess", {"TargetImage": LSASS, "GrantedAccess": "0x1"}, "T1003.001"),
+        ("CreateRemoteThread", {"SourceImage": r"D:\a.exe"}, LOGGED),
         ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
         ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
-        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1059.003"),
+        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1547.001"),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
         ("ProcessCreate", svchost(WORD), "T1137"),
         ("ProcessCreate", sandboxed(r"C:\Windows\System32\whoami.exe"), "T1033"),

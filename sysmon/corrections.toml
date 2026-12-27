@@ -1,0 +1,75 @@
+# Corrections to sysmon-modular rules that match the wrong thing. The build
+# replaces `from` with `to` in its own copy of the module, and fails where a new
+# pin no longer has the text.
+
+[[correction]]
+module = "1_process_creation/include_living_off_the_land.xml"
+reason = "Every program with at.exe at the end of its name matched, netstat.exe among them"
+from = 'condition="contains any">at.exe;At.exe<'
+to = 'condition="is">at.exe<'
+
+[[correction]]
+module = "1_process_creation/include_living_off_the_land.xml"
+reason = "Any command line with these letters matched, such as --tools"
+from = 'condition="contains any">ls;dir<'
+to = 'condition="contains any">/c ls;/c dir;/c "ls;/c "dir<'
+
+[[correction]]
+module = "29_file_executable_detected/include_living_off_the_land.xml"
+reason = "Every program with at.exe at the end of its name matched"
+from = 'condition="contains any">at.exe;At.exe<'
+to = 'condition="image">at.exe<'
+
+[[correction]]
+module = "11_file_create/include_microsoft_msbuild_scripts.xml"
+reason = "Sysmon has no wildcards, so .*proj matched nothing"
+from = '>.*proj<'
+to = '>proj<'
+
+[[correction]]
+module = "11_file_create/include_overlooked_extensions.xml"
+reason = "A typing slip for .rtf"
+from = '>.rft<'
+to = '>.rtf<'
+
+[[correction]]
+module = "11_file_create/include_startup_items.xml"
+reason = "Any name starting with Startup matched"
+from = '>\Startup<'
+to = '>\Startup\<'
+
+[[correction]]
+module = "10_process_access/include_suspicious_locations.xml"
+reason = "A user can put any program at this path"
+from = '<SourceImage condition="not end with">\AppData\Local\Microsoft\Teams\current\Teams.exe</SourceImage>'
+to = ''
+
+[[correction]]
+module = "7_image_load/include_amsi_loaded_not_powershell.xml"
+reason = "Any program named powershell.exe went unlogged"
+from = '>powershell.exe;powershell_ise.exe<'
+to = '>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell_ise.exe<'
+
+[[correction]]
+module = "11_file_create/include_mde_sensor_file_tampering.xml"
+reason = "Any folder of that name went unlogged"
+from = '>\Windows Defender Advanced Threat Protection\;\Windows Defender\<'
+to = '>C:\Program Files\Windows Defender Advanced Threat Protection\;C:\Program Files\Windows Defender\;C:\ProgramData\Microsoft\Windows Defender Advanced Threat Protection\;C:\ProgramData\Microsoft\Windows Defender\<'
+
+[[correction]]
+module = "26_file_delete_detected/include_mde_sensor_file_deletion.xml"
+reason = "Any folder of that name went unlogged"
+from = '>\Windows Defender Advanced Threat Protection\;\Windows Defender\<'
+to = '>C:\Program Files\Windows Defender Advanced Threat Protection\;C:\Program Files\Windows Defender\;C:\ProgramData\Microsoft\Windows Defender Advanced Threat Protection\;C:\ProgramData\Microsoft\Windows Defender\<'
+
+[[correction]]
+module = "12_13_14_registry_event/include_windows_consent.xml"
+reason = "Any path with one of these in it went unlogged"
+from = '>Google\Chrome\Application\chrome.exe;Zoom\bin\Zoom.exe;slack\slack.exe;Mozilla Firefox\firefox.exe<'
+to = '>C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe;C:\Program Files\Zoom\bin\Zoom.exe;C:\Program Files (x86)\Zoom\bin\Zoom.exe;C:\Program Files\Slack\slack.exe;C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe<'
+
+[[correction]]
+module = "8_create_remote_thread/include_all.xml"
+reason = "A thread from a program on any other drive went unlogged"
+from = 'condition="begin with">C:\<'
+to = 'condition="contains">:\<'
