@@ -86,7 +86,7 @@ cd .. && uv run --project test --locked --group lint ansible-lint
 
 `render` after any module or `selection.csv` change, or `test_reference_is_current` fails.
 
-The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
+The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025, windows-2022 and windows-11-arm. The WEF tests don't run on ARM64. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
 The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
 

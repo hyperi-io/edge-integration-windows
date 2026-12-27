@@ -742,6 +742,7 @@ def new_key(target: str) -> dict[str, str]:
     return {"TargetObject": target, "EventType": "CreateKey"}
 
 
+TLS_CHECK = r"C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1"
 WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
 
 
@@ -800,6 +801,16 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "RegistryEvent",
             {"TargetObject": rf"{MACHINE}\Windows\CurrentVersion\Run\a"},
             "T1547.001",
+        ),
+        ("FileCreate", {"TargetFilename": TLS_CHECK}, "T1685"),
+        ("FileDeleteDetected", {"TargetFilename": TLS_CHECK}, "T1685"),
+        (
+            "RegistryEvent",
+            {
+                "TargetObject": r"HKLM\SOFTWARE\HyperI\TlsCheck\State",
+                "Image": r"C:\Windows\regedit.exe",
+            },
+            "T1685",
         ),
         ("FileCreate", {"Image": SERVICING, "TargetFilename": STARTUP}, None),
         ("FileCreate", {"Image": SERVICING_ARM, "TargetFilename": STARTUP}, None),

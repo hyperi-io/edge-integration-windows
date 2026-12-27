@@ -39,13 +39,16 @@ CATCH_ALL = frozenset(
         "12_13_14_registry_event/include_services.xml",
     }
 )
-# A rule on any service's start type would otherwise match these events first.
+# Rules on one technique that a broader rule would otherwise match first.
 FIRST = frozenset(
     {
+        "11_file_create/include_hyperi_tls_check.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_hyperi_tls_check.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",
         "12_13_14_registry_event/include_sysmon.xml",
         "12_13_14_registry_event/include_windows_disabling_security_services.xml",
+        "26_file_delete_detected/include_hyperi_tls_check.xml",
     }
 )
 IMAGE_LOAD_DIR = "7_image_load/"
