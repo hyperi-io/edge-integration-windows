@@ -42,9 +42,9 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
    Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
 
-   The two `-Audit` switches change the domain itself straight away, before any GPO is linked. They run without `-SubscriptionManager` too, and create no GPO then. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs or someone audited the same objects by hand, as Windows joins such entries into one and the script can't tell whose it was.
+   The two `-Audit` switches change the domain itself at once, whatever is linked. They run without `-SubscriptionManager` too, and create no GPO then. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs or someone audited the same objects by hand, as Windows joins such entries into one and the script can't tell whose it was.
 
-   `-SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host then sends all its events to every one of them, so a second shares no load.
+   `-SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host then sends all its events to every one of them, so two share no load.
 
 3. Link them to the first stage's OU, which `New-GPLink` does:
 

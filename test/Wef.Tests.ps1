@@ -211,13 +211,18 @@ Describe 'Test-HyperiWefSetup' {
     It 'says what to do for each subscription as it stands' {
         $logged = { param($Id, $Name, $Minutes) [pscustomobject]@{ Id = $Id; TimeCreated = (Get-Date).AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
         $log = @((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8))
-        Set-Item -Path 'function:Get-WinEvent' -Value { $log }.GetNewClosure()
+        Set-Item -Path 'function:Get-WinEvent' -Value {
+            $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
+            if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
+        }.GetNewClosure()
         $result = @(& $script:Checker -Stage Host)
         ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Result | Should -Be 'Pass'
         $urgent = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-urgent' }
         $urgent.Result | Should -Be 'Warn'
         $urgent.Detail | Should -BeLike '*restart*'
-        ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-tls' }).Detail | Should -BeLike '*event 102 for hyperi-wef-tls'
+        $tls = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-tls' }
+        $tls.Result | Should -Be 'Warn'
+        $tls.Detail | Should -BeLike '*event 102 for hyperi-wef-tls'
         $forwarding = @($result | Where-Object { $_.Check -eq 'Forwarding' })
         $forwarding.Count | Should -Be 2 -Because 'each collector has a line'
         ($forwarding | Where-Object { $_.Detail -like 'Reached http://a at *' }).Result | Should -Be 'Pass'
@@ -543,10 +548,11 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $before = $GpoStandIn.Made.Count
         # A preview, as the stand-in domain has no directory to write to.
         { & $script:GpoScript -DomainControllerReaders -WhatIf } | Should -Not -Throw
-        $line = ''
+        $problem = $null
         try { & $script:GpoScript -DomainControllerReaders }
-        catch { $line = $_.InvocationInfo.Line }
-        $line | Should -Match '\$readers' -Because 'it goes to the directory''s group'
+        catch { $problem = $_ }
+        $asks = (Select-String -LiteralPath $script:GpoScript -Pattern '$readers.Properties' -SimpleMatch).LineNumber
+        $problem.ScriptStackTrace | Should -BeLike "*New-HyperiWefGpo.ps1: line $asks*" -Because "no directory answers here: $problem"
         $GpoStandIn.Made.Count | Should -Be $before
     }
 
@@ -654,7 +660,7 @@ Describe 'New-HyperiCollectorIdentity' {
             # An account as this script leaves it.
             param([hashtable]$With = @{})
             $made = @{
-                sAMAccountName = 'svc-wec'; DistinguishedName = 'CN=svc-wec,DC=example,DC=com'; Description = "$($script:Mark)svc-wec"; Enabled = $true; LockedOut = $false
+                sAMAccountName = 'svc-wec'; DistinguishedName = 'CN=svc-wec,DC=example,DC=com'; Names = @(); Description = "$($script:Mark)svc-wec"; Enabled = $true; LockedOut = $false
                 servicePrincipalName = @('http/wec.example.com'); userPrincipalName = $null; MemberOf = @(); PasswordNeverExpires = $true; PasswordNotRequired = $false; AccountNotDelegated = $true
                 TrustedForDelegation = $false; TrustedToAuthForDelegation = $false; 'msDS-AllowedToDelegateTo' = @(); 'msDS-SupportedEncryptionTypes' = 16; pwdLastSet = 134112345678901234
             }

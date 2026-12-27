@@ -109,6 +109,8 @@ function Get-ServerCertificate {
 function Test-ServerCertificate {
     param([string]$Name, [int]$Port, [bool]$AsksForClient)
     $seen = Get-ServerCertificate -Name $Name -Port $Port
+    # Windows offers the TLS version it last used with this name alone, so a collector just moved to TLS 1.3 fails the first try.
+    if (-not $seen.ContainsKey('Certificate')) { $seen = Get-ServerCertificate -Name $Name -Port $Port }
     # .NET gives out the server's certificate once the handshake ends, and a server can end the connection before then.
     if (-not $seen.ContainsKey('Certificate') -and $AsksForClient) { return New-Check 'Collector certificate' Warn "Couldn't read it on TCP ${Port}, which is normal where $Name turns away a computer with no client certificate. Check on the collector that it is for $Name and hasn't expired. $($seen.Problem)" }
     if (-not $seen.ContainsKey('Certificate')) { return New-Check 'Collector certificate' Fail "$Name showed this computer none on TCP ${Port}: $($seen.Problem)" }
