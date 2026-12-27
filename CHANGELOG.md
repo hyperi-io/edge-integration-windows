@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.35...v2.8.0) (2026-12-27)
+
+### Features
+
+* **tls:** report each host's TLS settings against a profile ([42d03ec](https://github.com/hyperi-io/edge-integration-windows/commit/42d03ec1cf226810255f6c9d63784088b0343acd))
+
 ## [2.7.35](https://github.com/hyperi-io/edge-integration-windows/compare/v2.7.34...v2.7.35) (2026-12-27)
 
 ### Bug Fixes
