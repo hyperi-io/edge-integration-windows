@@ -549,55 +549,122 @@ Describe 'Install-HyperiSysmon records what it loaded' {
 
 Describe 'Install-HyperiSysmon when a step fails' {
     BeforeAll {
-        # Its functions alone, without running it.
+        # Its functions and the values they read, without running it.
         $ast = [Management.Automation.Language.Parser]::ParseFile($script:Installer, [ref]$null, [ref]$null)
-        foreach ($function in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) { . ([scriptblock]::Create($function.Extent.Text)) }
+        $wanted = '$RestartFirst', '$DriverParameters', '$MicrosoftRoots'
+        foreach ($statement in $ast.EndBlock.Statements) {
+            $isFunction = $statement -is [Management.Automation.Language.FunctionDefinitionAst]
+            if ($isFunction -or ($statement -is [Management.Automation.Language.AssignmentStatementAst] -and $wanted -contains $statement.Left.Extent.Text)) {
+                . ([scriptblock]::Create($statement.Extent.Text))
+            }
+        }
+        Set-StrictMode -Version 3.0
+        $ErrorActionPreference = 'Stop'
         $script:Work = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path $script:Work | Out-Null
-        $script:Broken = Join-Path $script:Work 'broken.cmd'
-        Set-Content -LiteralPath $script:Broken -Value '@echo the driver is blocked', '@exit /b 5'
         $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        # Read by the installer's own Get-LoadedConfigHash.
-        $script:DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
-        $script:RestartFirst = 'Restart it, then run this again.'
+        $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
+        $script:Broken = Join-Path $script:Work 'broken.cmd'
+        Set-Content -LiteralPath $script:Broken -Value '@>>"%~dpn0.log" echo %*', '@echo the driver is blocked', '@exit /b 5'
+        & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
+        $script:Before = Get-InstalledSysmon
     }
 
     AfterAll { Remove-Item -LiteralPath $script:Work -Recurse -Force }
 
     It 'puts the old Sysmon back when the new one does not install' {
-        & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
-        $installed = Get-InstalledSysmon
-        $previous = Copy-InstalledSysmon -Path $installed.Path -Staging $script:Work
-        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
-        Get-InstalledSysmon | Should -BeNullOrEmpty
-        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low -Previous $previous } | Should -Throw "*$($installed.Version) is back*the driver is blocked*"
-        (Get-Service -Name $installed.Name).Status | Should -Be 'Running'
-        (Get-InstalledSysmon).Version | Should -Be $installed.Version
-        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:High -Staging $script:Work } |
+            Should -Throw "*$($script:Before.Version) is back, running this config*the driver is blocked*"
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+        (Get-InstalledSysmon).Version | Should -Be $script:Before.Version
+        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        $calls = @(Get-Content -LiteralPath (Join-Path $script:Work 'broken.log'))
+        $calls.Count | Should -Be 2
+        $calls[0] | Should -BeLike '-accepteula -i *hyperi-sysmon-high.xml*'
+        $calls[1] | Should -BeLike '-accepteula -u force*'
     }
 
-    It 'says so when neither installs' {
-        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low -Previous $script:Broken } | Should -Throw '*has no Sysmon*'
+    It 'puts it back with its default config when it can not read the new one' {
+        $newer = Join-Path $script:Work 'newer.xml'
+        (Get-Content -LiteralPath $script:Low -Raw) -replace 'schemaversion="[\d.]+"', 'schemaversion="99.0"' | Set-Content -LiteralPath $newer
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $newer -Staging $script:Work } |
+            Should -Throw "*$($script:Before.Version) is back, running Sysmon's default config*"
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
     }
 
-    It 'fails a first install as it did' {
-        { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low } | Should -Throw '*exited 5*the driver is blocked*'
+    It 'gives every reason when the old one does not go back' {
+        Mock Invoke-Sysmon { }
+        Mock Invoke-Sysmon { throw 'the new one failed' } -ParameterFilter { $Path -eq $script:Broken -and $Arguments -contains '-i' }
+        Mock Invoke-Sysmon { throw $RestartFirst } -ParameterFilter { $Arguments -contains 'force' }
+        Mock Invoke-Sysmon { throw 'the old one failed' } -ParameterFilter { $Path -like '*\previous\*' }
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:Low -Staging $script:Work } |
+            Should -Throw "This host has no Sysmon*the new one failed*$RestartFirst*the old one failed*"
     }
 
-    It 'deletes the service''s key and asks for a restart where Sysmon can''t delete its service' {
-        $half = Join-Path $script:Work 'HyperiHalf.cmd'
-        Set-Content -LiteralPath $half -Value '@echo DeleteService failed', '@exit /b 1'
-        $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperiHalf'
+    It '<Case>' -ForEach @(
+        @{ Case = 'deletes the key of a service Sysmon can not delete, after four tries'; Lines = '@echo DeleteService failed', '@exit /b 1'; Tries = 4; Message = 'Restart it, then run this again*DeleteService failed'; KeyLeft = $false }
+        @{ Case = 'leaves the key where an uninstall fails for another reason'; Lines = '@echo the disk is full', '@exit /b 1'; Tries = 1; Message = 'exited 1*the disk is full'; KeyLeft = $true }
+        @{ Case = 'leaves the key where a later try works'; Lines = '@if exist "%~dpn0.once" exit /b 0', '@copy nul "%~dpn0.once" >nul', '@echo DeleteService failed', '@exit /b 1'; Tries = 2; Message = ''; KeyLeft = $true }
+    ) {
+        Mock Start-Sleep { }
+        $name = 'Hyperi' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+        $program = Join-Path $script:Work "$name.cmd"
+        Set-Content -LiteralPath $program -Value (@('@>>"%~dpn0.log" echo %*') + $Lines)
+        $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$name"
         New-Item -Path "$key\Security" -Force | Out-Null
-        Set-Item -Path 'function:Start-Sleep' -Value {}
-        { Invoke-Sysmon -Path $half -Arguments '-accepteula', '-u' } | Should -Throw 'Restart it*DeleteService failed*'
-        Test-Path -LiteralPath $key | Should -BeFalse
+        try {
+            $run = { Invoke-Sysmon -Path $program -Arguments '-accepteula', '-u' }
+            if ($Message) { $run | Should -Throw "*$Message*" } else { $run | Should -Not -Throw }
+            @(Get-Content -LiteralPath (Join-Path $script:Work "$name.log")).Count | Should -Be $Tries
+            Test-Path -LiteralPath $key | Should -Be $KeyLeft
+        }
+        finally { Remove-Item -LiteralPath $key -Recurse -ErrorAction SilentlyContinue }
     }
 
     It 'asks for a restart while Windows still lists a service whose key is gone' {
-        Mock Get-CimInstance { [pscustomobject]@{ PathName = $null } }
-        Mock Test-Path { $false }
-        { Get-InstalledSysmon } | Should -Throw 'Restart it*'
+        $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\Sysmon64a'
+        Mock Get-CimInstance { }
+        Mock Get-CimInstance { [pscustomobject]@{ PathName = $null } } -ParameterFilter { $Filter -eq "Name='Sysmon64a'" }
+        Mock Test-Path { $false } -ParameterFilter { $LiteralPath -eq $key }
+        { Get-InstalledSysmon } | Should -Throw $RestartFirst
+        Should -Invoke Test-Path -Times 1 -Exactly -ParameterFilter { $LiteralPath -eq $key }
+    }
+}
+
+Describe 'Install-HyperiSysmon reading a zip' {
+    BeforeAll {
+        $ast = [Management.Automation.Language.Parser]::ParseFile($script:Installer, [ref]$null, [ref]$null)
+        $copier = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Copy-SysmonSource' }, $false)
+        . ([scriptblock]::Create($copier.Extent.Text))
+        $script:Outer = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        $script:Inner = Join-Path $script:Outer 'staging'
+        New-Item -ItemType Directory -Path $script:Inner -Force | Out-Null
+        $script:Zip = Join-Path $script:Outer 'crafted.zip'
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::Open($script:Zip, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($name in 'Sysmon64.exe', '..\escaped.txt') {
+                $writer = New-Object IO.StreamWriter($archive.CreateEntry($name).Open())
+                try { $writer.Write("content of $name") } finally { $writer.Dispose() }
+            }
+        }
+        finally { $archive.Dispose() }
+    }
+
+    AfterAll { Remove-Item -LiteralPath $script:Outer -Recurse -Force }
+
+    It 'takes the program and nothing else' {
+        $file = Copy-SysmonSource -Source $script:Zip -Name 'Sysmon64.exe' -Staging $script:Inner
+        Get-Content -LiteralPath $file | Should -Be 'content of Sysmon64.exe'
+        @(Get-ChildItem -LiteralPath $script:Outer -Recurse -File).Name | Sort-Object | Should -Be 'crafted.zip', 'Sysmon64.exe'
+    }
+
+    It 'refuses <Why>' -ForEach @(
+        @{ Why = 'a zip without the program'; Source = 'crafted.zip'; Message = '*holds no Sysmon64a.exe*' }
+        @{ Why = 'a download that is not HTTPS'; Source = 'http://example.com/Sysmon.zip'; Message = '*not HTTPS*' }
+    ) {
+        if ($Source -notlike 'http*') { $Source = Join-Path $script:Outer $Source }
+        { Copy-SysmonSource -Source $Source -Name 'Sysmon64a.exe' -Staging $script:Inner } | Should -Throw $Message
     }
 }
 
@@ -656,6 +723,37 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
 
 BeforeDiscovery {
     $HasBuiltInSysmon = [bool](Get-WindowsOptionalFeature -Online -FeatureName Sysmon -ErrorAction SilentlyContinue)
+}
+
+Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip:(-not $HasBuiltInSysmon) {
+    BeforeAll {
+        $script:First = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
+        $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
+        $newer = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.xml')
+        (Get-Content -LiteralPath $script:High -Raw) -replace 'schemaversion="[\d.]+"', 'schemaversion="99.0"' | Set-Content -LiteralPath $newer
+        try { & $script:Installer -ConfigPath $newer -UseBuiltIn -AcceptEula | Out-Null; $script:Failure = '' }
+        catch { $script:Failure = $_.Exception.Message }
+        finally { Remove-Item -LiteralPath $newer }
+        $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'").State
+        $script:Recorded = Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $script:Second = & $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula
+    }
+
+    AfterAll { & $script:Installer -Uninstall | Out-Null }
+
+    It 'goes back when neither can read the config, and drops the record of the old config' {
+        $script:Failure | Should -BeLike "*is back, running Sysmon's default config*"
+        $script:Running | Should -Be 'Running'
+        $script:Recorded | Should -BeFalse
+    }
+
+    It 'changes to the built-in one with this config' {
+        $script:First.BuiltIn | Should -BeFalse
+        $script:Second.BuiltIn | Should -BeTrue
+        $script:Second.Action | Should -Be 'Installed'
+        $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+    }
 }
 
 Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not $HasBuiltInSysmon) {

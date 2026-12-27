@@ -44,7 +44,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | Parameter | Does |
 |---|---|
 | `-ConfigPath` | The level config to load. |
-| `-SysmonSource` | Where Sysmon comes from: the URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
+| `-SysmonSource` | Where Sysmon comes from: the HTTPS URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
 | `-DnsTier` | `targeted`, `standard` or `full`, in place of the level's own DNS logging. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it, uninstalling a Sysinternals Sysmon first. |
@@ -56,7 +56,9 @@ We never ship the Sysmon binary. The script downloads it from Microsoft, or take
 
 Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. An upgrade that fails puts the old version back with the new config, then reports the failure. Sysmon 15.31's service can crash while it is uninstalled (about 1 in 400 uninstalls on our test hosts), and Windows then keeps it until a restart. The script says so. Restart the host, then run the script again.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. An upgrade that fails puts the old version back, then reports the failure, and the next run tries again. The old version gets the new config, or Sysmon's default one where it can't read ours. It can't go back while another program holds Sysmon's file open, and the error says so.
+
+Sysmon 15.31's service can crash while it is uninstalled (about 1 in 400 uninstalls on our test hosts), and Windows then keeps it until a restart. The script says so. Restart the host, then run the script again.
 
 The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
