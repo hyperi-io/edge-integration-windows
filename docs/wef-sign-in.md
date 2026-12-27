@@ -8,6 +8,8 @@ The client GPO's subscription manager value picks one of three ways:
 | Kerberos inside HTTPS | `https://`, port 5986, no `IssuerCA` | A password and a server certificate |
 | Client certificates | `https://`, port 5986, with `IssuerCA` | The hosts' CA and a server certificate |
 
+`Install-HyperiWecServer.ps1` sets a Windows collector up for the first alone.
+
 ## Kerberos over HTTP
 
 Domain hosts use Kerberos over HTTP by default and WinRM encrypts the traffic. The client GPO's value is `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
@@ -28,7 +30,7 @@ To take the account away, delete it with `Remove-ADUser hyperi-wec`.
 
 The client GPO's value is `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60`. With no `IssuerCA` in it, a host signs in with its computer account and needs no client certificate.
 
-This is for a Linux collector, which makes its key from an account's password. `Install-HyperiWecServer.ps1` sets a Windows collector up for HTTP on 5985 alone.
+This is for a Linux collector, which makes its key from an account's password.
 
 ```powershell
 .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -PasswordFile .\wec.password
@@ -56,7 +58,7 @@ The collector has to hold both passwords for a while, as a host keeps sending th
 
 Hosts outside a domain sign in with a certificate, as does any host where the collector asks for one. The client GPO's value ends in the CA's thumbprint: `Server=https://<collector FQDN>:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=<CA thumbprint>`.
 
-Your PKI issues the certificates. `Install-HyperiWecServer.ps1` sets up Kerberos over HTTP only. A Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
+Your PKI issues the certificates. A Windows collector takes these steps by hand ([Microsoft](https://learn.microsoft.com/en-us/windows/win32/wec/setting-up-a-source-initiated-subscription)):
 
 1. Give each host a machine certificate with Client Authentication from the CA. Duplicate the Computer template for it. Give Domain Computers and Domain Controllers Enroll and Autoenroll on the copy. Domain Computers doesn't include domain controllers. In certlm.msc, under the certificate's All Tasks, Manage Private Keys, give NETWORK SERVICE Read.
 2. Give the collector a certificate for its FQDN with Server Authentication, an HTTPS listener on it, and an inbound firewall rule for TCP 5986.

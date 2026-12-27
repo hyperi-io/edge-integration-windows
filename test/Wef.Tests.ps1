@@ -1,7 +1,8 @@
 <#
 Builds the WEF setup window without showing it, checks it matches the scripts it runs, and
 runs the setup scripts. Run elevated on a disposable host: it turns on registry auditing, adds
-audit entries to the Run keys, starts the collector service and changes the WinRM URL ACLs.
+audit entries to the Run keys, starts the collector service, changes the WinRM URL ACLs, trusts a
+test certificate and attaches a virtual disk.
 #>
 #Requires -RunAsAdministrator
 
@@ -124,7 +125,7 @@ Describe 'Test-HyperiWefSetup' {
         Set-Item -Path 'function:Get-ADObject' -Value {
             param($LDAPFilter, $Properties, $Server, $SearchBase)
             $spn = $LDAPFilter -replace '\A\(servicePrincipalName=|\)\z'
-            foreach ($name in @($Owners[$spn] | Where-Object { $_ })) { [pscustomobject]@{ sAMAccountName = $name; DistinguishedName = "CN=$name"; operatingSystem = $System } }
+            foreach ($name in @($Owners[$spn] | Where-Object { $_ })) { [pscustomobject]@{ sAMAccountName = $name; DistinguishedName = "CN=$name"; operatingSystem = $(if ($Properties -contains 'operatingSystem') { $System }) } }
             if ($spn -eq $Elsewhere -and $Server -eq 'dc1.example.com:3268' -and $SearchBase -eq '') { [pscustomobject]@{ sAMAccountName = 'hyperi-wec'; DistinguishedName = 'CN=hyperi-wec,DC=child'; operatingSystem = $null } }
         }.GetNewClosure()
         if (-not $Given) { $Given = @{} }

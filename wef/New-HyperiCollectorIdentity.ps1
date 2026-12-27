@@ -59,9 +59,8 @@ Delete a password's account, after asking. It has to have no names but
 .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -PasswordFile .\wec.password
 
 .NOTES
-A PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in DFE/XDR 2.1
-(https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
-build or install. Why: docs/architecture.md.
+The keytab half is a PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in
+DFE/XDR 2.1 (https://github.com/hyperi-io/edge-wef-wizard). Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 #Requires -PSEdition Desktop

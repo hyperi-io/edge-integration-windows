@@ -84,8 +84,8 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is 
 
 .NOTES
 A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF wizard in DFE/XDR 2.1
-(https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
-build or install. Unlike the wizard, it never links the GPOs. Why: docs/architecture.md.
+(https://github.com/hyperi-io/edge-wef-wizard). Unlike the wizard, it never links the GPOs.
+Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Tls')]

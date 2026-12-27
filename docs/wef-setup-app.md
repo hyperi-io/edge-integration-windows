@@ -1,6 +1,6 @@
 # The WEF setup app
 
-`wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs nothing beyond the Windows PowerShell 5.1 that Windows ships.
+`wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs the ActiveDirectory and GroupPolicy modules, and step 2 shows which are missing.
 
 Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
 
