@@ -326,7 +326,7 @@ $configure = {
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
         $keptFilter = if ($state -and $state.GetValue('NoiseFilter') -eq 'Off') { 'Off' } else { 'On' }
-        $keptExcept = @(if ($state) { $state.GetValue('NoiseFilterExcept') | Where-Object { $_ } })
+        $keptExcept = @(if ($state) { "$($state.GetValue('NoiseFilterExcept'))" -split ',' | Where-Object { $_ } })
         if (-not $Filter) { $Filter = $keptFilter }
         $Except = @(if ($ExceptGiven) { $Except | Where-Object { $_ } } else { $keptExcept })
         $Xmls = @(& ([scriptblock]::Create($RemoveNoise)) -Xmls $Xmls -Filter $Filter -Except $Except)
@@ -336,7 +336,7 @@ $configure = {
         if (-not $Preview) {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
             $key.SetValue('NoiseFilter', $Filter)
-            $key.SetValue('NoiseFilterExcept', [string[]]$Except, 'MultiString')
+            $key.SetValue('NoiseFilterExcept', $Except -join ',')
             $key.SetValue('Rules', $Rules)
             $key.Dispose()
         }

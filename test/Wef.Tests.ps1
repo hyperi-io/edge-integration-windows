@@ -419,7 +419,12 @@ Describe 'Collector on Windows Server 2019 and later' {
 
     It 'keeps the noise choice on a run that does not name it' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
-        $said = { param([hashtable]$Asked) (& $installer @Asked -Confirm:$false 3>$null | Where-Object { $_.Step -eq 'Noise filter' }).Action }
+        $said = {
+            param([hashtable]$Asked)
+            $steps = @(& $installer @Asked -Confirm:$false 3>$null)
+            $steps | Where-Object { $_.Action -like 'Failed*' } | ForEach-Object { "$($_.Step): $($_.Action)" } | Should -BeNullOrEmpty
+            ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action
+        }
         try {
             & $said @{ NoiseFilter = 'Off'; NoiseFilterExcept = 'win-one' } | Should -Be 'Set to Off, without win-one'
             & $said @{} | Should -Be 'Unchanged, Off, without win-one'
