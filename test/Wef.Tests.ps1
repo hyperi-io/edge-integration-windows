@@ -1092,7 +1092,8 @@ Describe 'New-HyperiCollectorIdentity' {
                     Set-Item -Path 'function:Remove-ADUser' -Value { [void]$Deleted.Add('deleted') }
                     & $Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
                 })
-            { $shell.Invoke() } | Should -Throw '*user interaction*'
+            [void]$shell.Invoke()
+            "$($shell.Streams.Error)" | Should -BeLike '*user interaction*' -Because "it deleted $($deleted.Count) accounts"
         }
         finally { $shell.Dispose() }
         $deleted.Count | Should -Be 0
