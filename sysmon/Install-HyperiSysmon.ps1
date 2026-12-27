@@ -422,7 +422,9 @@ function Switch-Sysmon {
         try { [IO.File]::Move($Installed, $Installed) }
         catch { throw "Another program holds $Installed open, so nothing was changed. Close it and run again.`n$($_.Exception.Message)" }
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
-        Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u'
+        try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
+        # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
+        catch { if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) { throw } }
         # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.
         Move-Item -LiteralPath $Installed -Destination (Join-Path $folder 'replaced.exe') -Force -ErrorAction SilentlyContinue
         try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-i', $Config; return }
@@ -455,7 +457,7 @@ if ($Uninstall) {
         Assert-MicrosoftSigned -Path $installed.Path
         try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
         catch {
-            if (-not (Get-LoadedConfigHash)) { Remove-State }
+            if (-not (Get-Process -Name $installed.Name -ErrorAction SilentlyContinue)) { Remove-State }
             throw
         }
         $action = 'Uninstalled'

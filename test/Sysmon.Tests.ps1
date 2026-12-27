@@ -777,6 +777,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:First = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
         $script:Preview = @(& $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula -WhatIf)
+        $script:AfterPreview = (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State, (Get-Service -Name Sysmon64).Status
         $newer = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.xml')
         New-NewerConfig -From $script:High -To $newer
         try { & $script:Installer -ConfigPath $newer -UseBuiltIn -AcceptEula | Out-Null; $script:Failure = '' }
@@ -798,6 +799,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
     It 'changes to the built-in one with this config' {
         $script:First.BuiltIn | Should -BeFalse
         $script:Preview | Should -BeNullOrEmpty
+        "$($script:AfterPreview)" | Should -Be 'Disabled Running'
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
         $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
