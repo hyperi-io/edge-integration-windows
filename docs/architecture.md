@@ -5,7 +5,7 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, with ATT&CK technique names from hyperi-agent's list, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
+    accDescr: Sysmon modules render into level configs, which take ATT&CK technique names from hyperi-agent's list. The installer loads a config into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
 
     modules[("Sysmon modules")]
     attack[("ATT&CK data")]

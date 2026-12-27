@@ -85,7 +85,7 @@ uv run --locked --group lint ruff check .
 cd .. && uv run --project test --locked --group lint ansible-lint
 ```
 
-`render` after any module, `selection.csv`, `attack.csv` or `corrections.toml` change, or `test_configs_are_current` fails.
+`render` after a change to `attack/attack.json` or anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. A new copy of `attack/` needs its SHA-256 in `ATTACK_SHA256` in `test/test_repo.py`.
 
 The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025 and windows-2022. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
@@ -114,7 +114,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|
 | hyperi-io/edge-integration-linux | The Linux sibling. Shares the README structure and the agents banner, whose hash a test checks in both |
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
-| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/`, and owns `compliance/` and `attack/` |
+| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon can't reach. Reads the WEF selections in `wef/` and owns `compliance/` and `attack/` |
 | hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
 | olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv`, the ledger, `corrections.toml` and `attack.csv` brought up to date |

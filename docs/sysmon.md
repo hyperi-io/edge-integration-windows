@@ -71,18 +71,20 @@ The host also has no Sysmon if Windows can't delete Sysmon's service, because it
 
 ## ATT&CK labels
 
-Sysmon writes the name of the rule that matched in each event's `RuleName`. That name has the file the rule came from, and with `-AttackLabels on` the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique ahead of it. A rule that fits no technique has no name, or one of its own, either way. So does an event no include rule matched, such as a named pipe at high. The rules log the same events either way.
+Sysmon writes the name of the rule that matched in each event's `RuleName`. For most rules that is `rule=` and the module file it came from. `-AttackLabels on` puts the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique ahead of it. A rule that fits no technique has no name, or one of its own, either way. An event no include rule matched, such as a named pipe at high, has no name. The rules log the same events either way.
 
 | `-AttackLabels` | `RuleName` of `whoami.exe` starting |
 |---|---|
 | `on` | `technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land` |
 | `off` | `rule=include_living_off_the_land` |
 
-Without the parameter, a host keeps its last choice, and one that never had the parameter is off. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. The `ConfigHash` it returns is then not the file's.
+Without the parameter a host keeps its last choice. A host that never had one is off. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. Where the config had labels, the `ConfigHash` it returns is then not the file's.
 
 ## What it logs
 
-Each level logs everything the level below it does, bar one DNS case, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell. Medium and high leave out those programs' lookups of OCSP and CRL hosts, and medium their reverse lookups. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
+Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell, and every lookup of the tunnelling and paste services it names. Medium and high leave out OCSP and CRL hosts, the local machine and Windows' connectivity check, whatever the program. Medium leaves out reverse lookups too, and every lookup by Chrome, Firefox, SentinelOne and Windows Search. So a browser's lookup of `pastebin.com` is logged at low and high but not at medium.
+
+Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
 | Event | low | medium | high |
 |---|---|---|---|
@@ -127,7 +129,7 @@ The three levels' CPU times overlap from round to round. Each round measured Sys
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes its copy of a module in three ways. `sysmon/corrections.toml` fixes rules that match the wrong thing, and `sysmon/attack.csv` gives a rule its ATT&CK technique. An image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. The build stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes its own copy of a module. `sysmon/corrections.toml` fixes rules that match the wrong thing or name the wrong technique. `sysmon/attack.csv` gives a technique to a rule that has none. Each technique takes its current name from `attack/attack.json`, then `rule=` and the module's file. An image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. The build stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|
@@ -137,6 +139,6 @@ The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-
 | `sysmon/corrections.toml` | Each text changed in a sysmon-modular module, and why. |
 | `sysmon/attack.csv` | The ATT&CK technique of each rule whose module gives none. |
 
-The level configs are generated. Edit a module or one of these files, then run `uv run --locked python sysmon_build.py render` in `test/`. A config that is out of date fails the tests.
+The level configs are generated. After a change to a module, `attack/attack.json` or any file here but `ledger.csv`, run `uv run --locked python sysmon_build.py render` in `test/`. The same goes for `dns_tiers.toml` and `overlays.toml`. A config that is out of date fails the tests.
 
 The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for the Sysmon version pinned in `sysmon/sources.toml`, and each level must log what the level below it does. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a GitHub Windows runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.

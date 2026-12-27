@@ -212,8 +212,8 @@ def test_heavier_level_logs_what_the_lighter_does(
             assert light[included] <= heavy[included], (
                 f"{heavier} drops {event} includes that {lighter} has"
             )
-        if included in light and included not in heavy:
-            # Only a host can tell whether new excludes hit what the includes logged.
+        if event == "DnsQuery" and included in light and included not in heavy:
+            # The heavier DNS tiers leave out lookups that `targeted` logs by name.
             continue
         assert heavy.get(excluded, set()) <= light.get(excluded, set()), (
             f"{heavier} excludes {event} events that {lighter} logs"

@@ -37,7 +37,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 | `ConfigFileHash` | The SHA256 of the `-ConfigPath` file, in upper case. |
 | `DnsTier` | The `-DnsTier` value, or empty. |
 | `Overlay` | The `-Overlay` values, sorted and joined with commas, or empty. |
-| `AttackLabels` | `on` or `off`: the `-AttackLabels` value, or the host's last choice. |
+| `AttackLabels` | `on` or `off`: the `-AttackLabels` value, else the host's last choice, else `off`. |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:
 
@@ -83,7 +83,7 @@ ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_acc
 | `hyperi_sysmon_level` | `medium` | `low`, `medium` or `high`. |
 | `hyperi_sysmon_dns_tier` | empty | `targeted`, `standard` or `full`. Empty keeps the level's. |
 | `hyperi_sysmon_overlays` | `[]` | Any of `dc`, `webserver` and `sql`. |
-| `hyperi_sysmon_attack_labels` | empty | `on` or `off`, as `-AttackLabels`. Empty keeps a host's last choice, and is off where it never had one. |
+| `hyperi_sysmon_attack_labels` | empty | `on` or `off`, as `-AttackLabels`. Empty keeps a host's last choice. A host that never had one is off. |
 | `hyperi_sysmon_source` | Microsoft's `Sysmon.zip` URL | Where each host gets Sysmon, as `-SysmonSource`. |
 | `hyperi_sysmon_use_builtin` | `false` | `true` turns on Windows' built-in Sysmon and uses it, as `-UseBuiltIn`. |
 | `hyperi_sysmon_accept_eula` | `false` | Must be `true`: accepts the Sysinternals licence terms for your organisation. |
