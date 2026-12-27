@@ -607,6 +607,7 @@
         <!-- Any other change to it, such as a policy turning it on -->
         <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery,rule=include_hyperi_exact_techniques">
+          <EventType condition="is">SetValue</EventType>
           <TargetObject condition="contains any">\SystemRestore\DisableSR;\SystemRestore\DisableConfig</TargetObject>
           <Details condition="is not">DWORD (0x00000000)</Details>
         </Rule>

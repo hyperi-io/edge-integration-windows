@@ -1421,6 +1421,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", ON), "T1490"),
         ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", OFF), None),
+        ("RegistryEvent", registry(rf"{RESTORE}\DisableSR", kind="DeleteValue"), None),
         ("RegistryEvent", registry(rf"{RESTORE}\DisableConfig", ON), "T1490"),
         ("RegistryEvent", registry(rf"{RESTORE}\LastIndex", ON), None),
         ("RegistryEvent", registry(rf"{SHELL_FOLDERS}\Common Startup"), "T1547.001"),

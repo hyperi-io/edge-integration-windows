@@ -70,7 +70,16 @@ On a domain member server, at an elevated prompt:
    ```
 
 4. Size the log the events land in: `wevtutil set-log ForwardedEvents /enabled:true /maxsize:4294967296` for 4 GB.
-5. Write the subscription files. `Install-HyperiWecServer.ps1 -SubscriptionPath .\subscriptions` writes them and changes nothing else: `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes, and `hyperi-wef.xml` the rest every 2 hours, as Microsoft advises for large estates. Both are source-initiated and allow Domain Computers and Domain Controllers. `hyperi-wef-dc.xml` has the dc overlay every 5 minutes from Domain Controllers alone ([DNS servers](wef.md#dns-servers)). `-WebServerGroup` and `-SqlServerGroup` add `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` for those groups, see [Web and SQL servers](wef.md#web-and-sql-servers). Create each with `wecutil cs <file>`.
+5. Write the subscription files with `Install-HyperiWecServer.ps1 -SubscriptionPath .\subscriptions`, which changes nothing else:
+
+   - `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes.
+   - `hyperi-wef.xml` delivers the rest every 2 hours, as Microsoft advises for large estates.
+   - `hyperi-wef-dc.xml` delivers the dc overlay every 5 minutes from Domain Controllers alone ([DNS servers](wef.md#dns-servers)).
+   - `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` come with `-WebServerGroup` and `-SqlServerGroup`, for those groups' hosts ([Web and SQL servers](wef.md#web-and-sql-servers)).
+
+   The first two are source-initiated and allow Domain Computers and Domain Controllers.
+
+6. Create each one with `wecutil cs <file>`.
 
 The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 

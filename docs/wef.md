@@ -53,7 +53,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 ## What the GPOs set
 
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first, so a subcategory with no row in the file goes off.
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first. A subcategory with no row in the file goes off unless another GPO sets it.
 
 The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
 
@@ -73,7 +73,18 @@ Event 104 means the host reached the subscription manager, and event 100 that it
 
 ## DNS servers
 
-`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory and computer account changes, certificate sign-ins with no strong mapping, denied Netlogon connections, the directory database moved, created or detached (as a copy of it does) and the DNS server's logs (zones, records and plug-ins), delivered every 5 minutes. A host without the DNS Server role has no such logs and would report them unreadable (event 101), so domain controllers alone join this one.
+`Install-HyperiWecServer.ps1` puts the dc overlay in a subscription of its own, `hyperi-wef-dc`, delivered every 5 minutes. It has:
+
+- Kerberos tickets asked for or denied
+- directory and computer account changes
+- directory replication requests (4662), as DCSync makes
+- a new Directory Services Restore Mode password (4794)
+- certificate sign-ins with no strong mapping, or for another account
+- denied Netlogon connections
+- a database moved, created or detached, as a copy of the directory made with ntdsutil does
+- the DNS server's zones, records and plug-ins
+
+A host without the DNS Server role has no such logs and would report them unreadable (event 101), so domain controllers alone join this one.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 
