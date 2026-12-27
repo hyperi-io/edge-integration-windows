@@ -157,17 +157,6 @@ def test_every_source_query_has_a_level_or_overlay() -> None:
             "tagged twice",
         ),
         ('  <Query Path="System" Id="0">\n    <!-- level: low -->\n', "queries read"),
-        ('  <Query Id="0" Path="System">\n    <!-- level: low -->\n', "0 attack tags"),
-        (
-            '  <Query Id="0" Path="System">\n    <!-- level: low -->\n'
-            "    <!-- attack: none -->\n    <!-- attack: none -->\n",
-            "2 attack tags",
-        ),
-        (
-            '  <Query Id="0" Path="System">\n    <!-- level: low -->\n'
-            "    <!-- attack: 7045=T1543.003 -->\n",
-            "7045, not selected",
-        ),
     ],
 )
 def test_a_malformed_query_fails_the_build(
@@ -181,38 +170,37 @@ def test_a_malformed_query_fails_the_build(
     )
     monkeypatch.setattr(wef_build, "SOURCE", source)
     with pytest.raises(ValueError, match=error):
-        wef_build.outputs()
+        wef_build.queries()
 
 
-@pytest.mark.parametrize(
-    ("tag", "condition", "row"),
-    [
-        ("7", "(EventID=7)", "System,,7,T1003"),
-        ("7@A", "(EventID=7)", "System,A,7,T1003"),
-        ("7", "Provider[@Name='B' or @Name='C']", "System,B,7,T1003\nSystem,C,7,T1003"),
-        ("7", "(EventID=7)]] and *[EventData[Data[@Name='D']='x'", "System,,7,T1003"),
-    ],
-)
-def test_attack_lookup_takes_the_provider(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tag: str, condition: str, row: str
-) -> None:
-    source = tmp_path / "queries.xml"
-    system = condition if "EventID" in condition else f"{condition} and (EventID=7)"
-    source.write_text(
-        f'  <Query Id="0" Path="System">\n    <!-- attack: {tag}=T1003 -->\n'
-        f'    <Select Path="System">*[System[{system}]]</Select>\n  </Query>\n',
-        encoding="utf-8",
+def selects(select: ET.Element, provider: str, event: int) -> bool:
+    """Return whether a Select's filter takes an event id from a provider."""
+    condition = select.text or ""
+    ranges = re.findall(r"EventID\s*>=\s*(\d+) and EventID\s*<=\s*(\d+)", condition)
+    alone = re.findall(r"EventID\s*=\s*(\d+)", condition)
+    named = re.findall(
+        r"@Name='([^']+)'", " ".join(re.findall(r"Provider\[(.*?)\]", condition))
     )
-    monkeypatch.setattr(wef_build, "SOURCE", source)
-    assert wef_build.attack() == f"channel,provider,event_id,technique_ids\n{row}\n"
+    if named and provider not in named:
+        return False
+    return str(event) in alone or any(
+        int(low) <= event <= int(high) for low, high in ranges
+    )
 
 
-def test_attack_lookup_has_one_row_an_event() -> None:
+def test_attack_lookup_rows_are_events_a_query_selects() -> None:
+    root = ET.parse(WEF / "hyperi-wef-queries.xml").getroot()
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     events = [(row["channel"], row["provider"], row["event_id"]) for row in rows]
     assert events
-    assert len(events) == len(set(events)), "an event with two rows"
+    assert events == sorted(set(events), key=lambda event: (*event[:2], int(event[2])))
+    for channel, provider, event in events:
+        assert any(
+            selects(select, provider, int(event))
+            for select in root.iter("Select")
+            if select.get("Path") == channel
+        ), f"no query selects {event} from {provider or 'any provider'} in {channel}"
     for row in rows:
         for technique in row["technique_ids"].split(" "):
             assert re.fullmatch(r"T\d{4}(\.\d{3})?", technique), row
