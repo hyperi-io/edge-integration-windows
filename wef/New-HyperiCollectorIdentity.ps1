@@ -174,7 +174,7 @@ function Write-SecretFile {
     }
     catch {
         $problem = $_
-        try { Remove-Item -LiteralPath $Path -Force }
+        try { Remove-Item -LiteralPath $Path -Force -Confirm:$false }
         catch { Write-Warning "Delete $Path, as it isn't finished. $($_.Exception.Message)" }
         throw $problem
     }
@@ -464,7 +464,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Password') {
         $problem = $_
         try { if ($made) { Remove-ADUser -Server $server -Identity $made.DistinguishedName -Confirm:$false } }
         catch { Write-Warning "$($made.DistinguishedName) is left there. Delete it before another run. $($_.Exception.Message)" }
-        try { Remove-Item -LiteralPath $PasswordFile -Force }
+        try { Remove-Item -LiteralPath $PasswordFile -Force -Confirm:$false }
         catch { Write-Warning "Delete $PasswordFile, as its password isn't in use. $($_.Exception.Message)" }
         throw $problem
     }
@@ -488,7 +488,7 @@ if (-not $WhatIfPreference) {
     # Fails on a disk that keeps no permissions, before anything in AD changes.
     $probe = "$KeytabPath.$([guid]::NewGuid().ToString('N'))"
     Write-SecretFile -Path $probe -Text ''
-    Remove-Item -LiteralPath $probe -Force
+    Remove-Item -LiteralPath $probe -Force -Confirm:$false
 }
 if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service account')) {
     # ktpass replaces this password straight after.
@@ -517,11 +517,11 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
         if ($exit -ne 0 -or -not (Test-Path -LiteralPath $staged)) { throw "ktpass exited $exit`n$($output -join "`n")" }
         Set-Acl -LiteralPath $staged -AclObject (New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity))
         # A file someone else left at the path keeps its owner, so it is replaced, never written over.
-        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force -Confirm:$false }
         # Move-Item would move it into a folder of that name, which can be a link another user made.
         [IO.File]::Move($staged, $target)
     }
-    finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    finally { Remove-Item -LiteralPath $stage -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue }
 }
 
 # Tickets for http/ use the account's key, so the host/ keytab decrypts them as well.

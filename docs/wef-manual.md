@@ -76,7 +76,7 @@ On a domain member server, at an elevated prompt:
 
 The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 
-Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors and give each its own client GPO linked to its share of the hosts. A host sends all its events to every subscription manager value it has. Two values in one GPO make a copy and share no load.
+Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Add queries to these subscriptions rather than making more, as each one adds a connection from every host it allows. For more hosts, add collectors and give each its own client GPO linked to its share of the hosts. A host sends all its events to every subscription manager value it has. Two values in one GPO make a copy and share no load.
 
 Prefer Windows Server 2022 for the collector. Two administrators report collectors that stop receiving after an upgrade to Server 2025, one of them until the subscription is recreated ([forum](https://techcommunity.microsoft.com/discussions/windowsserver/windows-event-collector-wec-troubles/4432373), not confirmed by Microsoft).
 
@@ -85,7 +85,7 @@ Prefer Windows Server 2022 for the collector. Two administrators report collecto
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
 1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
-2. Make a folder only Administrators can open. In it, at an elevated prompt, map the collector's SPN to the user and write the keytab. `+rndPass` sets a random password, so none is typed. ktpass prints the key, so close the window afterwards:
+2. Make a folder only Administrators can open. In it, at an elevated prompt, map the collector's SPN to the user and write the keytab. `+rndPass` sets a random password. ktpass prints the key, so close the window afterwards:
 
    ```console
    ktpass /princ host/wec.example.com@EXAMPLE.COM /mapuser EXAMPLE\hyperi-wec +rndPass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL +Answer /out hosts-wec.keytab

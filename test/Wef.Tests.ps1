@@ -80,6 +80,11 @@ Describe 'Start-HyperiWefSetup' {
         $parameters = $ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }
         foreach ($field in $tab.Fields) { $parameters | Should -Contain $field.Name }
     }
+
+    It 'leaves the collector''s account for the check to find' {
+        $tab = @($script:Form.Tag) | Where-Object { $_.Script -eq 'Test-HyperiWefSetup.ps1' }
+        ($tab.Fields | Where-Object { $_.Name -eq 'AccountName' }).ContainsKey('Default') | Should -BeFalse
+    }
 }
 
 Describe 'Test-HyperiWefSetup' {
@@ -117,14 +122,24 @@ Describe 'Test-HyperiWefSetup' {
         if (-not $System) { $System = 'Windows Server 2025 Standard' }
         if (-not $Elsewhere) { $Elsewhere = '' }
         Set-Item -Path 'function:Get-ADObject' -Value {
-            $spn = $args[[array]::IndexOf($args, '-LDAPFilter') + 1] -replace '\A\(servicePrincipalName=|\)\z'
+            param($LDAPFilter, $Properties, $Server, $SearchBase)
+            $spn = $LDAPFilter -replace '\A\(servicePrincipalName=|\)\z'
             foreach ($name in @($Owners[$spn] | Where-Object { $_ })) { [pscustomobject]@{ sAMAccountName = $name; DistinguishedName = "CN=$name"; operatingSystem = $System } }
-            if ($spn -eq $Elsewhere -and $args -contains '-SearchBase') { [pscustomobject]@{ sAMAccountName = 'hyperi-wec'; DistinguishedName = 'CN=hyperi-wec,DC=child'; operatingSystem = $null } }
+            if ($spn -eq $Elsewhere -and $Server -eq 'dc1.example.com:3268' -and $SearchBase -eq '') { [pscustomobject]@{ sAMAccountName = 'hyperi-wec'; DistinguishedName = 'CN=hyperi-wec,DC=child'; operatingSystem = $null } }
         }.GetNewClosure()
         if (-not $Given) { $Given = @{} }
         if (-not $Value) { $Value = 'Server=http://localhost:5985/wsman/SubscriptionManager/WEC' }
         $result = & $script:Checker -Stage Preflight -SubscriptionManager $Value @Given
         @($result | Where-Object { $_.Check -eq 'Collector SPN' } | ForEach-Object { $_.Result }) -join ' ' | Should -Be $Expected -Because ($result | Out-String -Width 250)
+    }
+
+    It 'warns where no global catalog answers' {
+        Set-Item -Path 'function:Get-Module' -Value { [pscustomobject]@{ Name = 'found' } }
+        Set-Item -Path 'function:Get-ADDomain' -Value { [pscustomobject]@{ DNSRoot = 'example.com'; PDCEmulator = 'dc1.example.com' } }
+        Set-Item -Path 'function:Get-ADDomainController' -Value { throw 'No global catalog' }
+        $result = & $script:Checker -Stage Preflight -SubscriptionManager 'Server=http://localhost:5985/wsman/SubscriptionManager/WEC'
+        ($result | Where-Object { $_.Check -eq 'Collector SPN' }).Detail | Should -BeLike '*No global catalog'
+        $result.Check | Should -Contain 'Audit policy file'
     }
 
     It 'passes the audit policy file' {
@@ -213,8 +228,9 @@ Describe 'Test-HyperiWefSetup' {
     }
 
     It 'says what to do for each subscription as it stands' {
-        $logged = { param($Id, $Name, $Minutes) [pscustomobject]@{ Id = $Id; TimeCreated = (Get-Date).AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9), (& $logged 100 'hyperi-wef-old' 10))
+        $now = Get-Date
+        $logged = { param($Id, $Name, $Minutes, $Record = 0) [pscustomobject]@{ Id = $Id; RecordId = $Record; TimeCreated = $now.AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
+        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
             if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
@@ -226,6 +242,7 @@ Describe 'Test-HyperiWefSetup' {
             New-ItemProperty -LiteralPath $policy -Name 1 -Value 'Server=http://a:5985/wsman/SubscriptionManager/WEC,Refresh=60' | Out-Null
             $alone = @(& $script:Checker -Stage Host)
             New-ItemProperty -LiteralPath $policy -Name 2 -Value "Server=https://b:5986/wsman/SubscriptionManager/WEC,Refresh=60$issuer" | Out-Null
+            $two = @(& $script:Checker -Stage Host)
             New-ItemProperty -LiteralPath $policy -Name 3 -Value "Server=https://new:5986/wsman/SubscriptionManager/WEC,Refresh=60$issuer" | Out-Null
             $result = @(& $script:Checker -Stage Host)
             $log.Clear()
@@ -235,7 +252,7 @@ Describe 'Test-HyperiWefSetup' {
         }
         finally { Remove-Item -LiteralPath $policy -Force }
         ($alone | Where-Object { $_.Check -eq 'Forwarding' }).Detail | Should -BeLike 'Reached a at *' -Because 'the policy does not name b'
-        ($moved | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Warn' -Because 'the policy names new alone, and the log has a'
+        ($moved | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail' -Because 'the policy names new alone, and the log has a'
         ($moved | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Fail' -Because 'the event 104 after it was another collector''s'
         $alone.Check | Should -Not -Contain 'Client certificate' -Because 'the policy names no CA'
         ($alone | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Detail | Should -Not -BeLike '*which one*'
@@ -252,7 +269,8 @@ Describe 'Test-HyperiWefSetup' {
         ($forwarding | Where-Object { $_.Detail -like 'Reached a at *' }).Result | Should -Be 'Pass'
         ($forwarding | Where-Object { $_.Detail -like 'The policy names new, *' }).Result | Should -Be 'Warn'
         ($forwarding | Where-Object { $_.Detail -eq 'event 105 for http://b' }).Result | Should -Be 'Fail'
-        ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn'
+        ($two | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' -Because 'the host reached b after it'
+        ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Fail' -Because 'it may be about new'
         $result.Check | Should -Not -Contain 'Subscription hyperi-wef-old' -Because 'the host has left it'
     }
 
@@ -410,6 +428,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
                 $made
             }
+            'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
                 # Nothing has an SPN.
                 if ($args -contains '-LDAPFilter') { return }
@@ -896,6 +915,7 @@ Describe 'New-HyperiCollectorIdentity' {
     It 'makes no account where ktpass is missing' {
         Set-Item -Path 'function:Get-Command' -Value { if ($args -notcontains 'ktpass.exe') { 'found' } }
         { & $script:Identity -CollectorFqdn 'wec.example.com' -KeytabPath $script:File -Confirm:$false } | Should -Throw '*needs ktpass.exe*'
+        (& $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -WhatIf).Realm | Should -Be 'EXAMPLE.COM' -Because 'a password needs no ktpass'
         $ad.Calls | Should -BeNullOrEmpty
     }
 
@@ -1071,13 +1091,26 @@ Describe 'Test-HyperiWefFlow' {
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 
-    It 'goes by the events of the collector it tests' {
+    It 'goes by the events of the collector it tests, and <What>' -ForEach @(
+        @{ What = 'passes where the host reached it'; Reached = 104; Rest = ''; Expected = 'Pass'; Said = 'Event 104*' }
+        @{ What = 'fails where the host did not'; Reached = 105; Rest = ''; Expected = 'Fail'; Said = 'Event 105*' }
+        @{ What = 'fails where the host has no certificate for it'; Reached = 104; Rest = ",IssuerCA=$('0' * 40)"; Expected = 'Fail'; Said = 'Event 107*' }
+    ) {
+        # The pilot forwards to another collector too. Newest first.
         Set-Item -Path 'function:Get-WinEvent' -Value {
-            foreach ($each in @(107, 'No certificate'), @(105, 'at address http://old.wec.example.com:5985/wsman'), @(105, 'at address wec.example.com.au.'), @(104, 'at address wec.example.com.')) { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = $each[0]; Message = $each[1] } }
-        }
+            foreach ($each in @(107, '5004'), @(101, 'hyperi-wef'), @(105, 'http://old.wec.example.com:5985/wsman'), @(105, 'wec.example.com.au'), @($Reached, 'wec.example.com')) { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = $each[0]; Message = "event $($each[0])"; Properties = @([pscustomobject]@{ Value = $each[1] }) } }
+        }.GetNewClosure()
         Set-Item -Path 'function:Start-Sleep' -Value {}
-        $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
-        ($results | Where-Object { $_.Step -eq 'Pilot connects' }).Detail | Should -BeLike 'Event 104*' -Because ($results | Out-String -Width 250)
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+        New-Item -Path $policy -Force | Out-Null
+        try {
+            New-ItemProperty -LiteralPath $policy -Name 1 -Value 'Server=http://old.wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' | Out-Null
+            $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager "Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60$Rest" -SkipCollectorCheck -Confirm:$false)
+        }
+        finally { Remove-Item -LiteralPath $policy -Force }
+        $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
+        $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
+        $connects.Detail | Should -BeLike $Said
     }
 
     It 'plans the flow test without changing the pilot under -WhatIf' {

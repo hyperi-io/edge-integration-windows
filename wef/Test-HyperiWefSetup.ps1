@@ -174,29 +174,34 @@ function Test-Preflight {
             if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $hub -Port $port -AsksForClient ($match.Groups['rest'].Value -match ',IssuerCA=') }
         }
         else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
-        if ($domain) {
-            # In the whole forest, as Active Directory gives no ticket for a name held twice.
-            $catalog = "$((Get-ADDomainController -Discover -Service GlobalCatalog).HostName):3268"
-            $ownersOf = {
-                param([string]$Spn)
-                $found = @(Get-ADObject -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName, operatingSystem)
-                $found
-                Get-ADObject -Server $catalog -SearchBase '' -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName, operatingSystem | Where-Object { $_.DistinguishedName -notin @($found | ForEach-Object { $_.DistinguishedName }) }
+        if ($domain -and $services) {
+            try {
+                # In the whole forest, as Active Directory gives no ticket for a name held twice.
+                $catalog = "$((Get-ADDomainController -Discover -Service GlobalCatalog).HostName):3268"
+                $ownersOf = {
+                    param([string]$Spn)
+                    $filter = "(servicePrincipalName=$Spn)"
+                    $found = @(Get-ADObject -LDAPFilter $filter -Properties sAMAccountName, operatingSystem) + @(Get-ADObject -Server $catalog -SearchBase '' -LDAPFilter $filter -Properties sAMAccountName, operatingSystem)
+                    # Select-Object gives every account each property, set or not.
+                    $found | Group-Object -Property DistinguishedName | ForEach-Object { $_.Group[0] } | Select-Object -Property DistinguishedName, sAMAccountName, operatingSystem
+                }
+                foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
+                    $owner = @(& $ownersOf $spn)
+                    # Active Directory takes a computer's host/ name for http/ too.
+                    if (-not $owner) { $owner = @(& $ownersOf ($spn -replace '^http/', 'host/') | Where-Object { $_.sAMAccountName -like '*$' }) }
+                    $name = if ($owner) { $owner[0].sAMAccountName } else { '' }
+                    if ($owner.Count -gt 1) { New-Check 'Collector SPN' Fail "$spn is on $(@($owner | ForEach-Object { $_.DistinguishedName }) -join ' and '), so Active Directory gives no ticket for it. Leave it on one." }
+                    elseif (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
+                    elseif ($name -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                    # Empty for a computer in another domain, as a global catalog doesn't hold it.
+                    elseif ($name -like '*$' -and "$($owner[0].operatingSystem)" -notlike 'Windows*') { New-Check 'Collector SPN' Warn "$spn belongs to the computer $name. A Windows collector accepts that. A Linux collector needs that computer's key." }
+                    # A Windows collector accepts Kerberos as its own computer account.
+                    elseif ($name -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account ${name}: a Windows collector" }
+                    elseif (-not $AccountGiven) { New-Check 'Collector SPN' Warn "$spn belongs to $name. Check that is the collector's account." }
+                    else { New-Check 'Collector SPN' Fail "$spn belongs to $name, not $AccountName" }
+                }
             }
-            foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
-                $owner = @(& $ownersOf $spn)
-                # Active Directory takes a computer's host/ name for http/ too.
-                if (-not $owner) { $owner = @(& $ownersOf ($spn -replace '^http/', 'host/') | Where-Object { $_.sAMAccountName -like '*$' }) }
-                $name = if ($owner) { $owner[0].sAMAccountName } else { '' }
-                if ($owner.Count -gt 1) { New-Check 'Collector SPN' Fail "$spn is on $(@($owner | ForEach-Object { $_.DistinguishedName }) -join ' and '), so Active Directory gives no ticket for it. Leave it on one." }
-                elseif (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
-                elseif ($name -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
-                elseif ($name -like '*$' -and $owner[0].operatingSystem -and $owner[0].operatingSystem -notlike 'Windows*') { New-Check 'Collector SPN' Warn "$spn belongs to the computer $name, which runs $($owner[0].operatingSystem). Hosts' tickets are for that computer's key, so the collector needs it." }
-                # A Windows collector accepts Kerberos as its own computer account.
-                elseif ($name -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account ${name}: a Windows collector" }
-                elseif (-not $AccountGiven) { New-Check 'Collector SPN' Warn "$spn belongs to $name. Check that is the collector's account." }
-                else { New-Check 'Collector SPN' Fail "$spn belongs to $name, not $AccountName" }
-            }
+            catch { New-Check 'Collector SPN' Warn "Active Directory couldn't be searched for the collector's names: $($_.Exception.Message)" }
         }
     }
 
@@ -251,22 +256,24 @@ function Test-Endpoint {
     $collectors = [ordered]@{}
     foreach ($value in @(if ($policy) { $policy.GetValueNames() | ForEach-Object { "$($policy.GetValue($_))" } })) {
         $server = [regex]::Match($value, 'Server=https?://(?<host>[^:/,]+)', 'IgnoreCase')
-        if ($server.Success) { $collectors[$server.Groups['host'].Value] = $value -match ',\s*IssuerCA=' }
+        $name = $server.Groups['host'].Value
+        if ($name) { $collectors[$name] = $collectors[$name] -or $value -match ',\s*IssuerCA=' }
     }
     # By host name, as the event's address can be that alone.
     $eventsOf = { param([string]$Collector) $contact | Where-Object { $_.Properties[0].Value -match "(?<![\w.-])$([regex]::Escape($Collector))(?!\.?[\w-])" } }
     if (-not $collectors.Count) { New-Check 'Forwarding' Fail 'No policy on this host names a collector, so the WEF client GPO has not reached it.' }
     foreach ($collector in $collectors.Keys) {
         $newest = & $eventsOf $collector | Select-Object -First 1
-        if (-not $newest) { New-Check 'Forwarding' $(if ($made) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
+        if (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
         elseif ($newest.Id -eq 104) { New-Check 'Forwarding' Pass "Reached $collector at $($newest.TimeCreated)" }
         else { New-Check 'Forwarding' Fail $newest.Message }
     }
     $certificates = @($collectors.Keys | Where-Object { $collectors[$_] })
     $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
     if ($certificates -and $turnedDown) {
-        $since = @($certificates | ForEach-Object { & $eventsOf $_ } | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated })
-        New-Check 'Client certificate' $(if ($since) { 'Warn' } else { 'Fail' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)"
+        # The event doesn't name the collector, so each one has to have been reached since.
+        $unreached = @($certificates | Where-Object { -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
+        New-Check 'Client certificate' $(if ($unreached) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)"
     }
 
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime

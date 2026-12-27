@@ -34,7 +34,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\Test-HyperiWefFlow.ps1 -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
    ```
 
-2. Create the GPOs, pointing the client GPO at the collector. The two `-Audit` switches change the domain itself at once, whatever is linked:
+2. Create the GPOs, pointing the client GPO at the collector. The last three switches [change the domain itself](#domain-changes), whatever is linked:
 
    ```powershell
    .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -AuditDirectoryChanges -DomainControllerReaders
@@ -54,11 +54,11 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 Three switches of `New-HyperiWefGpo.ps1` change the domain and not a GPO. Without `-SubscriptionManager` they do that alone, for a domain whose GPOs are already there.
 
 - `-DomainControllerReaders` adds NETWORK SERVICE to the domain's built-in Event Log Readers, as domain controllers have no local groups for the client GPO to change. It is live on every DC at its next WinRM restart. Take it out of that group to undo it.
-- `-AuditReplication` and `-AuditDirectoryChanges` add audit entries to the domain. To take them away, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs or someone audited the same objects by hand. Windows joins such entries into one and the script can't tell whose it was.
+- `-AuditReplication` and `-AuditDirectoryChanges` add audit entries to the domain at once, the second to its DNS zones and the forest's too. To take them away, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs or someone audited the same objects by hand. Windows joins such entries into one and the script can't tell whose it was.
 
 ## Several collectors
 
-`-SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host sends all its events to every one of them, so they share no load. To share it, give each collector its own client GPO linked to its share of the hosts. Run the script once for each with another `-Prefix`, and leave the second audit policy GPO unlinked.
+`New-HyperiWefGpo.ps1 -SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host sends all its events to every one of them. They share no load. To share it, give each collector its own client GPO linked to its share of the hosts. Run the script once for each with another `-Prefix` and leave the second audit policy GPO unlinked. The host check with that `-Prefix` then says the audit policy GPO isn't applied, which is expected.
 
 When a group policy changes a host's list of collectors, the host drops its subscriptions to every collector and makes them again (the ones that didn't change included). Whether that repeats or loses events is untested.
 
@@ -66,7 +66,7 @@ When a group policy changes a host's list of collectors, the host drops its subs
 
 The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
-A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. `New-HyperiWefGpo.ps1 -SecurityLogSizeMB` sets the size of the Security log alone, which Windows ships at 20 MB (about 70 minutes at 5 KB a second). For a longer outage, multiply the busiest rate by the outage and add half again. At that rate 8 hours needs about 215 MB.
+A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. `New-HyperiWefGpo.ps1 -SecurityLogSizeMB` sets the largest size of the Security log and no other. Windows ships it at 20 MB (about 70 minutes at 5 KB a second). For a longer outage, multiply the busiest rate by the outage and add half again. At that rate 8 hours needs about 215 MB.
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
@@ -79,7 +79,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 ```
 
 - Event 104: the host reached the subscription manager. Event 100: it created the subscription.
-- Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the WEF client GPO applied. A host that sends everything but Security events needs that restart, and a domain controller needs `-DomainControllerReaders` before it.
+- Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the WEF client GPO applied. A host that sends everything but Security events needs that restart. A domain controller needs `-DomainControllerReaders` before it.
 - Event 102: it couldn't create the subscription and tries again by itself. For `hyperi-wef-tls`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
 - Event 103: it left the subscription.
 - Event 105: it couldn't reach the subscription manager. The message gives the address and an error code. Code 5 (access denied) usually means the subscription doesn't allow the host's group.
@@ -119,7 +119,7 @@ Two more overlays go to web and SQL servers, each to an AD group you name. A hos
   The log doesn't record a hand edit of `applicationHost.config`.
 - `-SqlServerGroup` adds `hyperi-wef-sql`: failed logins (18456), `sp_configure` changes such as turning on xp_cmdshell (15457), and blocked xp_cmdshell calls (15281). SQL Server logs all three by default. SQL Server Audit records (33205) come too, from an audit whose target is the Application or Security log. The Security log needs the SQL Server service account, `NT SERVICE\MSSQL$<instance>`, to hold "Generate security audits", and SQL Server restarted after the grant.
 
-## Kerberos or HTTPS
+## Signing in
 
 Domain hosts sign in with Kerberos over HTTP on 5985. A collector can take Kerberos inside HTTPS or client certificates on 5986 instead. Each way has [its own setup steps](wef-sign-in.md).
 
