@@ -149,6 +149,7 @@ def wef_techniques() -> set[str]:
     path = ROOT / "wef" / "hyperi-wef-attack.csv"
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
+            assert row["technique_ids"], f"{row} names no technique"
             found.update(row["technique_ids"].split())
     return found
 

@@ -755,12 +755,13 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $again.AttackLabels | Should -Be 'off'
     }
 
-    It 'takes a technique written with spaces off, and leaves the rest of the name' {
+    It 'takes a technique written with spaces off, and a name that is a technique alone' {
         $own = Join-Path $TestDrive 'spaced.xml'
         $name = 'name="technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land">whoami.exe<'
         $text = Get-Content -LiteralPath $script:Low -Raw
         $text | Should -Match ([regex]::Escape($name))
-        $text.Replace($name, 'name="rule=site_watch, technique_id=T1033, technique_name=System Owner/User Discovery">whoami.exe<') | Set-Content -LiteralPath $own -NoNewline
+        $text = $text.Replace($name, 'name="rule=site_watch, technique_id=T1033, technique_name=System Owner/User Discovery">whoami.exe<')
+        ([regex]'(name="technique_id=[^"]*?),rule=[^"]*"').Replace($text, '$1"', 1) | Set-Content -LiteralPath $own -NoNewline
         (& $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
         $loaded = Get-LoadedText
         $loaded | Should -Match 'rule=site_watch'
@@ -1097,6 +1098,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:Second.Action | Should -Be 'Installed'
         # The host's recorded choice.
         $script:Second.AttackLabels | Should -Be 'off'
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }
@@ -1117,6 +1119,14 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
     It 'loads the config into it' {
         $script:OnBuiltIn.BuiltIn | Should -BeTrue
         $script:OnBuiltIn.Action | Should -Be 'ConfigUpdated'
+    }
+
+    It 'finds it from a 32-bit PowerShell' {
+        $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& '$($script:Installer)' -ConfigPath '$low' -AcceptEula | ConvertTo-Json"
+        $again = $said -join "`n" | ConvertFrom-Json
+        $again.BuiltIn | Should -BeTrue
+        $again.Action | Should -Be 'Unchanged'
     }
 
     It 'leaves it in place and installs no Sysinternals Sysmon' {
