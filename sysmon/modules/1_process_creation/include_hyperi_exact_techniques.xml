@@ -56,11 +56,11 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains">decode</CommandLine>
+          <CommandLine condition="contains any">-decode;/decode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains">encode</CommandLine>
+          <CommandLine condition="contains any">-encode;/encode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1105,technique_name=Ingress Tool Transfer">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
@@ -74,6 +74,7 @@
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
           <CommandLine condition="contains">exportpfx</CommandLine>
         </Rule>
+        <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation">FromBase64</CommandLine>
       </ProcessCreate>
     </RuleGroup>
   </EventFiltering>

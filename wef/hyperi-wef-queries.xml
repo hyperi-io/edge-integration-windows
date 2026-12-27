@@ -280,8 +280,8 @@
   </Query>
   <Query Id="50" Path="Microsoft-Windows-PowerShell/Operational">
     <!-- level: high -->
-    <!-- PowerShell execute block activity (4103), Remote Command(4104), Start Command(4105), Stop Command(4106) -->
-    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4103 or EventID=4104 or EventID=4105 or EventID=4106)]]</Select>
+    <!-- PowerShell commands run (4103), script blocks (4104), started (4105) and ended (4106). Query 100 has the script blocks PowerShell warns of -->
+    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4103 or (EventID=4104 and Level!=3) or EventID=4105 or EventID=4106)]]</Select>
   </Query>
   <Query Id="51" Path="Microsoft-Windows-DriverFrameworks-UserMode/Operational">
     <!-- level: low -->
@@ -368,8 +368,8 @@
   <Query Id="66" Path="Security">
     <!-- level: medium -->
     <!-- urgent -->
-    <!-- Certificate Services changes: pending request denied (4868), certificate revoked (4870), CA permissions (4882), audit filter (4885), certificate manager settings (4890), CA property (4892), role separation (4897). Query 42 has database rows deleted (4896) -->
-    <Select Path="Security">*[System[(EventID=4868 or EventID=4870 or EventID=4882 or EventID=4885 or EventID=4890 or EventID=4892 or EventID=4897)]]</Select>
+    <!-- Certificate Services changes: pending request denied (4868), certificate revoked (4870), CA permissions (4882), audit filter (4885), certificate manager settings (4890), CA property (4892), role separation (4897), certificate template (4899) or its permissions (4900). Query 42 has database rows deleted (4896) -->
+    <Select Path="Security">*[System[(EventID=4868 or EventID=4870 or EventID=4882 or EventID=4885 or EventID=4890 or EventID=4892 or EventID=4897 or EventID=4899 or EventID=4900)]]</Select>
   </Query>
   <Query Id="67" Path="Security">
     <!-- level: high -->
@@ -448,8 +448,8 @@
   <Query Id="80" Path="Security">
     <!-- level: low -->
     <!-- urgent -->
-    <!-- Monitored event pattern (4618), replay attack (4649), audit permissions changed (4715), CrashOnAuditFail changed (4906), special groups changed (4908), audit policy of one user changed (4912), logon by a special group (4964) -->
-    <Select Path="Security">*[System[(EventID=4618 or EventID=4649 or EventID=4715 or EventID=4906 or EventID=4908 or EventID=4912 or EventID=4964)]]</Select>
+    <!-- Monitored event pattern (4618), replay attack (4649), audit permissions changed (4715), CrashOnAuditFail changed (4906), audit policy of one user changed (4912), logon by a special group (4964) -->
+    <Select Path="Security">*[System[(EventID=4618 or EventID=4649 or EventID=4715 or EventID=4906 or EventID=4912 or EventID=4964)]]</Select>
   </Query>
   <Query Id="81" Path="Security">
     <!-- level: low -->
@@ -497,8 +497,8 @@
   </Query>
   <Query Id="89" Path="Security">
     <!-- level: medium -->
-    <!-- Recovered from CrashOnAuditFail (4621), RPC integrity violation (4816), file (5038) or page (6281) hash not valid, security policy in a GPO failed (6145) -->
-    <Select Path="Security">*[System[(EventID=4621 or EventID=4816 or EventID=5038 or EventID=6145 or EventID=6281)]]</Select>
+    <!-- Recovered from CrashOnAuditFail (4621), RPC integrity violation (4816), special groups at each start or changed (4908), file (5038) or page (6281) hash not valid, security policy in a GPO failed (6145) -->
+    <Select Path="Security">*[System[(EventID=4621 or EventID=4816 or EventID=4908 or EventID=5038 or EventID=6145 or EventID=6281)]]</Select>
   </Query>
   <Query Id="90" Path="Microsoft-Windows-Windows Defender/Operational">
     <!-- level: medium -->
@@ -550,5 +550,17 @@
     <!-- urgent -->
     <!-- File system driver unloaded (1), such as Sysmon's or an antivirus's, which stops it recording with its service still running -->
     <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-FilterManager'] and (EventID=1)]]</Select>
+  </Query>
+  <Query Id="99" Path="Microsoft-Windows-WMI-Activity/Operational">
+    <!-- level: low -->
+    <!-- urgent -->
+    <!-- WMI event consumer registered to run something by itself (5861) -->
+    <Select Path="Microsoft-Windows-WMI-Activity/Operational">*[System[(EventID=5861)]]</Select>
+  </Query>
+  <Query Id="100" Path="Microsoft-Windows-PowerShell/Operational">
+    <!-- level: low -->
+    <!-- urgent -->
+    <!-- Script block PowerShell itself finds suspicious (4104 at the warning level), written with script block logging off too -->
+    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4104) and (Level=3)]]</Select>
   </Query>
 </QueryList>

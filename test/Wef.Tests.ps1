@@ -386,9 +386,9 @@ Describe 'Channel access for WEF' {
     It 'lets Event Log Readers read every log a level selects, bar those the GPO opens' {
         $paths = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
         $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
-        $logs.LogName | Should -Contain 'Microsoft-Windows-PrintService/Admin'
-        $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }
-        $opened = [regex]::Matches((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "(?m)^    '([^']+)' += 'O:BAG").ForEach({ $_.Groups[1].Value })
+        $paths | Where-Object { $_ -notin $logs.LogName } | Should -BeNullOrEmpty -Because 'Windows has every log these levels name'
+        $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }
+        $opened = [regex]::Matches((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "(?m)^    '([^']+)' += 'O:BAG.*\(A;;0x[0-9a-f]*[13579bdf];;;S-1-5-32-573\)").ForEach({ $_.Groups[1].Value })
         $closed | Where-Object { $_.LogName -notin $opened } | ForEach-Object { "$($_.LogName) $($_.SecurityDescriptor)" } | Should -BeNullOrEmpty
     }
 }
@@ -406,20 +406,27 @@ Describe 'Audit policy' {
 
     It 'turns on the event a new scheduled task writes, and the low level selects it' {
         $rows = Import-Csv -LiteralPath (Join-Path $script:Wef 'hyperi-windows-audit-policy.csv')
-        $guid = ($rows | Where-Object { $_.Subcategory -eq 'Audit Other Object Access Events' }).'Subcategory GUID'
+        $row = $rows | Where-Object { $_.Subcategory -eq 'Audit Other Object Access Events' }
+        $guid = $row.'Subcategory GUID'
+        $success = if ($row.'Inclusion Setting' -match 'Success') { 'enable' } else { 'disable' }
         $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-low.xml') -Raw)).SelectNodes("//Select[contains(., 'EventID=4698')]").InnerText
-        & auditpol.exe /set "/subcategory:$guid" /success:enable | Out-Null
+        $before = Join-Path $TestDrive 'audit.csv'
+        & auditpol.exe /backup "/file:$before" | Out-Null
+        & auditpol.exe /set "/subcategory:$guid" "/success:$success" | Out-Null
         $name = "hyperi-$([guid]::NewGuid().ToString('N'))"
         try {
             & schtasks.exe /create /tn $name /tr 'cmd.exe /c exit' /sc once /st 00:00 /sd 01/01/2040 | Out-Null
             $LASTEXITCODE | Should -Be 0
-            Start-Sleep -Seconds 2
-            $found = @(Get-WinEvent -LogName Security -FilterXPath $select -MaxEvents 20 | Where-Object { $_.Id -eq 4698 -and $_.Message -like "*$name*" })
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                Start-Sleep -Milliseconds 500
+                $found = @(Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4698 -and $_.Message -like "*$name*" })
+            } until ($found.Count -or (Get-Date) -gt $deadline)
             $found.Count | Should -Be 1
         }
         finally {
             & schtasks.exe /delete /tn $name /f | Out-Null
-            & auditpol.exe /set "/subcategory:$guid" /success:disable | Out-Null
+            & auditpol.exe /restore "/file:$before" | Out-Null
         }
     }
 }

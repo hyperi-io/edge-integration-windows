@@ -194,7 +194,7 @@ module,match,technique_id
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,installer\inprogress,T1218.007
 12_13_14_registry_event/include_windows_integrity_monitoring.xml,,
 12_13_14_registry_event/include_windows_networking.xml,,
-12_13_14_registry_event/include_windows_uac_tampering.xml,;environment,T1548.002
+12_13_14_registry_event/include_windows_uac_tampering.xml,;\environment\,
 12_13_14_registry_event/include_windows_uac_tampering.xml,,
 12_13_14_registry_event/include_windowsupdate_autostart.xml,,
 12_13_14_registry_event/include_winsock.xml,\proxyserver,T1090
@@ -221,6 +221,7 @@ module,match,technique_id
 17_18_pipe_event/include_tsvcpipe.xml,,T1021.001
 1_process_creation/include_ai_agent_execution.xml,,
 1_process_creation/include_every_process.xml,,
+1_process_creation/include_hyperi_system_tools.xml,,
 1_process_creation/include_living_off_the_land.xml,wevtutil.exe,T1654
 1_process_creation/include_suspicious_powershell.xml,,
 22_dns_query/include_suspicious_processes.xml,hh.exe,T1218.001

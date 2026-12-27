@@ -586,10 +586,15 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <TargetObject condition="contains" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_hyperi_service_tampering">\Control\WMI\Autologger\EventLog-</TargetObject>
-        <!-- Credential Guard and the protection it runs on -->
-        <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceGuard\</TargetObject>
-        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">\Control\DeviceGuard\EnableVirtualizationBasedSecurity</TargetObject>
-        <TargetObject condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">\Control\Lsa\LsaCfgFlags</TargetObject>
+        <!-- Credential Guard and the protection it runs on, turned off or taken away -->
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard\;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <Details condition="is">DWORD (0x00000000)</Details>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <EventType condition="is any">DeleteKey;DeleteValue</EventType>
+        </Rule>
         <!-- PowerShell logging, for one user or in PowerShell 7 too -->
         <TargetObject condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1490,technique_name=Inhibit System Recovery,rule=include_hyperi_exact_techniques">
@@ -600,6 +605,7 @@
         <TargetObject condition="end with" name="technique_id=T1037.001,technique_name=Logon Script (Windows),rule=include_hyperi_exact_techniques">\Environment\UserInitMprLogonScript</TargetObject>
         <!-- A scheduled task that runs as an administrator takes its path from this variable. -->
         <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_hyperi_exact_techniques">\Environment\windir</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1574.012,technique_name=COR_PROFILER,rule=include_hyperi_exact_techniques">\Environment\COR_PROFILER;\Environment\CORECLR_PROFILER</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1070.003,technique_name=Clear Command History,rule=include_hyperi_exact_techniques">
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
           <TargetObject condition="contains">\Explorer\RunMRU</TargetObject>
@@ -1102,8 +1108,8 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKLM\SOFTWARE\Microsoft\Security Center\UacDisableNotify</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKLM\SOFTWARE\Microsoft\Security Center\UpdatesDisableNotify</TargetObject>
-        <TargetObject condition="contains all" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKU;Environment</TargetObject>
-        <TargetObject condition="contains all" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKLM;Environment</TargetObject>
+        <TargetObject condition="contains all" name="UACMe Dir Prep">HKU;Environment</TargetObject>
+        <TargetObject condition="contains all" name="UACMe Dir Prep">HKLM;\Environment\</TargetObject>
         <TargetObject condition="is">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Setup\ServiceStartup</TargetObject>
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Services\Pending\</TargetObject>
         <!--MDE-->
@@ -1388,11 +1394,11 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains">decode</CommandLine>
+          <CommandLine condition="contains any">-decode;/decode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains">encode</CommandLine>
+          <CommandLine condition="contains any">-encode;/encode</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_hyperi_exact_techniques">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
@@ -1406,6 +1412,7 @@
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
           <CommandLine condition="contains">exportpfx</CommandLine>
         </Rule>
+        <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation,rule=include_hyperi_exact_techniques">FromBase64</CommandLine>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">sethc.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">utilman.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">osk.exe</ParentImage>
@@ -1770,9 +1777,13 @@
           <OriginalFileName condition="is" name="technique_id=T1482,technique_name=Domain Trust Discovery,rule=include_living_off_the_land">nltest.exe</OriginalFileName>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry,rule=include_living_off_the_land">
-          <OriginalFileName condition="is any">reg.exe;regedit.exe</OriginalFileName>
-          <CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore ;.reg</CommandLine>
-          <CommandLine condition="excludes any"> export ;/e </CommandLine>
+          <OriginalFileName condition="is">reg.exe</OriginalFileName>
+          <CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore </CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry,rule=include_living_off_the_land">
+          <OriginalFileName condition="is any">regedit.exe</OriginalFileName>
+          <CommandLine condition="contains">.reg</CommandLine>
+          <CommandLine condition="excludes any"> /e ; -e </CommandLine>
         </Rule>
         <Rule groupRelation="or" name="Query Registry">
           <!-- General catch-all for registry access -->
@@ -2113,8 +2124,8 @@
         <OriginalFileName condition="is" name="technique_id=T1615,technique_name=Group Policy Discovery,rule=include_hyperi_system_tools">gprslt.exe</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1082,technique_name=System Information Discovery,rule=include_hyperi_system_tools">drvqry.exe</OriginalFileName>
         <OriginalFileName condition="is any" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_hyperi_system_tools">finger.exe;PrintBrm.exe</OriginalFileName>
-        <!-- .NET's dump tool has no file name of its own stored in it. -->
-        <Image condition="image" name="technique_id=T1003.001,technique_name=LSASS Memory,rule=include_hyperi_system_tools">createdump.exe</Image>
+        <!-- .NET's dump tool, for any process. It has no file name of its own stored in it. -->
+        <Image condition="image">createdump.exe</Image>
         <!-- Suspends or dumps a protected process, a security agent among them. -->
         <OriginalFileName condition="is" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_system_tools">WerFaultSecure.exe</OriginalFileName>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_system_tools">
@@ -2126,6 +2137,12 @@
           <CommandLine condition="contains">/w</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1564.003,technique_name=Hidden Window,rule=include_hyperi_system_tools">
+          <OriginalFileName condition="is">conhost.exe</OriginalFileName>
+          <CommandLine condition="contains">-headless</CommandLine>
+          <CommandLine condition="excludes all">--signal;--server</CommandLine>
+        </Rule>
+        <!-- A terminal program or an SSH session starts it with both of those. -->
+        <Rule groupRelation="and">
           <OriginalFileName condition="is">conhost.exe</OriginalFileName>
           <CommandLine condition="contains">-headless</CommandLine>
         </Rule>

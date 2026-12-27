@@ -13,8 +13,8 @@ lint = [
     "actionlint-py>=1.7.12.25",
     "ansible-lint>=26.11",
     "ruff>=0.17.4",
-    "shellcheck-py>=0.11.0.1",
-    "ty>=0.0.100",
+    "shellcheck-py>=0.12.0.1",
+    "ty>=1.5",
 ]
 
 [tool.uv]

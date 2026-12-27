@@ -8,8 +8,8 @@
         <OriginalFileName condition="is" name="technique_id=T1615,technique_name=Group Policy Discovery">gprslt.exe</OriginalFileName>
         <OriginalFileName condition="is" name="technique_id=T1082,technique_name=System Information Discovery">drvqry.exe</OriginalFileName>
         <OriginalFileName condition="is any" name="technique_id=T1105,technique_name=Ingress Tool Transfer">finger.exe;PrintBrm.exe</OriginalFileName>
-        <!-- .NET's dump tool has no file name of its own stored in it. -->
-        <Image condition="image" name="technique_id=T1003.001,technique_name=LSASS Memory">createdump.exe</Image>
+        <!-- .NET's dump tool, for any process. It has no file name of its own stored in it. -->
+        <Image condition="image">createdump.exe</Image>
         <!-- Suspends or dumps a protected process, a security agent among them. -->
         <OriginalFileName condition="is" name="technique_id=T1685,technique_name=Disable or Modify Tools">WerFaultSecure.exe</OriginalFileName>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
@@ -21,6 +21,12 @@
           <CommandLine condition="contains">/w</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1564.003,technique_name=Hidden Window">
+          <OriginalFileName condition="is">conhost.exe</OriginalFileName>
+          <CommandLine condition="contains">-headless</CommandLine>
+          <CommandLine condition="excludes all">--signal;--server</CommandLine>
+        </Rule>
+        <!-- A terminal program or an SSH session starts it with both of those. -->
+        <Rule groupRelation="and">
           <OriginalFileName condition="is">conhost.exe</OriginalFileName>
           <CommandLine condition="contains">-headless</CommandLine>
         </Rule>

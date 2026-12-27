@@ -114,7 +114,7 @@ to = 'condition="contains">:\<'
 module = "1_process_creation/include_living_off_the_land.xml"
 reason = "A key added, deleted or imported was named as one read"
 from = '<Rule name="Query Registry" groupRelation="or">'
-to = '<Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is any">reg.exe;regedit.exe</OriginalFileName><CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore ;.reg</CommandLine><CommandLine condition="excludes any"> export ;/e </CommandLine></Rule><Rule name="Query Registry" groupRelation="or">'
+to = '<Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is">reg.exe</OriginalFileName><CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore </CommandLine></Rule><Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is any">regedit.exe</OriginalFileName><CommandLine condition="contains">.reg</CommandLine><CommandLine condition="excludes any"> /e ; -e </CommandLine></Rule><Rule name="Query Registry" groupRelation="or">'
 
 [[correction]]
 module = "1_process_creation/include_living_off_the_land.xml"
@@ -181,3 +181,9 @@ module = "1_process_creation/include_living_off_the_land.xml"
 reason = "WMIC deletes more than shadow copies"
 from = '>wmic;delete<'
 to = '>wmic;shadowcopy;delete<'
+
+[[correction]]
+module = "12_13_14_registry_event/include_windows_uac_tampering.xml"
+reason = "The printer drivers' key, Print\\Environments, matched"
+from = '>HKLM;Environment<'
+to = '>HKLM;\Environment\<'
