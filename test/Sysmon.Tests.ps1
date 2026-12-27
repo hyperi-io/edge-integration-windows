@@ -1085,7 +1085,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         "$($script:AfterPreview)" | Should -Be 'Disabled Running'
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
-        # A new install has no labels.
+        # The host's recorded choice.
         $script:Second.AttackLabels | Should -Be 'off'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }

@@ -445,17 +445,39 @@ OWNED_SUFFIXES = frozenset(
         "ocsp.identrust.com",
     }
 )
+OWNED_NAMES = frozenset(
+    {
+        "amazontrust.com",
+        "crl.verisign.com",
+        "cscasha2.ocsp-certum.com",
+        "localhost",
+        "msocsp.com",
+        "ocsp.comodoca.com",
+        "ocsp.entrust.net",
+        "ocsp.godaddy.com",
+        "ocsp.int-x3.letsencrypt.org",
+        "ocsp.msocsp.com",
+        "ocsp.sectigo.com",
+        "ocsp.verisign.com",
+        "pki-goog.l.google.com",
+        "pki.goog",
+        "status.rapidssl.com",
+        "status.thawte.com",
+        "subca.ocsp-certum.com",
+    }
+)
 
 
 def loose_exclusions(root: ET.Element) -> list[str]:
     """Return each exclusion that a process can pick its own way into.
 
     An anchor is something it can't pick: its image in an administrator-only
-    folder, a file written there, a full machine registry path, a DNS name,
+    folder, a file written there, a full machine registry path, an owned DNS name,
     an entry in TRUSTED, csrss.exe as the parent with its command line, or a
     key being created that isn't in EMPTY_KEYS. A file that is loaded must be
     pinned as well, or any library can take its name. A svchost.exe start
-    needs services.exe as its parent, or hollowing one is hidden.
+    needs services.exe as its parent, or hollowing one is hidden. A tampering
+    event's image is the victim, so only a kernel pseudo-image counts there.
     """
 
     def pinned(node: ET.Element) -> bool:
@@ -485,8 +507,8 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             return pinned(node)
         condition = node.get("condition", "is")
         if node.tag == "QueryName":
-            owned = text(node) in OWNED_SUFFIXES
-            return condition == "is" or (condition == "end with" and owned)
+            owned = {"is": OWNED_NAMES, "end with": OWNED_SUFFIXES}
+            return text(node) in owned.get(condition, ())
         return condition == "is" and (node.tag, text(node)) in TRUSTED
 
     def text(node: ET.Element) -> str:
@@ -500,6 +522,8 @@ def loose_exclusions(root: ET.Element) -> list[str]:
                 if c.tag == tag and c.get("condition", "is") in conditions and text(c)
             }
 
+        if event == "ProcessTampering":
+            return not chosen("Image", "is") & {i.lower() for i in KERNEL_IMAGES}
         parents = chosen("ParentImage", "is")
         images = [c for c in group if c.tag == "Image"]
         if (
@@ -645,6 +669,9 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
         ('<QueryName condition="end with">example.co.uk</QueryName>', True),
         ('<QueryName condition="end with">example.com</QueryName>', True),
         ('<QueryName condition="contains">example.com</QueryName>', True),
+        ('<QueryName condition="is">example.com</QueryName>', True),
+        ('<QueryName condition="is">ocsp.digicert.com</QueryName>', True),
+        ('<QueryName condition="is">msocsp.com</QueryName>', False),
         ('<QueryName condition="is not">example.com</QueryName>', True),
         ("<IntegrityLevel>AppContainer</IntegrityLevel>", True),
         ("<EventType>CreateKey</EventType>", True),
@@ -660,6 +687,18 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
 def test_loose_exclusions_finds_one(exclusion: str, loose: bool) -> None:
     root = ET.fromstring(
         f'<Sysmon><ProcessCreate onmatch="exclude">{exclusion}</ProcessCreate></Sysmon>'
+    )
+    assert bool(loose_exclusions(root)) is loose
+
+
+@pytest.mark.parametrize(
+    ("image", "loose"),
+    [(r"C:\Program Files\Vendor\a.exe", True), ("&lt;unknown process&gt;", False)],
+)
+def test_a_tampered_program_is_no_anchor(image: str, loose: bool) -> None:
+    root = ET.fromstring(
+        '<Sysmon><ProcessTampering onmatch="exclude">'
+        f'<Image condition="is">{image}</Image></ProcessTampering></Sysmon>'
     )
     assert bool(loose_exclusions(root)) is loose
 

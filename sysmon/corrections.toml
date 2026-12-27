@@ -1,6 +1,6 @@
-# Corrections to sysmon-modular rules that match the wrong thing. The build
-# replaces `from` with `to` in its own copy of the module, and fails where a new
-# pin no longer has the text.
+# Corrections to sysmon-modular rules that match the wrong thing or name the wrong
+# technique. The build replaces `from` with `to` in its own copy of the module, and
+# fails where a new pin no longer has the text.
 
 [[correction]]
 module = "1_process_creation/include_living_off_the_land.xml"
@@ -40,7 +40,7 @@ to = 'technique_id=T1686.003,technique_name=Windows Host Firewall" condition="co
 
 [[correction]]
 module = "12_13_14_registry_event/include_authentication_package.xml"
-reason = "This value turns LSASS protection off"
+reason = "Clearing this value turns LSASS protection off"
 from = 'technique_id=T1547.002,technique_name=Authentication Package" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RunAsPPL<'
 to = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RunAsPPL<'
 

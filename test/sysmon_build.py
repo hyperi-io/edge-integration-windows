@@ -476,7 +476,7 @@ def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
     for group in root.iter("RuleGroup"):
         for rule in group.iterfind("*[@onmatch='include']/*"):
             if not isinstance(rule.tag, str):
-                continue  # A comment.
+                continue
             if any(TECHNIQUE.search(n.get("name", "")) for n in (group, rule)):
                 continue
             either = rule.tag == "Rule" and rule.get("groupRelation") != "and"
@@ -540,7 +540,10 @@ def label(module: str, root: ET.Element) -> list[int | None]:
 
 
 def full_name(name: str, module: str) -> str:
-    """Return a rule name with its module's file name, unless it has a name of ours."""
+    """Return a rule name with its module's file name, unless it has a `rule=`.
+
+    sysmon-modular's AI agent hook rules do.
+    """
     if re.search(r"(^|,)rule=", name):
         return name
     return f"{name},rule={Path(module).stem}"

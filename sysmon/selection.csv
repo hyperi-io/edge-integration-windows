@@ -333,13 +333,13 @@ module,source,low,medium,high,reviewed,reason
 23_file_delete/include_user_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 23_file_delete/include_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 24_clipboard_change/exclude_all.xml,sysmon-modular,y,y,y,y,"Kept: an empty include, which leaves clipboard events off"
-25_process_tampering/exclude_firefox.xml,sysmon-modular,n,n,n,y,"Dropped: Firefox logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
-25_process_tampering/exclude_git.xml,sysmon-modular,n,n,n,y,"Dropped: git.exe logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
-25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,n,n,n,y,"Dropped: Edge logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
-25_process_tampering/exclude_symantec.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
+25_process_tampering/exclude_firefox.xml,sysmon-modular,n,n,n,y,Dropped: the exclusion hid an attacker replacing its image
+25_process_tampering/exclude_git.xml,sysmon-modular,n,n,n,y,Dropped: the exclusion hid an attacker replacing its image
+25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,n,n,n,y,Dropped: the exclusion hid an attacker replacing its image
+25_process_tampering/exclude_symantec.xml,sysmon-modular,n,n,n,y,"Dropped: the image is the program tampered with, so the exclusion hid an attacker replacing it"
 25_process_tampering/exclude_unknown_process.xml,sysmon-modular,n,n,n,y,"Replaced by 25_process_tampering/exclude_unknown_process_pinned.xml: it matches any image with 'unknown process' in its path, a name a file can take"
 25_process_tampering/exclude_vscode.xml,sysmon-modular,n,n,n,y,"Dropped: excludes tampering of VS Code, which LOLBAS lists as a binary attackers use"
-25_process_tampering/exclude_wmiadap.xml,sysmon-modular,n,n,n,y,"Dropped: WMIADAP.exe logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
+25_process_tampering/exclude_wmiadap.xml,sysmon-modular,n,n,n,y,Dropped: the exclusion hid an attacker replacing its image
 25_process_tampering/include_all.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 26_file_delete_detected/exclude_azure_agent.xml,sysmon-modular,n,n,n,y,"Dropped: trusts binaries under C:\WindowsAzure and C:\Packages, root folders whose ACL a user may be able to write"
 26_file_delete_detected/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,"Dropped: excludes a binary in a user-writable folder, where malware running as the user can place a file of that name and inherit the exclusion"

@@ -6,7 +6,7 @@ What each level logs and how to install it is in [Sysmon](sysmon.md). What Hyper
 
 Sysmon drops an event that matches an exclusion, and malware picks its own file name, folder, parent, command line and pipe name. So an exclusion tests something an attacker can't set without being an administrator:
 
-- the image of the process acting, or the file it writes, in an administrator-only folder. An image load needs the file loaded there as well
+- the image of the process acting, or the file it writes, in an administrator-only folder. An image load needs the file loaded there as well. In a tampering event the image is the victim, so it doesn't count
 - a kernel pseudo-image, such as `System`
 - a machine registry path (`HKLM`), whole or from its start. The end of a path doesn't count, as a `Run` value's name can hold any text
 - `csrss.exe` as the parent, with its command line, as no program can name a protected process as a false parent. An excluded `svchost.exe` start needs `services.exe`, protected too, as its parent
@@ -37,7 +37,7 @@ DCSync is a directory replication request, logged as Security event 4662 when Di
 
 Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last with the other broad rules, such as every named pipe and any file in the Windows folder. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks.
 
-`FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any use of `reg.exe` (T1012). An overlay's rules go ahead of the level's. A program `w3wp.exe` starts is then tagged as a web shell's.
+`FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any use of `reg.exe` (T1012). The rules on the event log's and security services' keys come before the one on any `Start` value, which keeps their T1685 tags. An overlay's rules go ahead of the level's. A program `w3wp.exe` starts is then tagged as a web shell's.
 
 `sysmon/corrections.toml` changes sysmon-modular rules that match the wrong thing or name the wrong technique, in the build's own copy. It covers names matched as part of another word, such as `at.exe` in `netstat.exe`, rules that skip a program by a path anyone can copy, and rules that can match nothing. The build fails when a new pin no longer has the text.
 

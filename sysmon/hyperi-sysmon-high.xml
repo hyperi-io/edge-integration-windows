@@ -3190,7 +3190,6 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessTampering onmatch="exclude">
-        <Image condition="is">C:\Program Files (x86)\Symantec\Symantec Endpoint Protection Manager\bin\XDelta64\xdelta3.exe</Image>
         <Image condition="is">&lt;unknown process&gt;</Image>
       </ProcessTampering>
     </RuleGroup>
@@ -3896,6 +3895,7 @@
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="exclude">
         <QueryName condition="end with">.msftncsi.com</QueryName>
+        <!--Microsoft proxy detection | Microsoft default exclusion-->
         <QueryName condition="end with">.localmachine</QueryName>
         <QueryName condition="is">localhost</QueryName>
         <QueryName condition="end with">.digicert.com</QueryName>

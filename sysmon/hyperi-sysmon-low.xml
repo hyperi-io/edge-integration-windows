@@ -3286,7 +3286,6 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessTampering onmatch="exclude">
-        <Image condition="is">C:\Program Files (x86)\Symantec\Symantec Endpoint Protection Manager\bin\XDelta64\xdelta3.exe</Image>
         <Image condition="is">&lt;unknown process&gt;</Image>
       </ProcessTampering>
     </RuleGroup>

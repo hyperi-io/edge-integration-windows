@@ -9,6 +9,7 @@
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="exclude">
         <QueryName condition="end with">.msftncsi.com</QueryName>
+        <!--Microsoft proxy detection | Microsoft default exclusion-->
         <QueryName condition="end with">.localmachine</QueryName>
         <QueryName condition="is">localhost</QueryName>
         <QueryName condition="end with">.digicert.com</QueryName>

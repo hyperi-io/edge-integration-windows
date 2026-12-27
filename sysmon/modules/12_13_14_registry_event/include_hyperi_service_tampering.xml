@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.50">
-  <!-- Protection turned off through a service or autologger key, which the rule on any service key would name first. -->
+  <!-- Protection turned off through a service or autologger key, which the rule on any \Start value would name T1543.003 first. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <RegistryEvent onmatch="include">
