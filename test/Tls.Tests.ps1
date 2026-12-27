@@ -129,7 +129,7 @@ Describe 'a list in the registry' {
     It 'has no names for a number' { Split-NameList -Value 1 | Should -BeNullOrEmpty }
 
     It 'is too large before it is split' {
-        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x,' * 40000; Problem = '' } }
+        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x,' * 70000; Problem = '' } }
         Mock Split-NameList { throw 'split' }
         (Get-ListFact -Names @{ 'os-schannel' = 'Windows default' } -Version '10.0' -Check 'tls.ciphers' -Table $SuiteTable -Name 'Functions')['unreadable'] | Should -BeExactly 'too_large'
     }

@@ -70,10 +70,12 @@ $MaxPart = 150
 $MaxValues = 512
 # Seconds the clock can move between two runs before that reads as a restart. The first run is a minute after a start, so two starts are further apart.
 $BootSlack = 30
-# The text of a list from the registry, checked before it is split.
-$MaxListText = 64KB
+# Characters in a list from the registry, which are 256 KiB there. It is checked before it is split.
+$MaxListText = 128KB
 $MaxFileBytes = 4MB
 $NamePattern = '^[A-Za-z0-9][A-Za-z0-9 ._+/-]{0,63}$'
+# The versions a live test asks for one by one, so one it lacks was refused.
+$AskedVersions = @('TLSv1.0', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3')
 
 # The registry keys a scan reads.
 $SchannelKey = 'SYSTEM\CurrentControlSet\Control\SecurityProviders\SCHANNEL'
@@ -85,7 +87,7 @@ $SuiteTable = '00010002'
 $SignatureTable = '00010003'
 # SYSTEM, Administrators, TrustedInstaller, then an object's creator and owner, who is checked as its owner.
 $AdminSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', 'S-1-3-4')
-# Who else a stock Windows lets write a key: Cryptographic Operators for the default lists, and the Software Protection service.
+# Who else a stock Windows lets write a key: Cryptographic Operators for the default lists and the keys below, and the Software Protection service.
 $StockWriters = @{
     $DefaultKey = 'S-1-5-32-569'
     $WindowsKey = 'S-1-5-80-123231216-2592883651-3715271367-3753151631-4175906628'
@@ -221,6 +223,14 @@ function ConvertTo-CleanText {
     return $text
 }
 
+function Format-Label {
+    # A profile's name or version as a record has it, and nothing for any other type.
+    param($Value, [int]$Limit)
+    if ($Value -is [string]) { return ConvertTo-CleanText -Value $Value -Limit $Limit }
+    if ($Value -is [bool] -or $Value -isnot [ValueType]) { return '' }
+    return ConvertTo-CleanText -Value (ConvertTo-JsonText -Value $Value) -Limit $Limit
+}
+
 function Join-Name {
     # One list, saying how many did not fit in the limit.
     param([object[]]$Items, [int]$Limit = $MaxText)
@@ -241,6 +251,17 @@ function Select-Unique {
     $seen = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
     $kept = @(foreach ($item in $Items) { if ($seen.Add([string]$item)) { [string]$item } })
     return , $kept
+}
+
+function ConvertTo-ShownName {
+    # Names as a record shows them, each once. A cut one ends in a question mark, which no name can.
+    param([object[]]$Names)
+    $shown = @(foreach ($name in $Names) {
+            $whole = [regex]::Replace($name, '[\uD800-\uDBFF][\uDC00-\uDFFF]', '?')
+            $kept = ConvertTo-CleanText -Value $whole -Limit $MaxName
+            if ($kept.Length -eq $whole.Length) { $kept } else { "$(ConvertTo-CleanText -Value $whole -Limit ($MaxName - 1))?" }
+        })
+    return , (Select-Unique -Items $shown)
 }
 
 function Deny-Document {
@@ -339,6 +360,23 @@ function Test-AxisDocument {
     return $true
 }
 
+function Test-OwnName {
+    # Whether each spelling is of one name, and none is a list of cipher suites or the size of an RSA key.
+    param([string]$Axis, [Collections.IDictionary]$Rows)
+    $taken = New-Object 'Collections.Generic.HashSet[string]' ([string[]]('high', 'medium', 'default'), [StringComparer]::Ordinal)
+    foreach ($name in (Get-KeyName -Table $Rows)) {
+        $words = @($name) + (ConvertTo-List -Value (Get-Field -Table $Rows[$name] -Name 'also'))
+        foreach ($word in $words) {
+            if (Get-RsaSize -Name $word) { return $false }
+            # OpenSSL reads a word such as AES128, ECDHE+AESGCM or TLSv1.2 as a class of suites.
+            if ($Axis -ceq 'ciphers' -and ($word -cnotmatch '[-_]' -or $word -cmatch '\+' -or $word -match '\Atlsv')) { return $false }
+        }
+        $spellings = @(foreach ($word in $words + (ConvertTo-List -Value (Get-Field -Table $Rows[$name] -Name 'code'))) { ConvertTo-NameKey -Name $word })
+        foreach ($spelling in (Select-Unique -Items $spellings)) { if (-not $taken.Add($spelling)) { return $false } }
+    }
+    return $true
+}
+
 function Test-NameTable {
     # A profile's own names, by axis.
     param($Value)
@@ -358,6 +396,7 @@ function Test-NameTable {
                 if ($also -isnot [object[]] -or $also.Length -gt 16 -or -not (Test-NameList -Value $also)) { return $false }
             }
         }
+        if (-not (Test-OwnName -Axis $axis -Rows $rows)) { return $false }
     }
     return $true
 }
@@ -463,11 +502,11 @@ function Find-Name {
 }
 
 function ConvertTo-KnownName {
-    # Each value by its IANA name, once, in the order found.
+    # Each value by its IANA name or as it was written, once, in the order found.
     param([hashtable]$Index, [string]$Axis, [object[]]$Values)
     $found = @(foreach ($value in $Values) {
             $name = Find-Name -Index $Index -Axis $Axis -Name $value
-            if ($null -ne $name) { $name } else { ConvertTo-CleanText -Value $value -Limit $MaxName }
+            if ($null -ne $name) { $name } else { [string]$value }
         })
     return , (Select-Unique -Items $found)
 }
@@ -481,6 +520,28 @@ function Find-Entry {
     $fits = @(foreach ($entry in $Entries) { $size = Get-RsaSize -Name $entry; if ($size -and $size -le $bits) { $size } })
     if ($fits.Count -eq 0) { return $null }
     return "RSA-$(($fits | Measure-Object -Maximum).Maximum)"
+}
+
+function Find-AxisEntry {
+    # What an axis says of a name, for an RSA key the entry nearest its size.
+    param([string]$Name, $Axis)
+    return Find-Entry -Name $Name -Entries (@($Axis.Allow) + @($Axis.Until | ForEach-Object { $_.Name }))
+}
+
+function Test-Accepted {
+    # Whether a name passes today, with a warning or without.
+    param([string]$Name, $Axis, [datetime]$Today)
+    $entry = Find-AxisEntry -Name $Name -Axis $Axis
+    if ($null -eq $entry) { return $false }
+    $dated = @($Axis.Until | Where-Object { $_.Name -ceq $entry })
+    return $dated.Count -eq 0 -or $Today -le $dated[0].Day
+}
+
+function Test-Met {
+    # Whether one of the values is the name, or an RSA key of that size or larger.
+    param([string]$Name, [object[]]$Values)
+    foreach ($value in $Values) { if ($null -ne (Find-Entry -Name $value -Entries @($Name))) { return $true } }
+    return $false
 }
 
 function Get-KnownName {
@@ -504,6 +565,10 @@ function Read-Axis {
             else { [pscustomobject]@{ Name = (Get-KnownName @names -Name $entry); Day = $null } }
         })
     $allow = @(foreach ($name in (ConvertTo-List -Value (Get-Field -Table $body -Name 'allow'))) { Get-KnownName @names -Name $name })
+    foreach ($group in (@($until | ForEach-Object { $_.Name }) + $allow), @($require | ForEach-Object { $_.Name })) {
+        $met = New-Object 'Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+        foreach ($name in $group) { if (-not $met.Add($name)) { Deny-Document -Code 'profile_error' -Message "${Key}: $name is there twice" } }
+    }
     return [pscustomobject]@{ Allow = $allow; Until = $until; Require = $require }
 }
 
@@ -517,11 +582,24 @@ function Merge-DatedName {
 }
 
 function Merge-Axis {
-    # The base's axis with more added. A name now allowed loses its end date.
+    # The base's axis with more added, whose word on a name wins.
     param($Base, $More)
-    $allow = Select-Unique -Items (@($Base.Allow) + @($More.Allow))
+    $dated = @($More.Until | ForEach-Object { $_.Name })
+    $allow = Select-Unique -Items (@($Base.Allow | Where-Object { $dated -cnotcontains $_ }) + @($More.Allow))
     $until = @((Merge-DatedName -Base $Base.Until -More $More.Until) | Where-Object { $allow -cnotcontains $_.Name })
     return [pscustomobject]@{ Allow = $allow; Until = $until; Require = (Merge-DatedName -Base $Base.Require -More $More.Require) }
+}
+
+function Add-RequiredName {
+    # The axis with each name it requires accepted too.
+    param($Axis)
+    $allow = @($Axis.Allow)
+    foreach ($entry in $Axis.Require) {
+        $found = Find-AxisEntry -Name $entry.Name -Axis ([pscustomobject]@{ Allow = $allow; Until = $Axis.Until })
+        # The date of a smaller RSA key is no date for the size it requires.
+        if ($found -cne $entry.Name -and ($null -eq $found -or $allow -cnotcontains $found)) { $allow += $entry.Name }
+    }
+    return [pscustomobject]@{ Allow = $allow; Until = $Axis.Until; Require = $Axis.Require }
 }
 
 function Read-Profile {
@@ -534,11 +612,12 @@ function Read-Profile {
         Deny-Document -Code 'profile_error' -Message "$(ConvertTo-CleanText -Value $odd[0] -Limit $MaxName) is not a key of a profile"
     }
     $where = Get-ProfileProblem -Document $Document
-    if ($where) { Deny-Document -Code 'profile_error' -Message "$where is not valid" }
-    $name = $Document['name']
-    if ($BuiltIn.Contains($name) -and (ConvertTo-JsonText -Value $Document -Sorted) -cne (ConvertTo-JsonText -Value $BuiltIn[$name] -Sorted)) {
+    $name = Get-Field -Table $Document -Name 'name'
+    # Of several mistakes a built-in's name comes right after a name that isn't valid.
+    if ('the profile', 'schema', 'name' -cnotcontains $where -and $BuiltIn.Contains($name) -and (ConvertTo-JsonText -Value $Document -Sorted) -cne (ConvertTo-JsonText -Value $BuiltIn[$name] -Sorted)) {
         Deny-Document -Code 'profile_error' -Message "name: $name is a built-in profile's"
     }
+    if ($where) { Deny-Document -Code 'profile_error' -Message "$where is not valid" }
     $ownNames = Get-Field -Table $Document -Name 'names' -Default @{}
     $index = Get-NameIndex -Documents $SharedNames, $ownNames
     $base = Get-Field -Table $Document -Name 'extends'
@@ -553,6 +632,7 @@ function Read-Profile {
         $replaces = $value -is [Collections.IDictionary] -and (Get-Field -Table $value -Name 'replace' -Default $false)
         $merged[$key] = if ($replaces -or -not $merged.ContainsKey($key)) { $axis } else { Merge-Axis -Base $merged[$key] -More $axis }
     }
+    foreach ($key in @($merged.get_Keys())) { $merged[$key] = Add-RequiredName -Axis $merged[$key] }
     return [pscustomobject]@{ Name = $name; Version = $Document['version']; Axes = $merged; OwnNames = $ownNames; Index = $index }
 }
 
@@ -574,6 +654,7 @@ function Get-ProfileHash {
     foreach ($key in $Axes) {
         if (-not $Reporting.Axes.ContainsKey($key)) { continue }
         $axis = $Reporting.Axes[$key]
+        if (-not ($axis.Allow.Count -or $axis.Until.Count -or $axis.Require.Count)) { $lines.Add("$key takes nothing") }
         foreach ($name in $axis.Allow) { $lines.Add("$key allow $name") }
         foreach ($entry in $axis.Until) { $lines.Add("$key until $($entry.Name) $(Format-Day -Day $entry.Day)") }
         foreach ($entry in $axis.Require) { $lines.Add("$key require $($entry.Name) $(if ($null -eq $entry.Day) { '-' } else { Format-Day -Day $entry.Day })") }
@@ -585,7 +666,13 @@ function Get-ProfileHash {
 
 function Get-Verdict {
     param([string]$Result, [string]$Code, [string]$Detail = '', [string]$Found = '', [string]$Wanted = '', [string]$Live = '')
-    return [pscustomobject]@{ Result = $Result; Code = $Code; Detail = $Detail; Found = $Found; Wanted = $Wanted; Outside = ''; Until = ''; Live = $Live; Values = @() }
+    return [pscustomobject]@{ Result = $Result; Code = $Code; Detail = $Detail; Found = $Found; Wanted = $Wanted; Outside = ''; Until = ''; Live = $Live; Lines = '' }
+}
+
+function Add-VerdictLine {
+    # A line of the word for each text, by its length so no two lists read the same.
+    param($Verdict, [string]$Word, [object[]]$Texts)
+    foreach ($text in $Texts) { $Verdict.Lines += "$Word $([Text.Encoding]::UTF8.GetByteCount([string]$text)):$text`n" }
 }
 
 function Get-UnreadableCode {
@@ -601,12 +688,12 @@ function Get-Grade {
     $refused = @(); $expired = @(); $unknown = @(); $dated = @()
     foreach ($name in $Found) {
         if ($null -eq (Find-Name -Index $Index -Axis $Key -Name $name)) { $unknown += $name; continue }
-        if ($null -ne (Find-Entry -Name $name -Entries $Axis.Allow)) { continue }
-        $entry = Find-Entry -Name $name -Entries @($Axis.Until | ForEach-Object { $_.Name })
+        $entry = Find-AxisEntry -Name $name -Axis $Axis
         if ($null -eq $entry) { $refused += $name; continue }
-        $day = @($Axis.Until | Where-Object { $_.Name -ceq $entry })[-1].Day
-        if ($Today -gt $day) { $expired += $name }
-        else { $dated += [pscustomobject]@{ Name = $name; Day = $day } }
+        $until = @($Axis.Until | Where-Object { $_.Name -ceq $entry })
+        if ($until.Count -eq 0) { continue }
+        if ($Today -gt $until[0].Day) { $expired += $name }
+        else { $dated += [pscustomobject]@{ Name = $name; Day = $until[0].Day } }
     }
     return [pscustomobject]@{ Refused = $refused; Expired = $expired; Unknown = $unknown; Dated = $dated }
 }
@@ -617,56 +704,81 @@ function Test-VersionLimit {
     if (Get-Field -Table $Fact -Name 'fixed' -Default $false) { return $true }
     if (-not $Fact.Contains('available')) { return $false }
     $available = ConvertTo-KnownName -Index $Index -Axis $Key -Values $Fact['available']
-    foreach ($name in $Absent) { if ($available -cnotcontains $name) { return $true } }
-    foreach ($name in $available) {
-        if ($null -ne (Find-Entry -Name $name -Entries $Axis.Allow)) { return $false }
-        foreach ($entry in $Axis.Until) {
-            if ($Today -le $entry.Day -and $null -ne (Find-Entry -Name $name -Entries @($entry.Name))) { return $false }
-        }
-    }
-    return $true
+    $fits = @($available | Where-Object { Test-Accepted -Name $_ -Axis $Axis -Today $Today })
+    if ($fits.Count -eq 0) { return $true }
+    foreach ($name in $Absent) { if (-not (Test-Met -Name $name -Values $fits)) { return $true } }
+    return $false
 }
 
 function Measure-AxisFact {
-    # Judges one TLS fact, with the live test of it where there was one.
-    param([Collections.IDictionary]$Fact, [Collections.IDictionary]$Live, [string]$Key, $Reporting, [datetime]$Today)
+    # Judges one TLS fact, with the live tests of it where there were any. In part says another fact has more that wasn't read, so no name counts as missing.
+    param([Collections.IDictionary]$Fact, $Live, [string]$Key, $Reporting, [datetime]$Today, [bool]$InPart)
     if (-not $Reporting.Axes.ContainsKey($Key)) { return Get-Verdict -Result 'other' -Code 'not_in_profile' -Detail 'the profile sets nothing for it' }
     $axis = $Reporting.Axes[$Key]
     $index = $Reporting.Index
+    $names = @{ Index = $index; Axis = $Key }
     $wanted = Join-Name -Items (@($axis.Allow) + @($axis.Until | ForEach-Object { "$($_.Name) until $(Format-Day -Day $_.Day)" }))
     $off = Get-Field -Table $Fact -Name 'off' -Default $false
+    $cut = if ($Live) { $Live.Cut }
+    $tested = $Live -and $null -ne $Live.Values
     $why = Get-UnreadableCode -Fact $Fact
     if ($null -eq $why -and -not $off -and @($Fact['values']).Count -eq 0) { $why = 'not_set' }
     $readable = $null -eq $why
     $values = @()
-    if ($readable) { $values = ConvertTo-KnownName -Index $index -Axis $Key -Values (Get-Field -Table $Fact -Name 'values' -Default @()) }
+    if ($readable) { $values = ConvertTo-KnownName @names -Values (Get-Field -Table $Fact -Name 'values' -Default @()) }
     $seen = @()
-    if ($Live) { $seen = ConvertTo-KnownName -Index $index -Axis $Key -Values (Get-Field -Table $Live -Name 'values' -Default @()) }
-    $extra = @($seen | Where-Object { $values -cnotcontains $_ })
-    $state = ''
-    if ($Live -and -not $Live.Contains('values')) { $state = 'failed' }
-    elseif ($Live) { $state = if (-not $readable) { 'only' } elseif ($extra.Count) { 'differs' } else { 'agrees' } }
-    if (-not $readable) { $verdict = Get-Verdict -Result 'unknown' -Code $why -Detail $UnreadableReasons[$why] -Found (Join-Name -Items $seen) -Wanted $wanted }
+    if ($tested) { $seen = ConvertTo-KnownName @names -Values $Live.Values }
+    $listed = @()
+    if ($Live) { $listed = ConvertTo-KnownName @names -Values $Live.Listed }
+    $extra = @($seen | Where-Object { $values -cnotcontains $_ -and $listed -cnotcontains $_ })
+    $refused = @(if ($Key -ceq 'versions' -and $tested -and -not $cut) { $values | Where-Object { $AskedVersions -ccontains $_ -and $seen -cnotcontains $_ } })
+    # What one address does says nothing of the one that didn't answer.
+    $state = if (-not $Live) { '' }
+    elseif (-not $tested) { 'failed' }
+    elseif (-not $readable) { 'only' }
+    elseif ($cut -and -not $extra.Count) { 'failed' }
+    elseif ($extra.Count -or $refused.Count) { 'differs' }
+    else { 'agrees' }
+    if (-not $readable) {
+        $verdict = Get-Verdict -Result 'unknown' -Code $why -Detail $UnreadableReasons[$why] -Found (Join-Name -Items (ConvertTo-ShownName -Names $seen)) -Wanted $wanted
+        Add-VerdictLine -Verdict $verdict -Word 'unread' -Texts $why
+    }
     elseif ($values.Count -eq 0 -and $seen.Count -eq 0) { return Get-Verdict -Result 'other' -Code 'tls_off' -Detail 'TLS is off' -Wanted $wanted -Live $state }
-    else { $verdict = Get-Verdict -Result 'pass' -Code 'met' -Found (Join-Name -Items (@($values) + @($extra | ForEach-Object { "$_ (live)" }))) -Wanted $wanted }
+    else {
+        $shown = @(foreach ($name in (ConvertTo-ShownName -Names $values)) { if ($refused -ccontains $name) { "$name (refused)" } else { $name } })
+        $shown += @(foreach ($name in (ConvertTo-ShownName -Names $extra)) { "$name (live)" })
+        $verdict = Get-Verdict -Result 'pass' -Code 'met' -Found (Join-Name -Items $shown) -Wanted $wanted
+    }
     $verdict.Live = $state
-    $verdict.Values = @($values) + @($extra)
-    $fromConfig = Get-Grade -Found $values -Key $Key -Axis $axis -Index $index -Today $Today
-    $both = Get-Grade -Found $verdict.Values -Key $Key -Axis $axis -Index $index -Today $Today
-    $missing = @($axis.Require | Where-Object { $readable -and $values -cnotcontains $_.Name })
+    $both = Get-Grade -Found (@($values) + $extra) -Key $Key -Axis $axis -Index $index -Today $Today
+    # A service that takes TLS with it off in the config runs with an older one.
+    $inUse = if ($off) { , $seen } else { , $values }
+    # A name the version doesn't have does nothing in its config.
+    $has = $inUse
+    if ($Fact.Contains('available')) { $has = ConvertTo-KnownName @names -Values $Fact['available'] }
+    $working = @($inUse | Where-Object { $has -ccontains $_ })
+    $whole = $readable -and -not $InPart -and -not ($off -and $cut)
+    $missing = @($axis.Require | Where-Object { $whole -and -not (Test-Met -Name $_.Name -Values $working) })
     $absent = @($missing | Where-Object { $null -eq $_.Day -or $Today -ge $_.Day } | ForEach-Object { $_.Name })
-    $verdict.Outside = Join-Name -Items (@($both.Refused) + @($both.Expired))
-    if ($both.Refused.Count -or $both.Expired.Count -or $absent.Count) {
+    $outside = @($both.Refused) + @($both.Expired)
+    $verdict.Outside = Join-Name -Items $outside
+    Add-VerdictLine -Verdict $verdict -Word 'value' -Texts $values
+    Add-VerdictLine -Verdict $verdict -Word 'live' -Texts $extra
+    Add-VerdictLine -Verdict $verdict -Word 'refused' -Texts $refused
+    Add-VerdictLine -Verdict $verdict -Word 'outside' -Texts $outside
+    Add-VerdictLine -Verdict $verdict -Word 'missing' -Texts $absent
+    if ($outside.Count -or $absent.Count) {
         $parts = @()
         if ($both.Refused.Count) { $parts += "not allowed: $(Join-Name -Items $both.Refused -Limit $MaxPart)" }
         if ($both.Expired.Count) { $parts += "no longer allowed: $(Join-Name -Items $both.Expired -Limit $MaxPart)" }
         if ($absent.Count) { $parts += "missing: $(Join-Name -Items $absent -Limit $MaxPart)" }
+        $inConfig = $absent.Count -or @($outside | Where-Object { $values -ccontains $_ }).Count
         $verdict.Result = 'fail'
         if (Test-VersionLimit -Fact $Fact -Key $Key -Axis $axis -Index $index -Absent $absent -Today $Today) {
             $verdict.Code = 'version_limit'
             $parts += 'this version has no setting that meets the profile'
         }
-        elseif ($readable -and -not ($fromConfig.Refused.Count -or $fromConfig.Expired.Count -or $absent.Count)) {
+        elseif ($readable -and ($off -or -not $inConfig)) {
             $verdict.Code = 'live_differs'
             $parts += 'the config does not show it, the running service does'
         }
@@ -674,10 +786,15 @@ function Measure-AxisFact {
         if (-not $readable) { $parts += 'seen by the live test alone, as the config was not read' }
         $verdict.Detail = Join-Name -Items $parts -Limit $MaxDetail
     }
+    elseif ($off -and $cut) {
+        $verdict.Result = 'unknown'
+        $verdict.Code = $cut
+        $verdict.Detail = "TLS is off in the config, the running service takes it and its live test didn't end"
+    }
     elseif ($readable -and $both.Unknown.Count) {
         $verdict.Result = 'unknown'
         $verdict.Code = 'unrecognized'
-        $verdict.Detail = "not recognised: $(Join-Name -Items $both.Unknown -Limit $MaxPart)"
+        $verdict.Detail = "not recognised: $(Join-Name -Items (ConvertTo-ShownName -Names $both.Unknown) -Limit $MaxPart)"
     }
     elseif ($readable -and ($both.Dated.Count -or $missing.Count)) {
         $lastDays = @($both.Dated | ForEach-Object { $_.Day }) + @($missing | ForEach-Object { $_.Day.AddDays(-1) })
@@ -694,8 +811,8 @@ function Measure-AxisFact {
 
 function Format-Record {
     # The fields a check record and a summary share.
-    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Target, [string]$Control, [string]$Title, [string]$Reason, $Verdict, [int]$Severity, [string]$Said)
-    $activity = if ($Verdict.Code -ceq 'removed') { 3 } elseif ($Reason -ceq 'start') { 1 } else { 2 }
+    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Target, [string]$Control, [string]$Title, [string]$Reason, $Verdict, [int]$Severity, [string]$Said, [bool]$First)
+    $activity = if ($Verdict.Code -ceq 'removed') { 3 } elseif ($First) { 1 } else { 2 }
     $device = $Scan['device']
     $product = [ordered]@{ vendor_name = 'HyperI' }
     foreach ($key in (Get-KeyName -Table $Scan['product'])) { $product[$key] = $Scan['product'][$key] }
@@ -738,7 +855,7 @@ function Get-Severity {
 
 function Format-CheckRecord {
     # One check on one target.
-    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [Collections.IDictionary]$Check, [Collections.IDictionary]$Target, [string]$Method, [string]$Reason, $Verdict, [int]$Severity = 1)
+    param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [Collections.IDictionary]$Check, [Collections.IDictionary]$Target, [string]$Method, [string]$Reason, $Verdict, [int]$Severity = 1, [bool]$First)
     $lead = "$($Target['name']), $($Check['title']): "
     $said = switch ($Verdict.Result) {
         'pass' { "${lead}meets $($Reference['name'])" }
@@ -747,7 +864,7 @@ function Format-CheckRecord {
         'unknown' { "${lead}could not be checked ($($Verdict.Detail))" }
         'other' { if ($Verdict.Code -ceq 'removed') { "${lead}is no longer checked" } else { "${lead}does not apply ($($Verdict.Detail))" } }
     }
-    $record = Format-Record -Scan $Scan -Reference $Reference -Target $Target['id'] -Control $Check['id'] -Title $Check['title'] -Reason $Reason -Verdict $Verdict -Severity $Severity -Said $said
+    $record = Format-Record -Scan $Scan -Reference $Reference -Target $Target['id'] -Control $Check['id'] -Title $Check['title'] -Reason $Reason -Verdict $Verdict -Severity $Severity -Said $said -First $First
     $shown = [ordered]@{}
     foreach ($key in 'id', 'name', 'kind', 'version', 'path', 'role') { $shown[$key] = ConvertTo-CleanText -Value (Get-Field -Table $Target -Name $key -Default '') }
     $record['target'] = $shown
@@ -759,7 +876,7 @@ function Format-Summary {
     # The record that closes the scan, or says why there was none.
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Reference, [string]$Title, [bool]$Start, $Verdict, [Collections.IDictionary]$Counts, [string]$Said, [int]$Severity = 4)
     $reason = if ($Start) { 'start' } else { 'interval' }
-    $record = Format-Record -Scan $Scan -Reference $Reference -Target 'summary' -Control "$($Scan['set']).summary" -Title "$Title summary" -Reason $reason -Verdict $Verdict -Severity $Severity -Said $Said
+    $record = Format-Record -Scan $Scan -Reference $Reference -Target 'summary' -Control "$($Scan['set']).summary" -Title "$Title summary" -Reason $reason -Verdict $Verdict -Severity $Severity -Said $Said -First $Start
     $record['report']['interval_secs'] = $Scan['interval_secs']
     foreach ($key in (Get-KeyName -Table $Counts)) { $record['report'][$key] = $Counts[$key] }
     return $record
@@ -788,25 +905,47 @@ function Test-Worse {
     return [string]::CompareOrdinal($Verdict.Until, $Than.Until) -lt 0
 }
 
+function Get-FactSide {
+    # What a fact is about: a check on one side of one version of a library or service.
+    param([Collections.IDictionary]$Fact)
+    $target = $Fact['target']
+    return @($target['id'], $Fact['check'], (Get-Field -Table $target -Name 'role' -Default ''), (Get-Field -Table $target -Name 'version' -Default '')) -join '/'
+}
+
 function Get-JudgedFact {
-    # Each target and check once, with its worst fact, the verdict on it and the values of every fact.
+    # Each target and check once, with its worst fact, the verdict on it and a line for each thing any fact found.
     param([object[]]$Facts, [Collections.IDictionary]$Checks, $Reporting, [datetime]$Today)
+    $config = @($Facts | Where-Object { $_['method'] -cne 'live' })
+    # Every value any live test saw, as each may have asked another address.
     $tested = @{}
-    foreach ($fact in $Facts) { if ($fact['method'] -ceq 'live') { $tested["$($fact['target']['id'])/$($fact['check'])"] = $fact } }
-    $worst = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
     foreach ($fact in $Facts) {
-        if ($fact['method'] -ceq 'live') { continue }
+        if ($fact['method'] -cne 'live') { continue }
+        $key = "$($fact['target']['id'])/$($fact['check'])"
+        if (-not $tested.ContainsKey($key)) { $tested[$key] = [pscustomobject]@{ Values = $null; Cut = $null; Listed = @() } }
+        $why = Get-UnreadableCode -Fact $fact
+        if ($null -eq $why) { $tested[$key].Values = @($tested[$key].Values | Where-Object { $null -ne $_ }) + (Get-Field -Table $fact -Name 'values' -Default @()) }
+        elseif (-not $tested[$key].Cut) { $tested[$key].Cut = $why }
+    }
+    # Each side of each library or service with a part that wasn't read.
+    $inPart = @()
+    foreach ($fact in $config) {
+        $key = "$($fact['target']['id'])/$($fact['check'])"
+        if (Get-UnreadableCode -Fact $fact) { $inPart += Get-FactSide -Fact $fact }
+        elseif ($tested.ContainsKey($key)) { $tested[$key].Listed += (Get-Field -Table $fact -Name 'values' -Default @()) }
+    }
+    $worst = New-Object Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
+    foreach ($fact in $config) {
+        if (-not $Checks.Contains($fact['check'])) { continue }
         $check = $Checks[$fact['check']]
         $key = "$($fact['target']['id'])/$($fact['check'])"
         $axis = $check['want']['profile']
-        $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today
-        $values = @($verdict.Values)
-        # An empty line between two facts, so a value that moves from one to the other is a change.
-        if ($worst.Contains($key)) { $values = @($worst[$key].Values) + '' + $values }
+        $verdict = Measure-AxisFact -Fact $fact -Live $tested[$key] -Key $axis -Reporting $Reporting -Today $Today -InPart ($inPart -ccontains (Get-FactSide -Fact $fact))
+        $lines = "code $($verdict.Code.Length):$($verdict.Code)`n$($verdict.Lines)"
+        if ($worst.Contains($key)) { $lines = $worst[$key].Lines + $lines }
         if (-not $worst.Contains($key) -or (Test-Worse -Verdict $verdict -Than $worst[$key].Verdict)) {
-            $worst[$key] = [pscustomobject]@{ Key = $key; Fact = $fact; Check = $check; Verdict = $verdict; Values = @() }
+            $worst[$key] = [pscustomobject]@{ Key = $key; Fact = $fact; Check = $check; Verdict = $verdict; Lines = '' }
         }
-        $worst[$key].Values = $values
+        $worst[$key].Lines = $lines
     }
     $judged = @(foreach ($item in $worst.get_Values()) { $item })
     return , $judged
@@ -847,9 +986,8 @@ function Invoke-Judge {
         $code = $_.Exception.Data['code']
         if (-not $code) { throw }
         $why = $_.Exception.Message
-        $label = ConvertTo-CleanText -Value (Get-Field -Table $document -Name 'name' -Default '') -Limit $MaxName
-        $version = Get-Field -Table $document -Name 'version' -Default ''
-        $reference = [ordered]@{ name = $label; version = ConvertTo-CleanText -Value $version -Limit 32; hash = '' }
+        $label = Format-Label -Value (Get-Field -Table $document -Name 'name') -Limit $MaxName
+        $reference = [ordered]@{ name = $label; version = Format-Label -Value (Get-Field -Table $document -Name 'version') -Limit 32; hash = '' }
         $verdict = Get-Verdict -Result 'unknown' -Code $code -Detail (ConvertTo-CleanText -Value $why -Limit $MaxDetail)
         $summary = Format-Summary -Scan $Scan -Reference $reference -Title $title -Start $start -Verdict $verdict -Counts $counts -Said "${title}: nothing was checked, as profile $label can't be used ($why)"
         return [pscustomobject]@{ Records = @($summary); State = $before }
@@ -872,7 +1010,7 @@ function Invoke-Judge {
         $result = [ordered]@{
             status_id   = $StatusIds[$verdict.Result]
             status_code = $verdict.Code
-            seen        = Get-Sha256 -Text ($item.Values -join "`n")
+            seen        = Get-Sha256 -Text $item.Lines
             name        = ConvertTo-CleanText -Value $target['name']
             kind        = $target['kind']
         }
@@ -887,10 +1025,12 @@ function Invoke-Judge {
             }
         }
         if ($reason) {
-            $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $item.Check -Target $target -Method $item.Fact['method'] -Reason $reason -Verdict $verdict -Severity $severity))
+            $sent.Add((Format-CheckRecord -Scan $Scan -Reference $reference -Check $item.Check -Target $target -Method $item.Fact['method'] -Reason $reason -Verdict $verdict -Severity $severity -First ($start -or $was.Count -eq 0)))
         }
     }
-    foreach ($row in (Get-KeyName -Table $old)) {
+    [string[]]$rows = Get-KeyName -Table $old
+    [Array]::Sort($rows, [StringComparer]::Ordinal)
+    foreach ($row in $rows) {
         if ($results.Contains($row)) { continue }
         $targetId, $checkId = $row.Split('/')
         $gone = [ordered]@{ id = $targetId; name = $old[$row]['name']; kind = $old[$row]['kind'] }
@@ -935,7 +1075,8 @@ function Read-MachineValue {
     # A registry value, or why it can't be used. For a key that is not there the nearest one above is checked, as whoever writes that could add it.
     param([string]$Path, [string]$Name, [string[]]$AlsoTrusted = @())
     $trusted = $AdminSids + $AlsoTrusted
-    foreach ($root in $StockWriters.get_Keys()) { if ("$Path\".StartsWith("$root\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$root] } }
+    if ("$Path\".StartsWith("$DefaultKey\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$DefaultKey] }
+    elseif ($Path -ceq $WindowsKey) { $trusted += $StockWriters[$WindowsKey] }
     $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
     $key = $null
     try {
