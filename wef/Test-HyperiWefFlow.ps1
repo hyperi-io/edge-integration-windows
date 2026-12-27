@@ -7,8 +7,9 @@ Run from an admin host. Over WinRM, it gives the pilot host a temporary
 subscription manager value (HyperI-FlowTest-...) and restarts WinRM so the
 forwarding client reads it. It waits for the pilot to reach the collector
 (Forwarding event 104 or 100, a Warn on 101 and a Fail on 105, or on 107 where
-the value has an IssuerCA), writes a marker event, and looks for that marker in
-the collector's ForwardedEvents. Whatever happens, it then removes the value
+the value has an IssuerCA). Events 100 and 101 name no collector, so they count
+only where the pilot has no other. It then writes a marker event and looks for
+that marker in the collector's ForwardedEvents. Whatever happens, it then removes the value
 and the marker's event source and restarts WinRM again, so the pilot ends as it
 started. No GPO is created, linked or changed.
 

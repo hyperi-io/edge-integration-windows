@@ -219,7 +219,6 @@ function Add-MachineSetting {
 }
 
 function Edit-DomainAudit {
-    # Adds audit entries to an object in the directory, or takes the same ones away.
     param([string]$Path, [object[]]$Rules)
     $acl = Get-Acl -Path $Path -Audit
     foreach ($rule in $Rules) { if ($RemoveDomainAudit) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
