@@ -71,7 +71,11 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-Event 104 means the host reached the subscription manager, and event 100 that it created the subscription. Event 101 means it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. A host that sends everything but Security events needs that restart. Event 102 means it couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, it usually means the [TLS check](tls.md) isn't installed there yet. The host tries again by itself. Event 105 means it couldn't reach the subscription manager, and its message gives the address and an error code. No events at all means the GPO has not applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+- Event 104: the host reached the subscription manager. Event 100: it created the subscription.
+- Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. A host that sends everything but Security events needs that restart.
+- Event 102: it couldn't create the subscription, and tries again by itself. For `hyperi-wef-tls`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
+- Event 105: it couldn't reach the subscription manager. The message gives the address and an error code.
+- No events at all: the GPO hasn't applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
 ## DNS servers
 
