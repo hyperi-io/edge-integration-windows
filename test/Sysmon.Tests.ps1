@@ -634,10 +634,13 @@ Describe 'Install-HyperiSysmon when a step fails' {
     }
 
     It 'changes nothing while another program holds its file' {
+        $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        New-Item -Path $record -Force | Out-Null
         $handle = [IO.File]::Open($script:Before.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-        try { { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:Low -Staging $script:Work } | Should -Throw '*nothing was changed*' }
+        try { { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:Low -Staging $script:Work } | Should -Throw '*left as it was*' }
         finally { $handle.Dispose() }
         (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+        Test-Path -LiteralPath $record | Should -BeTrue
     }
 
     It 'installs the new one while a PowerShell session has read its events' {
@@ -657,7 +660,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
     }
 
     It 'says so when neither goes back' {
-        # A new Sysmon that fails and leaves a folder where the program goes.
+        # A folder where the program goes stops the old one going back.
         $blocker = Join-Path $script:Work 'blocker.cmd'
         Set-Content -LiteralPath $blocker -Value "@mkdir `"$($script:Before.Path)`" 2>nul", '@echo the driver is blocked', '@exit /b 5'
         try {
@@ -669,6 +672,8 @@ Describe 'Install-HyperiSysmon when a step fails' {
     }
 
     It 'asks for a restart while Windows still lists a service whose key is gone' {
+        # Sysmon64 is looked for first.
+        if (Get-InstalledSysmon) { & $script:Installer -Uninstall | Out-Null }
         $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\Sysmon64a'
         & sc.exe create Sysmon64a binPath= "$env:SystemRoot\System32\svchost.exe" | Out-Null
         try {
@@ -809,7 +814,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
 
 Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not $HasBuiltInSysmon) {
     BeforeAll {
-        # The tests above removed the Sysinternals one, and the two can't run together.
+        # Needs the Sysinternals one gone, as the two can't run together.
         Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart | Out-Null
         $ErrorActionPreference = 'Continue'
         & "$env:SystemRoot\System32\sysmon.exe" -accepteula -i 2>&1 | Out-Null

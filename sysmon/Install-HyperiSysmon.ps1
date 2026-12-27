@@ -17,9 +17,8 @@ accepts the Sysinternals licence terms, so the script stops unless you pass
 The Sysmon config XML to load.
 
 .PARAMETER SysmonSource
-Where Sysmon comes from: the HTTPS URL of Sysmon.zip, or a path to Sysmon.zip, to
-the Sysmon executable, or to a folder that holds it. The default is Microsoft's
-download URL.
+The HTTPS URL of Sysmon.zip, or a path to Sysmon.zip, to the Sysmon executable,
+or to a folder that holds it. The default is Microsoft's download URL.
 
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
@@ -368,7 +367,7 @@ function Invoke-Sysmon {
         $code = $LASTEXITCODE
         $held = $code -eq 32 -or ($code -ne 0 -and ($output -join ' ') -match 'os error 32\b')
         if ($held) { Start-Sleep -Seconds 2; continue }
-        # An uninstall can stop the service but fail to delete it, leaving it stopped. Trying again doesn't help after a crash.
+        # An uninstall can stop the service but fail to delete it, leaving it stopped. A later -u can finish the job, except after a crash.
         if ($code -ne 0 -and $Arguments -contains '-u' -and $attempt -le 3 -and ($output -join ' ') -match 'DeleteService failed') { Start-Sleep -Seconds 5; continue }
         # A first install on Windows 11 build 26300 and Server 2025 can fail registering the event manifest, and the next try succeeds.
         if ($code -ne 0 -and $Arguments -contains '-i' -and $attempt -le 3 -and ($output -join ' ') -match 'Event manifest installation failed') { Start-Sleep -Seconds 2; continue }
@@ -406,7 +405,7 @@ function Invoke-Sysmon {
 }
 
 function Switch-Sysmon {
-    # Uninstalls one Sysmon and installs another. Where that install fails, it tries to put the old one back and still fails.
+    # Throws even where it puts the old one back.
     param([string]$Installed, [string]$Source, [string]$Config, [string]$Staging)
 
     Assert-MicrosoftSigned -Path $Installed
@@ -420,7 +419,9 @@ function Switch-Sysmon {
         Assert-MicrosoftSigned -Path $previous
         # Moving a file to its own name does nothing, and fails where another program would stop it being replaced.
         try { [IO.File]::Move($Installed, $Installed) }
-        catch { throw "Another program holds $Installed open, so nothing was changed. Close it and run again.`n$($_.Exception.Message)" }
+        catch { throw "Another program holds $Installed open, so Sysmon was left as it was. Close it and run again.`n$($_.Exception.Message)" }
+        # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
+        Remove-State
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
@@ -516,12 +517,7 @@ try {
     elseif ($toBuiltIn -or ($standalone -and $sourceVersion -gt $installed.Version)) {
         $change = if ($toBuiltIn) { 'Change to the built-in Sysmon' } else { 'Upgrade' }
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
-            try { Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging }
-            catch {
-                # With no record, deployment tools try again and no later run trusts the rules left in the registry.
-                Remove-State
-                throw
-            }
+            Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging
             $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }
         }
     }

@@ -60,13 +60,13 @@ It can run on a schedule. Absent, it installs. Older than the binary it was give
 
 The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier` and `Overlay`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
-### When a run fails
+## When a run fails
 
-An upgrade uninstalls the old Sysmon first and so does `-UseBuiltIn`. If the new one doesn't install, the script puts the old one back with the new config and reports the failure. If the old one doesn't install with that config, it goes back with Sysmon's default config. The next run tries again.
+An upgrade uninstalls the old Sysmon first and so does `-UseBuiltIn`. If the new one doesn't install, the script puts the old one back with the new config and reports the failure. If the old one doesn't install with that config, it goes back with Sysmon's default config. If that fails too, the host has no Sysmon and the error says so. The next run tries again.
 
-The script changes nothing where another program holds Sysmon's file open. Close that program and run the script again.
+Both leave Sysmon as it was while another program holds its file open. Close that program and run the script again.
 
-The host has no Sysmon if Windows can't delete Sysmon's service, because it crashed while it stopped or a program holds it open. The error says so. Restart the host and run the script again.
+The host also has no Sysmon if Windows can't delete Sysmon's service, because it crashed while it stopped or a program holds it open. Restart the host and run the script again, as the error says.
 
 ## What it logs
 
