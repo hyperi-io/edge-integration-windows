@@ -22,7 +22,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& .\Install-HyperiSy
 
 Both exit 0 on success and 1 on any failure. A host needs a restart in three cases:
 
-- The first turn-on of Windows' built-in Sysmon. Its log appears after the restart, and the output's `RestartNeeded` is true until then.
+- The first turn-on of Windows' built-in Sysmon. Its log can need the restart to appear, and the output's `RestartNeeded` is then true.
 - The built-in Sysmon is turned on but its `sysmon.exe` isn't there yet. The run exits 1. Restart, then run it again.
 - Windows can't delete the old Sysmon's service. The run exits 1 and the host has no Sysmon. Restart, then run it again ([when a run fails](sysmon.md#when-a-run-fails)).
 

@@ -458,7 +458,7 @@ if ($Uninstall) {
         Assert-MicrosoftSigned -Path $installed.Path
         try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
         catch {
-            if (-not (Get-Process -Name $installed.Name -ErrorAction SilentlyContinue)) { Remove-State }
+            if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($installed.Name)")) { Remove-State }
             throw
         }
         $action = 'Uninstalled'

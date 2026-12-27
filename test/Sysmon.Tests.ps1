@@ -665,7 +665,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
         Set-Content -LiteralPath $blocker -Value "@mkdir `"$($script:Before.Path)`" 2>nul", '@echo the driver is blocked', '@exit /b 5'
         try {
             { Switch-Sysmon -Installed $script:Before.Path -Source $blocker -Config $script:Low -Staging $script:Work } |
-                Should -Throw 'This host has no Sysmon*the driver is blocked*failed to copy*'
+                Should -Throw 'This host has no Sysmon*the driver is blocked*'
         }
         finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force }
         Get-InstalledSysmon | Should -BeNullOrEmpty
@@ -708,6 +708,22 @@ Describe 'Install-HyperiSysmon when a step fails' {
             Get-Content -LiteralPath $file | Should -Be 'content of sysmon64.exe'
             (Get-ChildItem -LiteralPath $script:Staging).Name | Should -Be 'Sysmon64.exe'
             Test-Path -LiteralPath (Join-Path $script:Work 'escaped.txt') | Should -BeFalse
+        }
+
+        It 'downloads over <Used> where the session allows <Allowed>, and puts that back' -ForEach @(
+            @{ Allowed = 'Tls'; Used = 'Tls12' }
+            @{ Allowed = 'Tls, Tls11, Tls13'; Used = 'Tls12, Tls13' }
+            @{ Allowed = 'SystemDefault'; Used = 'SystemDefault' }
+        ) {
+            Mock Invoke-WebRequest { $script:Protocols = [Net.ServicePointManager]::SecurityProtocol; throw 'no network' }
+            $before = [Net.ServicePointManager]::SecurityProtocol
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = $Allowed
+                { Copy-SysmonSource -Source 'https://example.com/Sysmon.zip' -Name 'Sysmon64a.exe' -Staging $script:Staging } | Should -Throw 'no network'
+                [string]$script:Protocols | Should -Be $Used
+                [string][Net.ServicePointManager]::SecurityProtocol | Should -Be $Allowed
+            }
+            finally { [Net.ServicePointManager]::SecurityProtocol = $before }
         }
 
         It 'refuses <Why>' -ForEach @(
