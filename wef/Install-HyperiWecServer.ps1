@@ -230,7 +230,7 @@ if ($SubscriptionPath) {
 
 # Runs on each collector, here or over WinRM, so it takes everything it needs as arguments.
 $configure = {
-    param([string[]]$Ids, [string[]]$Xmls, [string]$Prefix, [int64]$Bytes, [bool]$Preview, [string]$Filter, [string[]]$Except, [bool]$ExceptGiven, [string]$RemoveNoise, [string]$Rules)
+    param([string[]]$Ids, [string[]]$Xmls, [string]$Prefix, [int64]$Bytes, [bool]$Preview, [string]$NoiseFilter, [string[]]$NoiseExcept, [bool]$NoiseExceptGiven, [string]$RemoveNoise, [string]$Rules)
     Set-StrictMode -Version 3.0
     $ErrorActionPreference = 'Stop'
     $verb = if ($Preview) { 'Would ' } else { '' }
@@ -327,16 +327,16 @@ $configure = {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
         $keptFilter = if ($state -and $state.GetValue('NoiseFilter') -eq 'Off') { 'Off' } else { 'On' }
         $keptExcept = @(if ($state) { "$($state.GetValue('NoiseFilterExcept'))" -split ',' | Where-Object { $_ } })
-        if (-not $Filter) { $Filter = $keptFilter }
-        $Except = @(if ($ExceptGiven) { $Except | Where-Object { $_ } } else { $keptExcept })
-        $Xmls = @(& ([scriptblock]::Create($RemoveNoise)) -Xmls $Xmls -Filter $Filter -Except $Except)
-        $shown = "$Filter$(if ($Except) { ", without $($Except -join ', ')" })"
-        if ($Filter -eq $keptFilter -and ($Except -join ',') -eq ($keptExcept -join ',')) { Format-Step 'Noise filter' "Unchanged, $shown" }
+        if (-not $NoiseFilter) { $NoiseFilter = $keptFilter }
+        $NoiseExcept = @(if ($NoiseExceptGiven) { $NoiseExcept | Where-Object { $_ } } else { $keptExcept })
+        $Xmls = @(& ([scriptblock]::Create($RemoveNoise)) -Xmls $Xmls -Filter $NoiseFilter -Except $NoiseExcept)
+        $shown = "$NoiseFilter$(if ($NoiseExcept) { ", without $($NoiseExcept -join ', ')" })"
+        if ($NoiseFilter -eq $keptFilter -and ($NoiseExcept -join ',') -eq ($keptExcept -join ',')) { Format-Step 'Noise filter' "Unchanged, $shown" }
         else { Format-Step 'Noise filter' "${verb}Set to $shown" }
         if (-not $Preview) {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-            $key.SetValue('NoiseFilter', $Filter)
-            $key.SetValue('NoiseFilterExcept', $Except -join ',')
+            $key.SetValue('NoiseFilter', $NoiseFilter)
+            $key.SetValue('NoiseFilterExcept', $NoiseExcept -join ',')
             $key.SetValue('Rules', $Rules)
             $key.Dispose()
         }
