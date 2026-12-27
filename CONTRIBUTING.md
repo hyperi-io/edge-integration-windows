@@ -66,10 +66,11 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 |---|---|
 | `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall`, DNS tiers and overlays |
 | `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
-| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, and the decision on each Nextron and ACSC rule |
+| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.toml`, `sysmon/attack.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
+| `attack/` | MITRE ATT&CK's techniques, copied whole from hyperi-agent. Never edit them here |
 | `compliance/` | Profiles, names, schemas and test cases, copied from a hyperi-agent release. Never edit them here |
 | `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
@@ -84,7 +85,7 @@ uv run --locked --group lint ruff check .
 cd .. && uv run --project test --locked --group lint ansible-lint
 ```
 
-`render` after any module or `selection.csv` change, or `test_reference_is_current` fails.
+`render` after a change to `attack/attack.json` or anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. A new copy of `attack/` needs its SHA-256 in `ATTACK_SHA256` in `test/test_repo.py`.
 
 The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025, windows-2022 and windows-11-arm. The WEF tests don't run on ARM64. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
@@ -98,6 +99,8 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
+| Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
+| Add a WEF query and stop there | Add a row to `wef/hyperi-wef-attack.csv` for each event that suggests one ATT&CK technique | Windows forwards an event as it was written. A SIEM can only look the technique up |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |
@@ -111,7 +114,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|
 | hyperi-io/edge-integration-linux | The Linux sibling. Shares the README structure and the agents banner, whose hash a test checks in both |
 | hyperi-io/edge-integration-macos | The macOS sibling, same banner and structure |
-| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon cannot reach. Reads the WEF selections in `wef/`, and owns `compliance/` |
+| hyperi-io/hyperi-agent | The agent for what WEF and Sysmon can't reach. Reads the WEF selections in `wef/` and owns `compliance/` and `attack/` |
 | hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
-| olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv` and the ledger brought up to date |
+| olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.toml`. A new pin needs `selection.csv`, the ledger, `corrections.toml` and `attack.csv` brought up to date |

@@ -18,7 +18,7 @@ param()
 BeforeDiscovery {
     $Levels = 'low', 'medium', 'high'
 
-    # Trigger and Match get one argument: Marker, unique to the test, and
+    # Trigger and Match get one argument: Marker, unique to the test, Level, and
     # ProcessId, the process that ran the trigger. Match gets the Event fields too.
     $Detections = @(
         @{
@@ -40,11 +40,37 @@ BeforeDiscovery {
             }
         }
         @{
+            Name    = 'filter driver unload, with its ATT&CK tag'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = { param($t) & "$env:SystemRoot\System32\fltMC.exe" unload $t.Marker | Out-Null }
+            Match   = { param($t) $t.Event.CommandLine -like "*$($t.Marker)*" -and $t.Event.RuleName -like '*T1685*' }
+        }
+        @{
+            Name    = 'export of a key under SYSTEM, without the ATT&CK tag of the whole hive'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = { param($t) & "$env:SystemRoot\System32\cmd.exe" /c "reg.exe export HKLM\SYSTEM\$($t.Marker) $env:TEMP\$($t.Marker).reg 2>nul" }
+            Match   = {
+                param($t)
+                $t.Event.Image -like '*\reg.exe' -and $t.Event.CommandLine -like "*$($t.Marker)*" -and
+                $t.Event.RuleName -like '*T1012*'
+            }
+        }
+        @{
             Name    = 'any other process start: label.exe'
             EventId = 1
             Fires   = 'medium', 'high'
             Trigger = { & "$env:SystemRoot\System32\label.exe" /? | Out-Null }
             Match   = { param($t) $t.Event.Image -like '*\label.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+        }
+        @{
+            # Sysmon logs this only while "excludes any" means "has none of them", the reverse of Microsoft's page.
+            Name    = 'Defender tool attackers use, in the excluded Defender folder: MpCmdRun.exe'
+            EventId = 1
+            Fires   = 'medium', 'high'
+            Trigger = { & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -h | Out-Null }
+            Match   = { param($t) $t.Event.Image -like '*\Program Files\Windows Defender\MpCmdRun.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
         }
         @{
             Name    = 'conhost.exe --headless running a command'
@@ -285,6 +311,19 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
         }
         @{
+            Name    = 'port forward, with its ATT&CK tag and not the one of any service key'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\PortProxy\v4tov4\tcp'
+                if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+                Set-ItemProperty -LiteralPath $key -Name $t.Marker -Value 'probe'
+                Remove-ItemProperty -LiteralPath $key -Name $t.Marker
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\PortProxy\v4tov4\tcp\$($t.Marker)" -and $t.Event.RuleName -like '*T1090.001*' }
+        }
+        @{
             Name    = 'task scheduler library loaded, with its ATT&CK tag'
             EventId = 7
             Fires   = 'low', 'medium', 'high'
@@ -322,6 +361,7 @@ BeforeDiscovery {
                 ($t.Event.RuleName -like '*T1055*' -or $t.Event.ImageLoaded -match '\\(mscoree|mscoreeis?|clr|clrjit|mscorlib(\.ni)?)\.dll$')
             }
         }
+        # High logs pipes with no include rule, so no rule names those events.
         @{
             Name    = 'named pipe with a RemCom name'
             EventId = 17
@@ -331,7 +371,7 @@ BeforeDiscovery {
                 $pipe = New-Object IO.Pipes.NamedPipeServerStream("remcom_$($t.Marker)")
                 $pipe.Dispose()
             }
-            Match   = { param($t) $t.Event.PipeName -like "*remcom_$($t.Marker)*" }
+            Match   = { param($t) $t.Event.PipeName -like "*remcom_$($t.Marker)*" -and ($t.Level -eq 'high' -or $t.Event.RuleName -like '*technique_id=T*') }
         }
         @{
             Name    = 'named pipe with a Cobalt Strike default name'
@@ -342,7 +382,7 @@ BeforeDiscovery {
                 $pipe = New-Object IO.Pipes.NamedPipeServerStream("msagent_$($t.Marker)")
                 $pipe.Dispose()
             }
-            Match   = { param($t) $t.Event.PipeName -like "*msagent_$($t.Marker)*" }
+            Match   = { param($t) $t.Event.PipeName -like "*msagent_$($t.Marker)*" -and ($t.Level -eq 'high' -or $t.Event.RuleName -like '*technique_id=T*') }
         }
     )
 }
@@ -395,6 +435,12 @@ BeforeAll {
         return $null
     }
 
+    function Get-LoadedText {
+        # The rules Sysmon has loaded, whose text is UTF-16.
+        $rules = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters').Rules
+        return [Text.Encoding]::GetEncoding(28591).GetString([byte[]]$rules) -replace "`0"
+    }
+
     function Install-Sysmon {
         # sysmon -c returns before the service applies the rules, which it logs as event 16.
         param([hashtable]$Arguments)
@@ -418,11 +464,14 @@ Describe 'Install-HyperiSysmon' {
     }
 
     It 'previews under -WhatIf, changes nothing and leaves no staging folder' {
+        $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $recorded = "$(Get-ItemProperty -LiteralPath $record -ErrorAction SilentlyContinue)"
         $temp = Join-Path $env:SystemRoot 'Temp'
         $before = @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count
         $service = [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'")
-        $result = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AcceptEula -WhatIf
+        $result = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AttackLabels on -AcceptEula -WhatIf
         $result.Action | Should -Be 'Unchanged'
+        "$(Get-ItemProperty -LiteralPath $record -ErrorAction SilentlyContinue)" | Should -Be $recorded
         @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count | Should -Be $before
         [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'") | Should -Be $service
     }
@@ -432,7 +481,7 @@ Describe 'level <_>' -ForEach $Levels {
     BeforeAll {
         $script:Level = $_
         $script:Config = Join-Path $script:Sysmon "hyperi-sysmon-$_.xml"
-        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config }
+        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config; AttackLabels = 'on' }
     }
 
     It 'loads the config' {
@@ -440,8 +489,10 @@ Describe 'level <_>' -ForEach $Levels {
         $script:Applied.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Config -Algorithm SHA256).Hash
     }
 
-    It 'changes nothing on a second run' {
-        (& $script:Installer -ConfigPath $script:Config -AcceptEula).Action | Should -Be 'Unchanged'
+    It 'changes nothing on a second run, and keeps the labels the host has' {
+        $again = & $script:Installer -ConfigPath $script:Config -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'on'
     }
 
     It 'lets Event Log Readers read the Sysmon channel, so WEF can forward it' {
@@ -451,7 +502,7 @@ Describe 'level <_>' -ForEach $Levels {
     }
 
     It '<Name>' -ForEach $Detections {
-        $test = @{ Marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12); ProcessId = $PID }
+        $test = @{ Marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12); ProcessId = $PID; Level = $script:Level }
         $since = (Get-Date).AddSeconds(-1)
         & $Trigger $test
 
@@ -499,7 +550,7 @@ Describe 'the hourly TLS check' {
 Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
     BeforeAll {
         $script:Tier = $_
-        $applied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml'); DnsTier = $_ }
+        $applied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml'); DnsTier = $_; AttackLabels = 'on' }
         $script:TierApplied = $applied
     }
 
@@ -528,7 +579,7 @@ Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
 
 Describe 'domain controller overlay at low' {
     BeforeAll {
-        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = 'dc' }
+        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = 'dc'; AttackLabels = 'on' }
     }
 
     It 'loads the composed config' {
@@ -556,11 +607,11 @@ Describe 'domain controller overlay at low' {
 }
 
 Describe '<Name> overlay at low' -ForEach @(
-    @{ Name = 'webserver'; Parent = 'w3wp.exe' }
-    @{ Name = 'sql'; Parent = 'sqlservr.exe' }
+    @{ Name = 'webserver'; Parent = 'w3wp.exe'; Technique = 'T1505.003' }
+    @{ Name = 'sql'; Parent = 'sqlservr.exe'; Technique = 'T1505.001' }
 ) {
     BeforeAll {
-        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = $Name }
+        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = $Name; AttackLabels = 'on' }
         # A copy of cmd.exe under the server's image name stands in for the server.
         $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path $script:Folder | Out-Null
@@ -582,6 +633,14 @@ Describe '<Name> overlay at low' -ForEach @(
         Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ Server = $script:Server } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
     }
 
+    It 'tags a process <Parent> starts with its own technique, not that of a rule on the process' {
+        $since = (Get-Date).AddSeconds(-1)
+        & $script:Server /c "$env:SystemRoot\System32\whoami.exe" | Out-Null
+        $match = { param($t) $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentImage -eq $t.Server }
+        $found = Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ Server = $script:Server } -WaitSeconds 20
+        $found.RuleName | Should -BeLike "technique_id=$Technique,*"
+    }
+
     It 'logs an executable <Parent> writes' {
         $target = Join-Path $script:Folder ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.exe')
         $since = (Get-Date).AddSeconds(-1)
@@ -596,7 +655,7 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
         $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
         $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
-        & $script:Installer -ConfigPath $low -AcceptEula | Out-Null
+        & $script:Installer -ConfigPath $low -AttackLabels on -AcceptEula | Out-Null
         $script:LowRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
         & $script:Installer -ConfigPath $script:High -AcceptEula | Out-Null
         $script:HighRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
@@ -613,16 +672,137 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
         $now = [byte[]](Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
         [Convert]::ToBase64String($now) | Should -Be ([Convert]::ToBase64String([byte[]]$script:HighRules))
     }
+
+    It 'keeps the labels when the edit took them out' {
+        Set-ItemProperty -LiteralPath $script:Parameters -Name Rules -Value ([byte[]](0..63)) -Type Binary
+        $repaired = & $script:Installer -ConfigPath $script:High -AcceptEula
+        $repaired.Action | Should -Be 'ConfigUpdated'
+        $repaired.AttackLabels | Should -Be 'on'
+        $repaired.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+    }
 }
 
 Describe 'Install-HyperiSysmon records what it loaded' {
-    It 'writes ConfigFileHash, DnsTier and Overlay for deployment tools' {
+    It 'writes ConfigFileHash, DnsTier, Overlay and AttackLabels for deployment tools' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula | Out-Null
+        & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AttackLabels on -AcceptEula | Out-Null
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
         $state.DnsTier | Should -Be 'full'
         $state.Overlay | Should -Be 'dc,sql'
+        $state.AttackLabels | Should -Be 'on'
+    }
+
+    It 'leaves the record alone under -WhatIf' {
+        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
+    }
+}
+
+Describe 'Install-HyperiSysmon -AttackLabels off' {
+    BeforeAll {
+        $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $script:Off = Install-Sysmon @{ ConfigPath = $script:Low; DnsTier = 'full'; Overlay = 'webserver'; AttackLabels = 'off' }
+    }
+
+    It 'takes the DNS tier and the overlay without labels too' {
+        $names = Get-LoadedText
+        $names | Should -Match 'rule=include_'
+        $names | Should -Not -Match 'technique_id='
+        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $since = (Get-Date).AddSeconds(-1)
+        # Low's own tier skips a lookup by curl.exe.
+        & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 5 "https://$marker.example.com/"
+        $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" -and $t.Event.Image -like '*\curl.exe' }
+        Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+
+    It 'loads the config without labels and records the file it was given' {
+        $script:Off.Action | Should -BeIn 'Installed', 'ConfigUpdated'
+        $script:Off.AttackLabels | Should -Be 'off'
+        $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $state.AttackLabels | Should -Be 'off'
+        $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
+    }
+
+    It 'names whoami after its rule, with no technique' {
+        $since = (Get-Date).AddSeconds(-1)
+        & "$env:SystemRoot\System32\whoami.exe" | Out-Null
+        $match = { param($t) $t.Event.Image -like '*\whoami.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+        $found = Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ ProcessId = $PID } -WaitSeconds 20
+        $found.RuleName | Should -BeLike 'rule=include_*'
+        $found.RuleName | Should -Not -BeLike '*technique*'
+    }
+
+    It 'stays off on a run that does not say' {
+        $again = & $script:Installer -ConfigPath $script:Low -DnsTier full -Overlay webserver -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'off'
+    }
+
+    It 'takes the technique off the names of an edited config, and changes nothing on a second run' {
+        $own = Join-Path $TestDrive 'own.xml'
+        (Get-Content -LiteralPath $script:Low -Raw).Replace('>whoami.exe<', '>whoami2.exe<') | Set-Content -LiteralPath $own -NoNewline
+        (& $script:Installer -ConfigPath $own -Overlay webserver -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        $loaded = Get-LoadedText
+        $loaded | Should -Match 'whoami2\.exe'
+        $loaded | Should -Not -Match 'technique_id='
+        $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.AttackLabels | Should -Be 'off'
+    }
+
+    It 'takes a technique written with spaces off, and a name that is a technique alone' {
+        $own = Join-Path $TestDrive 'spaced.xml'
+        $name = 'name="technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land">whoami.exe<'
+        $text = Get-Content -LiteralPath $script:Low -Raw
+        $text | Should -Match ([regex]::Escape($name))
+        $text = $text.Replace($name, 'name="rule=site_watch, technique_id=T1033, technique_name=System Owner/User Discovery">whoami.exe<')
+        ([regex]'(name="technique_id=[^"]*?),rule=[^"]*"').Replace($text, '$1"', 1) | Set-Content -LiteralPath $own -NoNewline
+        (& $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        $loaded = Get-LoadedText
+        $loaded | Should -Match 'rule=site_watch'
+        $loaded | Should -Not -Match 'technique_'
+    }
+
+    It 'loads a config with no technique as it is' {
+        $own = Join-Path $TestDrive 'no-technique.xml'
+        $text = (Get-Content -LiteralPath $script:Low -Raw) -replace 'technique_id=[^"]*?,rule=', 'rule=' -replace '\r?\n', "`r`n"
+        ([xml]$text).SelectNodes("//*[contains(@name, 'technique_')]").Count | Should -Be 0
+        [IO.File]::WriteAllText($own, $text)
+        $result = & $script:Installer -ConfigPath $own -AcceptEula
+        $result.AttackLabels | Should -Be 'off'
+        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $own -Algorithm SHA256).Hash
+    }
+
+    It 'takes a record it does not know as off' {
+        Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels -Value 'true'
+        (& $script:Installer -ConfigPath $script:Low -AcceptEula).AttackLabels | Should -Be 'off'
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
+    }
+
+    It 'keeps the last choice where a change of it fails to load' {
+        $newer = Join-Path $TestDrive 'newer.xml'
+        New-NewerConfig -From $script:Low -To $newer
+        { & $script:Installer -ConfigPath $newer -AttackLabels on -AcceptEula } | Should -Throw
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
+    }
+
+    It 'reads a read-only config' {
+        $given = Join-Path $TestDrive 'read-only.xml'
+        Copy-Item -LiteralPath $script:Low -Destination $given
+        [IO.File]::SetAttributes($given, [IO.FileAttributes]::ReadOnly)
+        try { (& $script:Installer -ConfigPath $given -Overlay sql -AcceptEula).Action | Should -Be 'ConfigUpdated' }
+        finally { [IO.File]::SetAttributes($given, [IO.FileAttributes]::Normal) }
+    }
+
+    It 'turns back on' {
+        $result = & $script:Installer -ConfigPath $script:Low -AttackLabels on -AcceptEula
+        $result.AttackLabels | Should -Be 'on'
+        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 }
 
@@ -652,6 +832,17 @@ Describe 'Install-HyperiSysmon when a step fails' {
     AfterAll {
         Remove-Item -LiteralPath $script:Work -Recurse -Force
         & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
+    }
+
+    It 'reads the built-in Sysmon by a path a 32-bit PowerShell can open' {
+        $script:Reachable = Join-Path $script:Work 'sysmon.exe'
+        Copy-Item -LiteralPath $script:Before.Path -Destination $script:Reachable
+        Mock Get-BuiltInSysmonPath { $script:Reachable }
+        Mock Get-CimInstance { [pscustomobject]@{ PathName = "$env:windir\System32\sysmon.exe" } } -ParameterFilter { $Filter -like "*'$($script:Before.Name)'*" }
+        $found = Get-InstalledSysmon
+        $found.BuiltIn | Should -BeTrue
+        $found.Path | Should -Be $script:Reachable
+        $found.Version | Should -Be $script:Before.Version
     }
 
     It 'puts the old Sysmon back when the new one does not install' {
@@ -731,7 +922,8 @@ Describe 'Install-HyperiSysmon when a step fails' {
         Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 
-    It 'says so when neither goes back' {
+    It 'says so when neither goes back, and keeps the host''s labels for the next run' {
+        Save-Label -Labels 'on'
         # A folder where the program goes stops the old one going back.
         $blocker = Join-Path $script:Work 'blocker.cmd'
         Set-Content -LiteralPath $blocker -Value "@mkdir `"$($script:Before.Path)`" 2>nul", '@echo the driver is blocked', '@exit /b 5'
@@ -739,8 +931,11 @@ Describe 'Install-HyperiSysmon when a step fails' {
             { Switch-Sysmon -Installed $script:Before.Path -Source $blocker -Config $script:Low -Staging $script:Work } |
                 Should -Throw 'This host has no Sysmon*the driver is blocked*'
         }
-        finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force }
+        # Where Sysmon's own uninstall crashes, no folder is there to remove, and an error here would hide the crash.
+        finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force -ErrorAction SilentlyContinue }
         Get-InstalledSysmon | Should -BeNullOrEmpty
+        Get-Recorded -Name AttackLabels | Should -Be 'on'
+        Get-Recorded -Name ConfigFileHash | Should -BeNullOrEmpty
     }
 
     It 'asks for a restart while Windows still lists a service whose key is gone' {
@@ -826,6 +1021,11 @@ Describe 'Install-HyperiSysmon -Uninstall' {
     It 'reports NotInstalled when run again' {
         (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
     }
+
+    It 'records nothing when an install fails' {
+        { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AttackLabels on -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
+    }
 }
 
 Describe 'Install-HyperiSysmon from a folder an administrator names' {
@@ -846,6 +1046,7 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
 
     It 'installs Sysmon from the folder' {
         $script:FromFolder.Action | Should -Be 'Installed'
+        $script:FromFolder.AttackLabels | Should -Be 'off'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -Not -BeNullOrEmpty
     }
 
@@ -877,16 +1078,16 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         catch { $script:Failure = $_.Exception.Message }
         finally { Remove-Item -LiteralPath $newer }
         $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").State
-        $script:Recorded = Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $script:Recorded = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $script:Second = & $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula
     }
 
     AfterAll { & $script:Installer -Uninstall | Out-Null }
 
-    It 'goes back when neither can read the config, and drops the record of the old config' {
+    It 'goes back when neither can read the config, and records its labels alone' {
         $script:Failure | Should -BeLike "*is back, running Sysmon's default config*"
         $script:Running | Should -Be 'Running'
-        $script:Recorded | Should -BeFalse
+        @($script:Recorded.PSObject.Properties.Name | Where-Object { $_ -notlike 'PS*' }) | Should -Be 'AttackLabels'
     }
 
     It 'changes to the built-in one with this config' {
@@ -895,7 +1096,9 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         "$($script:AfterPreview)" | Should -Be 'Disabled Running'
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
-        $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        # The host's recorded choice.
+        $script:Second.AttackLabels | Should -Be 'off'
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }
@@ -916,6 +1119,14 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
     It 'loads the config into it' {
         $script:OnBuiltIn.BuiltIn | Should -BeTrue
         $script:OnBuiltIn.Action | Should -Be 'ConfigUpdated'
+    }
+
+    It 'finds it from a 32-bit PowerShell' {
+        $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& '$($script:Installer)' -ConfigPath '$low' -AcceptEula | ConvertTo-Json"
+        $again = $said -join "`n" | ConvertFrom-Json
+        $again.BuiltIn | Should -BeTrue
+        $again.Action | Should -Be 'Unchanged'
     }
 
     It 'leaves it in place and installs no Sysinternals Sysmon' {

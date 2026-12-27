@@ -12,7 +12,7 @@ import filecmp
 import itertools
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 from pathlib import Path
 
 import pytest
@@ -23,6 +23,7 @@ import sysmon_build
 STACK = list(itertools.pairwise(sysmon_build.LEVELS))
 TIERS = list(sysmon_build.dns_tiers()["tiers"])
 TIER_STACK = list(itertools.pairwise(TIERS))
+KIRO = "rule=AI hooks: Kiro"
 
 
 def filters(path: Path) -> dict[tuple[str, str], set[str]]:
@@ -44,23 +45,99 @@ def filters(path: Path) -> dict[tuple[str, str], set[str]]:
 
 
 @pytest.fixture(scope="session")
-def rendered(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    """Render every level from the selection into a scratch directory."""
-    out = tmp_path_factory.mktemp("sysmon")
-    paths = {level: out / f"{level}.xml" for level in sysmon_build.LEVELS}
-    for level, path in paths.items():
-        sysmon_build.render(level, path)
-    for tier in TIERS:
-        paths[f"dns-{tier}"] = out / f"dns-{tier}.xml"
-        sysmon_build.render_dns(tier, paths[f"dns-{tier}"])
-    return paths
+def written(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Build every config into a scratch folder."""
+    folder = tmp_path_factory.mktemp("sysmon")
+    sysmon_build.write_all(folder)
+    return folder
 
 
-@pytest.mark.parametrize("tier", TIERS)
-def test_dns_reference_is_current(rendered: dict[str, Path], tier: str) -> None:
-    assert filecmp.cmp(
-        rendered[f"dns-{tier}"], sysmon_build.dns_reference(tier), shallow=False
-    ), f"sysmon/dns/hyperi-dns-{tier}.xml is stale: run sysmon_build.py render"
+@pytest.fixture(scope="session")
+def rendered(written: Path) -> dict[str, Path]:
+    """Return the new build of every level and DNS tier."""
+    places = {level: sysmon_build.reference(level) for level in sysmon_build.LEVELS}
+    places |= {f"dns-{tier}": sysmon_build.dns_reference(tier) for tier in TIERS}
+    home = sysmon_build.SYSMON
+    return {name: written / path.relative_to(home) for name, path in places.items()}
+
+
+def configs(folder: Path) -> set[Path]:
+    """Return the place of every built config in a folder."""
+    return {path.relative_to(folder) for path in folder.rglob("hyperi-*.xml")}
+
+
+def rule_names(config: Path) -> list[str]:
+    return [node.get("name", "") for node in ET.parse(config).iter()]
+
+
+def test_configs_are_current(written: Path) -> None:
+    folder = sysmon_build.SYSMON
+    assert configs(folder) == configs(written)
+    for place in configs(folder):
+        assert filecmp.cmp(written / place, folder / place, shallow=False), (
+            f"sysmon/{place} is stale: "
+            "run `uv run --locked python sysmon_build.py render` in test/"
+        )
+
+
+def test_names_without_labels_never_change(written: Path) -> None:
+    # Sites search on these names, and a renamed module file would change one.
+    names: set[str] = set()
+    for place in configs(written):
+        for name in rule_names(written / place):
+            found = re.search(r"(?:^|,)(rule=.*)", name)
+            assert found or "technique_" not in name, f"{place}: {name} has no rule="
+            if found:
+                names.add(found[1])
+    listed = Path(__file__).with_name("sysmon_rule_names.txt")
+    assert sorted(names) == listed.read_text(encoding="utf-8").splitlines(), (
+        f"{listed.name} lists other names"
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        (
+            "technique_id=T1,technique_name=a, b",
+            "technique_id=T1,technique_name=a, b,X",
+        ),
+        (f"technique_id=T1546,technique_name=a,{KIRO}", None),
+        (KIRO, None),
+    ],
+)
+def test_full_name(name: str, found: str | None) -> None:
+    wanted = found.replace("X", "rule=include_x") if found else name
+    assert sysmon_build.full_name(name, "10_process_access/include_x.xml") == wanted
+
+
+def test_current_name() -> None:
+    old = "technique_id=T1021.004,technique_name=Remote Services: SSH"
+    new = "technique_id=T1021.004,technique_name=SSH"
+    assert sysmon_build.current_name(old) == new
+    assert sysmon_build.current_name(f"{old},rule=a") == f"{new},rule=a"
+    unknown = "technique_id=T0000,technique_name=a"
+    for name in ("AI hooks: Kiro", unknown):
+        assert sysmon_build.current_name(name) == name
+
+
+@pytest.mark.parametrize(
+    ("relation", "name", "inside", "found"),
+    [
+        ("and", "Fltmc", "technique_id=T1685,technique_name=a", "technique_id=T1685"),
+        ("and", "Fltmc", "a", "Fltmc"),
+        ("and", "technique_id=T1", "technique_id=T1685", "technique_id=T1"),
+        # The condition that matched names the event here, so the rule keeps its name.
+        ("or", "Fltmc", "technique_id=T1685", "Fltmc"),
+    ],
+)
+def test_technique_on_rule(relation: str, name: str, inside: str, found: str) -> None:
+    root = ET.fromstring(
+        f'<Sysmon><Rule groupRelation="{relation}" name="{name}">'
+        f'<Image>a</Image><Image name="{inside}">b</Image></Rule></Sysmon>'
+    )
+    sysmon_build.technique_on_rule(root)
+    assert root[0].get("name", "").split(",")[0] == found
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -72,14 +149,6 @@ def test_level_carries_its_default_dns_tier(
         k: v for k, v in filters(rendered[level]).items() if k[0] == "DnsQuery"
     }
     assert dns_of_level == filters(rendered[f"dns-{tier}"])
-
-
-@pytest.mark.parametrize("level", sysmon_build.LEVELS)
-def test_reference_is_current(rendered: dict[str, Path], level: str) -> None:
-    assert filecmp.cmp(rendered[level], sysmon_build.reference(level), shallow=False), (
-        f"sysmon/hyperi-sysmon-{level}.xml is stale: "
-        "run `uv run --locked python sysmon_build.py render` in test/"
-    )
 
 
 def test_selection_accounts_for_every_upstream_module() -> None:
@@ -120,6 +189,7 @@ def test_selection_flags_are_y_or_n() -> None:
     path = sysmon_build.SYSMON / "selection.csv"
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
+            assert None not in row, f"{row['module']}: a comma outside quotes"
             flags = {row[flag] for flag in (*sysmon_build.LEVELS, "reviewed")}
             assert flags <= {"y", "n"}, row["module"]
 
@@ -143,8 +213,8 @@ def test_heavier_level_logs_what_the_lighter_does(
             assert light[included] <= heavy[included], (
                 f"{heavier} drops {event} includes that {lighter} has"
             )
-        if included in light and included not in heavy:
-            # Only a host can tell whether new excludes hit what the includes logged.
+        if event == "DnsQuery" and included in light and included not in heavy:
+            # The heavier DNS tiers leave out lookups that `targeted` logs by name.
             continue
         assert heavy.get(excluded, set()) <= light.get(excluded, set()), (
             f"{heavier} excludes {event} events that {lighter} logs"
@@ -158,6 +228,99 @@ def test_ledger_accounts_for_every_source_rule(source: str) -> None:
     wanted = sysmon_build.candidates(source)
     assert wanted - set(rows) == set(), f"{source} rules with no ledger row"
     assert set(rows) - wanted == set(), f"ledger rows for rules {source} no longer has"
+
+
+def merged_modules() -> dict[str, Path]:
+    """Return the file of every module that a level, DNS tier or overlay merges."""
+    modules: dict[str, Path] = {}
+    for level in sysmon_build.LEVELS:
+        modules.update(sysmon_build.level_modules(level))
+    for tier in TIERS:
+        modules.update(sysmon_build.dns_modules(tier))
+    for paths in sysmon_build.overlays().values():
+        modules.update({p: sysmon_build.SYSMON / "modules" / p for p in paths})
+    return modules
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [
+        sysmon_build.FIRST,
+        set(sysmon_build.CATCH_ALL),
+        sysmon_build.corrections().keys(),
+        sysmon_build.attack_rows().keys(),
+    ],
+    ids=["FIRST", "CATCH_ALL", "corrections.toml", "attack.csv"],
+)
+def test_a_list_names_modules_the_build_merges(listed: Set[str]) -> None:
+    assert not listed - merged_modules().keys()
+
+
+def test_every_rule_has_an_attack_decision() -> None:
+    rows = sysmon_build.attack_rows()
+    for module, path in merged_modules().items():
+        taken = sysmon_build.label(module, sysmon_build.read_module(module, path)[0])
+        assert None not in taken, f"{module}: a rule with no attack.csv row"
+        unused = set(range(len(rows.get(module, [])))) - set(taken)
+        assert not unused, f"{module}: attack.csv rows no rule takes: {unused}"
+
+
+def test_a_correction_whose_text_is_gone_stops_the_build(tmp_path: Path) -> None:
+    source = tmp_path / "module.xml"
+    source.write_text("<Sysmon/>", encoding="utf-8")
+    module = next(iter(sysmon_build.corrections()))
+    with pytest.raises(ValueError, match="no longer has"):
+        sysmon_build.read_module(module, source)
+
+
+NAMED = 'name="technique_id=T1003,technique_name=OS Credential Dumping"'
+
+
+@pytest.mark.parametrize(
+    ("group", "rule", "found"),
+    [
+        ("", "<Image>a</Image>", ["image[is]a"]),
+        ("", f"<Image {NAMED}>a</Image>", []),
+        (NAMED, "<Image>a</Image>", []),
+        ('name="Proxy changes"', "<Image>a</Image>", ["image[is]a"]),
+        (
+            "",
+            f'<Rule groupRelation="or"><Image {NAMED}>a</Image><Image>b</Image></Rule>',
+            ["image[is]b"],
+        ),
+        (
+            "",
+            f'<Rule groupRelation="and"><Image {NAMED}>a</Image></Rule>',
+            [],
+        ),
+        (
+            "",
+            '<Rule groupRelation="and"><Image>a</Image><Image>b</Image></Rule>',
+            ["image[is]a && image[is]b"],
+        ),
+        ("", "<!-- a --><Image>a</Image>", ["image[is]a"]),
+        (
+            "",
+            '<Rule groupRelation="or"><!-- a --><Image>a</Image></Rule>',
+            ["image[is]a"],
+        ),
+        (
+            "",
+            '</ProcessCreate><ProcessCreate onmatch="exclude"><Image>a</Image>',
+            [],
+        ),
+    ],
+)
+def test_unlabelled_finds_rules_with_no_technique(
+    group: str, rule: str, found: list[str]
+) -> None:
+    root = ET.fromstring(
+        f'<Sysmon><RuleGroup {group}><ProcessCreate onmatch="include">{rule}'
+        "</ProcessCreate></RuleGroup></Sysmon>",
+        ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)),
+    )
+    rules = sysmon_build.unlabelled(root)
+    assert [sysmon_build.condition_text(r) for r in rules] == found
 
 
 def test_ledger_decisions_are_complete() -> None:
@@ -174,8 +337,8 @@ IMAGE_FIELDS = frozenset(
 
 def condition_matches(condition: str, value: str, path: str) -> bool:
     """Return whether a Sysmon filter condition matches a path, case-insensitively."""
-    value, path = value.strip().lower(), path.lower()
-    parts = [part.strip() for part in value.split(";") if part.strip()]
+    value, path = value.lower(), path.lower()
+    parts = [part for part in value.split(";") if part]
     if "<" in path and "\\" in path:
         # LOLBAS writes a variable folder as <version>, <username> and the like.
         pattern = r"[^\\]*".join(
@@ -201,6 +364,7 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
         "contains any": lambda: any(part in path for part in parts),
         "contains all": lambda: all(part in path for part in parts),
         "excludes": lambda: value not in path,
+        # Sysmon does the reverse of what Microsoft's page says for these two.
         "excludes any": lambda: not any(part in path for part in parts),
         "excludes all": lambda: not all(part in path for part in parts),
     }
@@ -259,6 +423,7 @@ EMPTY_KEYS = (
     rf"{VERSION_KEY}\authentication\credential providers\{{a}}",
     rf"{VERSION_KEY}\authentication\plap providers\{{a}}",
     rf"{VERSION_KEY}\explorer\browser helper objects\{{a}}",
+    r"hklm\software\microsoft\internet explorer\explorer bars\{a}",
 )
 CSRSS = r"c:\windows\system32\csrss.exe"
 SVCHOST = r"c:\windows\system32\svchost.exe"
@@ -280,17 +445,39 @@ OWNED_SUFFIXES = frozenset(
         "ocsp.identrust.com",
     }
 )
+OWNED_NAMES = frozenset(
+    {
+        "amazontrust.com",
+        "crl.verisign.com",
+        "cscasha2.ocsp-certum.com",
+        "localhost",
+        "msocsp.com",
+        "ocsp.comodoca.com",
+        "ocsp.entrust.net",
+        "ocsp.godaddy.com",
+        "ocsp.int-x3.letsencrypt.org",
+        "ocsp.msocsp.com",
+        "ocsp.sectigo.com",
+        "ocsp.verisign.com",
+        "pki-goog.l.google.com",
+        "pki.goog",
+        "status.rapidssl.com",
+        "status.thawte.com",
+        "subca.ocsp-certum.com",
+    }
+)
 
 
 def loose_exclusions(root: ET.Element) -> list[str]:
     """Return each exclusion that a process can pick its own way into.
 
     An anchor is something it can't pick: its image in an administrator-only
-    folder, a file written there, a full machine registry path, a DNS name,
+    folder, a file written there, a full machine registry path, an owned DNS name,
     an entry in TRUSTED, csrss.exe as the parent with its command line, or a
     key being created that isn't in EMPTY_KEYS. A file that is loaded must be
     pinned as well, or any library can take its name. A svchost.exe start
-    needs services.exe as its parent, or hollowing one is hidden.
+    needs services.exe as its parent, or hollowing one is hidden. A tampering
+    event's image is the victim, so only a kernel pseudo-image counts there.
     """
 
     def pinned(node: ET.Element) -> bool:
@@ -320,8 +507,8 @@ def loose_exclusions(root: ET.Element) -> list[str]:
             return pinned(node)
         condition = node.get("condition", "is")
         if node.tag == "QueryName":
-            owned = text(node) in OWNED_SUFFIXES
-            return condition == "is" or (condition == "end with" and owned)
+            owned = {"is": OWNED_NAMES, "end with": OWNED_SUFFIXES}
+            return text(node) in owned.get(condition, ())
         return condition == "is" and (node.tag, text(node)) in TRUSTED
 
     def text(node: ET.Element) -> str:
@@ -335,6 +522,8 @@ def loose_exclusions(root: ET.Element) -> list[str]:
                 if c.tag == tag and c.get("condition", "is") in conditions and text(c)
             }
 
+        if event == "ProcessTampering":
+            return not chosen("Image", "is") & {i.lower() for i in KERNEL_IMAGES}
         parents = chosen("ParentImage", "is")
         images = [c for c in group if c.tag == "Image"]
         if (
@@ -480,6 +669,9 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
         ('<QueryName condition="end with">example.co.uk</QueryName>', True),
         ('<QueryName condition="end with">example.com</QueryName>', True),
         ('<QueryName condition="contains">example.com</QueryName>', True),
+        ('<QueryName condition="is">example.com</QueryName>', True),
+        ('<QueryName condition="is">ocsp.digicert.com</QueryName>', True),
+        ('<QueryName condition="is">msocsp.com</QueryName>', False),
         ('<QueryName condition="is not">example.com</QueryName>', True),
         ("<IntegrityLevel>AppContainer</IntegrityLevel>", True),
         ("<EventType>CreateKey</EventType>", True),
@@ -495,6 +687,18 @@ def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
 def test_loose_exclusions_finds_one(exclusion: str, loose: bool) -> None:
     root = ET.fromstring(
         f'<Sysmon><ProcessCreate onmatch="exclude">{exclusion}</ProcessCreate></Sysmon>'
+    )
+    assert bool(loose_exclusions(root)) is loose
+
+
+@pytest.mark.parametrize(
+    ("image", "loose"),
+    [(r"C:\Program Files\Vendor\a.exe", True), ("&lt;unknown process&gt;", False)],
+)
+def test_a_tampered_program_is_no_anchor(image: str, loose: bool) -> None:
+    root = ET.fromstring(
+        '<Sysmon><ProcessTampering onmatch="exclude">'
+        f'<Image condition="is">{image}</Image></ProcessTampering></Sysmon>'
     )
     assert bool(loose_exclusions(root)) is loose
 
@@ -680,6 +884,8 @@ AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
             "T1003.004",
         ),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\comsvcs.dll", None),
+        (r"C:\Tools\powershell.exe", r"C:\Windows\System32\amsi.dll", "T1059.001"),
+        (POWERSHELL, r"C:\Windows\System32\amsi.dll", None),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\kernel32.dll", None),
     ],
 )
@@ -693,6 +899,7 @@ def test_image_load_is_logged_or_not(
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 CHROME_32 = CHROME.replace("Program Files", "Program Files (x86)")
+FIREFOX = r"C:\Program Files\Mozilla Firefox\firefox.exe"
 CONTROL = r"HKLM\System\CurrentControlSet"
 RUN = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
 TOOLBAR = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Internet Explorer\Toolbar\Locked"
@@ -703,6 +910,7 @@ MACHINE = r"HKLM\SOFTWARE\Microsoft"
 CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Providers"
 HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
 PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
+OPEN = r"HKU\S-1-5-21-1_Classes\ms-settings\shell\open\command\(Default)"
 MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
 SHELL = r"HKLM\SOFTWARE\Classes\Directory\shellex"
 DISABLED = "DWORD (0x00000004)"
@@ -732,10 +940,50 @@ POLICY_TEST = r"C:\Users\a\AppData\Local\Temp\__PSScriptPolicyTest_a.ps1"
 POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\{a}"
 
 
+EVENT_AUTOLOGGER = rf"{CONTROL}\Control\WMI\Autologger\EventLog-System\Start"
+CONSENT = r"Windows\CurrentVersion\CapabilityAccessManager\ConsentStore"
+WEBCAM = rf"HKU\S-1-5-21-1\SOFTWARE\Microsoft\{CONSENT}\webcam\a"
+FAKE_CHROME = r"C:\Users\a\Google\Chrome\Application\chrome.exe"
+COMSVCS = r"C:\Windows\System32\comsvcs.dll, MiniDump 600 C:\a.dmp full"
+COMSVCS_BY_NUMBER = r"C:\Windows\System32\comsvcs.dll #24 600 C:\a.dmp full"
+EXPLORER = r"C:\Windows\explorer.exe"
+OPERATOR = 'localgroup "Remote Desktop Users" a /add'
+FIREWALL_OFF = "advfirewall set allprofiles state off"
+FIREWALL_POLICY = rf"{CONTROL}\Services\SharedAccess\Parameters\FirewallPolicy"
+FIREWALL_APPS = rf"{FIREWALL_POLICY}\StandardProfile\AuthorizedApplications\List\a"
+SYSTEM32 = r"C:\Windows\System32"
+CODE_POLICY = rf"{SYSTEM32}\CodeIntegrity\CIPolicies\Active\a.cip"
+LSA = rf"{CONTROL}\Control\Lsa"
+NO_DEFINITIONS = {
+    "Image": MPCMDRUN,
+    "OriginalFileName": "MpCmdRun.exe",
+    "CommandLine": f"{MPCMDRUN} -RemoveDefinitions -All",
+}
+TEAMS = r"C:\Users\a\AppData\Local\Microsoft\Teams\current\Teams.exe"
+DEFENDER_DATA = r"C:\ProgramData\Microsoft\Windows Defender Advanced Threat Protection"
+SENSOR = rf"{DEFENDER_DATA}\Cache\a.dat"
+FAKE_SENSOR = r"C:\a\Windows Defender\a.exe"
+
+
+def command(name: str, arguments: str, parent: str = "") -> dict[str, str]:
+    image = rf"C:\Windows\System32\{name}"
+    return {
+        "Image": image,
+        "OriginalFileName": name,
+        "CommandLine": f"{image} {arguments}",
+        "ParentImage": parent or r"C:\Program Files\a\a.exe",
+    }
+
+
 def svchost(parent: str) -> dict[str, str]:
     image = r"C:\Windows\system32\svchost.exe"
     command = f"{image} -k netsvcs"
     return {"Image": image, "CommandLine": command, "ParentImage": parent}
+
+
+def chrome_helper(parent: str) -> dict[str, str]:
+    command = f'"{CHROME}" --type=renderer'
+    return {"Image": CHROME, "CommandLine": command, "ParentImage": parent}
 
 
 def new_key(target: str) -> dict[str, str]:
@@ -746,8 +994,8 @@ TLS_CHECK = r"C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1"
 WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
 
 
-def policy_test(user: str) -> dict[str, str]:
-    target = r"C:\Windows\Temp\__PSScriptPolicyTest_a.ps1"
+def policy_test(user: str, folder: str = "Temp") -> dict[str, str]:
+    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.ps1"
     return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
@@ -767,11 +1015,15 @@ def start_type(service: str, details: str) -> dict[str, str]:
     [
         ("RegistryEvent", start_type("UsoSvc", DISABLED), "T1685"),
         ("RegistryEvent", start_type("UsoSvc", MANUAL), None),
-        ("RegistryEvent", start_type("BITS", DISABLED), ""),
+        ("RegistryEvent", start_type("BITS", DISABLED), "T1543.003"),
         ("RegistryEvent", start_type("BITS", MANUAL), None),
         ("RegistryEvent", start_type("BITS", AUTOMATIC), None),
-        ("RegistryEvent", start_type("TrustedInstaller", DISABLED), ""),
-        ("RegistryEvent", start_type("DeviceAssociationService", DISABLED), ""),
+        ("RegistryEvent", start_type("TrustedInstaller", DISABLED), "T1543.003"),
+        (
+            "RegistryEvent",
+            start_type("DeviceAssociationService", DISABLED),
+            "T1543.003",
+        ),
         ("RegistryEvent", start_type("SysmonDrv", DISABLED), "T1685"),
         ("RegistryEvent", {"TargetObject": rf"{POLICY}\PreviousPolicyAreas"}, None),
         ("RegistryEvent", {"TargetObject": rf"{POLICY}\DllName"}, "T1484.001"),
@@ -779,7 +1031,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "ProcessAccess",
             {"SourceImage": TASKMGR, "TargetImage": LSASS, "GrantedAccess": "0x1FFFFF"},
-            "T1003",
+            "T1003.001",
         ),
         (
             "ProcessAccess",
@@ -788,9 +1040,9 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("RegistryEvent", {"TargetObject": AUTOLOGGER}, "T1685"),
         ("RegistryEvent", {"TargetObject": TIME_PROVIDER}, "T1547.003"),
-        ("RegistryEvent", new_key(MININT), ""),
+        ("RegistryEvent", new_key(MININT), "T1685.001"),
         ("RegistryEvent", new_key(rf"{MACHINE}\AMSI\Providers\{{a}}"), "T1685"),
-        ("RegistryEvent", new_key(rf"{CREDENTIALS}\{{a}}"), ""),
+        ("RegistryEvent", new_key(rf"{CREDENTIALS}\{{a}}"), "T1556"),
         ("RegistryEvent", new_key(rf"{PRE_LOGON}\{{a}}"), LOGGED),
         ("RegistryEvent", new_key(rf"{MENUS}\{{a}}"), LOGGED),
         ("RegistryEvent", new_key(rf"{SHELL}\DragDropHandlers\{{a}}"), LOGGED),
@@ -802,6 +1054,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
             {"TargetObject": rf"{MACHINE}\Windows\CurrentVersion\Run\a"},
             "T1547.001",
         ),
+        ("RegistryEvent", {"TargetObject": OPEN}, "T1548.002"),
         ("FileCreate", {"TargetFilename": TLS_CHECK}, "T1685"),
         ("FileDeleteDetected", {"TargetFilename": TLS_CHECK}, "T1685"),
         (
@@ -828,12 +1081,91 @@ def start_type(service: str, details: str) -> dict[str, str]:
                 "Image": r"C:\Tools\a.exe",
                 "TargetFilename": r"C:\Windows\CCM\Logs\a.bat",
             },
-            "",
+            "T1059.003",
         ),
+        ("RegistryEvent", start_type("WdFilter", DISABLED), "T1685"),
+        ("RegistryEvent", start_type("mpssvc", DISABLED), "T1686.003"),
+        ("RegistryEvent", start_type("VSS", DISABLED), "T1490"),
+        ("RegistryEvent", {"TargetObject": EVENT_AUTOLOGGER}, "T1685.001"),
+        ("RegistryEvent", {"TargetObject": WEBCAM, "Image": FAKE_CHROME}, "T1125"),
+        ("RegistryEvent", {"TargetObject": WEBCAM, "Image": CHROME}, None),
+        ("FileCreate", {"TargetFilename": r"C:\a\Startup\a.lnk"}, "T1547.001"),
+        ("FileCreate", {"TargetFilename": r"C:\a\a.csproj"}, "T1127"),
+        ("ProcessCreate", command("reg.exe", r"save HKLM\SAM C:\a"), "T1003.002"),
+        ("ProcessCreate", command("reg.exe", r"query HKLM\SAM"), "T1012"),
+        ("ProcessCreate", command("reg.exe", r"save HKLM\SECURITY C:\a"), "T1003.004"),
+        ("ProcessCreate", command("reg.exe", r"save HKLM\SYSTEM C:\a"), "T1003"),
+        ("ProcessCreate", command("reg.exe", r'save "HKLM\SYSTEM" C:\a'), "T1003"),
+        ("ProcessCreate", command("reg.exe", r"export HKLM\SYSTEM\a C:\a"), "T1012"),
+        (
+            "ProcessCreate",
+            command("reg.exe", r"query HKLM\SYSTEM\AutoSave /s"),
+            "T1012",
+        ),
+        ("ProcessCreate", command("rundll32.exe", COMSVCS_BY_NUMBER), "T1003.001"),
+        ("ProcessCreate", command("reg.exe", "save HKLM\\SYSTEM\tC:\\a"), "T1003"),
+        (
+            "ProcessCreate",
+            command("rundll32.exe", "comsvcs.dll,#-65512 6 a"),
+            "T1003.001",
+        ),
+        ("ProcessCreate", command("net.exe", "user /domain"), "T1087.002"),
+        ("ProcessCreate", command("net.exe", r"user a /homedir:\a/add"), "T1087.001"),
+        ("ProcessCreate", command("net.exe", "user a /delete"), "T1531"),
+        ("ProcessCreate", command("net.exe", "user a /active:no"), "T1531"),
+        ("ProcessCreate", command("net.exe", "user a /active:yes"), "T1098"),
+        ("ProcessCreate", command("net.exe", "user a b /ad"), "T1136.001"),
+        ("ProcessCreate", command("net.exe", OPERATOR), "T1098.007"),
+        ("ProcessCreate", command("net.exe", "localgroup a user /add"), "T1098.007"),
+        ("ProcessCreate", command("net.exe", "localgroup user"), "T1018"),
+        ("ProcessCreate", command("fltMC.exe", "unload a"), "T1685"),
+        ("ProcessCreate", command("netsh.exe", FIREWALL_OFF), "T1686.003"),
+        ("ProcessCreate", NO_DEFINITIONS, "T1685"),
+        ("RegistryEvent", start_type("BFE", DISABLED), "T1686.003"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\RunAsPPL"}, "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\NtlmMinClientSec"}, "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\Authentication"}, "T1547.002"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\mimilsa.log"}, "T1003.001"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\kiwissp.log"}, "T1547.005"),
+        ("FileCreate", {"TargetFilename": CODE_POLICY}, "T1685"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.txt"}, "T1574.010"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.exe"}, "T1574.010"),
+        ("RegistryEvent", {"TargetObject": FIREWALL_APPS}, "T1686.003"),
+        ("FileCreate", {"TargetFilename": r"C:\a\Downloads\a.ps1"}, "T1059.001"),
+        ("FileCreate", {"TargetFilename": r"C:\a\Desktop\a.docm"}, "T1059.005"),
+        ("FileCreate", {"TargetFilename": r"C:\a\a.rtf"}, ""),
+        ("FileCreate", {"TargetFilename": SENSOR, "Image": FAKE_SENSOR}, "T1685"),
+        ("FileCreate", {"TargetFilename": SENSOR, "Image": MPCMDRUN}, None),
+        (
+            "FileDeleteDetected",
+            {"TargetFilename": SENSOR, "Image": FAKE_SENSOR},
+            "T1685",
+        ),
+        ("FileDeleteDetected", {"TargetFilename": SENSOR, "Image": MPCMDRUN}, None),
+        ("ProcessAccess", {"SourceImage": TEAMS, "GrantedAccess": "0x1fffff"}, "T1036"),
+        (
+            "FileExecutableDetected",
+            {"Image": r"C:\Windows\System32\at.exe"},
+            "T1053.002",
+        ),
+        ("FileExecutableDetected", {"Image": r"C:\a\netstat.exe"}, None),
+        ("ProcessCreate", command("rundll32.exe", COMSVCS), "T1003.001"),
+        ("ProcessCreate", command("net.exe", "user a b /add"), "T1136.001"),
+        ("ProcessCreate", command("net1.exe", "user a b /add /dom"), "T1136.002"),
+        ("ProcessCreate", command("net.exe", "user"), "T1087.001"),
+        ("ProcessCreate", command("netstat.exe", "-ano"), "T1049"),
+        ("ProcessCreate", command("pwsh.exe", "-File a.ps1"), "T1059.001"),
+        ("ProcessCreate", command("at.exe", "\\\\a 12:00 a.exe"), "T1053.002"),
+        ("ProcessCreate", command("cmd.exe", r"/c dir C:\a"), "T1083"),
+        ("ProcessCreate", command("whoami.exe", "", EXPLORER), "T1033"),
+        ("ProcessCreate", command("a.exe", "--tools", EXPLORER), "T1204"),
+        ("ProcessAccess", {"TargetImage": LSASS, "GrantedAccess": "0x1"}, "T1003.001"),
+        ("CreateRemoteThread", {"SourceImage": r"D:\a.exe"}, LOGGED),
         ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
+        ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM", "SystemTemp"), None),
         ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
-        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, ""),
+        ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1547.001"),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
         ("ProcessCreate", svchost(WORD), "T1137"),
         ("ProcessCreate", sandboxed(r"C:\Windows\System32\whoami.exe"), "T1033"),
@@ -892,6 +1224,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("ProcessTampering", {"Image": r"C:\Tools\unknown process.exe"}, ""),
         ("ProcessTampering", {"Image": "<unknown process>"}, None),
+        ("ProcessTampering", {"Image": FIREFOX}, ""),
         (
             "FileCreate",
             {"Image": OUTLOOK, "TargetFilename": rf"{OUTLOOK_DATA}\Outlook.xml"},
@@ -900,7 +1233,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "FileCreate",
             {"Image": OUTLOOK, "TargetFilename": rf"{OUTLOOK_DATA}\VbaProject.OTM"},
-            "",
+            "T1137",
         ),
         (
             "FileCreate",
@@ -908,7 +1241,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
                 "Image": r"C:\Tools\Outlook.exe",
                 "TargetFilename": rf"{OUTLOOK_DATA}\Outlook.xml",
             },
-            "",
+            "T1137",
         ),
         (
             "ProcessAccess",
@@ -952,12 +1285,39 @@ def start_type(service: str, details: str) -> dict[str, str]:
             {"Image": MPCMDRUN, "ParentImage": WORD},
             "T1137",
         ),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Windows\System32\wermgr.exe", "ParentImage": WORD},
+            "T1137",
+        ),
+        ("ProcessCreate", chrome_helper(CHROME), None),
+        ("ProcessCreate", chrome_helper(WORD), "T1137"),
     ],
 )
 def test_event_is_logged_or_not(
     level: str, event: str, fields: Mapping[str, str], technique: str | None
 ) -> None:
     tag = event_tag(sysmon_build.reference(level), event, fields)
+    assert_tag(tag, technique)
+
+
+@pytest.mark.parametrize("level", ["low", "medium"])
+@pytest.mark.parametrize(
+    ("pipe", "technique"),
+    [(r"\remcom_a", "T1570"), (r"\msagent_a", "T1021.002"), (r"\a", "")],
+)
+def test_a_pipe_has_the_technique_of_its_name(
+    level: str, pipe: str, technique: str
+) -> None:
+    fields = {"PipeName": pipe, "EventType": "CreatePipe"}
+    tag = event_tag(sysmon_build.reference(level), "PipeEvent", fields)
+    assert_tag(tag, technique)
+
+
+@pytest.mark.parametrize(("level", "technique"), [("medium", None), ("high", LOGGED)])
+def test_full_dns_logs_reverse_lookups(level: str, technique: str | None) -> None:
+    fields = {"Image": POWERSHELL, "QueryName": "a.example.ip6.arpa"}
+    tag = event_tag(sysmon_build.reference(level), "DnsQuery", fields)
     assert_tag(tag, technique)
 
 
@@ -1065,6 +1425,12 @@ def test_trusted_lolbas_finds_an_exclusion_that_trusts_one(
         ("is any", "C:\\x.exe;C:\\A\\b.exe", "C:\\A\\b.exe", True),
         ("is any", "C:\\x.exe;C:\\y.exe", "C:\\A\\b.exe", False),
         ("contains", "\\A\\", "C:\\A\\b.exe", True),
+        ("contains", " user ", "net.exe user a", True),
+        ("contains", " user ", 'net.exe localgroup "a users" b', False),
+        ("contains any", 'a\\b ;b"', "C:\\a\\b\\c", False),
+        ("excludes any", "b.exe;c.exe", "C:\\A\\b.exe", False),
+        ("excludes any", "b.exe;c.exe", "C:\\A\\d.exe", True),
+        ("excludes all", "b.exe;c.exe", "C:\\A\\b.exe", True),
         ("is", "C:\\A\\1.2\\b.exe", "C:\\A\\<version>\\b.exe", True),
         ("is", "C:\\A\\1\\2\\b.exe", "C:\\A\\<version>\\b.exe", False),
         ("is any", "C:\\x.exe;C:\\A\\9\\b.exe", "C:\\A\\<v>\\b.exe", True),
@@ -1120,15 +1486,6 @@ OVERLAYS = list(sysmon_build.overlays())
 
 
 @pytest.mark.parametrize("name", OVERLAYS)
-def test_overlay_reference_is_current(tmp_path: Path, name: str) -> None:
-    out = tmp_path / f"{name}.xml"
-    sysmon_build.render_overlay(name, out)
-    assert filecmp.cmp(out, sysmon_build.overlay_reference(name), shallow=False), (
-        f"overlays/hyperi-overlay-{name}.xml is stale: run sysmon_build.py render"
-    )
-
-
-@pytest.mark.parametrize("name", OVERLAYS)
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_overlay_never_logs_less(
     rendered: dict[str, Path], tmp_path: Path, level: str, name: str
@@ -1136,6 +1493,12 @@ def test_overlay_never_logs_less(
     out = tmp_path / f"{level}-{name}.xml"
     sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
     sysmon_build.validate(out)
+    # Sysmon rejects a config with Details (event 13) and NewName (event 14) rules.
+    used: set[str] = set()
+    for event in ET.parse(out).iter("RegistryEvent"):
+        used.update(node.tag for node in event.iter())
+    assert "TargetObject" in used
+    assert not {"Details", "NewName"} <= used
     before, after = filters(rendered[level]), filters(out)
     for (event, onmatch), rules in before.items():
         if onmatch == "include" and (event, "include") in after:
@@ -1144,6 +1507,29 @@ def test_overlay_never_logs_less(
             assert after.get((event, "exclude"), set()) <= rules, (
                 f"{name} adds {event} exclusions"
             )
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+@pytest.mark.parametrize(
+    ("name", "parent", "technique"),
+    [
+        ("webserver", "w3wp.exe", "T1505.003"),
+        ("sql", "sqlservr.exe", "T1505.001"),
+    ],
+)
+def test_an_overlay_rule_names_the_event_before_the_level_does(
+    rendered: dict[str, Path],
+    tmp_path: Path,
+    level: str,
+    name: str,
+    parent: str,
+    technique: str,
+) -> None:
+    fields = command("whoami.exe", "", rf"C:\a\{parent}")
+    assert_tag(event_tag(rendered[level], "ProcessCreate", fields), "T1033")
+    out = tmp_path / f"{level}-{name}.xml"
+    sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
+    assert_tag(event_tag(out, "ProcessCreate", fields), technique)
 
 
 def test_tool_rejects_a_binary_that_differs_from_its_pin(
@@ -1160,7 +1546,7 @@ INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"
 
 @pytest.mark.parametrize(
     ("parameter", "names"),
-    [("Overlay", OVERLAYS), ("DnsTier", TIERS)],
+    [("Overlay", OVERLAYS), ("DnsTier", TIERS), ("AttackLabels", ["on", "off"])],
 )
 def test_installer_offers_what_the_build_writes(
     parameter: str, names: list[str]

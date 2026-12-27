@@ -4,10 +4,15 @@ The Sysinternals licence does not allow publishing Sysmon for others to copy,
 so an installer or driver must never reach the repo or the release zip.
 """
 
+import csv
 import hashlib
 import json
+import re
 import subprocess
+import warnings
+import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -47,6 +52,10 @@ def test_no_windows_binary_is_tracked() -> None:
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-ignore", "unspecified"),
         ("compliance/compliance.json", "export-ignore", "unspecified"),
         ("compliance/README.md", "linguist-generated", "set"),
+        ("attack/attack.json", "linguist-generated", "set"),
+        ("sysmon/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
+        ("sysmon/attack.csv", "linguist-generated", "unspecified"),
+        ("attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
         ("compliance/cases", "export-ignore", "set"),
         ("compliance/config-cases", "export-ignore", "set"),
         ("compliance/services", "export-ignore", "set"),
@@ -105,6 +114,66 @@ def test_the_shared_lists_are_one_release() -> None:
     script = (ROOT / "tls" / "Invoke-HyperiTlsCheck.ps1").read_text(encoding="utf-8")
     digest = hashlib.sha256((folder / "compliance.json").read_bytes()).hexdigest()
     assert f"$ListsHash = '{digest}'" in script, "update $ListsHash with the copy"
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("sysmon/attack.csv", ("module", "match")),
+        ("wef/hyperi-wef-attack.csv", ("channel", "provider", "event_id")),
+    ],
+)
+def test_a_technique_list_has_whole_rows_and_no_two_alike(
+    name: str, key: tuple[str, ...]
+) -> None:
+    with (ROOT / name).open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle, restkey="extra", restval="missing"))
+    assert rows
+    assert [r for r in rows if "extra" in r or "missing" in r.values()] == []
+    keys = [tuple(row[column] for column in key) for row in rows]
+    assert len(keys) == len(set(keys))
+
+
+def sysmon_techniques() -> set[str]:
+    """Return the technique ids in the names of the Sysmon configs' rules."""
+    found: set[str] = set()
+    for path in (ROOT / "sysmon").rglob("hyperi-*.xml"):
+        for node in ET.parse(path).iter():
+            found.update(re.findall(r"technique_id=([^,]*)", node.get("name", "")))
+    return found
+
+
+def wef_techniques() -> set[str]:
+    """Return the technique ids of the WEF lookup file."""
+    found: set[str] = set()
+    path = ROOT / "wef" / "hyperi-wef-attack.csv"
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            assert row["technique_ids"], f"{row} names no technique"
+            found.update(row["technique_ids"].split())
+    return found
+
+
+# hyperi-agent makes attack/attack.json. Update this with each new copy.
+ATTACK_SHA256 = "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701"
+
+
+def test_the_technique_list_is_an_unedited_copy() -> None:
+    copy = (ROOT / "attack" / "attack.json").read_bytes()
+    assert hashlib.sha256(copy).hexdigest() == ATTACK_SHA256
+
+
+@pytest.mark.parametrize("techniques", [sysmon_techniques, wef_techniques])
+def test_every_technique_is_known(techniques: Callable[[], set[str]]) -> None:
+    lists = json.loads((ROOT / "attack" / "attack.json").read_text(encoding="utf-8"))
+    found = techniques()
+    assert found
+    old = found & lists["retired"].keys()
+    assert not found - lists["techniques"].keys() - old, "ATT&CK has no such id"
+    now = {i: lists["retired"][i]["now"] for i in sorted(old)}
+    assert all(now.values()), f"retired with no replacement: {now}"
+    if now:
+        warnings.warn(f"retired, with a replacement: {now}", stacklevel=1)
 
 
 # The "agents are a last resort" banner is the same text in edge-integration-windows,
