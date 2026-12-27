@@ -114,7 +114,7 @@ to = 'condition="contains">:\<'
 module = "1_process_creation/include_living_off_the_land.xml"
 reason = "A key added, deleted or imported was named as one read"
 from = '<Rule name="Query Registry" groupRelation="or">'
-to = '<Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is">reg.exe</OriginalFileName><CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore </CommandLine></Rule><Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is any">regedit.exe</OriginalFileName><CommandLine condition="contains">.reg</CommandLine><CommandLine condition="excludes any"> /e ; -e </CommandLine></Rule><Rule name="Query Registry" groupRelation="or">'
+to = '<Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is">reg.exe</OriginalFileName><CommandLine condition="contains any"> add ; copy ; delete ; import ; load ; restore </CommandLine></Rule><Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry"><OriginalFileName condition="is any">regedit.exe</OriginalFileName><CommandLine condition="contains any">.reg; /s ; -s </CommandLine><CommandLine condition="excludes any"> /e ; -e ; /e"; -e"</CommandLine></Rule><Rule name="Query Registry" groupRelation="or">'
 
 [[correction]]
 module = "1_process_creation/include_living_off_the_land.xml"
@@ -168,7 +168,7 @@ to = 'technique_id=T1564.002,technique_name=Hidden Users" condition="begin with"
 module = "1_process_creation/include_living_off_the_land.xml"
 reason = "Every regedit.exe start matched, as its own path has a colon"
 from = '<OriginalFileName condition="is">regedit.exe</OriginalFileName>'
-to = '<OriginalFileName condition="is">regedit.exe</OriginalFileName><CommandLine condition="contains any">.dat:;.ini:;.log:;.reg:;.txt:</CommandLine>'
+to = '<OriginalFileName condition="is">regedit.exe</OriginalFileName><CommandLine condition="contains any">:a;:b;:c;:d;:e;:f;:g;:h;:i;:j;:k;:l;:m;:n;:o;:p;:q;:r;:s;:t;:u;:v;:w;:x;:y;:z;:0;:1;:2;:3;:4;:5;:6;:7;:8;:9;:_;:$</CommandLine>'
 
 [[correction]]
 module = "12_13_14_registry_event/include_autoruns_and_startup_keys.xml"
@@ -184,6 +184,36 @@ to = '>wmic;shadowcopy;delete<'
 
 [[correction]]
 module = "12_13_14_registry_event/include_windows_uac_tampering.xml"
-reason = "The printer drivers' key, Print\\Environments, matched"
-from = '>HKLM;Environment<'
-to = '>HKLM;\Environment\<'
+reason = "The printer drivers' key, Print\\Environments, matched, and another rule logs the variables"
+from = '<TargetObject name="UACMe Dir Prep" condition="contains all">HKLM;Environment</TargetObject>'
+to = ''
+
+[[correction]]
+module = "11_file_create/include_lsass_dump_files.xml"
+reason = ".NET writes a dump with this program when any .NET program crashes"
+from = ';\createdump.exe<'
+to = '<'
+
+[[correction]]
+module = "1_process_creation/include_suspicious_powershell.xml"
+reason = "include_hyperi_encoded_commands.xml has it ahead of the shells"
+from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or Information" condition="contains">FromBase64</CommandLine>'
+to = ''
+
+[[correction]]
+module = "1_process_creation/include_suspicious_powershell.xml"
+reason = "include_hyperi_encoded_commands.xml has it ahead of the shells"
+from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or Information" condition="contains">gzip</CommandLine>'
+to = ''
+
+[[correction]]
+module = "1_process_creation/include_suspicious_powershell.xml"
+reason = "include_hyperi_encoded_commands.xml has it ahead of the shells"
+from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or Information" condition="contains">decompress</CommandLine>'
+to = ''
+
+[[correction]]
+module = "12_13_14_registry_event/include_windows_uac_tampering.xml"
+reason = "Any key named Environments matched"
+from = '>HKU;Environment<'
+to = '>HKU;Environment\<'

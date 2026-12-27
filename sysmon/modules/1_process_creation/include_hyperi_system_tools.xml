@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.50">
-  <!-- Windows tools an attacker uses that no other module names. -->
+  <!-- Windows tools an attacker uses, whatever the command line. Other modules name some of them with particular arguments. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ProcessCreate onmatch="include">

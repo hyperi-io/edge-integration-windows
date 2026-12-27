@@ -958,6 +958,7 @@ OFF = "DWORD (0x00000000)"
 ON = "DWORD (0x00000001)"
 SETTINGS = "SystemSettingsAdminFlows.exe"
 VIRTUALIZATION = "EnableVirtualizationBasedSecurity"
+INTEGRITY = "HypervisorEnforcedCodeIntegrity"
 MACHINE_POLICY = r"HKLM\SOFTWARE\Policies\Microsoft"
 GUARD = rf"{MACHINE_POLICY}\Windows\DeviceGuard"
 USER_POLICY = r"HKU\S-1-5-21-1\Software\Policies\Microsoft"
@@ -1363,7 +1364,48 @@ def start_type(service: str, details: str) -> dict[str, str]:
             command("regedit.exe", r"/s C:\a.txt:b.reg"),
             "T1564.004",
         ),
+        ("ProcessCreate", command("regedit.exe", r"/s C:\a.bin:b.reg"), "T1564.004"),
+        ("ProcessCreate", command("regedit.exe", r"/s C:\a.txt"), "T1112"),
         ("ProcessCreate", command("regedit.exe", ""), "T1012"),
+        (
+            "ProcessCreate",
+            command(
+                "powershell.exe", "New-Service a; [Convert]::FromBase64String('a')"
+            ),
+            "T1543.003",
+        ),
+        (
+            "ProcessCreate",
+            command("powershell.exe", "FromBase64String('a')"),
+            "T1027.010",
+        ),
+        ("ProcessCreate", command("pwsh.exe", "a gzip"), "T1027"),
+        ("ProcessCreate", command("cmd.exe", "/c a"), "T1059.003"),
+        (
+            "FileCreate",
+            {"Image": r"C:\a\createdump.exe", "TargetFilename": r"C:\a\b.dmp"},
+            "",
+        ),
+        (
+            "FileCreate",
+            {"Image": r"C:\a\procdump.exe", "TargetFilename": r"C:\a\b.dmp"},
+            "T1003.001",
+        ),
+        ("RegistryEvent", registry(rf"{GUARD}\HVCIMATRequired", OFF), None),
+        ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", ON), ""),
+        ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", OFF), "T1685"),
+        (
+            "RegistryEvent",
+            registry(
+                rf"{CONTROL}\Control\DeviceGuard\Scenarios\{INTEGRITY}\Enabled", OFF
+            ),
+            "T1685",
+        ),
+        (
+            "ProcessCreate",
+            command("regedit.exe", r'/e"C:\a.reg" HKCU\a'),
+            "T1012",
+        ),
         ("ProcessCreate", command("cscript.exe", r"C:\a.vbs"), "T1059"),
         ("ProcessCreate", command("wscript.exe", r"C:\a.js"), "T1059"),
         ("ProcessCreate", command("certutil.exe", "-decode a b"), "T1140"),
@@ -1435,6 +1477,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", registry(rf"{VARIABLES}\COR_PROFILER_PATH"), "T1574.012"),
         ("RegistryEvent", registry(rf"{PRINTERS}\Drivers\a"), "T1547"),
         ("RegistryEvent", registry(rf"{VARIABLES}\a"), ""),
+        ("RegistryEvent", registry(r"HKU\S-1-5-21-1\Volatile Environment\a"), ""),
+        ("RegistryEvent", registry(r"HKU\S-1-5-21-1\Software\Environments\a"), None),
         ("RegistryEvent", registry(RUN_BOX, kind="DeleteKey"), "T1070.003"),
         ("RegistryEvent", registry(rf"{RUN_BOX}\a", kind="DeleteValue"), "T1070.003"),
         ("RegistryEvent", registry(rf"{RUN_BOX}\a"), "T1204.004"),

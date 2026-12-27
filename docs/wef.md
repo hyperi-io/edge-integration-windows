@@ -97,9 +97,9 @@ The DNS Server Audit log records changes made through the DNS server. A record w
 
 ## Certificate and federation servers
 
-The medium level forwards AD CS events (4868 to 4898) and the high level forwards AD FS security audits. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
+The medium level forwards AD CS events (4868 to 4900) and the high level forwards AD FS security audits. Every level has the OCSP responder's 5122 to 5124. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
 
-- On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events.
+- On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `certutil -setreg policy\EditFlags +EDITF_AUDITCERTTEMPLATELOAD`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events. The second command turns on 4899 and 4900, written when a changed template is next used to enrol.
 - On each AD FS server, check that Success audits and Failure audits are ticked, under AD FS Management, Edit Federation Service Properties, Events. `(Get-AdfsProperties).LogLevel` lists them as SuccessAudits and FailureAudits, and Server 2022 sets both by default. AD FS also needs the "Generate security audits" user right, which setup grants to NT SERVICE\adfssrv ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)). A sign-in then logs 1202, and a wrong password 1203.
 
 ## Web and SQL servers

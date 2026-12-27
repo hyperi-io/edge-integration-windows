@@ -385,6 +385,8 @@ Describe 'Collector on Windows Server 2019 and later' {
 Describe 'Channel access for WEF' {
     It 'lets Event Log Readers read every log a level selects, bar those the GPO opens' {
         $paths = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
+        # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does.
+        $paths = $paths | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
         $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
         $paths | Where-Object { $_ -notin $logs.LogName } | Should -BeNullOrEmpty -Because 'Windows has every log these levels name'
         $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }

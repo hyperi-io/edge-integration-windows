@@ -12,6 +12,7 @@
 "Logon" = "Success and Failure"
 "Network Policy Server" = "Success and Failure"
 "Other Logon/Logoff Events" = "Success and Failure"
+"Other Policy Change Events" = "Failure"
 "Other System Events" = "Success and Failure"
 "System Integrity" = "Success and Failure"
 "User Account Management" = "Success and Failure"

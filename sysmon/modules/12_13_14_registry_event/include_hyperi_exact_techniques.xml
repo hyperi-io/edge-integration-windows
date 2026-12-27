@@ -5,13 +5,15 @@
       <RegistryEvent onmatch="include">
         <!-- Credential Guard and the protection it runs on, turned off or taken away -->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
-          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard\;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <TargetObject condition="contains any">\DeviceGuard\EnableVirtualizationBasedSecurity;\DeviceGuard\HypervisorEnforcedCodeIntegrity;\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity\Enabled;\DeviceGuard\LsaCfgFlags;\Control\Lsa\LsaCfgFlags</TargetObject>
           <Details condition="is">DWORD (0x00000000)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
         </Rule>
+        <!-- A policy turning memory integrity on, which another rule takes for tampering -->
+        <TargetObject condition="end with">\Policies\Microsoft\Windows\DeviceGuard\HypervisorEnforcedCodeIntegrity</TargetObject>
         <!-- PowerShell logging turned off or taken away, for one user or in PowerShell 7 too -->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
           <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>

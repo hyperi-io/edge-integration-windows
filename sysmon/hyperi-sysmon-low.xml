@@ -221,7 +221,7 @@
         <TargetFilename condition="end with" name="technique_id=T1187,technique_name=Forced Authentication,rule=include_links">.lnk</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1187,technique_name=Forced Authentication,rule=include_links">.scf</TargetFilename>
         <Rule groupRelation="and" name="technique_id=T1003.001,technique_name=LSASS Memory,rule=include_lsass_dump_files">
-          <Image condition="contains any">\rundll32.exe;\procdump.exe;\procdump64.exe;\taskmgr.exe;\werfault.exe;\createdump.exe</Image>
+          <Image condition="contains any">\rundll32.exe;\procdump.exe;\procdump64.exe;\taskmgr.exe;\werfault.exe</Image>
           <TargetFilename condition="end with">.dmp</TargetFilename>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_mde_sensor_file_tampering">
@@ -588,13 +588,15 @@
         <TargetObject condition="contains" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_hyperi_service_tampering">\Control\WMI\Autologger\EventLog-</TargetObject>
         <!-- Credential Guard and the protection it runs on, turned off or taken away -->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
-          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard\;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <TargetObject condition="contains any">\DeviceGuard\EnableVirtualizationBasedSecurity;\DeviceGuard\HypervisorEnforcedCodeIntegrity;\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity\Enabled;\DeviceGuard\LsaCfgFlags;\Control\Lsa\LsaCfgFlags</TargetObject>
           <Details condition="is">DWORD (0x00000000)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
           <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
         </Rule>
+        <!-- A policy turning memory integrity on, which another rule takes for tampering -->
+        <TargetObject condition="end with">\Policies\Microsoft\Windows\DeviceGuard\HypervisorEnforcedCodeIntegrity</TargetObject>
         <!-- PowerShell logging turned off or taken away, for one user or in PowerShell 7 too -->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
           <TargetObject condition="contains any">\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging;\Policies\Microsoft\Windows\PowerShell\ModuleLogging;\Policies\Microsoft\Windows\PowerShell\Transcription;\Policies\Microsoft\PowerShellCore\ScriptBlockLogging;\Policies\Microsoft\PowerShellCore\ModuleLogging;\Policies\Microsoft\PowerShellCore\Transcription</TargetObject>
@@ -1118,8 +1120,7 @@
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKLM\SOFTWARE\Microsoft\Security Center\UacDisableNotify</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_uac_tampering">HKLM\SOFTWARE\Microsoft\Security Center\UpdatesDisableNotify</TargetObject>
-        <TargetObject condition="contains all" name="UACMe Dir Prep">HKU;Environment</TargetObject>
-        <TargetObject condition="contains all" name="UACMe Dir Prep">HKLM;\Environment\</TargetObject>
+        <TargetObject condition="contains all" name="UACMe Dir Prep">HKU;Environment\</TargetObject>
         <TargetObject condition="is">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Setup\ServiceStartup</TargetObject>
         <TargetObject condition="begin with">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Services\Pending\</TargetObject>
         <!--MDE-->
@@ -1422,7 +1423,6 @@
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
           <CommandLine condition="contains">exportpfx</CommandLine>
         </Rule>
-        <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation,rule=include_hyperi_exact_techniques">FromBase64</CommandLine>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">sethc.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">utilman.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">osk.exe</ParentImage>
@@ -1648,7 +1648,7 @@
         <Rule groupRelation="and" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_living_off_the_land">
           <!-- Alternate Data Streams with Regedit.exe -->
           <OriginalFileName condition="is">regedit.exe</OriginalFileName>
-          <CommandLine condition="contains any">.dat:;.ini:;.log:;.reg:;.txt:</CommandLine>
+          <CommandLine condition="contains any">:a;:b;:c;:d;:e;:f;:g;:h;:i;:j;:k;:l;:m;:n;:o;:p;:q;:r;:s;:t;:u;:v;:w;:x;:y;:z;:0;:1;:2;:3;:4;:5;:6;:7;:8;:9;:_;:$</CommandLine>
           <CommandLine condition="contains">:</CommandLine>
         </Rule>
         <Rule groupRelation="or" name="NTFS File Attributes">
@@ -1792,8 +1792,8 @@
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1112,technique_name=Modify Registry,rule=include_living_off_the_land">
           <OriginalFileName condition="is any">regedit.exe</OriginalFileName>
-          <CommandLine condition="contains">.reg</CommandLine>
-          <CommandLine condition="excludes any"> /e ; -e </CommandLine>
+          <CommandLine condition="contains any">.reg; /s ; -s </CommandLine>
+          <CommandLine condition="excludes any"> /e ; -e ; /e&#34;; -e&#34;</CommandLine>
         </Rule>
         <Rule groupRelation="or" name="Query Registry">
           <!-- General catch-all for registry access -->
@@ -1988,17 +1988,6 @@
           <OriginalFileName condition="is">wmic.exe</OriginalFileName>
           <CommandLine condition="contains all">service;call;create</CommandLine>
         </Rule>
-        <!-- COMMENT: T1059 Section - Command and Scripting Interpreter -->
-        <Rule groupRelation="or" name="Windows Command Shell">
-          <OriginalFileName condition="is" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</OriginalFileName>
-          <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</Image>
-        </Rule>
-        <Rule groupRelation="or" name="PowerShell">
-          <OriginalFileName condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell.exe</OriginalFileName>
-          <OriginalFileName condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell_ise.exe</OriginalFileName>
-          <OriginalFileName condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">Sqlps.exe</OriginalFileName>
-          <CommandLine condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">pester</CommandLine>
-        </Rule>
         <Rule groupRelation="and" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_suspicious_atbroker">
           <OriginalFileName condition="is">ATBroker.exe</OriginalFileName>
           <CommandLine condition="contains">start</CommandLine>
@@ -2128,7 +2117,6 @@
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_wsl">wsl.exe;--exec bash</CommandLine>
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_wsl">/dev/tcp</CommandLine>
         </Rule>
-        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_7">pwsh.exe</Image>
         <OriginalFileName condition="is" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_hyperi_system_tools">wmic.exe</OriginalFileName>
         <!-- gpresult.exe and driverquery.exe -->
         <OriginalFileName condition="is" name="technique_id=T1615,technique_name=Group Policy Discovery,rule=include_hyperi_system_tools">gprslt.exe</OriginalFileName>
@@ -2160,11 +2148,22 @@
           <Image condition="contains any">\ssh.exe;\sftp.exe;\scp.exe</Image>
           <CommandLine condition="contains any">ProxyCommand;LocalCommand</CommandLine>
         </Rule>
+        <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation,rule=include_hyperi_encoded_commands">FromBase64</CommandLine>
+        <CommandLine condition="contains any" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_hyperi_encoded_commands">gzip;decompress</CommandLine>
+        <!-- COMMENT: T1059 Section - Command and Scripting Interpreter -->
+        <Rule groupRelation="or" name="Windows Command Shell">
+          <OriginalFileName condition="is" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</OriginalFileName>
+          <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</Image>
+        </Rule>
+        <Rule groupRelation="or" name="PowerShell">
+          <OriginalFileName condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell.exe</OriginalFileName>
+          <OriginalFileName condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell_ise.exe</OriginalFileName>
+          <OriginalFileName condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">Sqlps.exe</OriginalFileName>
+          <CommandLine condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">pester</CommandLine>
+        </Rule>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_7">pwsh.exe</Image>
         <ParentCommandLine condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentCommandLine>
         <ParentImage condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentImage>
-        <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">FromBase64</CommandLine>
-        <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">gzip</CommandLine>
-        <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">decompress</CommandLine>
         <CommandLine condition="contains">http</CommandLine>
         <CommandLine condition="contains">replace</CommandLine>
         <!--Kill Unicorns-->

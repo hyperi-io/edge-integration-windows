@@ -281,7 +281,8 @@
   <Query Id="50" Path="Microsoft-Windows-PowerShell/Operational">
     <!-- level: high -->
     <!-- PowerShell commands run (4103), script blocks (4104), started (4105) and ended (4106). Query 100 has the script blocks PowerShell warns of -->
-    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4103 or (EventID=4104 and Level!=3) or EventID=4105 or EventID=4106)]]</Select>
+    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4103 or EventID=4105 or EventID=4106)]]</Select>
+    <Select Path="Microsoft-Windows-PowerShell/Operational">*[System[(EventID=4104 and Level!=3)]]</Select>
   </Query>
   <Query Id="51" Path="Microsoft-Windows-DriverFrameworks-UserMode/Operational">
     <!-- level: low -->

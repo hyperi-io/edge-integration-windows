@@ -1,0 +1,11 @@
+<Sysmon schemaversion="4.50">
+  <!-- Encoded or compressed text on a command line. It merges after the rules on what a command does, and ahead of those on the shell that runs it. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation">FromBase64</CommandLine>
+        <CommandLine condition="contains any" name="technique_id=T1027,technique_name=Obfuscated Files or Information">gzip;decompress</CommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
