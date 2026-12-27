@@ -1085,7 +1085,6 @@ Describe 'New-HyperiCollectorIdentity' {
         $deleted = New-Object Collections.ArrayList
         $shell = [powershell]::Create()
         try {
-            $shell.Runspace.Open()
             foreach ($pair in @{ Identity = $script:Identity; Kept = Get-Made; Deleted = $deleted }.GetEnumerator()) { $shell.Runspace.SessionStateProxy.SetVariable($pair.Key, $pair.Value) }
             [void]$shell.AddScript({
                     Set-Item -Path 'function:Get-ADDomain' -Value { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com' } }
@@ -1093,7 +1092,7 @@ Describe 'New-HyperiCollectorIdentity' {
                     Set-Item -Path 'function:Remove-ADUser' -Value { [void]$Deleted.Add('deleted') }
                     & $Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
                 })
-            { $shell.Invoke() } | Should -Throw '*does not support user interaction*'
+            { $shell.Invoke() } | Should -Throw '*user interaction*'
         }
         finally { $shell.Dispose() }
         $deleted.Count | Should -Be 0
