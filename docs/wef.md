@@ -53,7 +53,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
 ## What the GPOs set
 
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first, so a subcategory with no row in the file goes off. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
@@ -69,7 +69,7 @@ Event 104 means the host reached the subscription manager, and event 100 that it
 
 ## DNS servers
 
-`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory changes and the DNS Server Audit log (zones and records created, changed and deleted), delivered every 5 minutes. A host without the DNS Server role has no such log and would report it unreadable (event 101), so domain controllers alone join this one.
+`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory and computer account changes, certificate sign-ins with no strong mapping, denied Netlogon connections, copies of the directory database and the DNS server's logs (zones, records and plug-ins), delivered every 5 minutes. A host without the DNS Server role has no such logs and would report it unreadable (event 101), so domain controllers alone join this one.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 

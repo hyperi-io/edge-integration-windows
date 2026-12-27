@@ -7,6 +7,7 @@ setting value contradicts its inclusion setting.
 
 import csv
 import re
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -209,6 +210,23 @@ def selects(condition: str, provider: str, event: int) -> bool:
 )
 def test_selects(condition: str, provider: str, event: int, taken: bool) -> None:
     assert selects(condition, provider, event) is taken
+
+
+def test_every_security_event_selected_is_audited() -> None:
+    # Group policy clears a host's own audit settings before it applies ours, so an
+    # event whose subcategory has no row here is never written.
+    table = tomllib.loads(
+        Path(__file__).with_name("audit_subcategories.toml").read_text(encoding="utf-8")
+    )
+    audited = {row["Subcategory"].removeprefix("Audit ") for row in audit_rows()}
+    assert table.keys() <= audited
+    selected: set[int] = set()
+    for select in ET.parse(WEF / "hyperi-wef-queries.xml").getroot().iter("Select"):
+        if select.get("Path") == "Security":
+            selected |= event_ids(select.text or "") or set()
+    # The event log service writes 1100 and 1102, and SQL Server 33205.
+    selected -= {1100, 1102, 33205}
+    assert selected == {event for events in table.values() for event in events}
 
 
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:
