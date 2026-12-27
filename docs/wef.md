@@ -42,7 +42,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
 
    Domain controllers have no local groups, so the client GPO can't add NETWORK SERVICE to Event Log Readers there. `-DomainControllerReaders` adds it to the domain's built-in group, live on every DC at its next WinRM restart. Without `-SubscriptionManager` it does that alone, for a domain whose GPOs are already there.
 
-   The two `-Audit` switches change the domain itself straight away, before any GPO is linked. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs, as it needs the same ones.
+   The two `-Audit` switches change the domain itself straight away, before any GPO is linked. They run without `-SubscriptionManager` too, and create no GPO then. To take their entries away again, run `.\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges`. Leave them where Microsoft Defender for Identity runs, as it needs the same ones.
 
    `-SubscriptionManager` takes several values, separated by commas. Each host then sends all its events to every collector named, so a second one is a copy and shares no load.
 
@@ -120,7 +120,7 @@ A collector can also take Kerberos inside HTTPS, on 5986. Leave `IssuerCA` out o
 - Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone, and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
 - It returns the realm, the account, the salt and `CheckValue`: 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName, and `-Check` warns of both.
-- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out.
+- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. A host the collector turns away can go quiet until its subscription next changes, as one on Windows Server 2025 did. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out.
 - `-Remove -CollectorFqdn wec.example.com` deletes the account, if nothing else uses it.
 
 ## HTTPS with client certificates

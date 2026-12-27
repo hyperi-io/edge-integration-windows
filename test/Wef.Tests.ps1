@@ -430,6 +430,16 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $GpoStandIn.Made.Count | Should -Be $made
     }
 
+    It 'changes the domain''s auditing with no collector and no GPO' {
+        $GpoStandIn.Audit = @{}
+        $made = $GpoStandIn.Made.Count
+        & $script:GpoScript -AuditReplication -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        $acl = New-Object DirectoryServices.ActiveDirectorySecurity
+        $acl.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit['AD:\DC=example,DC=com'])
+        @($acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])).Count | Should -Be 3
+        $GpoStandIn.Made.Count | Should -Be $made
+    }
+
     It 'leaves an entry it was joined with, and says so' {
         $root = 'AD:\DC=example,DC=com'
         $wider = New-Object DirectoryServices.ActiveDirectorySecurity

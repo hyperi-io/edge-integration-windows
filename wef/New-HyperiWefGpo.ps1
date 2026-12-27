@@ -34,13 +34,15 @@ The start of each GPO name.
 Also add an audit entry to the domain root for the directory replication
 rights, which DCSync (event 4662) needs to be logged. This changes the domain
 itself at once, whatever the GPOs are linked to. -RemoveDomainAudit undoes it.
+On its own it does this alone and creates no GPO.
 
 .PARAMETER AuditDirectoryChanges
 Also add the domain-root audit entries that directory change events (5136,
 5137, 5139, 5141) need: Everyone, Success, write, create and delete rights on
 descendant user, group, computer and managed service account objects, as
 Microsoft Defender for Identity sets up. This changes the domain itself at once,
-whatever the GPOs are linked to. -RemoveDomainAudit undoes it.
+whatever the GPOs are linked to. -RemoveDomainAudit undoes it. On its own it
+does this alone and creates no GPO.
 
 .PARAMETER RemoveDomainAudit
 Take away the audit entries -AuditReplication, -AuditDirectoryChanges or both
@@ -94,10 +96,12 @@ param(
     [string]$Prefix = 'HyperI',
 
     [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
     [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditReplication,
 
     [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
     [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditDirectoryChanges,
 
@@ -161,7 +165,7 @@ if ($TlsCheck) {
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
-elseif (-not $wef -and -not $DomainControllerReaders) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
+elseif (-not ($wef -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
 
 if ($wef -and -not $SkipPreflight) {
     $failed = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager | Where-Object { $_.Result -eq 'Fail' } })
