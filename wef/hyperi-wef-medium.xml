@@ -93,8 +93,8 @@
     <Select Path="Security">*[System[(EventID=4624)]] and (*[EventData[Data[@Name="LogonType"]="5"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-18"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-19"]]) and (*[EventData[Data[@Name="TargetUserSid"] != "S-1-5-20"]])</Select>
   </Query>
   <Query Id="21" Path="Security">
-    <!-- Network Share create (5142), Network Share Delete (5144)  -->
-    <Select Path="Security">*[System[(EventID=5142 or EventID=5144)]]</Select>
+    <!-- Network share created (5142), changed (5143) or deleted (5144) -->
+    <Select Path="Security">*[System[(EventID=5142 or EventID=5143 or EventID=5144)]]</Select>
   </Query>
   <Query Id="22" Path="Security">
     <!-- Process Create (4688) -->
@@ -298,5 +298,14 @@
   <Query Id="91" Path="Microsoft-Windows-PrintService/Admin">
     <!-- Print spooler plug-in failed to load (808) -->
     <Select Path="Microsoft-Windows-PrintService/Admin">*[System[(EventID=808)]]</Select>
+  </Query>
+  <Query Id="97" Path="Security">
+    <!-- Remote Desktop refused to an account with no right to it (4825) -->
+    <Select Path="Security">*[System[(EventID=4825)]]</Select>
+  </Query>
+  <Query Id="98" Path="System">
+    <!-- urgent -->
+    <!-- File system driver unloaded (1), such as Sysmon's or an antivirus's, which stops it recording with its service still running -->
+    <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-FilterManager'] and (EventID=1)]]</Select>
   </Query>
 </QueryList>

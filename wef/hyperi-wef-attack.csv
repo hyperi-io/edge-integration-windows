@@ -20,9 +20,6 @@ Microsoft-Windows-PowerShell/Operational,,4106,T1059.001
 Microsoft-Windows-PrintService/Admin,,808,T1547.012
 Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,106,T1053.005
 Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,141,T1070.009
-Microsoft-Windows-TerminalServices-LocalSessionManager/Operational,,21,T1021.001
-Microsoft-Windows-TerminalServices-LocalSessionManager/Operational,,22,T1021.001
-Microsoft-Windows-TerminalServices-LocalSessionManager/Operational,,25,T1021.001
 Microsoft-Windows-TerminalServices-RDPClient/Operational,,1024,T1021.001
 Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational,,1149,T1021.001
 Microsoft-Windows-Windows Defender/Operational,,5001,T1685
@@ -74,9 +71,9 @@ Security,,4757,T1531
 Security,,4765,T1134.005
 Security,,4766,T1134.005
 Security,,4771,T1110
-Security,,4778,T1021.001
 Security,,4781,T1036.010
 Security,,4794,T1098
+Security,,4825,T1021.001
 Security,,4865,T1484.002
 Security,,4867,T1484.002
 Security,,4876,T1649
@@ -89,6 +86,7 @@ Security,,4912,T1685.001
 Security,,5025,T1686.003
 Security,,5376,T1555.004
 System,Microsoft-Windows-Eventlog,104,T1685.005
+System,Microsoft-Windows-FilterManager,1,T1685
 System,Microsoft-Windows-Kerberos-Key-Distribution-Center,39,T1649
 System,Microsoft-Windows-Kerberos-Key-Distribution-Center,40,T1649
 System,Microsoft-Windows-Kerberos-Key-Distribution-Center,41,T1649

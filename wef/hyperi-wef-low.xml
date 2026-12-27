@@ -149,4 +149,9 @@
     <!-- Firewall setting changed, such as a profile turned off: 2002 and 2003, and 2082 and 2083 on newer Windows -->
     <Select Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[(EventID=2002 or EventID=2003 or EventID=2082 or EventID=2083)]]</Select>
   </Query>
+  <Query Id="98" Path="System">
+    <!-- urgent -->
+    <!-- File system driver unloaded (1), such as Sysmon's or an antivirus's, which stops it recording with its service still running -->
+    <Select Path="System">*[System[Provider[@Name='Microsoft-Windows-FilterManager'] and (EventID=1)]]</Select>
+  </Query>
 </QueryList>
