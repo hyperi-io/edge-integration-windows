@@ -188,7 +188,8 @@ Describe 'this host' {
 
     It 'has signatures, and versions for each side' {
         (Get-HostFact -Check 'tls.signatures')['values'] | Should -Contain 'ECDSA/SHA384'
-        Get-HostFact -Check 'tls.versions' | ForEach-Object { $_['target']['role'] } | Should -Be 'server', 'client'
+        # A build with no published default for TLS 1.0 and 1.1 has a second fact for each side, which says so.
+        Get-HostFact -Check 'tls.versions' | ForEach-Object { $_['target']['role'] } | Select-Object -Unique | Should -Be 'server', 'client'
     }
 
     It 'reads the <Role> side of a version from its own key' -TestCases @(
@@ -202,7 +203,7 @@ Describe 'this host' {
         try {
             $seen = foreach ($value in 1, 0) {
                 Set-ItemProperty -Path $path -Name 'Enabled' -Value $value -Type DWord
-                $read = @(Get-SchannelFact -Names $script:SharedDocument['checks']['targets'] -Windows (Get-WindowsVersion)) | Where-Object { $_['check'] -ceq 'tls.versions' }
+                $read = @(Get-SchannelFact -Names $script:SharedDocument['checks']['targets'] -Windows (Get-WindowsVersion)) | Where-Object { $_['check'] -ceq 'tls.versions' -and $_.Contains('values') }
                 [pscustomobject]@{
                     Own   = ($read | Where-Object { $_['target']['role'] -ceq $Role.ToLowerInvariant() })['values'] -contains 'TLS 1.1'
                     Other = ($read | Where-Object { $_['target']['role'] -ceq $Other })['values'] -join ','
@@ -415,6 +416,16 @@ Describe 'a run' {
         ($calls | Where-Object { $_.GetCommandName() -eq 'Add-Type' }).Extent.Text | Should -BeExactly 'Add-Type -AssemblyName System.Web.Extensions'
     }
 
+    It 'puts right a log that others can write to' {
+        $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
+        $ours = $log.SecurityDescriptor
+        $log.SecurityDescriptor = "$ours(A;;0x3;;;IU)"
+        $log.SaveChanges()
+        (& $script:Installer).Changed | Should -Contain "$($script:Log) log"
+        (Get-WinEvent -ListLog $script:Log).SecurityDescriptor | Should -BeExactly $ours
+        Disable-Schedule
+    }
+
     It 'lets its account and administrators alone write its log' {
         # 1 reads, 2 writes and 4 clears. Event Log Readers can read, and no other account is there.
         $list = New-Object Security.AccessControl.RawSecurityDescriptor((Get-WinEvent -ListLog $script:Log).SecurityDescriptor)
@@ -462,7 +473,7 @@ Describe 'a run' {
         if (-not (Test-Path $path)) { New-Item $path -Force | Out-Null }
         $before = (Get-Item $path).GetValue('EccCurves')
         try {
-            Set-ItemProperty -Path $path -Name EccCurves -Value @('NistP384')
+            Set-ItemProperty -Path $path -Name EccCurves -Value ([string[]]'NistP384') -Type MultiString
             $run = Invoke-Run
             Get-Short -Run $run | Should -BeExactly 'tls.groups change, tls.summary interval'
             $run.Records[0]['compliance']['status_code'] | Should -BeIn 'allowed_until', 'expired', 'missing', 'version_limit' -Because 'cnsa2 has dates'
