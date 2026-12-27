@@ -699,9 +699,58 @@ Describe 'Collector on Windows Server 2019 and later' {
 }
 
 Describe 'Channel access for WEF' {
-    It 'lets Event Log Readers read <_>' -ForEach 'Security', 'System', 'Application' {
-        $access = (& wevtutil.exe gl $_ | Select-String 'channelAccess:').ToString()
-        $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+    It 'lets Event Log Readers read every log a level selects, bar those the GPO opens' {
+        $paths = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
+        # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does.
+        $paths = $paths | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
+        # A Defender platform update takes its log away for about a second.
+        for ($try = 0; $try -lt 30; $try++) {
+            $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
+            if ($logs.Count -eq @($paths).Count) { break }
+            Start-Sleep -Seconds 1
+        }
+        $paths | Where-Object { $_ -notin $logs.LogName } | Should -BeNullOrEmpty -Because 'Windows has every log these levels name'
+        $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }
+        $opened = [regex]::Matches((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "(?m)^    '([^']+)' += 'O:BAG.*\(A;;0x[0-9a-f]*[13579bdf];;;S-1-5-32-573\)").ForEach({ $_.Groups[1].Value })
+        $closed | Where-Object { $_.LogName -notin $opened } | ForEach-Object { "$($_.LogName) $($_.SecurityDescriptor)" } | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Audit policy' {
+    It 'names each subcategory by its GUID' {
+        $known = @{}
+        & auditpol.exe /list /subcategory:* /v /r | ConvertFrom-Csv | ForEach-Object {
+            $values = @($_.PSObject.Properties.Value)
+            $known["$($values[1])".Trim()] = "$($values[0])".Trim()
+        }
+        $rows = Import-Csv -LiteralPath (Join-Path $script:Wef 'hyperi-windows-audit-policy.csv')
+        foreach ($row in $rows) { "Audit $($known[$row.'Subcategory GUID'])" | Should -Be $row.Subcategory }
+    }
+
+    It 'turns on the event a new scheduled task writes, and the low level selects it' {
+        $rows = Import-Csv -LiteralPath (Join-Path $script:Wef 'hyperi-windows-audit-policy.csv')
+        $row = $rows | Where-Object { $_.Subcategory -eq 'Audit Other Object Access Events' }
+        $guid = $row.'Subcategory GUID'
+        $success = if ($row.'Inclusion Setting' -match 'Success') { 'enable' } else { 'disable' }
+        $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-low.xml') -Raw)).SelectNodes("//Select[contains(., 'EventID=4698')]").InnerText
+        $before = Join-Path $TestDrive 'audit.csv'
+        & auditpol.exe /backup "/file:$before" | Out-Null
+        & auditpol.exe /set "/subcategory:$guid" "/success:$success" | Out-Null
+        $name = "hyperi-$([guid]::NewGuid().ToString('N'))"
+        try {
+            & schtasks.exe /create /tn $name /tr 'cmd.exe /c exit' /sc once /st 00:00 /sd 01/01/2040 | Out-Null
+            $LASTEXITCODE | Should -Be 0
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                Start-Sleep -Milliseconds 500
+                $found = @(Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4698 -and $_.Message -like "*$name*" })
+            } until ($found.Count -or (Get-Date) -gt $deadline)
+            $found.Count | Should -Be 1
+        }
+        finally {
+            & schtasks.exe /delete /tn $name /f | Out-Null
+            & auditpol.exe /restore "/file:$before" | Out-Null
+        }
     }
 }
 

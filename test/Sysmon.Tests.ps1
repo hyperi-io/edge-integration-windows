@@ -75,9 +75,31 @@ BeforeDiscovery {
         @{
             Name    = 'conhost.exe --headless running a command'
             EventId = 1
-            Fires   = 'medium', 'high'
+            Fires   = 'low', 'medium', 'high'
             Trigger = { & "$env:SystemRoot\System32\conhost.exe" --headless "$env:SystemRoot\System32\cmd.exe" /c exit }
-            Match   = { param($t) $t.Event.Image -like '*\conhost.exe' -and $t.Event.CommandLine -like '*--headless*' -and $t.Event.ParentProcessId -eq $t.ProcessId }
+            Match   = {
+                param($t)
+                $t.Event.Image -like '*\conhost.exe' -and $t.Event.CommandLine -like '*--headless*' -and
+                $t.Event.ParentProcessId -eq $t.ProcessId -and $t.Event.RuleName -like '*T1564.003*'
+            }
+        }
+        @{
+            Name    = 'group policy read with gpresult.exe'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = { & "$env:SystemRoot\System32\gpresult.exe" /? | Out-Null }
+            Match   = { param($t) $t.Event.Image -like '*\gpresult.exe' -and $t.Event.ParentProcessId -eq $t.ProcessId -and $t.Event.RuleName -like '*T1615*' }
+        }
+        @{
+            Name    = 'registry value added with reg.exe'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                & "$env:SystemRoot\System32\reg.exe" add "HKCU\Software\$($t.Marker)" /v a /d b /f | Out-Null
+                Remove-Item -LiteralPath "HKCU:\Software\$($t.Marker)"
+            }
+            Match   = { param($t) $t.Event.CommandLine -like "*$($t.Marker)*" -and $t.Event.RuleName -like '*T1112*' }
         }
         @{
             Name    = 'raw disk read'
@@ -233,6 +255,37 @@ BeforeDiscovery {
                 finally { Remove-Item -LiteralPath $key -Recurse }
             }
             Match   = { param($t) $t.Event.TargetObject -like "*\Sense$($t.Marker)\Start" -and $t.Event.RuleName -like '*T1685*' }
+        }
+        @{
+            # Made-up keys whose names end like the real ones, so System Restore and the Run box keep their own.
+            Name    = 'System Restore turned off'
+            EventId = 13
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = "HKCU:\Software\$($t.Marker)\SystemRestore"
+                New-Item -Path $key -Force | Out-Null
+                Set-ItemProperty -LiteralPath $key -Name DisableSR -Value 1 -Type DWord
+                Remove-Item -LiteralPath "HKCU:\Software\$($t.Marker)" -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetObject -like "*\$($t.Marker)\SystemRestore\DisableSR" -and $t.Event.RuleName -like '*T1490*' }
+        }
+        @{
+            Name    = 'history of the Run box deleted'
+            EventId = 12
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $key = "HKCU:\Software\$($t.Marker)\Explorer\RunMRU"
+                New-Item -Path $key -Force | Out-Null
+                Remove-Item -LiteralPath $key
+                Remove-Item -LiteralPath "HKCU:\Software\$($t.Marker)" -Recurse
+            }
+            Match   = {
+                param($t)
+                $t.Event.TargetObject -like "*\$($t.Marker)\Explorer\RunMRU" -and $t.Event.EventType -eq 'DeleteKey' -and
+                $t.Event.RuleName -like '*T1070.003*'
+            }
         }
         @{
             Name    = 'persistence: Run value named like an excluded one'
@@ -498,7 +551,7 @@ Describe 'level <_>' -ForEach $Levels {
     It 'lets Event Log Readers read the Sysmon channel, so WEF can forward it' {
         # WEF reads as NETWORK SERVICE, which the client GPO adds to Event Log Readers (ER, S-1-5-32-573).
         $access = (& wevtutil.exe gl Microsoft-Windows-Sysmon/Operational | Select-String 'channelAccess:').ToString()
-        $access | Should -Match '\(A;[^;]*;[^;]*;[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
+        $access | Should -Match '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)'
     }
 
     It '<Name>' -ForEach $Detections {

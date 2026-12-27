@@ -1,0 +1,40 @@
+<Sysmon schemaversion="4.50">
+  <!-- Windows tools an attacker uses, whatever the command line. Other modules name some of them with particular arguments. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <OriginalFileName condition="is" name="technique_id=T1047,technique_name=Windows Management Instrumentation">wmic.exe</OriginalFileName>
+        <!-- gpresult.exe and driverquery.exe -->
+        <OriginalFileName condition="is" name="technique_id=T1615,technique_name=Group Policy Discovery">gprslt.exe</OriginalFileName>
+        <OriginalFileName condition="is" name="technique_id=T1082,technique_name=System Information Discovery">drvqry.exe</OriginalFileName>
+        <OriginalFileName condition="is any" name="technique_id=T1105,technique_name=Ingress Tool Transfer">finger.exe;PrintBrm.exe</OriginalFileName>
+        <!-- .NET's dump tool, for any process. It has no file name of its own stored in it. -->
+        <Image condition="image">createdump.exe</Image>
+        <!-- Suspends or dumps a protected process, a security agent among them. -->
+        <OriginalFileName condition="is" name="technique_id=T1685,technique_name=Disable or Modify Tools">WerFaultSecure.exe</OriginalFileName>
+        <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
+          <OriginalFileName condition="is">SystemSettingsAdminFlows.exe</OriginalFileName>
+          <CommandLine condition="contains">defender</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1485,technique_name=Data Destruction">
+          <OriginalFileName condition="is">cipher.exe</OriginalFileName>
+          <CommandLine condition="contains">/w</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1564.003,technique_name=Hidden Window">
+          <OriginalFileName condition="is">conhost.exe</OriginalFileName>
+          <CommandLine condition="contains">-headless</CommandLine>
+          <CommandLine condition="excludes all">--signal;--server</CommandLine>
+        </Rule>
+        <!-- A terminal program or an SSH session starts it with both of those. -->
+        <Rule groupRelation="and">
+          <OriginalFileName condition="is">conhost.exe</OriginalFileName>
+          <CommandLine condition="contains">-headless</CommandLine>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1202,technique_name=Indirect Command Execution">
+          <Image condition="contains any">\ssh.exe;\sftp.exe;\scp.exe</Image>
+          <CommandLine condition="contains any">ProxyCommand;LocalCommand</CommandLine>
+        </Rule>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

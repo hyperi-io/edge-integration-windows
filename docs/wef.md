@@ -64,7 +64,11 @@ When a group policy changes a host's list of collectors, the host drops its subs
 
 ## What the GPOs set
 
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first. A subcategory with no row in the file goes off unless another GPO sets it.
+
+The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
+
+It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
 A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. `New-HyperiWefGpo.ps1 -SecurityLogSizeMB` sets the largest size of the Security log and no other. Windows ships it at 20 MB (about 70 minutes at 5 KB a second). For a longer outage, multiply the busiest rate by the outage and add half again. At that rate 8 hours needs about 215 MB.
 
@@ -88,7 +92,18 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 
 ## DNS servers
 
-`Install-HyperiWecServer.ps1` adds a third subscription, `hyperi-wef-dc`, for the dc overlay: Kerberos, directory changes and the DNS Server Audit log (zones and records created, changed and deleted), delivered every 5 minutes. A host without the DNS Server role has no such log and would report it unreadable (event 101), so domain controllers alone join this one.
+`Install-HyperiWecServer.ps1` puts the dc overlay in a subscription of its own, `hyperi-wef-dc`, delivered every 5 minutes. It has:
+
+- Kerberos tickets asked for or denied
+- directory and computer account changes
+- directory replication requests (4662), as DCSync makes
+- a new Directory Services Restore Mode password (4794)
+- certificate sign-ins with no strong mapping, or for another account
+- denied Netlogon connections
+- a database moved, created or detached, as a copy of the directory made with ntdsutil does
+- the DNS server's zones, records and plug-ins
+
+A host without the DNS Server role has no such logs and would report them unreadable (event 101), so domain controllers alone join this one.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 
@@ -101,9 +116,9 @@ The DNS Server Audit log records changes made through the DNS server. A record w
 
 ## Certificate and federation servers
 
-The medium level forwards AD CS events (4868 to 4898) and the high level forwards AD FS security audits. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
+The medium level forwards AD CS events (4868 to 4900) and the high level forwards AD FS security audits. Every level has the OCSP responder's 5122 to 5124. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
 
-- On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events.
+- On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `certutil -setreg policy\EditFlags +EDITF_AUDITCERTTEMPLATELOAD`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events. The second command turns on 4899 and 4900, written when a changed template is next used to enrol.
 - On each AD FS server, check that Success audits and Failure audits are ticked, under AD FS Management, Edit Federation Service Properties, Events. `(Get-AdfsProperties).LogLevel` lists them as SuccessAudits and FailureAudits, and Server 2022 sets both by default. AD FS also needs the "Generate security audits" user right, which setup grants to NT SERVICE\adfssrv ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)). A sign-in then logs 1202, and a wrong password 1203.
 
 ## Web and SQL servers

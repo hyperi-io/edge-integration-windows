@@ -6,7 +6,9 @@ setting value contradicts its inclusion setting.
 """
 
 import csv
+import itertools
 import re
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -98,16 +100,17 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
         if rule.tag == "Select"
     ]
     assert len(selects) == len(set(selects)), "a Select appears twice"
-    # A select on event ids alone owns those ids on its channel. A provider or
-    # EventData filter narrows a select, so those may overlap.
-    owner: dict[tuple[str | None, int], str | None] = {}
+    # A select on event ids owns those ids on its channel, at each level it takes. A
+    # provider or EventData filter narrows a select, so those may overlap.
+    owner: dict[tuple[str | None, int, int], str | None] = {}
     for query in root:
         for rule in query:
             text = rule.text or ""
-            if rule.tag != "Select" or "Provider" in text or "EventData" in text:
+            narrowed = any(word in text for word in ("Provider", "EventData"))
+            if rule.tag != "Select" or narrowed:
                 continue
-            for event in event_ids(text) or ():
-                key = (rule.get("Path"), event)
+            for event, level in itertools.product(event_ids(text) or (), levels(text)):
+                key = (rule.get("Path"), event, level)
                 first = owner.setdefault(key, query.get("Id"))
                 assert first == query.get("Id"), (
                     f"{key} in queries {first} and {query.get('Id')}"
@@ -178,6 +181,15 @@ def event_ids(condition: str) -> set[int] | None:
     return found or None
 
 
+def levels(condition: str) -> set[int]:
+    """Return the event levels a query's filter takes."""
+    every = set(range(6))
+    named = {int(n) for n in re.findall(r"Level\s*=\s*(\d)", condition)}
+    return (named or every) - {
+        int(n) for n in re.findall(r"Level\s*!=\s*(\d)", condition)
+    }
+
+
 def providers(condition: str) -> set[str]:
     """Return the providers a query's filter names, in lower case."""
     named = " ".join(re.findall(r"Provider\[(.*?)\]", condition))
@@ -209,6 +221,30 @@ def selects(condition: str, provider: str, event: int) -> bool:
 )
 def test_selects(condition: str, provider: str, event: int, taken: bool) -> None:
     assert selects(condition, provider, event) is taken
+
+
+def test_every_security_event_selected_is_audited() -> None:
+    # Group policy clears a host's own audit settings before it applies ours, so an
+    # event whose subcategory has no row here is never written.
+    table = tomllib.loads(
+        Path(__file__).with_name("audit_subcategories.toml").read_text(encoding="utf-8")
+    )
+    audited = {
+        row["Subcategory"].removeprefix("Audit "): row["Inclusion Setting"]
+        for row in audit_rows()
+    }
+    assert table["needs"].keys() <= table["events"].keys()
+    for name in table["events"]:
+        needed = table["needs"].get(name, "Success").split(" and ")
+        assert set(needed) <= set(audited.get(name, "").split(" and ")), name
+    selected: set[int] = set()
+    for select in ET.parse(WEF / "hyperi-wef-queries.xml").getroot().iter("Select"):
+        if select.get("Path") == "Security":
+            selected |= event_ids(select.text or "") or set()
+    # The event log service writes 1100 and 1102, and SQL Server 33205.
+    selected -= {1100, 1102, 33205}
+    listed = set().union(*table["events"].values())
+    assert selected == listed, "update test/audit_subcategories.toml with the queries"
 
 
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:

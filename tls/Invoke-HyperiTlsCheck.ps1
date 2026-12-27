@@ -111,7 +111,7 @@ $JobAccount = 'NT SERVICE\HyperITlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = '17fede46ef59b541e221b7885c689dfb2d627aeb311cfb6e0534a0501e99a818'
+$ListsHash = '1ee4751924c1860d87bb7e31dcc7c1ab5970eb0a099519d2c97cdde4919aa8de'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $TimePattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
@@ -756,7 +756,7 @@ function Measure-AxisFact {
         $verdict = Get-Verdict -Result 'unknown' -Code $why -Detail $UnreadableReasons[$why] -Found (Join-Name -Items (ConvertTo-ShownName -Names $seen)) -Wanted $wanted
         Add-VerdictLine -Verdict $verdict -Word 'unread' -Texts $why
     }
-    elseif ($values.Count -eq 0 -and $seen.Count -eq 0) { return Get-Verdict -Result 'other' -Code 'tls_off' -Detail 'TLS is off' -Wanted $wanted -Live $state }
+    elseif ($values.Count -eq 0 -and $extra.Count -eq 0) { return Get-Verdict -Result 'other' -Code 'tls_off' -Detail 'TLS is off' -Wanted $wanted -Live $state }
     else {
         $shown = @(foreach ($name in (ConvertTo-ShownName -Names $values)) { if (Test-Listed -List $refused -Text $name) { "$name (refused)" } else { $name } })
         $shown += @(foreach ($name in (ConvertTo-ShownName -Names $extra)) { "$name (live)" })

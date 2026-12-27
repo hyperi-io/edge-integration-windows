@@ -7,11 +7,11 @@ Configures this server, or the servers in -ComputerName over WinRM. On each it
 starts the Windows Event Collector service, makes sure WinRM listens on HTTP
 5985 with its firewall rule on, lets the collector service share WinRM's URLs,
 sizes the ForwardedEvents log, and creates source-initiated subscriptions from
-a wef/ event selection level for Domain Computers and Domain Controllers. A
-third subscription, hyperi-wef-dc, carries the dc overlay from Domain
-Controllers and -DnsServerGroup only: Kerberos, directory changes and the DNS
-Server Audit log, which a host with no DNS Server role lacks and would report
-unreadable. -WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
+a wef/ event selection level for Domain Computers and Domain Controllers. One
+more, hyperi-wef-dc, has the dc overlay from Domain Controllers and
+-DnsServerGroup alone, as a host with no DNS Server role lacks the DNS server's
+logs and would report them unreadable. docs/wef.md lists what it forwards.
+-WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
 hyperi-wef-sql, the webserver and sql overlays, for that group's hosts.
 -TlsCheck adds hyperi-wef-tls, the TLS check's results. Hosts
 authenticate with Kerberos through the collector's computer account, so no

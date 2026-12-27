@@ -13,8 +13,6 @@ The audit policy GPO turns on the Security events the event selection forwards. 
    ![Both HyperI GPOs under Group Policy Objects](images/manual/gpmc-gpos.png)
 2. Edit it, and go to Computer Configuration, Policies, Windows Settings, Security Settings, Advanced Audit Policy Configuration, Audit Policies.
 3. Right-click Audit Policies, choose Import Settings, and pick `wef/hyperi-windows-audit-policy.csv`. A message confirms the import, and each category, such as Logon/Logoff, shows its settings.
-
-   ![Logon/Logoff settings after the import](images/manual/audit-import.png)
 4. Go to Security Settings, Local Policies, Security Options, and enable "Audit: Force audit policy subcategory settings (Windows Vista or later) to override audit policy category settings". Without it, a legacy category setting elsewhere can switch the subcategories back off.
 
    ![The force subcategory setting, Enabled](images/manual/audit-force.png)
@@ -72,7 +70,16 @@ On a domain member server, at an elevated prompt:
    ```
 
 4. Size the log the events land in: `wevtutil set-log ForwardedEvents /enabled:true /maxsize:4294967296` for 4 GB.
-5. Write the subscription files. `Install-HyperiWecServer.ps1 -SubscriptionPath .\subscriptions` writes them and changes nothing else: `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes, and `hyperi-wef.xml` the rest every 2 hours, as Microsoft advises for large estates. Both are source-initiated and allow Domain Computers and Domain Controllers. `hyperi-wef-dc.xml` carries the dc overlay (Kerberos, directory changes and the DNS Server Audit log) every 5 minutes from Domain Controllers alone, see [DNS servers](wef.md#dns-servers). `-WebServerGroup` and `-SqlServerGroup` add `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` for those groups, see [Web and SQL servers](wef.md#web-and-sql-servers). Create each with `wecutil cs <file>`.
+5. Write the subscription files with `Install-HyperiWecServer.ps1 -SubscriptionPath .\subscriptions`, which changes nothing else:
+
+   - `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes.
+   - `hyperi-wef.xml` delivers the rest every 2 hours, as Microsoft advises for large estates.
+   - `hyperi-wef-dc.xml` delivers the dc overlay every 5 minutes from Domain Controllers alone ([DNS servers](wef.md#dns-servers)).
+   - `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` come with `-WebServerGroup` and `-SqlServerGroup`, for those groups' hosts ([Web and SQL servers](wef.md#web-and-sql-servers)).
+
+   The first two are source-initiated and allow Domain Computers and Domain Controllers.
+
+6. Create each one with `wecutil cs <file>`.
 
 `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 
