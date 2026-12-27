@@ -94,7 +94,7 @@ A site's own profile is JSON. This one adds two things to `cnsa2`, each with an 
 }
 ```
 
-New guidance is a changed profile: edit your own, or take the release that updates the built-in ones. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that says what is wrong. The [shared format](../compliance/README.md#profiles) explains profiles, and [profile.schema.json](../compliance/schema/profile.schema.json) has every key.
+New guidance is a changed profile: edit your own, or take the release that updates the built-in ones. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that says what is wrong. The [profile rules](../compliance/profile-rules.md) say what each list does, and [profile.schema.json](../compliance/schema/profile.schema.json) has every key.
 
 ## What it sends
 

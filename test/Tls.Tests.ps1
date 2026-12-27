@@ -391,7 +391,7 @@ Describe 'a run' {
         # Every command and .NET type it uses is on these lists. SECURITY.md rests on none of them taking a connection or starting a program.
         $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Start-Sleep', 'Where-Object', 'Write-Debug', 'Write-Warning'
         $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
-        'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'Net.Dns',
+        'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'ValueType', 'Net.Dns',
         'Collections.Generic.HashSet', 'Collections.Generic.List', 'Collections.IDictionary', 'Collections.IList', 'Collections.Specialized.OrderedDictionary',
         'Diagnostics.EventLog', 'Diagnostics.EventLogEntryType', 'Diagnostics.Stopwatch', 'Globalization.CultureInfo', 'Globalization.DateTimeStyles',
         'IO.DirectoryInfo', 'IO.DriveInfo', 'IO.DriveType', 'IO.File', 'IO.FileAccess', 'IO.FileAttributes', 'IO.FileMode', 'IO.FileShare', 'IO.FileStream', 'IO.StreamReader',
