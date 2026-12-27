@@ -120,7 +120,7 @@ A collector can also take Kerberos inside HTTPS, on 5986. Leave `IssuerCA` out o
 - Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone, and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
 - It returns the realm, the account, the salt and `CheckValue`: 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName, and `-Check` warns of both.
-- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. A host the collector turns away can go quiet until its subscription next changes, as one on Windows Server 2025 did. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out.
+- To change the password, run `-Rotate -PasswordFile .\new.txt` and give the collector the new password beside the old one. A host the collector turns away can go quiet until its subscription next changes, as one on Windows Server 2025 did. Then run `-Rotate -Apply -PasswordFile .\new.txt`, and `-Check` until it says every domain controller has the new password. It gives the time the old one can go, once hosts' tickets under it have run out. Until then a host keeps sending its old ticket, and a 401 doesn't make it ask for a new one.
 - `-Remove -CollectorFqdn wec.example.com` deletes the account, if nothing else uses it.
 
 ## HTTPS with client certificates
@@ -133,9 +133,13 @@ Hosts outside a domain, or a collector that asks for it, use HTTPS with client c
 4. Make each subscription accept certificates: `TransportName` HTTPS, and an `AllowedSourceNonDomainComputers` block listing the CA's thumbprint under `AllowedIssuerCAList` and the hosts' names under `AllowedSubjectList`, `*.example.com` for example.
 5. Where an intermediate CA issues the host certificates, set `ClientAuthTrustMode=2` too.
 
+A host with no certificate from the CA that `IssuerCA` names logs event 107 with 0x80338082, and doesn't use that address.
+
 `Test-HyperiWefSetup.ps1 -Stage Preflight` with an HTTPS address reads the collector's certificate, and reports its name, key, days left and whether this computer trusts it.
 
 A collector reached through a CNAME or a load balancer needs its SPNs on that name as well: `http/`, and `host/` with a keytab.
+
+When a group policy changes a host's list of collectors, the host drops its subscriptions to every collector and makes them again, the ones that didn't change included. Whether that repeats or loses events is untested.
 
 ## Windows Server 2019 and later
 

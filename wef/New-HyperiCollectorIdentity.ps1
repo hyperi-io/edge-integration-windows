@@ -286,7 +286,8 @@ function Test-PasswordCopy {
     $life = Get-TicketLifetime
     # Any ticket under the password before this one was given out before now. Five minutes covers clocks that differ.
     $after = (Get-Date).AddMinutes($life.Minutes + 5).ToString('yyyy-MM-dd HH:mm')
-    New-Check 'Password copies' Pass "The same on $($set.Count) domain controllers, set $([datetime]::FromFileTimeUtc($newest).ToLocalTime().ToString('yyyy-MM-dd HH:mm')). The password before it can go at $after, or at the time an earlier run of this check gave. Tickets last $($life.Minutes) minutes ($($life.From))."
+    $where = if ($set.Count -eq 1) { 'the one domain controller' } else { "$($set.Count) domain controllers" }
+    New-Check 'Password copies' Pass "The same on $where, set $([datetime]::FromFileTimeUtc($newest).ToLocalTime().ToString('yyyy-MM-dd HH:mm')). The password before it can go at $after, or at the time an earlier run of this check gave. Tickets last $($life.Minutes) minutes ($($life.From))."
 }
 
 function Test-Identity {
