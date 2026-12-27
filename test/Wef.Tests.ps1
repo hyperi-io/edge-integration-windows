@@ -57,15 +57,24 @@ Describe 'Start-HyperiWefSetup' {
         $page.Controls.Find('Sets', $true)[0].Text | Should -Be 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
     }
 
-    It 'builds an HTTPS value for <What>' -ForEach @(
+    # A control says it is hidden until its window shows.
+    It 'builds an HTTPS value for <What>' -Tag 'Desktop' -ForEach @(
         @{ What = 'client certificates'; Ca = "Example Issuing CA  $('A1' * 20)"; Rest = ",IssuerCA=$('A1' * 20)" }
         @{ What = 'Kerberos, where no CA is given'; Ca = ''; Rest = '' }
     ) {
-        # By itself, as a control says it is hidden until its window shows.
-        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $script:Wef 'Start-HyperiWefSetup.ps1'), [ref]$null, [ref]$null)
-        . ([scriptblock]::Create($ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-ManagerValue' }, $true).Extent.Text))
-        $parts = [pscustomobject]@{ Fqdn = @{ Text = 'wec.example.com' }; Refresh = @{ Value = 60 }; Https = @{ Checked = $true; Visible = $true }; IssuerCA = @{ Text = $Ca } }
-        Get-ManagerValue -Parts $parts | Should -Be "Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60$Rest"
+        $script:Form.Show()
+        try {
+            $script:Form.Controls.Find('Linux', $true)[0].Checked = $true
+            $tabs = $script:Form.Controls | Where-Object { $_ -is [Windows.Forms.TabControl] }
+            $page = $tabs.TabPages | Where-Object { $_.Text -eq 'Group policy' }
+            $tabs.SelectedTab = $page
+            [Windows.Forms.Application]::DoEvents()
+            $page.Controls.Find('Fqdn', $true)[0].Text = 'wec.example.com'
+            $page.Controls.Find('Https', $true)[0].Checked = $true
+            $page.Controls.Find('IssuerCA', $true)[0].Text = $Ca
+            $page.Controls.Find('Sets', $true)[0].Text | Should -Be "Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60$Rest"
+        }
+        finally { $script:Form.Hide() }
     }
 
     It 'offers only parameters <Script> takes' -ForEach @(
@@ -155,9 +164,11 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'a failure where it has expired'; Subject = 'localhost'; From = -30; Days = -1; Protocol = 'Tls12'; Expected = 'Fail'; Said = '*expired*' }
         @{ What = 'a failure where it is not valid yet'; Subject = 'localhost'; From = 10; Days = 90; Protocol = 'Tls12'; Expected = 'Fail'; Said = "*isn't valid until*" }
         @{ What = 'a pass where this computer trusts it'; Subject = 'localhost'; From = -30; Days = 90; Protocol = 'Tls12'; Trusted = $true; Expected = 'Pass'; Said = '*89 days left' }
-        @{ What = 'a warning in its last month'; Subject = 'localhost'; From = -30; Days = 10; Protocol = 'Tls12'; Trusted = $true; Expected = 'Warn'; Said = '*9 days left. Renew it.' }
+        @{ What = 'a warning in its last month'; Subject = 'localhost'; From = -30; Days = 10; Protocol = 'Tls12'; Rsa = $true; Trusted = $true; Expected = 'Warn'; Said = '*RSA 2048, 9 days left. Renew it.' }
     ) {
-        $made = New-SelfSignedCertificate -DnsName $Subject -CertStoreLocation Cert:\LocalMachine\My -KeyAlgorithm ECDSA_nistP384 -CurveExport CurveName -NotBefore (Get-Date).AddDays($From) -NotAfter (Get-Date).AddDays($Days)
+        $key = if ($Rsa) { @{ KeyAlgorithm = 'RSA'; KeyLength = 2048 } } else { @{ KeyAlgorithm = 'ECDSA_nistP384'; CurveExport = 'CurveName' } }
+        # Two hours short, so a clock change doesn't add a day.
+        $made = New-SelfSignedCertificate -DnsName $Subject -CertStoreLocation Cert:\LocalMachine\My @key -NotBefore (Get-Date).AddDays($From) -NotAfter (Get-Date).AddDays($Days).AddHours(-2)
         $trust = New-Object Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
         $public = New-Object Security.Cryptography.X509Certificates.X509Certificate2(, $made.RawData)
         $trust.Open('ReadWrite')
@@ -1063,6 +1074,29 @@ Describe 'New-HyperiCollectorIdentity' {
         $ad.Account = Get-Made
         (& $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false).Action | Should -Be 'Removed'
         $ad.Calls | Should -Be 'Remove-ADUser'
+    }
+
+    It 'asks before it deletes, and deletes nothing in a preview' {
+        $ad.Account = Get-Made
+        & $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -WhatIf
+        $ad.Calls | Should -BeNullOrEmpty
+
+        # A host that can't answer, so the question itself is the error.
+        $deleted = New-Object Collections.ArrayList
+        $shell = [powershell]::Create()
+        try {
+            $shell.Runspace.Open()
+            foreach ($pair in @{ Identity = $script:Identity; Kept = Get-Made; Deleted = $deleted }.GetEnumerator()) { $shell.Runspace.SessionStateProxy.SetVariable($pair.Key, $pair.Value) }
+            [void]$shell.AddScript({
+                    Set-Item -Path 'function:Get-ADDomain' -Value { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com' } }
+                    Set-Item -Path 'function:Get-ADUser' -Value { $Kept }
+                    Set-Item -Path 'function:Remove-ADUser' -Value { [void]$Deleted.Add('deleted') }
+                    & $Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
+                })
+            { $shell.Invoke() } | Should -Throw '*does not support user interaction*'
+        }
+        finally { $shell.Dispose() }
+        $deleted.Count | Should -Be 0
     }
 
     It 'keeps an account that has <What>' -ForEach @(

@@ -318,6 +318,7 @@ function Get-ManagerPart {
     $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS, 5986' }) -Default 'Kerberos'
     $labels += Add-Row -Table $Table -Label 'Transport' -Control $transport
     $issuer = Get-ComboBox -Source 'IssuerCAs' -Default ''
+    $issuer.Name = 'IssuerCA'
     $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Leave it empty where hosts sign in with Kerberos."
     $refresh = New-Object Windows.Forms.NumericUpDown
     $refresh.Minimum = 10
