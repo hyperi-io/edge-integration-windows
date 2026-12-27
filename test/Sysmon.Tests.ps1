@@ -558,7 +558,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
     BeforeAll {
         # Its functions and the values they read, without running it.
         $ast = [Management.Automation.Language.Parser]::ParseFile($script:Installer, [ref]$null, [ref]$null)
-        $wanted = '$RestartFirst', '$DriverParameters', '$MicrosoftRoots'
+        $wanted = '$RestartFirst', '$DriverParameters', '$MicrosoftRoots', '$StateKey'
         foreach ($statement in $ast.EndBlock.Statements) {
             $isFunction = $statement -is [Management.Automation.Language.FunctionDefinitionAst]
             if ($isFunction -or ($statement -is [Management.Automation.Language.AssignmentStatementAst] -and $wanted -contains $statement.Left.Extent.Text)) {
