@@ -140,6 +140,28 @@ function Set-RegistryText {
     }
 }
 
+function Set-LogAccess {
+    # Windows 11 ignores a CustomSD that comes after it registers the log, and its default lets any signed-in user write there.
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Access)
+    if ($WhatIfPreference -and -not (Test-Path -LiteralPath $LogKey)) { return }
+    $deadline = [datetime]::Now.AddSeconds(30)
+    $log = $null
+    while (-not $log) {
+        try { $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($LogName) }
+        catch {
+            if ([datetime]::Now -gt $deadline) { throw }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
+        $log.SecurityDescriptor = $Access
+        $log.SaveChanges()
+        $changes.Add("$LogName log")
+    }
+    $log.Dispose()
+}
+
 function Test-Booked {
     # Whether the booked task is the one to book and its last run ended well. Anything it can't read, such as a task another account made, is not.
     param($Task, [string]$Sid, [string]$Command, [string]$Arguments)
@@ -259,6 +281,7 @@ Set-RegistryText -Path $LogKey -Name 'CustomSD' -Value $access -Type String
 Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
+Set-LogAccess -Access $access
 
 $stateAccess = New-Object Security.AccessControl.RegistrySecurity
 $stateAccess.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
