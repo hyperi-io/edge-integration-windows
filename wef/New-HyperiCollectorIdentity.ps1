@@ -17,8 +17,8 @@ collector needs, and a check value the collector can compare with its own.
 
 The account allows AES-256 only, so each host must too, and its password never
 expires. Run on a domain-joined host with the ActiveDirectory module, as a user
-who can create users and write SPNs. A keytab needs ktpass as well, and a
-password file an elevated session.
+who can create users and write SPNs, in an elevated session. A keytab needs
+ktpass as well.
 
 .PARAMETER CollectorFqdn
 The collector's fully qualified name, as WEF clients reach it. A password's
@@ -164,16 +164,19 @@ function Write-SecretFile {
     $security = New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity)
     $rights = [Security.AccessControl.FileSystemRights]'Write, ReadPermissions'
     $stream = New-Object IO.FileStream($Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security)
-    $written = $false
     try {
-        if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read it. Name a file on an NTFS disk." }
-        $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
-        $stream.Write($bytes, 0, $bytes.Length)
-        $written = $true
+        try {
+            if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read it. Name a file on an NTFS disk." }
+            $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
+            $stream.Write($bytes, 0, $bytes.Length)
+        }
+        finally { $stream.Dispose() }
     }
-    finally {
-        $stream.Dispose()
-        if (-not $written) { Remove-Item -LiteralPath $Path -Force }
+    catch {
+        $problem = $_
+        try { Remove-Item -LiteralPath $Path -Force }
+        catch { Write-Warning "Delete $Path, as it isn't finished. $($_.Exception.Message)" }
+        throw $problem
     }
 }
 
@@ -283,9 +286,9 @@ function Get-TicketLifetime {
             }
             $age = [regex]::Match($text, '(?m)^\s*MaxServiceAge\s*=\s*(\d+)')
             if ($age.Success) { [int]$age.Groups[1].Value }
+            # Windows' own, where the default policy sets none.
+            elseif ($id -eq $default) { 600 }
         })
-    # Windows' own default.
-    if (-not $ages.Count) { return 600 }
     if ($ages -contains 0) { return 0 }
     return [int]($ages | Measure-Object -Maximum).Maximum
 }
@@ -326,8 +329,8 @@ function Test-Identity {
     else { New-Check 'Encryption' Fail "msDS-SupportedEncryptionTypes is '$($account.'msDS-SupportedEncryptionTypes')', and 16 is AES-256 alone. Set-ADUser $sam -KerberosEncryptionType AES256" }
 
     if ($account.PasswordNotRequired) { New-Check 'Password' Warn "The account may have an empty password. Set-ADUser $sam -PasswordNotRequired `$false" }
-    elseif ($account.PasswordNeverExpires) { New-Check 'Password' Pass 'Never expires' }
-    else { New-Check 'Password' Warn 'It expires, and hosts stop sending when it does' }
+    if (-not $account.PasswordNeverExpires) { New-Check 'Password' Warn 'It expires, and hosts stop sending when it does' }
+    if ($account.PasswordNeverExpires -and -not $account.PasswordNotRequired) { New-Check 'Password' Pass 'Never expires' }
     Test-PasswordCopy -Account $account
 
     $made = $account.Description.Substring($Mark.Length)
@@ -337,7 +340,7 @@ function Test-Identity {
 
     $registered = @($account.servicePrincipalName)
     foreach ($fqdn in $Name) {
-        $spn = "http/$($fqdn.ToLowerInvariant())"
+        $spn = "http/$fqdn"
         $others = @(Get-NameOwner -Spn $spn | Where-Object { $_.DistinguishedName -ne $account.DistinguishedName })
         if ($registered -notcontains $spn) { New-Check "Name $spn" Fail "Not on $sam. Set-ADUser $sam -ServicePrincipalNames @{ Add = '$spn' }" }
         elseif ($others) { New-Check "Name $spn" Fail "Also on $(@($others.DistinguishedName) -join ', '), so Active Directory gives no ticket for it" }
@@ -358,7 +361,7 @@ function Test-Identity {
         elseif ($ticket[0] -match "$([regex]::Escape($spn))\s*@[^\n]*\n[^\n]*AES-256-CTS-HMAC-SHA1-96") { New-Check "Ticket $spn" Pass 'AES-256' }
         else { New-Check "Ticket $spn" Fail "Not AES-256. Run klist purge, then this again:`n$($ticket[0].Trim())" }
     }
-    $extra = @($registered | Where-Object { $_ -and $_ -notin @($Name | ForEach-Object { "http/$($_.ToLowerInvariant())" }) })
+    $extra = @($registered | Where-Object { $_ -and $_ -notin @($Name | ForEach-Object { "http/$_" }) })
     if ($extra) { New-Check 'Other names' Warn "$($extra -join ', '). Another service on this account shares the collector's key." }
 
     $rights = @(Get-Right -Account $account)
@@ -388,14 +391,17 @@ foreach ($output in @(if ($PSCmdlet.ParameterSetName -eq 'Keytab') { 'KeytabPath
 }
 if ($PasswordFile -and -not $Apply -and (Test-Path -LiteralPath $PasswordFile)) { throw "$PasswordFile exists. Name a new file, as this one may hold a password in use." }
 
+if ($CollectorFqdn) { $CollectorFqdn = @($CollectorFqdn | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique) }
 if ($PSCmdlet.ParameterSetName -eq 'Keytab' -and $CollectorFqdn.Count -gt 1) { throw 'A keytab is for one collector. Give one name, or use -PasswordFile.' }
 
+if ($PSCmdlet.ParameterSetName -in 'Keytab', 'Password', 'Rotate' -and -not $WhatIfPreference -and -not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this from an elevated session, as only administrators can open the file it writes. Nothing has changed.' }
+if ($PSCmdlet.ParameterSetName -eq 'Keytab' -and -not (Get-Command -Name ktpass.exe -ErrorAction SilentlyContinue)) { throw 'This needs ktpass.exe. Server: Install-WindowsFeature RSAT-ADDS-Tools. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' }
 if (-not (Get-Command -Name Get-ADDomain -ErrorAction SilentlyContinue)) { throw 'This needs the ActiveDirectory module. Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' }
 $domain = Get-ADDomain
 $server = $domain.PDCEmulator
 $realm = $domain.DNSRoot.ToUpperInvariant()
 if (-not $OrganizationalUnit) { $OrganizationalUnit = "CN=Users,$($domain.DistinguishedName)" }
-$httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$($_.ToLowerInvariant())" } | Select-Object -Unique)
+$httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$_" })
 
 if ($PSCmdlet.ParameterSetName -eq 'Check') { return Test-Identity -Name $CollectorFqdn }
 
@@ -421,10 +427,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Rotate') {
         return $setting
     }
     $secret = Read-SecretFile -Path $PasswordFile
-    if ($PSCmdlet.ShouldProcess($AccountName, "Set the password in $PasswordFile")) {
-        Set-ADAccountPassword -Server $server -Identity $account.DistinguishedName -Reset -NewPassword (Get-SecureText $secret)
-        Set-ADUser -Server $server -Identity $account.DistinguishedName -Description ($Mark + $account.sAMAccountName)
-    }
+    if (-not $PSCmdlet.ShouldProcess($AccountName, "Set the password in $PasswordFile")) { return Get-Setting -Name $account.sAMAccountName -Spn $names }
+    Set-ADAccountPassword -Server $server -Identity $account.DistinguishedName -Reset -NewPassword (Get-SecureText $secret)
+    Set-ADUser -Server $server -Identity $account.DistinguishedName -Description ($Mark + $account.sAMAccountName)
     return Get-Setting -Name $account.sAMAccountName -Secret $secret -Spn $names
 }
 
@@ -433,11 +438,13 @@ foreach ($fqdn in $CollectorFqdn) {
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Password') {
-    if (Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'") { throw "$AccountName exists. Change its password with -Rotate, or name another with -AccountName." }
+    $account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties Description
+    if ($account -and "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName has a keytab. To move its collector to a password, delete the account with Remove-ADUser $AccountName, then run this again. Hosts can't sign in until the collector has the password." }
+    if ($account) { throw "$AccountName exists. Change its password with -Rotate, or name another with -AccountName." }
     Assert-FreeName -Spn $httpSpns
     foreach ($fqdn in $CollectorFqdn) {
         # A Linux host joined to the domain has host/ as well, so this can only warn.
-        foreach ($owner in @(Get-NameOwner -Spn "host/$($fqdn.ToLowerInvariant())")) { Write-Warning "$fqdn is the computer $($owner.DistinguishedName). Tickets for http/$fqdn go to $AccountName from now on, so PowerShell remoting to that computer over Kerberos stops if it runs Windows." }
+        foreach ($owner in @(Get-NameOwner -Spn "host/$fqdn")) { Write-Warning "$fqdn is the computer $($owner.DistinguishedName). Tickets for http/$fqdn go to $AccountName from now on, so PowerShell remoting to that computer over Kerberos stops if it runs Windows." }
     }
     if (-not $PSCmdlet.ShouldProcess($AccountName, "Create the account with $($httpSpns -join ', ') and write its password to $PasswordFile")) { return Get-Setting -Name $AccountName -Spn $httpSpns }
     $secret = Get-RandomSecret
@@ -464,19 +471,25 @@ if ($PSCmdlet.ParameterSetName -eq 'Password') {
     return $setting
 }
 
-$hostSpn = "host/$($CollectorFqdn[0].ToLowerInvariant())"
+$hostSpn = "host/$($CollectorFqdn[0])"
 $httpSpn = $httpSpns[0]
 $principal = "$hostSpn@$realm"
 $account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties
 if ($account) {
     if ("$($account.Description)".StartsWith($Mark)) { throw "$AccountName was made with -PasswordFile. A keytab would change its password, so name another account with -AccountName." }
-    if (-not "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName exists, and this script didn't make it, going by its description. A keytab would change its password, so name another account with -AccountName." }
+    if (-not "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName exists, and this script didn't make it, going by its description. A keytab would change its password, so name another account with -AccountName. If this one is the collector's, run Set-ADUser $AccountName -Description '$KeytabMark$($CollectorFqdn[0])' first." }
     $served = $account.Description.Substring($KeytabMark.Length)
     if ($served -ne $CollectorFqdn[0]) { throw "$AccountName is for the collector $served, and a new keytab would stop that one's. Name another account with -AccountName." }
     $rights = @(Get-Right -Account $account)
     if ($rights) { throw "$AccountName has $($rights -join ', '), and the keytab's holder would have it too. Take that off first." }
 }
 Assert-FreeName -Spn $hostSpn, $httpSpn -Own $(if ($account) { $account.DistinguishedName })
+if (-not $WhatIfPreference) {
+    # Fails on a disk that keeps no permissions, before anything in AD changes.
+    $probe = "$KeytabPath.$([guid]::NewGuid().ToString('N'))"
+    Write-SecretFile -Path $probe -Text ''
+    Remove-Item -LiteralPath $probe -Force
+}
 if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service account')) {
     # ktpass replaces this password straight after.
     New-ADUser -Server $server -Name $AccountName -SamAccountName $AccountName -Path $OrganizationalUnit `
@@ -495,8 +508,6 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
     $folderSecurity = New-AdminOnlySecurity (New-Object Security.AccessControl.DirectorySecurity) 'ContainerInherit, ObjectInherit'
     [void][IO.Directory]::CreateDirectory($stage, $folderSecurity)
     try {
-        # Fails on a disk that keeps no permissions, before ktpass changes the key.
-        Write-SecretFile -Path (Join-Path $stage 'probe') -Text ''
         $staged = Join-Path $stage 'hosts-wec.keytab'
         $ErrorActionPreference = 'Continue'
         # ktpass prints the key. It goes before a cmdlet sees it, as PowerShell can log what a cmdlet is given.

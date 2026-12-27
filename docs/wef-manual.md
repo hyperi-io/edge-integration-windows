@@ -2,7 +2,7 @@
 
 The steps the `wef/` scripts take, done in Group Policy Management and at a command prompt instead. Use it where scripts can't run, or to check what they did. It replaces the HyperCollector WEF SOP 1.7.1, written by Elisa Pevere and Ian Mulry.
 
-You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the collector. This guide covers the Kerberos path. The others are in [Kerberos or HTTPS](wef.md#kerberos-or-https) and [HTTPS with client certificates](wef.md#https-with-client-certificates).
+You need an account that can create GPOs, users and SPNs, a host with Group Policy Management and the AD tools, and the files in `wef/`. Endpoints need TCP 5985 open to the collector. This guide covers Kerberos over HTTP. Kerberos inside HTTPS and client certificates are in [How hosts sign in to a collector](wef-sign-in.md).
 
 ## The audit policy GPO
 
@@ -76,19 +76,19 @@ On a domain member server, at an elevated prompt:
 
 The 2.x SOP took Domain Computers from the subscription's own dialog. The file sets the same groups. `wecutil gr hyperi-wef-urgent` lists the hosts that have connected.
 
-Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors, and give each its own client GPO linked to its share of the hosts. A host sends all its events to every subscription manager value it has, so two values in one GPO make a copy and share no load.
+Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, with at least 4 CPUs and 16 GB of memory, and put ForwardedEvents on its own fast disk ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection)). Keep one subscription with many queries: every extra subscription adds a connection from every host. For more hosts, add collectors and give each its own client GPO linked to its share of the hosts. A host sends all its events to every subscription manager value it has. Two values in one GPO make a copy and share no load.
 
-Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by Microsoft, describe Server 2025 collectors losing sources after an in-place upgrade until the subscription is recreated.
+Prefer Windows Server 2022 for the collector. Two administrators report collectors that stop receiving after an upgrade to Server 2025, one of them until the subscription is recreated ([forum](https://techcommunity.microsoft.com/discussions/windowsserver/windows-event-collector-wec-troubles/4432373), not confirmed by Microsoft).
 
 ## A Linux collector's Kerberos identity
 
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
 1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
-2. Make a folder only Administrators can open. In it, at an elevated prompt, map the collector's SPN to the user and write the keytab. `+rndpass` sets a random password, so none is typed. ktpass prints the key, so close the window afterwards:
+2. Make a folder only Administrators can open. In it, at an elevated prompt, map the collector's SPN to the user and write the keytab. `+rndPass` sets a random password, so none is typed. ktpass prints the key, so close the window afterwards:
 
    ```console
-   ktpass /princ host/wec.example.com@EXAMPLE.COM /mapuser EXAMPLE\hyperi-wec /pass +rndpass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /answer + /out hosts-wec.keytab
+   ktpass /princ host/wec.example.com@EXAMPLE.COM /mapuser EXAMPLE\hyperi-wec +rndPass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL +Answer /out hosts-wec.keytab
    ```
 
    The name before the `@` is the collector's FQDN in lower case. The realm after it is the domain in upper case.
@@ -98,7 +98,7 @@ A collector that doesn't run Windows needs an AD account and a keytab to accept 
    setspn -S http/wec.example.com EXAMPLE\hyperi-wec
    ```
 
-4. Give the keytab to the collector's admin, then delete it here. Running ktpass again issues a new key, and the collector then needs the new keytab.
+4. Give the keytab to the collector's admin, then delete it here. Running ktpass again issues a new key and the collector then needs the new keytab.
 5. On the collector, set the principal it accepts as to `host/wec.example.com@EXAMPLE.COM`, the one entry in the keytab. A collector set to the `http/` name finds no key for it.
 
 If `setspn -Q host/wec.example.com` or `setspn -Q http/wec.example.com` shows the SPN on another account, remove it there first with `setspn -D`. Otherwise Kerberos fails for both.
@@ -127,6 +127,6 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 
 ![The forwarding log on a domain controller](images/manual/forwarding-log.png)
 
-Event 104 means the host reached the collector, and event 100 that it created the subscription. [Checking a host](wef.md#checking-a-host) explains the others.
+Event 104 means the host reached the collector and event 100 that it created the subscription. [Checking a host](wef.md#checking-a-host) explains the others.
 
 If it goes wrong, check these first: the GPOs are linked to the host's OU, NETWORK SERVICE is in Event Log Readers after a restart, a Linux collector's SPN and keytab match its FQDN, and the subscription includes the Sysmon channel where Sysmon is installed.

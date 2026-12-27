@@ -101,7 +101,7 @@ $Tabs = @(
             }
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'None ticked checks this computer'; When = @{ Field = 'Stage'; Value = 'Collector' } }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
-            @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Default = 'hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
+            @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Hint = 'Leave empty if you kept the name hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI'; When = @{ Field = 'Stage'; Value = 'Host' } }
         )
     }

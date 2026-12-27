@@ -175,18 +175,27 @@ function Test-Preflight {
         }
         else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         if ($domain) {
-            $ownersOf = { param([string]$Spn) Get-ADObject -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName | ForEach-Object { $_.sAMAccountName } }
+            # In the whole forest, as Active Directory gives no ticket for a name held twice.
+            $catalog = "$((Get-ADDomainController -Discover -Service GlobalCatalog).HostName):3268"
+            $ownersOf = {
+                param([string]$Spn)
+                $found = @(Get-ADObject -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName, operatingSystem)
+                $found
+                Get-ADObject -Server $catalog -SearchBase '' -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName, operatingSystem | Where-Object { $_.DistinguishedName -notin @($found | ForEach-Object { $_.DistinguishedName }) }
+            }
             foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
                 $owner = @(& $ownersOf $spn)
                 # Active Directory takes a computer's host/ name for http/ too.
-                if (-not $owner) { $owner = @(& $ownersOf ($spn -replace '^http/', 'host/') | Where-Object { $_ -like '*$' }) }
-                if ($owner.Count -gt 1) { New-Check 'Collector SPN' Fail "$spn is on $($owner -join ', '), so Active Directory gives no ticket for it. Leave it on one." }
+                if (-not $owner) { $owner = @(& $ownersOf ($spn -replace '^http/', 'host/') | Where-Object { $_.sAMAccountName -like '*$' }) }
+                $name = if ($owner) { $owner[0].sAMAccountName } else { '' }
+                if ($owner.Count -gt 1) { New-Check 'Collector SPN' Fail "$spn is on $(@($owner | ForEach-Object { $_.DistinguishedName }) -join ' and '), so Active Directory gives no ticket for it. Leave it on one." }
                 elseif (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
-                elseif ($owner[0] -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                elseif ($name -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                elseif ($name -like '*$' -and $owner[0].operatingSystem -and $owner[0].operatingSystem -notlike 'Windows*') { New-Check 'Collector SPN' Warn "$spn belongs to the computer $name, which runs $($owner[0].operatingSystem). Hosts' tickets are for that computer's key, so the collector needs it." }
                 # A Windows collector accepts Kerberos as its own computer account.
-                elseif ($owner[0] -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner[0]): a Windows collector" }
-                elseif (-not $AccountGiven) { New-Check 'Collector SPN' Warn "$spn belongs to $($owner[0]). Check that is the collector's account." }
-                else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner[0]), not $AccountName" }
+                elseif ($name -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account ${name}: a Windows collector" }
+                elseif (-not $AccountGiven) { New-Check 'Collector SPN' Warn "$spn belongs to $name. Check that is the collector's account." }
+                else { New-Check 'Collector SPN' Fail "$spn belongs to $name, not $AccountName" }
             }
         }
     }
@@ -233,37 +242,42 @@ function Test-Endpoint {
     # Each id by itself, as a subscription that keeps failing would fill a shared list. Newest first.
     $events = @(foreach ($id in 100, 101, 102, 103, 104, 105, 107) {
             Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = $id } -MaxEvents 100 -ErrorAction SilentlyContinue
-        }) | Sort-Object -Property TimeCreated -Descending
+        }) | Sort-Object -Property TimeCreated, RecordId -Descending
     $contact = @($events | Where-Object { $_.Id -in 104, 105 })
     $made = @($events | Where-Object { $_.Id -in 100, 101, 102, 103 })
-    # One line for each collector's address. One the policy no longer names keeps its last event until the log fills.
+    # A line for each collector the policy names, as the log keeps events of those it no longer does.
     $policy = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
-    $named = if ($policy) { @($policy.GetValueNames() | ForEach-Object { $policy.GetValue($_) }) -join "`n" } else { '' }
-    $groups = @($contact | Group-Object { $_.Properties[0].Value })
-    $current = @($groups | Where-Object { $named.IndexOf($_.Name, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
-    foreach ($group in $(if ($current) { $current } else { $groups })) {
-        $newest = $group.Group[0]
-        if ($newest.Id -eq 104) { New-Check 'Forwarding' Pass "Reached $($group.Name) at $($newest.TimeCreated)" }
+    # Each collector's name, and whether it takes client certificates.
+    $collectors = [ordered]@{}
+    foreach ($value in @(if ($policy) { $policy.GetValueNames() | ForEach-Object { "$($policy.GetValue($_))" } })) {
+        $server = [regex]::Match($value, 'Server=https?://(?<host>[^:/,]+)', 'IgnoreCase')
+        if ($server.Success) { $collectors[$server.Groups['host'].Value] = $value -match ',\s*IssuerCA=' }
+    }
+    # By host name, as the event's address can be that alone.
+    $eventsOf = { param([string]$Collector) $contact | Where-Object { $_.Properties[0].Value -match "(?<![\w.-])$([regex]::Escape($Collector))(?!\.?[\w-])" } }
+    if (-not $collectors.Count) { New-Check 'Forwarding' Fail 'No policy on this host names a collector, so the WEF client GPO has not reached it.' }
+    foreach ($collector in $collectors.Keys) {
+        $newest = & $eventsOf $collector | Select-Object -First 1
+        if (-not $newest) { New-Check 'Forwarding' $(if ($made) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
+        elseif ($newest.Id -eq 104) { New-Check 'Forwarding' Pass "Reached $collector at $($newest.TimeCreated)" }
         else { New-Check 'Forwarding' Fail $newest.Message }
     }
-    if (-not $contact) {
-        if ($made) { New-Check 'Forwarding' Pass "Event $($made[0].Id) at $($made[0].TimeCreated)" }
-        else { New-Check 'Forwarding' Fail 'No collector reached. With no event 107 either, the WEF client GPO has not reached the host.' }
-    }
+    $certificates = @($collectors.Keys | Where-Object { $collectors[$_] })
     $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
-    if ($turnedDown) {
-        $since = @($contact | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated })
+    if ($certificates -and $turnedDown) {
+        $since = @($certificates | ForEach-Object { & $eventsOf $_ } | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated })
         New-Check 'Client certificate' $(if ($since) { 'Warn' } else { 'Fail' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)"
     }
 
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+    $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]
         # 103 is a subscription the host has left.
         switch ($newest.Id) {
-            100 { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated)" }
-            101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal." }
-            102 { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself. $($newest.Message)" }
+            100 { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated).$whose" }
+            101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal.$whose" }
+            102 { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself.$whose $($newest.Message)" }
         }
     }
 }

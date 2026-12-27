@@ -136,12 +136,15 @@ try {
 
     $connected = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
+    # The pilot may forward to other collectors too. Events 104 and 105 give the collector's address, and 107 needs an IssuerCA.
+    $address = [regex]::Match($SubscriptionManager, '^Server=https?://(?<host>[^:/,]+)').Groups['host'].Value
+    $wanted = "(?<![\w.-])$([regex]::Escape($address))(?!\.?[\w-])"
     while (-not $connected -and (Get-Date) -lt $deadline) {
         $connected = Invoke-Pilot {
-            param($Since)
+            param($Since, $Wanted, $HasIssuer)
             Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue |
-                Where-Object { $_.TimeCreated -ge $Since -and $_.Id -in 100, 101, 104, 105, 107 } | Select-Object -First 1 Id, Message
-        } -Arguments $started
+                Where-Object { $_.TimeCreated -ge $Since -and ($_.Id -in 100, 101 -or ($_.Id -in 104, 105 -and $_.Message -match $Wanted) -or ($_.Id -eq 107 -and $HasIssuer)) } | Select-Object -First 1 Id, Message
+        } -Arguments $started, $wanted, ($SubscriptionManager -match ',IssuerCA=')
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
     if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
