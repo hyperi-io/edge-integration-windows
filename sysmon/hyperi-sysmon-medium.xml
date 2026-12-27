@@ -488,6 +488,10 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <RegistryEvent onmatch="include">
+        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">\mscfile\shell\open\command</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">ms-settings\shell\open\command</TargetObject>
+        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">Classes\exefile\shell\runas\command\isolatedCommand</TargetObject>
+        <!-- Credit cyb3rop -->
         <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_eventlog_service_registry_changes">HKLM\SYSTEM\CurrentControlSet\Services\EventLog\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_eventlog_service_registry_changes">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_eventlog_service_registry_changes">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Publishers\</TargetObject>
@@ -557,6 +561,9 @@
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_windows_disabling_security_services">hklm\software\microsoft\windows script\settings\amsienable</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_windows_disabling_security_services">\software\microsoft\windows script\settings\amsienable</TargetObject>
+        <!--MDE-->
+        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_store_tampering">\Software\Classes\AppX82a6gwre4fdg3bt635tn5ctqjf8msdd2\Shell\open\command</TargetObject>
+        <!--https://lolbas-project.github.io/lolbas/Binaries/Wsreset/-->
         <!--MDE-->
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_service_tampering">
           <TargetObject condition="end with">\Services\WdFilter\Start</TargetObject>
@@ -662,10 +669,6 @@
         <TargetObject condition="begin with" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder,rule=include_autoruns_and_startup_keys">hklm\software\microsoft\command processor\autorun</TargetObject>
         <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1490,technique_name=Inhibit System Recovery,rule=include_bcd_store_changes">HKLM\BCD00000000\Objects\</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">\mscfile\shell\open\command</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">ms-settings\shell\open\command</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_bypass_uac">Classes\exefile\shell\runas\command\isolatedCommand</TargetObject>
-        <!-- Credit cyb3rop -->
         <TargetObject condition="begin with" name="technique_id=T1553.006,technique_name=Code Signing Policy Modification,rule=include_code_integrity_policy_changes">HKLM\SOFTWARE\Policies\Microsoft\Windows\Safer\CodeIdentifiers\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.006,technique_name=Code Signing Policy Modification,rule=include_code_integrity_policy_changes">HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_code_integrity_policy_changes">HKLM\SOFTWARE\Policies\Microsoft\Windows\DeviceInstall\Restrictions\</TargetObject>
@@ -1062,9 +1065,6 @@
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1210,technique_name=Exploitation of Remote Services,rule=include_windows_spooler_connections">HKLM\SOFTWARE\Microsoft\Windows;\CurrentVersion\Print\Connections</TargetObject>
         <TargetObject condition="contains all" name="technique_id=T1210,technique_name=Exploitation of Remote Services,rule=include_windows_spooler_connections">HKLM\System;\control\print\monitors</TargetObject>
-        <TargetObject condition="contains" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_windows_store_tampering">\Software\Classes\AppX82a6gwre4fdg3bt635tn5ctqjf8msdd2\Shell\open\command</TargetObject>
-        <!--https://lolbas-project.github.io/lolbas/Binaries/Wsreset/-->
-        <!--MDE-->
         <TargetObject condition="begin with" name="technique_id=T1112,technique_name=Modify Registry,rule=include_windows_telemetry_controller_persistence">HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\TelemetryController</TargetObject>
         <!--Windows:Thumbnail:Autostart-->
         <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_thumbnail_autostart">{AB8902B4-09CA-4bb6-B78D-A8F59079A8D5}</TargetObject>
@@ -2362,6 +2362,12 @@
           <TargetFilename condition="contains all">C:\Windows\Temp;__PSScriptPolicyTest;.ps1</TargetFilename>
           <User condition="is">NT AUTHORITY\SYSTEM</User>
         </Rule>
+        <!-- Where Windows updates from 2025 put SYSTEM's temporary files. -->
+        <Rule groupRelation="and">
+          <Image condition="is">C:\Windows\system32\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains all">C:\Windows\SystemTemp\;__PSScriptPolicyTest;.ps1</TargetFilename>
+          <User condition="is">NT AUTHORITY\SYSTEM</User>
+        </Rule>
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -2451,7 +2457,7 @@
         <Rule groupRelation="and">
           <EventType condition="is">CreateKey</EventType>
           <TargetObject condition="not end with">\MiniNt</TargetObject>
-          <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Authentication\Plap Provider;\Browser Helper Objects\;\shellex\</TargetObject>
+          <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Authentication\Plap Provider;\Browser Helper Objects\;\Internet Explorer\Explorer Bars\;\shellex\</TargetObject>
         </Rule>
         <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
         <!--SECTION: Windows:Misc-->

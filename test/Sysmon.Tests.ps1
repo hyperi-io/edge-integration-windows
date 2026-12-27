@@ -823,6 +823,17 @@ Describe 'Install-HyperiSysmon when a step fails' {
         & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
     }
 
+    It 'reads the built-in Sysmon by a path a 32-bit PowerShell can open' {
+        $script:Reachable = Join-Path $script:Work 'sysmon.exe'
+        Copy-Item -LiteralPath $script:Before.Path -Destination $script:Reachable
+        Mock Get-BuiltInSysmonPath { $script:Reachable }
+        Mock Get-CimInstance { [pscustomobject]@{ PathName = "$env:windir\System32\sysmon.exe" } } -ParameterFilter { $Filter -like "*'$($script:Before.Name)'*" }
+        $found = Get-InstalledSysmon
+        $found.BuiltIn | Should -BeTrue
+        $found.Path | Should -Be $script:Reachable
+        $found.Version | Should -Be $script:Before.Version
+    }
+
     It 'puts the old Sysmon back when the new one does not install' {
         { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:High -Staging $script:Work } |
             Should -Throw "*$($script:Before.Version) is back, running this config*the driver is blocked*"

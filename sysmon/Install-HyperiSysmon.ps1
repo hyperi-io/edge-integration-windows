@@ -298,12 +298,15 @@ function Get-InstalledSysmon {
             # Remove-ServiceKey took its key, and Windows still lists it.
             if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$name")) { throw $RestartFirst }
             $path = $service.PathName.Trim('"')
+            # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
+            $isBuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
+            $reachable = Get-BuiltInSysmonPath
+            if ($isBuiltIn -and $reachable) { $path = $reachable }
             return [pscustomobject]@{
                 Name    = $name
                 Path    = $path
                 Version = Get-FileVersion -Path $path
-                # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
-                BuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
+                BuiltIn = $isBuiltIn
             }
         }
     }

@@ -62,6 +62,7 @@ flowchart LR
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
 - `compliance/`, copied unedited from a hyperi-agent release, so both report TLS the same way.
+- `attack/`, copied unedited from hyperi-agent. The Sysmon build takes technique names from it.
 - The pinned sources in `sysmon/sources.toml`, read at build time only.
 
 ## Deployment variants

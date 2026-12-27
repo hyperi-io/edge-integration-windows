@@ -45,7 +45,7 @@ Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which
 (Get-FileHash .\hyperi-sysmon-medium.xml -Algorithm SHA256).Hash
 ```
 
-Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists, so a Sysmon someone uninstalled by hand is put back. Add `DnsTier`, `Overlay` and `AttackLabels` clauses when the command passes them. A release with a changed config has a different hash, so the old detection fails and the tool runs the install again. `-Uninstall` removes the key.
+Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add `DnsTier`, `Overlay` and `AttackLabels` clauses when the command passes them. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
 
 In Configuration Manager, create an application with a Script Installer deployment type. Point the content location at the `sysmon` folder and use the two commands above. Set the detection method to a registry setting:
 

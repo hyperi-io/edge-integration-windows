@@ -78,7 +78,7 @@ Sysmon writes the name of the rule that matched in each event's `RuleName`. For 
 | `on` | `technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land` |
 | `off` | `rule=include_living_off_the_land` |
 
-Without the parameter a host keeps its last choice. A host that never had one is off. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. Where the config had labels, the `ConfigHash` it returns is then not the file's.
+Without the parameter a host keeps its last choice. A host that never had one is off. The configs have both parts. The installer takes the technique off its own copy (a config of your own included). Where the config had labels, the `ConfigHash` it returns is then not the file's.
 
 ## What it logs
 
@@ -104,7 +104,7 @@ DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon
 
 - `targeted`: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
 - `standard`: as `full`, without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
-- `full`: every lookup except those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
+- `full`: every lookup except those by Defender for Endpoint (`MsSense.exe`) and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 
@@ -136,7 +136,7 @@ The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-
 | `sysmon/selection.csv` | Each module, which levels take it, and why. |
 | `sysmon/ledger.csv` | Each Nextron and ACSC rule, kept or dropped, and why. |
 | `sysmon/modules/` | HyperI modules. Each says what it logs, or names the module it adapts. |
-| `sysmon/corrections.toml` | Each text changed in a sysmon-modular module, and why. |
+| `sysmon/corrections.toml` | Each text changed in a sysmon-modular module and why. |
 | `sysmon/attack.csv` | The ATT&CK technique of each rule whose module gives none. |
 
 The level configs are generated. After a change to a module, `attack/attack.json` or any file here but `ledger.csv`, run `uv run --locked python sysmon_build.py render` in `test/`. The same goes for `dns_tiers.toml` and `overlays.toml`. A config that is out of date fails the tests.

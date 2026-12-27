@@ -66,7 +66,7 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 |---|---|
 | `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall`, DNS tiers and overlays |
 | `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
-| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.toml`, `sysmon/attack.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules and their ATT&CK techniques |
+| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.toml`, `sysmon/attack.csv`, `sysmon/sources.toml` | What the configs are built from, which module each level takes, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
@@ -99,8 +99,8 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
-| Rename a Sysmon module file | Keep the name | It is in the rule's name, and sites search on it |
-| Add a WEF query and stop there | Add a row to `wef/hyperi-wef-attack.csv` for each event that suggests one ATT&CK technique | Windows forwards an event as it was written, so a SIEM can only look the technique up |
+| Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
+| Add a WEF query and stop there | Add a row to `wef/hyperi-wef-attack.csv` for each event that suggests one ATT&CK technique | Windows forwards an event as it was written. A SIEM can only look the technique up |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |

@@ -422,6 +422,7 @@ EMPTY_KEYS = (
     rf"{VERSION_KEY}\authentication\credential providers\{{a}}",
     rf"{VERSION_KEY}\authentication\plap providers\{{a}}",
     rf"{VERSION_KEY}\explorer\browser helper objects\{{a}}",
+    r"hklm\software\microsoft\internet explorer\explorer bars\{a}",
 )
 CSRSS = r"c:\windows\system32\csrss.exe"
 SVCHOST = r"c:\windows\system32\svchost.exe"
@@ -869,6 +870,7 @@ MACHINE = r"HKLM\SOFTWARE\Microsoft"
 CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Providers"
 HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
 PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
+OPEN = r"HKU\S-1-5-21-1_Classes\ms-settings\shell\open\command\(Default)"
 MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
 SHELL = r"HKLM\SOFTWARE\Classes\Directory\shellex"
 DISABLED = "DWORD (0x00000004)"
@@ -951,8 +953,8 @@ def new_key(target: str) -> dict[str, str]:
 WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
 
 
-def policy_test(user: str) -> dict[str, str]:
-    target = r"C:\Windows\Temp\__PSScriptPolicyTest_a.ps1"
+def policy_test(user: str, folder: str = "Temp") -> dict[str, str]:
+    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.ps1"
     return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
@@ -1011,6 +1013,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
             {"TargetObject": rf"{MACHINE}\Windows\CurrentVersion\Run\a"},
             "T1547.001",
         ),
+        ("RegistryEvent", {"TargetObject": OPEN}, "T1548.002"),
         ("FileCreate", {"Image": SERVICING, "TargetFilename": STARTUP}, None),
         ("FileCreate", {"Image": SERVICING_ARM, "TargetFilename": STARTUP}, None),
         (
@@ -1108,6 +1111,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("CreateRemoteThread", {"SourceImage": r"D:\a.exe"}, LOGGED),
         ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
+        ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM", "SystemTemp"), None),
         ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
         ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1547.001"),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
