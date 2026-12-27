@@ -1,5 +1,5 @@
 {
-  "about": "The config itself isn't there.",
+  "about": "An nginx config that isn't there gives not_found.",
   "service": "nginx",
   "version": "1.24.0",
   "package": "nginx",
@@ -29,6 +29,13 @@
       "rsa_pss_rsae_sha256"
     ]
   },
+  "settings": [
+    {
+      "key": "ssl_protocols",
+      "values": [],
+      "unreadable": "not_found"
+    }
+  ],
   "facts": [
     {
       "check": "tls.versions",

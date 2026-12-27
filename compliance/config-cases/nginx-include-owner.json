@@ -1,5 +1,5 @@
 {
-  "about": "Nor is one that belongs to an account nginx's entry doesn't name.",
+  "about": "An include that belongs to an account nginx's entry doesn't name isn't read.",
   "service": "nginx",
   "version": "1.24.0",
   "package": "nginx",

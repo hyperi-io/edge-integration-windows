@@ -52,7 +52,6 @@
       "check": "tls.groups",
       "method": "default",
       "values": [
-        "X25519MLKEM768",
         "X25519",
         "P-256"
       ]
@@ -61,7 +60,6 @@
       "check": "tls.signatures",
       "method": "default",
       "values": [
-        "mldsa87",
         "ecdsa_secp384r1_sha384",
         "rsa_pss_rsae_sha256"
       ]
