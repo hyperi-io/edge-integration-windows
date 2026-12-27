@@ -36,8 +36,9 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
 RuleName, ahead of the name of the rule's file. off leaves the file's name alone.
-A rule that fits no technique has neither. Left out, a host keeps its last
-choice, and one that never had the parameter is off.
+A rule that fits no technique has no name, or one of its own, either way.
+Left out, a host keeps its last choice, and one that never had the parameter
+is off.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -56,8 +57,9 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, AttackLabels, on or off, and RestartNeeded, true while the Sysmon
-log is not there yet.
+now loaded, DnsTier, Overlay, AttackLabels, on or off, and RestartNeeded, true
+while the Sysmon log is not there yet. -Uninstall returns Action, Version and
+ConfigHash alone.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds

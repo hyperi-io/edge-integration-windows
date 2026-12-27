@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.50">
-  <!-- DNS lookups by the processes whose network use sysmon-modular (MIT) flags: include_living_off_the_land.xml, include_native_windows_tools.xml, include_suspicious_sources.xml, include_mavinject.xml, include_bitsadmin.xml, include_syncappvpublishingserver.xml, include_psexec.xml, include_3rd_party_remote_management.xml. -->
+  <!-- DNS lookups by the processes whose network use sysmon-modular (MIT) flags: include_living_off_the_land.xml, include_native_windows_tools.xml, include_suspicious_sources.xml, include_mavinject.xml, include_bitsadmin.xml, include_syncappvpublishingserver.xml, include_psexec.xml, include_3rd_party_remote_management.xml. pwsh.exe is ours. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <DnsQuery onmatch="include">

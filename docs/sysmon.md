@@ -78,7 +78,7 @@ Sysmon writes the name of the rule that matched in each event's `RuleName`. For 
 | `on` | `technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land` |
 | `off` | `rule=include_living_off_the_land` |
 
-Without the parameter a host keeps its last choice. A host that never had one is off. The configs have both parts. The installer takes the technique off its own copy (a config of your own included). Where the config had labels, the `ConfigHash` it returns is then not the file's.
+Without the parameter a host keeps its last choice. A host that never had one is off. The configs have both parts. With labels off the installer takes the technique out of its own copy (a config of your own included). Where the config had labels, the `ConfigHash` it returns is then not the file's.
 
 ## What it logs
 
