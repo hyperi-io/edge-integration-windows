@@ -78,6 +78,7 @@ rule=include_hybrid_connection_manager
 rule=include_hyperi_exact_techniques
 rule=include_hyperi_port_proxy
 rule=include_hyperi_service_tampering
+rule=include_hyperi_system_tools
 rule=include_hyperi_tls_check
 rule=include_image_file_exec_options
 rule=include_installutil
