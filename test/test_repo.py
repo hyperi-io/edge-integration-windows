@@ -153,6 +153,15 @@ def wef_techniques() -> set[str]:
     return found
 
 
+# hyperi-agent makes attack/attack.json. Update this with each new copy.
+ATTACK_SHA256 = "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701"
+
+
+def test_the_technique_list_is_an_unedited_copy() -> None:
+    copy = (ROOT / "attack" / "attack.json").read_bytes()
+    assert hashlib.sha256(copy).hexdigest() == ATTACK_SHA256
+
+
 @pytest.mark.parametrize("techniques", [sysmon_techniques, wef_techniques])
 def test_every_technique_is_known(techniques: Callable[[], set[str]]) -> None:
     lists = json.loads((ROOT / "attack" / "attack.json").read_text(encoding="utf-8"))
