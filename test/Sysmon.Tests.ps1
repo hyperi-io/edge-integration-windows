@@ -1000,7 +1000,8 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         "$($script:AfterPreview)" | Should -Be 'Disabled Running'
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
-        $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        # A new install has no labels.
+        $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'unlabelled\hyperi-sysmon-high.xml') -Algorithm SHA256).Hash
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }
