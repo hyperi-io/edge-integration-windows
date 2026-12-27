@@ -362,11 +362,12 @@ function Invoke-Sysmon {
 
     # Sysmon prints its banner on stderr, which 'Stop' would turn into a failure.
     $ErrorActionPreference = 'Continue'
-    # Exit 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked.
+    # Error 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked. Sysmon 15.31 exits 1 and prints it.
     for ($attempt = 1; $attempt -le 10; $attempt++) {
         $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
         $code = $LASTEXITCODE
-        if ($code -eq 32) { Start-Sleep -Seconds 2; continue }
+        $held = $code -eq 32 -or ($code -ne 0 -and ($output -join ' ') -match 'os error 32\b')
+        if ($held) { Start-Sleep -Seconds 2; continue }
         # An uninstall can stop the service but fail to delete it, leaving it stopped. Trying again doesn't help after a crash.
         if ($code -ne 0 -and $Arguments -contains '-u' -and $attempt -le 3 -and ($output -join ' ') -match 'DeleteService failed') { Start-Sleep -Seconds 5; continue }
         # A first install on Windows 11 build 26300 and Server 2025 can fail registering the event manifest, and the next try succeeds.
@@ -381,7 +382,7 @@ function Invoke-Sysmon {
         throw "$RestartFirst`n$($output -join "`n")"
     }
     $global:LASTEXITCODE = $code
-    if ($code -eq 32) {
+    if ($held) {
         throw "$Path could not replace the Sysmon binary in $env:SystemRoot because a process holds it. A PowerShell session that has read Sysmon events keeps it open: close it and run again.`n$($output -join "`n")"
     }
     if ($code -ne 0) {
@@ -405,7 +406,7 @@ function Invoke-Sysmon {
 }
 
 function Switch-Sysmon {
-    # Uninstalls one Sysmon and installs another. Where that install fails, it puts the old one back and still fails.
+    # Uninstalls one Sysmon and installs another. Where that install fails, it tries to put the old one back and still fails.
     param([string]$Installed, [string]$Source, [string]$Config, [string]$Staging)
 
     Assert-MicrosoftSigned -Path $Installed
@@ -417,7 +418,13 @@ function Switch-Sysmon {
     $lock = Lock-File -Path $previous
     try {
         Assert-MicrosoftSigned -Path $previous
-        Invoke-Sysmon -Path $Installed -Arguments '-accepteula', '-u'
+        # Moving a file to its own name does nothing, and fails where another program would stop it being replaced.
+        try { [IO.File]::Move($Installed, $Installed) }
+        catch { throw "Another program holds $Installed open, so nothing was changed. Close it and run again.`n$($_.Exception.Message)" }
+        # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
+        Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u'
+        # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.
+        Move-Item -LiteralPath $Installed -Destination (Join-Path $folder 'replaced.exe') -Force -ErrorAction SilentlyContinue
         try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-i', $Config; return }
         catch { $problem = $_.Exception.Message }
 
@@ -509,7 +516,7 @@ try {
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
             try { Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging }
             catch {
-                # With no record, deployment tools try again and the next run reloads the config.
+                # With no record, deployment tools try again and no later run trusts the rules left in the registry.
                 Remove-State
                 throw
             }

@@ -605,6 +605,8 @@ Describe 'Install-HyperiSysmon when a step fails' {
     It '<Case>' -ForEach @(
         @{ Case = 'deletes the key of a service Sysmon can not delete, after four tries'; Lines = '@echo DeleteService failed', '@exit /b 1'; Tries = 4; Message = 'Restart it, then run this again*DeleteService failed'; KeyLeft = $false }
         @{ Case = 'leaves the key where an uninstall fails for another reason'; Lines = '@echo the disk is full', '@exit /b 1'; Tries = 1; Message = 'exited 1*the disk is full'; KeyLeft = $true }
+        @{ Case = 'tries again while another process holds the file'; Lines = '@if exist "%~dpn0.once" exit /b 0', '@copy nul "%~dpn0.once" >nul', '@echo failed to copy (os error 32)', '@exit /b 1'; Tries = 2; Message = ''; KeyLeft = $true }
+        @{ Case = 'says what to close when it stays held'; Lines = '@echo failed to copy (os error 32)', '@exit /b 1'; Tries = 10; Message = 'because a process holds it'; KeyLeft = $true }
         @{ Case = 'leaves the key while the service still runs'; Lines = '@echo DeleteService failed', '@exit /b 1'; Tries = 4; Message = 'exited 1*DeleteService failed'; KeyLeft = $true; Running = $true }
         @{ Case = 'leaves the key where a later try works'; Lines = '@if exist "%~dpn0.once" exit /b 0', '@copy nul "%~dpn0.once" >nul', '@echo DeleteService failed', '@exit /b 1'; Tries = 2; Message = ''; KeyLeft = $true }
     ) {
@@ -631,13 +633,38 @@ Describe 'Install-HyperiSysmon when a step fails' {
         }
     }
 
-    It 'says why when a held file keeps the old one from going back' {
+    It 'changes nothing while another program holds its file' {
         $handle = [IO.File]::Open($script:Before.Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-        try {
-            { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:Low -Staging $script:Work } |
-                Should -Throw 'This host has no Sysmon*the driver is blocked*because a process holds it*'
-        }
+        try { { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:Low -Staging $script:Work } | Should -Throw '*nothing was changed*' }
         finally { $handle.Dispose() }
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+    }
+
+    It 'installs the new one while a PowerShell session has read its events' {
+        $new = Join-Path $script:Work 'new'
+        New-Item -ItemType Directory -Path $new | Out-Null
+        $source = Join-Path $new (Split-Path -Leaf $script:Before.Path)
+        Copy-Item -LiteralPath $script:Before.Path -Destination $source
+        $reader = Start-Job -ScriptBlock { (Get-WinEvent -LogName $using:Log -MaxEvents 1).Message; Start-Sleep -Seconds 300 }
+        try {
+            for ($i = 0; $i -lt 60 -and -not (Receive-Job -Job $reader -Keep); $i++) { Start-Sleep -Milliseconds 500 }
+            Receive-Job -Job $reader | Should -Not -BeNullOrEmpty
+            Switch-Sysmon -Installed $script:Before.Path -Source $source -Config $script:Low -Staging $script:Work
+        }
+        finally { Remove-Job -Job $reader -Force }
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
+    }
+
+    It 'says so when neither goes back' {
+        # A new Sysmon that fails and leaves a folder where the program goes.
+        $blocker = Join-Path $script:Work 'blocker.cmd'
+        Set-Content -LiteralPath $blocker -Value "@mkdir `"$($script:Before.Path)`" 2>nul", '@echo the driver is blocked', '@exit /b 5'
+        try {
+            { Switch-Sysmon -Installed $script:Before.Path -Source $blocker -Config $script:Low -Staging $script:Work } |
+                Should -Throw 'This host has no Sysmon*the driver is blocked*failed to copy*'
+        }
+        finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force }
         Get-InstalledSysmon | Should -BeNullOrEmpty
     }
 

@@ -110,6 +110,7 @@ function Import-Level {
 }
 
 $results = @()
+$measured = $false
 try {
     for ($round = 1; $round -le $Repeat; $round++) {
         & $installer -Uninstall | Out-Null
@@ -123,9 +124,10 @@ try {
             $results += Measure-Run -Name $level -Count $Count -Round $round
         }
     }
+    $measured = $true
 }
 finally {
-    # A warning, so this doesn't hide the error that ended the rounds.
-    try { & $installer -Uninstall | Out-Null } catch { Write-Warning "$_" }
+    # After a failed round this only warns, so it doesn't hide the error that ended it.
+    try { & $installer -Uninstall | Out-Null } catch { if ($measured) { throw } else { Write-Warning "$_" } }
 }
 $results
