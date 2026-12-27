@@ -94,6 +94,8 @@ $StockWriters = @{
 }
 # Set a value, make a key or a link, delete, change the access list or the owner.
 $KeyWriteMask = 0x500D0026
+# In a key further up, only what could put another key or a link below it.
+$KeyAboveMask = 0x500C0024
 # Every group Schannel takes before build 26100, from Microsoft's list of supported groups.
 $ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'brainpoolP384r1', 'brainpoolP512r1', 'nistP192', 'nistP224', 'nistP521', 'secP160k1', 'secP160r1', 'secP160r2', 'secP192k1', 'secP224k1', 'secP256k1')
 
@@ -305,7 +307,15 @@ function Test-Text {
 
 function Test-WholeNumber {
     param($Value)
+    # JSON's 1.0 is a whole number too.
+    if ($Value -is [decimal] -or $Value -is [double]) { return [Math]::Truncate($Value) -eq $Value }
     return $Value -is [int] -or $Value -is [long]
+}
+
+function Test-Listed {
+    # By code point, as -ccontains passes over a soft hyphen or a NUL.
+    param([string[]]$List, [string]$Text)
+    return [Array]::IndexOf($List, $Text) -ge 0
 }
 
 function Test-KeySet {
@@ -313,7 +323,7 @@ function Test-KeySet {
     param($Value, [string[]]$Required, [string[]]$Allowed)
     if ($Value -isnot [Collections.IDictionary]) { return $false }
     foreach ($key in $Required) { if (-not $Value.Contains($key)) { return $false } }
-    foreach ($key in (Get-KeyName -Table $Value)) { if ($Allowed -cnotcontains $key) { return $false } }
+    foreach ($key in (Get-KeyName -Table $Value)) { if (-not (Test-Listed -List $Allowed -Text $key)) { return $false } }
     return $true
 }
 
@@ -492,7 +502,7 @@ function Get-RsaSize {
 function Find-Name {
     # The IANA name for any spelling of it, or nothing.
     param([hashtable]$Index, [string]$Axis, [string]$Name)
-    if ($Name -cmatch '[^\x00-\x7F]') { return $null }
+    if ($Name -cmatch '[^\x20-\x7E]') { return $null }
     $key = ConvertTo-NameKey -Name $Name
     if ($Axis -ceq 'certificates') {
         $bits = Get-RsaSize -Name $Name
@@ -514,7 +524,7 @@ function ConvertTo-KnownName {
 function Find-Entry {
     # The entry that takes a name, an RSA entry taking its size or larger.
     param([string]$Name, [object[]]$Entries)
-    if ($Entries -ccontains $Name) { return $Name }
+    if (Test-Listed -List $Entries -Text $Name) { return $Name }
     $bits = Get-RsaSize -Name $Name
     if (-not $bits) { return $null }
     $fits = @(foreach ($entry in $Entries) { $size = Get-RsaSize -Name $entry; if ($size -and $size -le $bits) { $size } })
@@ -606,7 +616,7 @@ function Read-Profile {
     # The profile a document describes with its base merged in, and the names it can use.
     param([Collections.IDictionary]$Document, [Collections.IDictionary]$BuiltIn, [Collections.IDictionary]$SharedNames)
     $keys = @('schema', 'name', 'version', 'title', 'source', 'extends', 'names') + $Axes
-    [string[]]$odd = @((Get-KeyName -Table $Document) | Where-Object { $keys -cnotcontains $_ })
+    [string[]]$odd = @((Get-KeyName -Table $Document) | Where-Object { -not (Test-Listed -List $keys -Text $_) })
     if ($odd.Count) {
         [Array]::Sort($odd, [StringComparer]::Ordinal)
         Deny-Document -Code 'profile_error' -Message "$(ConvertTo-CleanText -Value $odd[0] -Limit $MaxName) is not a key of a profile"
@@ -614,7 +624,7 @@ function Read-Profile {
     $where = Get-ProfileProblem -Document $Document
     $name = Get-Field -Table $Document -Name 'name'
     # Of several mistakes a built-in's name comes right after a name that isn't valid.
-    if ('the profile', 'schema', 'name' -cnotcontains $where -and $BuiltIn.Contains($name) -and (ConvertTo-JsonText -Value $Document -Sorted) -cne (ConvertTo-JsonText -Value $BuiltIn[$name] -Sorted)) {
+    if ('the profile', 'schema', 'name' -cnotcontains $where -and $BuiltIn.Contains($name) -and -not [string]::Equals((ConvertTo-JsonText -Value $Document -Sorted), (ConvertTo-JsonText -Value $BuiltIn[$name] -Sorted))) {
         Deny-Document -Code 'profile_error' -Message "name: $name is a built-in profile's"
     }
     if ($where) { Deny-Document -Code 'profile_error' -Message "$where is not valid" }
@@ -756,7 +766,7 @@ function Measure-AxisFact {
     # A name the version doesn't have does nothing in its config.
     $has = $inUse
     if ($Fact.Contains('available')) { $has = ConvertTo-KnownName @names -Values $Fact['available'] }
-    $working = @($inUse | Where-Object { $has -ccontains $_ })
+    $working = @($inUse | Where-Object { Test-Listed -List $has -Text $_ })
     $whole = $readable -and -not $InPart -and -not ($off -and $cut)
     $missing = @($axis.Require | Where-Object { $whole -and -not (Test-Met -Name $_.Name -Values $working) })
     $absent = @($missing | Where-Object { $null -eq $_.Day -or $Today -ge $_.Day } | ForEach-Object { $_.Name })
@@ -1071,24 +1081,37 @@ function Open-MachineKey {
     finally { $hive.Dispose() }
 }
 
-function Read-MachineValue {
-    # A registry value, or why it can't be used. For a key that is not there the nearest one above is checked, as whoever writes that could add it.
-    param([string]$Path, [string]$Name, [string[]]$AlsoTrusted = @())
+function Test-KeyTrust {
+    # Whether no account can use a right in the mask on a key, bar administrators and those Windows itself lets write it.
+    param([Microsoft.Win32.RegistryKey]$Key, [string]$Path, [int]$Mask, [string[]]$AlsoTrusted = @())
     $trusted = $AdminSids + $AlsoTrusted
     if ("$Path\".StartsWith("$DefaultKey\", [StringComparison]::Ordinal)) { $trusted += $StockWriters[$DefaultKey] }
     elseif ($Path -ceq $WindowsKey) { $trusted += $StockWriters[$WindowsKey] }
+    $sddl = $Key.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
+    return @(Get-UntrustedSid -Sddl $sddl -Mask $Mask -Trusted $trusted).Count -eq 0
+}
+
+function Read-MachineValue {
+    # A registry value, or why it can't be used. .NET follows a link without saying so, so no other account may be able to put one in any key on the way.
+    # For a key that is not there the nearest one above is checked, as whoever writes that could add it.
+    param([string]$Path, [string]$Name, [string[]]$AlsoTrusted = @())
     $result = [pscustomobject]@{ Set = $false; Value = $null; Problem = '' }
     $key = $null
+    $at = ''
     try {
-        $at = $Path
-        $key = Open-MachineKey -Path $at
-        $there = $null -ne $key
-        while ($null -eq $key) {
-            $at = $at.Substring(0, $at.LastIndexOf('\'))
-            $key = Open-MachineKey -Path $at
+        foreach ($part in $Path.Split('\')) {
+            $below = if ($at) { "$at\$part" } else { $part }
+            $next = Open-MachineKey -Path $below
+            if ($null -eq $next) { break }
+            $safe = $null -eq $key -or (Test-KeyTrust -Key $key -Path $at -Mask $KeyAboveMask)
+            if ($null -ne $key) { $key.Dispose() }
+            $key = $next
+            $at = $below
+            if (-not $safe) { break }
         }
-        $sddl = $key.GetAccessControl($AclSections).GetSecurityDescriptorSddlForm($AclSections)
-        if (@(Get-UntrustedSid -Sddl $sddl -Mask $KeyWriteMask -Trusted $trusted).Count) { $result.Problem = 'untrusted' }
+        $there = $at -ceq $Path
+        $also = @(if ($there) { $AlsoTrusted })
+        if (-not $safe -or -not (Test-KeyTrust -Key $key -Path $at -Mask $KeyWriteMask -AlsoTrusted $also)) { $result.Problem = 'untrusted' }
         elseif ($there) {
             $value = $key.GetValue($Name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
             $result.Set = $null -ne $value
@@ -1194,7 +1217,8 @@ function Get-WindowsVersion {
         if ($build -ge 22000) { $name = 'Windows 11' }
         $name = "$name $($read['DisplayVersion'])".Trim()
     }
-    return [pscustomobject]@{ Build = $build; Version = "10.0.$build.$([int]$read['UBR'])"; Name = $name }
+    $update = if ($read['UBR'] -is [int]) { $read['UBR'] } else { 0 }
+    return [pscustomobject]@{ Build = $build; Version = "10.0.$build.$update"; Name = $name }
 }
 
 function Get-SchannelFact {

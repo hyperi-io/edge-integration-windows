@@ -48,6 +48,26 @@ Describe 'the shared test cases' {
     }
 }
 
+Describe 'text that only looks like a name' {
+    It 'gives <Want> for <Why>' -TestCases @(
+        @{ Why = 'the name itself'; Group = 'MLKEM1024'; Want = 'met' }
+        @{ Why = 'a soft hyphen in it'; Group = "MLKEM1024$([char]0xAD)"; Want = 'missing' }
+        @{ Why = 'a NUL in it'; Group = "MLKEM1024$([char]0)"; Want = 'missing' }
+    ) {
+        $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\compliance\cases\met-strict.json'))) -MaxDepth 32
+        ($case['facts'] | Where-Object { $_['check'] -ceq 'tls.groups' })['values'] = @($Group)
+        $given = Invoke-Judge -Scan $case -Shared $script:SharedDocument
+        ($given.Records | Where-Object { $_['compliance']['control'] -ceq 'tls.groups' })['compliance']['status_code'] | Should -BeExactly $Want
+    }
+
+    It 'takes no profile key with a soft hyphen in it' {
+        $document = ConvertFrom-JsonText -Text "{`"schema`":1.0,`"name`":`"ours`",`"version`":`"1`",`"extends`":`"cnsa2`",`"groups$([char]0xAD)`":`"x25519`"}"
+        { Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names'] } | Should -Throw 'groups? is not a key of a profile'
+        [void]$document.Remove("groups$([char]0xAD)")
+        (Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names']).Name | Should -BeExactly 'ours'
+    }
+}
+
 Describe 'who can write a key' {
     It 'finds "<Found>" in <Sddl>' -TestCases @(
         @{ Sddl = 'O:SYG:SYD:(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;BU)'; Found = '' }
@@ -248,6 +268,46 @@ Describe 'this host' {
         }
         finally { Remove-Item $path }
     }
+
+    It 'gives no value from a key in one where others can <Right>' -TestCases @(
+        @{ Right = 'CreateSubKey'; Problem = 'untrusted' }
+        @{ Right = 'CreateLink'; Problem = 'untrusted' }
+        @{ Right = 'SetValue'; Problem = '' }
+    ) {
+        $path = 'HKLM:\SOFTWARE\HyperI-Test-Loose'
+        New-Item -Path "$path\Below" -Value 'x' -Force | Out-Null
+        try {
+            $acl = Get-Acl $path
+            $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule([Security.Principal.SecurityIdentifier]'S-1-5-32-545', $Right, 'Allow')))
+            Set-Acl $path $acl
+            $read = Read-MachineValue -Path 'SOFTWARE\HyperI-Test-Loose\Below' -Name ''
+            $read.Problem | Should -BeExactly $Problem
+            $read.Value | Should -Be $(if (-not $Problem) { 'x' })
+        }
+        finally { Remove-Item $path -Recurse }
+    }
+
+    It 'lets Cryptographic Operators write the default lists, and no key above them' {
+        $path = 'HKLM:\SOFTWARE\HyperI-Test-Loose'
+        New-Item -Path $path | Out-Null
+        try {
+            $acl = Get-Acl $path
+            $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule([Security.Principal.SecurityIdentifier]'S-1-5-32-569', 'SetValue', 'Allow')))
+            Set-Acl $path $acl
+            $key = Open-MachineKey -Path 'SOFTWARE\HyperI-Test-Loose'
+            try {
+                Test-KeyTrust -Key $key -Path $DefaultKey -Mask $KeyWriteMask | Should -BeTrue
+                Test-KeyTrust -Key $key -Path (Split-Path -Path $DefaultKey -Parent) -Mask $KeyWriteMask | Should -BeFalse
+            }
+            finally { $key.Dispose() }
+        }
+        finally { Remove-Item $path }
+    }
+
+    It 'has a version where the update number is text' {
+        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x'; Problem = '' } }
+        (Get-WindowsVersion).Version | Should -Match '\A10\.0\.\d+\.0\z'
+    }
 }
 
 Describe 'a run' {
@@ -421,8 +481,10 @@ Describe 'a run' {
         $ours = $log.SecurityDescriptor
         $log.SecurityDescriptor = "$ours(A;;0x3;;;IU)"
         $log.SaveChanges()
+        Write-EventLog -LogName $script:Log -Source $script:Log -EventId 2003 -Message 'planted'
         (& $script:Installer).Changed | Should -Contain "$($script:Log) log"
         (Get-WinEvent -ListLog $script:Log).SecurityDescriptor | Should -BeExactly $ours
+        (Get-WinEvent -LogName $script:Log).Message | Should -Not -Contain 'planted'
         Disable-Schedule
     }
 
@@ -650,7 +712,7 @@ Describe 'a run' {
         $text | Should -Match '(?m)^\$RunSeconds = 60\r?$'
         $copy = Join-Path $hasty 'Install-HyperiTlsCheck.ps1'
         $text | Should -Match 'Start-Sleep -Milliseconds 500'
-        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0').Replace('Start-Sleep -Milliseconds 500', ''))
+        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0').Replace('Start-Sleep -Milliseconds 500', 'for ($i = 0; $i -lt 250 -and (Get-JobTask -Scheduler $scheduler).State -notin $Queued, $Running; $i++) { Start-Sleep -Milliseconds 20 }'))
         try {
             $changed = & $copy -IntervalMinutes 30 -WarningVariable warned -WarningAction SilentlyContinue
             $changed.Changed | Should -Be 'task'
