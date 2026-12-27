@@ -5,6 +5,7 @@
       - hyperi_sysmon_state in ['present', 'absent']
       - hyperi_sysmon_level in ['low', 'medium', 'high']
       - hyperi_sysmon_dns_tier in ['', 'targeted', 'standard', 'full']
+      - hyperi_sysmon_attack_labels | string | lower in ['', 'on', 'off', 'true', 'false']
       - hyperi_sysmon_overlays | difference(['dc', 'webserver', 'sql']) | length == 0
     quiet: true
 
@@ -31,7 +32,7 @@
 - name: Install, update or uninstall Sysmon
   ansible.windows.win_powershell:
     script: |
-      param([string]$Path, [string]$Level, [string]$Source, [string]$DnsTier, [string[]]$Overlay, [bool]$Absent, [bool]$UseBuiltIn)
+      param([string]$Path, [string]$Level, [string]$Source, [string]$DnsTier, [string[]]$Overlay, [string]$AttackLabels, [bool]$Absent, [bool]$UseBuiltIn)
 
       $installer = Join-Path $Path 'Install-HyperiSysmon.ps1'
       if ($Absent) {
@@ -42,6 +43,7 @@
           $arguments = @{ ConfigPath = (Join-Path $Path "hyperi-sysmon-$Level.xml"); SysmonSource = $Source; AcceptEula = $true }
           if ($DnsTier) { $arguments.DnsTier = $DnsTier }
           if ($Overlay) { $arguments.Overlay = $Overlay }
+          if ($AttackLabels) { $arguments.AttackLabels = $AttackLabels }
           if ($UseBuiltIn) { $arguments.UseBuiltIn = $true }
           $result = & $installer @arguments
           $Ansible.Changed = $result.Action -ne 'Unchanged'
@@ -53,6 +55,8 @@
       Source: "{{ hyperi_sysmon_source }}"
       DnsTier: "{{ hyperi_sysmon_dns_tier }}"
       Overlay: "{{ hyperi_sysmon_overlays }}"
+      # YAML reads a bare on or off as a boolean.
+      AttackLabels: "{{ {'true': 'on', 'false': 'off'}.get(hyperi_sysmon_attack_labels | string | lower, hyperi_sysmon_attack_labels) }}"
       Absent: "{{ hyperi_sysmon_state == 'absent' }}"
       UseBuiltIn: "{{ hyperi_sysmon_use_builtin | bool }}"
 

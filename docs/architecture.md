@@ -5,9 +5,10 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, which the installer loads into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
+    accDescr: Sysmon modules render into level configs, which take ATT&CK technique names from hyperi-agent's list. The installer loads a config into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
 
     modules[("Sysmon modules")]
+    attack[("ATT&CK data")]
     configs[("Level configs")]
     installer["Installer"]
     gpo["GPO and identity scripts"]
@@ -17,6 +18,7 @@ flowchart LR
     hub["WEC collector"]
 
     modules --> configs
+    attack --> configs
     configs --> installer
     installer --> winhost
     gpo --> winhost
@@ -27,7 +29,7 @@ flowchart LR
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
     classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
     classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
-    class modules,configs,lists store
+    class modules,attack,configs,lists store
     class hub ext
 ```
 
@@ -51,6 +53,7 @@ flowchart LR
 | GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
 | TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
 | Shared TLS lists | The profiles, algorithm names, record layout and test cases, copied from hyperi-agent | [compliance](../compliance/README.md) |
+| ATT&CK data | The names, tactics and current id of each technique, copied from hyperi-agent | [attack](../attack/README.md) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
 ## External dependencies
@@ -59,6 +62,7 @@ flowchart LR
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
 - `compliance/`, copied unedited from a hyperi-agent release, so both report TLS the same way.
+- `attack/`, copied unedited from hyperi-agent. The Sysmon build takes technique names from it.
 - The pinned sources in `sysmon/sources.toml`, read at build time only.
 
 ## Deployment variants

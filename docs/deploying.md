@@ -37,6 +37,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 | `ConfigFileHash` | The SHA256 of the `-ConfigPath` file, in upper case. |
 | `DnsTier` | The `-DnsTier` value, or empty. |
 | `Overlay` | The `-Overlay` values, sorted and joined with commas, or empty. |
+| `AttackLabels` | `on` or `off`: the `-AttackLabels` value, else the host's last choice, else `off`. |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:
 
@@ -44,7 +45,7 @@ Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which
 (Get-FileHash .\hyperi-sysmon-medium.xml -Algorithm SHA256).Hash
 ```
 
-Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists, so a Sysmon someone uninstalled by hand is put back. Add `DnsTier` and `Overlay` clauses when the command passes them. A release with a changed config has a different hash, so the old detection fails and the tool runs the install again. `-Uninstall` removes the key.
+Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add `DnsTier`, `Overlay` and `AttackLabels` clauses when the command passes them. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
 
 In Configuration Manager, create an application with a Script Installer deployment type. Point the content location at the `sysmon` folder and use the two commands above. Set the detection method to a registry setting:
 
@@ -82,6 +83,7 @@ ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_acc
 | `hyperi_sysmon_level` | `medium` | `low`, `medium` or `high`. |
 | `hyperi_sysmon_dns_tier` | empty | `targeted`, `standard` or `full`. Empty keeps the level's. |
 | `hyperi_sysmon_overlays` | `[]` | Any of `dc`, `webserver` and `sql`. |
+| `hyperi_sysmon_attack_labels` | empty | `on` or `off`, as `-AttackLabels`. Empty keeps a host's last choice. A host that never had one is off. |
 | `hyperi_sysmon_source` | Microsoft's `Sysmon.zip` URL | Where each host gets Sysmon, as `-SysmonSource`. |
 | `hyperi_sysmon_use_builtin` | `false` | `true` turns on Windows' built-in Sysmon and uses it, as `-UseBuiltIn`. |
 | `hyperi_sysmon_accept_eula` | `false` | Must be `true`: accepts the Sysinternals licence terms for your organisation. |

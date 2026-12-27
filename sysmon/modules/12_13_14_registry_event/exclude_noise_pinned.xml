@@ -7,7 +7,7 @@
                 <Rule groupRelation="and">
                     <EventType condition="is">CreateKey</EventType>
                     <TargetObject condition="not end with">\MiniNt</TargetObject>
-                    <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Authentication\Plap Provider;\Browser Helper Objects\;\shellex\</TargetObject>
+                    <TargetObject condition="excludes any">\AMSI\Providers\;\Authentication\Credential Provider;\Authentication\Plap Provider;\Browser Helper Objects\;\Internet Explorer\Explorer Bars\;\shellex\</TargetObject>
                 </Rule>
                 <TargetObject condition="begin with">HKLM\COMPONENTS</TargetObject>
             </RegistryEvent>

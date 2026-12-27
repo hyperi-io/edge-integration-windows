@@ -10,7 +10,9 @@ the same upstream release and is checked against its pinned sha256 before every 
 
 import argparse
 import csv
+import functools
 import hashlib
+import json
 import platform
 import re
 import shutil
@@ -19,35 +21,52 @@ import tempfile
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
 HERE = Path(__file__).parent
 SYSMON = HERE.parent / "sysmon"
+ATTACK = HERE.parent / "attack"
 CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
 # Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
 DNS_DIR = "22_dns_query/"
-# Include modules that log for visibility and name no technique. They merge last.
-CATCH_ALL = frozenset(
-    {
-        "1_process_creation/include_every_process.xml",
-        "12_13_14_registry_event/include_services.xml",
-    }
+# Include modules so broad that their rules match before narrower ones with a
+# technique. They merge last, in this order.
+CATCH_ALL = (
+    "11_file_create/include_system_drive.xml",
+    "11_file_create/include_desktop.xml",
+    "11_file_create/include_downloaded_files.xml",
+    "11_file_create/include_executables.xml",
+    "15_file_create_stream_hash/include_suspicious_locations.xml",
+    "17_18_pipe_event/include_all.xml",
+    "1_process_creation/include_explorer.xml",
+    "1_process_creation/include_every_process.xml",
+    "12_13_14_registry_event/include_services.xml",
 )
+TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
 # Rules on one technique that a broader rule would otherwise match first.
 FIRST = frozenset(
     {
+        "10_process_access/include_acsc_lsass_winlogon.xml",
+        "10_process_access/include_nextron_access_patterns.xml",
         "11_file_create/include_hyperi_tls_check.xml",
+        "11_file_create/include_startup_items.xml",
+        "12_13_14_registry_event/include_bypass_uac.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
+        "12_13_14_registry_event/include_hyperi_service_tampering.xml",
         "12_13_14_registry_event/include_hyperi_tls_check.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",
         "12_13_14_registry_event/include_sysmon.xml",
         "12_13_14_registry_event/include_windows_disabling_security_services.xml",
+        "12_13_14_registry_event/include_windows_store_tampering.xml",
+        "1_process_creation/include_hyperi_exact_techniques.xml",
+        "1_process_creation/include_registry_hive_dump.xml",
         "26_file_delete_detected/include_hyperi_tls_check.xml",
     }
 )
@@ -336,16 +355,18 @@ def overlays() -> dict[str, list[str]]:
 
 def render_overlay(name: str, output: Path) -> None:
     """Merge an overlay's modules, all ours, into a config holding only its filters."""
-    merge([(path, SYSMON / "modules" / path) for path in overlays()[name]], output)
+    modules = [(path, SYSMON / "modules" / path) for path in overlays()[name]]
+    merge(modules, output)
 
 
 def compose(config: Path, overlay: Path, output: Path) -> None:
     """Write a level config with an overlay applied, as the installer applies it.
 
-    An overlay include joins the level's include filter for that event, and
-    only where the level has one, because a new include filter would narrow an
-    event the level logs in full. An overlay's empty exclude logs the event in
-    full, so it removes the level's include filter.
+    An overlay include joins the level's include filter for that event, ahead of
+    its rules so the overlay's name wins. It joins only where the level has one,
+    because a new include filter would narrow an event the level logs in full.
+    An overlay's empty exclude logs the event in full, so it removes the level's
+    include filter.
 
     Raises:
         ValueError: If the overlay carries an exclusion rule.
@@ -371,7 +392,7 @@ def compose(config: Path, overlay: Path, output: Path) -> None:
                 if (child.tag, "exclude") not in groups:
                     filtering.append(group)
             elif (child.tag, "include") in groups:
-                groups[(child.tag, "include")][1].extend(list(child))
+                groups[(child.tag, "include")][1][:0] = list(child)
     tree.write(output, encoding="unicode")
 
 
@@ -409,8 +430,185 @@ def name_by_path(module: str) -> str:
     return changed
 
 
+@functools.cache
+def techniques() -> dict[str, str]:
+    """Return the name of each ATT&CK technique, retired ones too, by its id."""
+    lists = json.loads((ATTACK / "attack.json").read_text(encoding="utf-8"))
+    known = lists["retired"] | lists["techniques"]
+    return {i: technique["name"] for i, technique in known.items()}
+
+
+@functools.cache
+def attack_rows() -> dict[str, list[tuple[str, str]]]:
+    """Return each module's (match, rule name) rows from sysmon/attack.csv.
+
+    The rule name is empty where no technique fits.
+
+    Raises:
+        KeyError: If ATT&CK has no such technique.
+    """
+    rows: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    with (SYSMON / "attack.csv").open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            name = ""
+            if found := row["technique_id"]:
+                name = f"technique_id={found},technique_name={techniques()[found]}"
+            rows[row["module"]].append((row["match"], name))
+    return rows
+
+
+def condition_text(rule: ET.Element) -> str:
+    """Return a rule's conditions as the text sysmon/attack.csv matches on."""
+    if rule.tag == "Rule":
+        return " && ".join(condition_text(c) for c in rule if isinstance(c.tag, str))
+    return f"{rule.tag}[{rule.get('condition', 'is')}]{_text(rule)}".lower()
+
+
+def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
+    """Yield each include rule that has no technique id, nor its group.
+
+    Sysmon names an event after the condition that matched, so each condition
+    of an either-or rule needs its own id.
+
+    Args:
+        root: A module, as read_module returns it.
+
+    Yields:
+        The rule, or the condition of an either-or rule.
+    """
+    for group in root.iter("RuleGroup"):
+        for rule in group.iterfind("*[@onmatch='include']/*"):
+            if not isinstance(rule.tag, str):
+                continue
+            if any(TECHNIQUE.search(n.get("name", "")) for n in (group, rule)):
+                continue
+            either = rule.tag == "Rule" and rule.get("groupRelation") != "and"
+            for part in rule.iterfind("*") if either else [rule]:
+                if not isinstance(part.tag, str):
+                    continue
+                if not any(TECHNIQUE.search(n.get("name", "")) for n in part.iter()):
+                    yield part
+
+
+def technique_on_rule(root: ET.Element) -> None:
+    """Put the technique of a named "and" rule's condition on the rule.
+
+    Sysmon names the event after the rule where it has a name.
+
+    Args:
+        root: A module, changed in place.
+    """
+    for rule in root.iter("Rule"):
+        name = rule.get("name", "")
+        if rule.get("groupRelation") != "and" or not name or TECHNIQUE.search(name):
+            continue
+        for part in rule:
+            if TECHNIQUE.search(part.get("name", "")):
+                rule.set("name", part.get("name", ""))
+                break
+
+
+def current_name(name: str) -> str:
+    """Return a rule name with its technique named as ATT&CK does now."""
+    found = TECHNIQUE.search(name)
+    if not found or found[1] not in techniques():
+        return name
+    wanted = f"technique_name={techniques()[found[1]]}"
+    return re.sub(r"technique_name=.*?(?=,\w+=|$)", lambda _: wanted, name)
+
+
+def label(module: str, root: ET.Element) -> list[int | None]:
+    """Name a module's rules after their technique.
+
+    Args:
+        module: The module's path, as sysmon/attack.csv has it.
+        root: The module, changed in place.
+
+    Returns:
+        The sysmon/attack.csv row each rule took, by its place among the
+        module's rows, or None for a rule no row matches.
+    """
+    rows = attack_rows().get(module, [])
+    taken: list[int | None] = []
+    for rule in unlabelled(root):
+        text = condition_text(rule)
+        found = next((i for i, (match, _) in enumerate(rows) if match in text), None)
+        taken.append(found)
+        if found is not None and rows[found][1]:
+            rule.set("name", rows[found][1])
+    for node in root.iter():
+        if node.get("name"):
+            node.set("name", current_name(node.get("name", "")))
+    return taken
+
+
+def full_name(name: str, module: str) -> str:
+    """Return a rule name with its module's file name, unless it has a `rule=`.
+
+    sysmon-modular's AI agent hook rules do.
+    """
+    if re.search(r"(^|,)rule=", name):
+        return name
+    return f"{name},rule={Path(module).stem}"
+
+
+@functools.cache
+def corrections() -> dict[str, list[tuple[str, str]]]:
+    """Return each module's (from, to) texts from sysmon/corrections.toml."""
+    found: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    with (SYSMON / "corrections.toml").open("rb") as handle:
+        for row in tomllib.load(handle)["correction"]:
+            found[row["module"]].append((row["from"], row["to"]))
+    return found
+
+
+def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
+    """Return a module as the build uses it, and whether that differs from its file.
+
+    Args:
+        path: The module's path, as sysmon/corrections.toml has it.
+        source: The file to read.
+
+    Returns:
+        The module, and True where a correction or a path test changed it.
+
+    Raises:
+        ValueError: If a correction's text is gone, or an image load test on
+            OriginalFileName has no path form.
+    """
+    original = source.read_text(encoding="utf-8")
+    text = original
+    for wrong, right in corrections().get(path, []):
+        if wrong not in text:
+            raise ValueError(f"{path} no longer has {wrong}: see corrections.toml")
+        text = text.replace(wrong, right)
+    if path.startswith(IMAGE_LOAD_DIR):
+        try:
+            text = name_by_path(text)
+        except ValueError as error:
+            error.add_note(path)
+            raise
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    return ET.fromstring(text, parser), text != original
+
+
+def priority(path: str) -> int:
+    """Return a module's merge priority, where the highest merges first."""
+    if path in CATCH_ALL:
+        return -CATCH_ALL.index(path) - 1
+    return int(path in FIRST)
+
+
 def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
-    """Merge module files, each at its path under one tree, into a Sysmon config."""
+    """Merge module files, each at its path under one tree, into a Sysmon config.
+
+    A rule named after its ATT&CK technique has its module file in its name too.
+    The installer takes the technique off a host that wants no labels.
+
+    Args:
+        modules: Each module's path in the tree, and its file.
+        output: The config to write.
+    """
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
         order = tree / "order.csv"
@@ -420,18 +618,20 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
             for path, source in modules:
                 target = tree / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if path.startswith(IMAGE_LOAD_DIR):
-                    try:
-                        module = name_by_path(source.read_text(encoding="utf-8"))
-                    except ValueError as error:
-                        error.add_note(path)
-                        raise
-                    target.write_text(module, encoding="utf-8", newline="\n")
+                module, changed = read_module(path, source)
+                before = ET.tostring(module)
+                label(path, module)
+                technique_on_rule(module)
+                for rule in module.iter():
+                    if "technique_id=" in rule.get("name", ""):
+                        rule.set("name", full_name(rule.get("name", ""), path))
+                changed |= before != ET.tostring(module)
+                if changed:
+                    ET.ElementTree(module).write(target, encoding="utf-8")
                 else:
                     shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
-                priority = 0 if path in CATCH_ALL else 2 if path in FIRST else 1
-                writer.writerow([path, priority])
+                writer.writerow([path, priority(path)])
         run(
             [
                 str(tool()),
@@ -483,22 +683,38 @@ def dns_reference(tier: str) -> Path:
     return SYSMON / "dns" / f"hyperi-dns-{tier}.xml"
 
 
+def write_all(folder: Path) -> list[Path]:
+    """Write every level, DNS tier and overlay to a folder.
+
+    Args:
+        folder: Where they go, sysmon/ for the ones in the repo.
+
+    Returns:
+        The files written.
+    """
+    written = []
+
+    def place(reference: Path) -> Path:
+        written.append(folder / reference.relative_to(SYSMON))
+        written[-1].parent.mkdir(parents=True, exist_ok=True)
+        return written[-1]
+
+    for level in LEVELS:
+        render(level, place(reference(level)))
+    for tier in dns_tiers()["tiers"]:
+        render_dns(tier, place(dns_reference(tier)))
+    for name in overlays():
+        render_overlay(name, place(overlay_reference(name)))
+    return written
+
+
 def main() -> None:
     """Rewrite the committed configs: every level, DNS tier and overlay."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["render"])
     parser.parse_args()
-    for level in LEVELS:
-        render(level, reference(level))
-        print(f"wrote {reference(level).relative_to(HERE.parent)}")
-    for tier in dns_tiers()["tiers"]:
-        dns_reference(tier).parent.mkdir(exist_ok=True)
-        render_dns(tier, dns_reference(tier))
-        print(f"wrote {dns_reference(tier).relative_to(HERE.parent)}")
-    for name in overlays():
-        overlay_reference(name).parent.mkdir(exist_ok=True)
-        render_overlay(name, overlay_reference(name))
-        print(f"wrote {overlay_reference(name).relative_to(HERE.parent)}")
+    for path in write_all(SYSMON):
+        print(f"wrote {path.relative_to(HERE.parent)}")
 
 
 if __name__ == "__main__":

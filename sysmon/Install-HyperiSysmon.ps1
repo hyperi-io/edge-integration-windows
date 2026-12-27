@@ -23,15 +23,22 @@ or to a folder that holds it. The default is Microsoft's download URL.
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
 suspicious processes and of tunnelling and paste services), full (every lookup
-except reverse lookups, those by Defender for Endpoint, and those of OCSP and CRL
+except those by Defender for Endpoint, and those of OCSP and CRL
 hosts, the local machine and Windows' connectivity check) or standard (as full,
-without lookups by Chrome, Firefox, SentinelOne and Windows Search at their
+without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their
 install paths). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
 
 .PARAMETER Overlay
 Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
 beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
 PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
+
+.PARAMETER AttackLabels
+on puts the MITRE ATT&CK technique of the rule that matched in each event's
+RuleName, ahead of the name of the rule's file. off leaves the file's name alone.
+A rule that fits no technique has no name, or one of its own, either way.
+Left out, a host keeps its last choice, and one that never had the parameter
+is off.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -50,12 +57,14 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, and RestartNeeded, true while the Sysmon log is not there yet.
+now loaded, DnsTier, Overlay, AttackLabels, on or off, and RestartNeeded, true
+while the Sysmon log is not there yet. -Uninstall returns Action, Version and
+ConfigHash alone.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
-ConfigFileHash (the SHA256 of -ConfigPath), DnsTier and Overlay, for
-deployment tools to detect the install by.
+ConfigFileHash (the SHA256 of -ConfigPath), DnsTier, Overlay and AttackLabels,
+for deployment tools to detect the install by.
 
 .EXAMPLE
 .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
@@ -79,6 +88,10 @@ param(
     [Parameter(ParameterSetName = 'Install')]
     [ValidateSet('dc', 'webserver', 'sql')]
     [string[]]$Overlay,
+
+    [Parameter(ParameterSetName = 'Install')]
+    [ValidateSet('on', 'off')]
+    [string]$AttackLabels,
 
     [Parameter(ParameterSetName = 'Install')]
     [switch]$UseBuiltIn,
@@ -219,13 +232,32 @@ function Add-Overlay {
                 }
             }
             elseif ($levelInclude) {
+                # Ahead of the level's rules, as Sysmon names an event after the first that matches.
+                $first = $levelInclude.FirstChild
                 foreach ($rule in @($filter.SelectNodes('*'))) {
-                    [void]$levelInclude.AppendChild($document.ImportNode($rule, $true))
+                    [void]$levelInclude.InsertBefore($document.ImportNode($rule, $true), $first)
                 }
             }
         }
     }
     $document.Save($ConfigFile)
+}
+
+function Remove-AttackLabel {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
+    # Our names have the technique ahead of rule=<module file>, which stays.
+    param([string]$ConfigFile)
+
+    $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
+    $document.Load($ConfigFile)
+    $labelled = @($document.SelectNodes("//*[contains(@name, 'technique_')]"))
+    foreach ($named in $labelled) {
+        $kept = @($named.GetAttribute('name').Trim() -split '\s*,\s*(?=\w+=)' | Where-Object { $_ -notlike 'technique_*' }) -join ','
+        if ($kept) { $named.SetAttribute('name', $kept) } else { $named.RemoveAttribute('name') }
+    }
+    # Saving changes line endings, and with them the hash.
+    if ($labelled) { $document.Save($ConfigFile) }
 }
 
 function Lock-File {
@@ -270,12 +302,15 @@ function Get-InstalledSysmon {
             # Remove-ServiceKey took its key, and Windows still lists it.
             if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$name")) { throw $RestartFirst }
             $path = $service.PathName.Trim('"')
+            # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
+            $isBuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
+            $reachable = Get-BuiltInSysmonPath
+            if ($isBuiltIn -and $reachable) { $path = $reachable }
             return [pscustomobject]@{
                 Name    = $name
                 Path    = $path
                 Version = Get-FileVersion -Path $path
-                # Windows' own Sysmon runs from System32. The Sysinternals one runs from the Windows folder.
-                BuiltIn = (Split-Path -Parent $path) -eq [Environment]::SystemDirectory
+                BuiltIn = $isBuiltIn
             }
         }
     }
@@ -311,19 +346,33 @@ function Get-LocalMachine {
     return [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
 }
 
-function Get-RecordedRulesHash {
+function Get-Recorded {
+    param([string]$Name)
+
     $machine = Get-LocalMachine
     try {
         $key = $machine.OpenSubKey($StateKey)
         if (-not $key) { return '' }
-        try { return [string]$key.GetValue('RulesHash', '') } finally { $key.Dispose() }
+        try { return [string]$key.GetValue($Name, '') } finally { $key.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
+function Save-Label {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param([string]$Labels)
+
+    $machine = Get-LocalMachine
+    try {
+        $key = $machine.CreateSubKey($StateKey)
+        try { $key.SetValue('AttackLabels', $Labels) } finally { $key.Dispose() }
     }
     finally { $machine.Dispose() }
 }
 
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash)
+    param([string]$ConfigFileHash, [string]$Labels)
 
     $machine = Get-LocalMachine
     try {
@@ -331,6 +380,7 @@ function Save-State {
         try {
             $key.SetValue('RulesHash', (Get-RulesHash))
             $key.SetValue('ConfigFileHash', $ConfigFileHash)
+            $key.SetValue('AttackLabels', $Labels)
             $key.SetValue('DnsTier', [string]$DnsTier)
             $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
         }
@@ -341,10 +391,12 @@ function Save-State {
 
 function Remove-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param()
+    param([switch]$KeepLabels)
 
+    $labels = if ($KeepLabels) { Get-Recorded -Name AttackLabels }
     $machine = Get-LocalMachine
     try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
+    if ($labels) { Save-Label -Labels $labels }
 }
 
 function Remove-ServiceKey {
@@ -421,7 +473,8 @@ function Switch-Sysmon {
         try { [IO.File]::Move($Installed, $Installed) }
         catch { throw "Another program holds $Installed open, so Sysmon was left as it was. Close it and run again.`n$($_.Exception.Message)" }
         # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
-        Remove-State
+        # The labels stay, as the next run asks for what the host had.
+        Remove-State -KeepLabels
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
@@ -476,9 +529,14 @@ try {
     $config = Join-Path $staging 'sysmon-config.xml'
     # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
+    # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
+    [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+    $labels = if ($AttackLabels) { $AttackLabels } else { Get-Recorded -Name AttackLabels }
+    $labels = if ($labels -eq 'on') { 'on' } else { 'off' }
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
+    if ($labels -eq 'off') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -521,7 +579,7 @@ try {
             $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }
         }
     }
-    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-RecordedRulesHash)) {
+    elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-Recorded -Name RulesHash)) {
         if ($PSCmdlet.ShouldProcess($ConfigPath, 'Load config')) {
             Assert-MicrosoftSigned -Path $installed.Path
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-c', $config
@@ -537,7 +595,7 @@ try {
         }
     }
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash
+        Save-State -ConfigFileHash $configFileHash -Labels $labels
     }
     [pscustomobject]@{
         Action     = $action
@@ -546,6 +604,7 @@ try {
         ConfigHash = Get-LoadedConfigHash
         DnsTier    = $DnsTier
         Overlay    = $Overlay
+        AttackLabels = $labels
         # Windows registers the built-in Sysmon's log at boot.
         RestartNeeded = [bool]($now -and -not (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue))
     }
