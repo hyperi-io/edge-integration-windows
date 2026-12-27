@@ -309,6 +309,7 @@ BeforeDiscovery {
 BeforeAll {
     $script:Sysmon = Join-Path $PSScriptRoot '..\sysmon'
     $script:Installer = Join-Path $script:Sysmon 'Install-HyperiSysmon.ps1'
+    $script:Program = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'Sysmon64a' } else { 'Sysmon64' }
     $script:Log = 'Microsoft-Windows-Sysmon/Operational'
 
     function New-NewerConfig {
@@ -378,11 +379,11 @@ Describe 'Install-HyperiSysmon' {
     It 'previews under -WhatIf, changes nothing and leaves no staging folder' {
         $temp = Join-Path $env:SystemRoot 'Temp'
         $before = @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count
-        $service = [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'")
+        $service = [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'")
         $result = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AcceptEula -WhatIf
         $result.Action | Should -Be 'Unchanged'
         @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count | Should -Be $before
-        [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'") | Should -Be $service
+        [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'") | Should -Be $service
     }
 }
 
@@ -743,7 +744,7 @@ Describe 'Install-HyperiSysmon -Uninstall' {
 
     It 'uninstalls Sysmon and its driver' {
         $script:Removed.Action | Should -Be 'Uninstalled'
-        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
         Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv' | Should -BeFalse
     }
 
@@ -774,16 +775,16 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
 
     It 'installs Sysmon from the folder' {
         $script:FromFolder.Action | Should -Be 'Installed'
-        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -Not -BeNullOrEmpty
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -Not -BeNullOrEmpty
     }
 
-    It 'refuses another Microsoft program named Sysmon64.exe' {
+    It 'refuses another Microsoft program under Sysmon''s name' {
         $impostor = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path $impostor | Out-Null
         try {
-            Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Destination (Join-Path $impostor 'Sysmon64.exe')
+            Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Destination (Join-Path $impostor "$script:Program.exe")
             { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml') -SysmonSource $impostor -AcceptEula } | Should -Throw '*not Sysinternals Sysmon*'
-            (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'").PathName | Should -BeLike '*\Sysmon64.exe*'
+            (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").PathName | Should -BeLike "*\$script:Program.exe*"
         }
         finally { Remove-Item -LiteralPath $impostor -Recurse -Force }
     }
@@ -798,13 +799,13 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:First = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
         $script:Preview = @(& $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula -WhatIf)
-        $script:AfterPreview = (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State, (Get-Service -Name Sysmon64).Status
+        $script:AfterPreview = (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State, (Get-Service -Name $script:Program).Status
         $newer = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.xml')
         New-NewerConfig -From $script:High -To $newer
         try { & $script:Installer -ConfigPath $newer -UseBuiltIn -AcceptEula | Out-Null; $script:Failure = '' }
         catch { $script:Failure = $_.Exception.Message }
         finally { Remove-Item -LiteralPath $newer }
-        $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'").State
+        $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").State
         $script:Recorded = Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $script:Second = & $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula
     }
@@ -824,7 +825,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
         $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
-        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }
 
@@ -848,6 +849,6 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
 
     It 'leaves it in place and installs no Sysinternals Sysmon' {
         (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon'").PathName | Should -BeLike '*\system32\sysmon.exe*'
-        Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon64'" | Should -BeNullOrEmpty
+        Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }
