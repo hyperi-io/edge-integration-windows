@@ -21,6 +21,7 @@
 /compliance/defaults export-ignore
 /PSScriptAnalyzerSettings.psd1 export-ignore
 /.ansible-lint   export-ignore
+/.hyperi-classification export-ignore
 
 # git archive writes the release's version into the script.
 /tls/Invoke-HyperiTlsCheck.ps1 export-subst

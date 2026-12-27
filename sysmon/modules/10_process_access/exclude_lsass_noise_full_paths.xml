@@ -7,7 +7,11 @@
         <SourceImage condition="is">C:\Windows\SysWOW64\wbem\WmiPrvSE.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Google\Update\GoogleUpdate.exe</SourceImage>
         <SourceImage condition="is">C:\Windows\LTSvc\LTSVC.exe</SourceImage>
-        <SourceImage condition="is">C:\Windows\System32\Taskmgr.exe</SourceImage>
+        <!-- Task Manager can write a dump of LSASS, so opening that is logged. -->
+        <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Windows\System32\Taskmgr.exe</SourceImage>
+          <TargetImage condition="is not">C:\Windows\System32\lsass.exe</TargetImage>
+        </Rule>
         <SourceImage condition="is">C:\Windows\System32\VBoxService.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files\VMware\VMware Tools\vmtoolsd.exe</SourceImage>
         <SourceImage condition="is">C:\Program Files (x86)\Citrix\System32\wfshell.exe</SourceImage>

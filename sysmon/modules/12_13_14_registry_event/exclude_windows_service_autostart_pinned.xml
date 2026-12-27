@@ -1,0 +1,19 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 12_13_14_registry_event/exclude_windows_service_autostart.xml (MIT), each value at its full path. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="exclude">
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_32\Start</TargetObject> <!--Microsoft:dotNet: Windows 7-->
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v2.0.50727_64\Start</TargetObject> <!--Microsoft:dotNet: Windows 7-->
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v4.0.30319_32\Start</TargetObject> <!--Microsoft:dotNet: Windows 10-->
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\clr_optimization_v4.0.30319_64\Start</TargetObject> <!--Microsoft:dotNet: Windows 10-->
+        <TargetObject condition="is">HKLM\System\CurrentControlSet\Services\tunnel\Start</TargetObject> <!--Microsoft:Windows: Remove noise from monitoring "\Start"-->
+        <!-- Automatic and manual. Disabled (4) is logged. -->
+        <Rule groupRelation="and">
+          <TargetObject condition="is any">HKLM\System\CurrentControlSet\Services\BITS\Start;HKLM\System\CurrentControlSet\Services\DeviceAssociationService\Start;HKLM\System\CurrentControlSet\Services\TrustedInstaller\Start;HKLM\System\CurrentControlSet\Services\UsoSvc\Start</TargetObject>
+          <Details condition="is any">DWORD (0x00000002);DWORD (0x00000003)</Details>
+        </Rule>
+      </RegistryEvent>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
