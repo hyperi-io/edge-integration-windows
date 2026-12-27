@@ -98,6 +98,7 @@ $ProgressPreference = 'SilentlyContinue'
 $LicenceUrl = 'https://learn.microsoft.com/sysinternals/license-terms'
 $DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
 $StateKey = 'SOFTWARE\HyperI\Sysmon'
+$RestartFirst = "Sysmon's service crashed while it stopped, and Windows keeps it until a restart. This host has no Sysmon now. Restart it, then run this again."
 # Microsoft Root Certificate Authority 2010 and 2011, which Sysinternals binaries chain to.
 $MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
 
@@ -256,6 +257,8 @@ function Get-InstalledSysmon {
     foreach ($name in 'Sysmon64', 'Sysmon64a', 'Sysmon') {
         $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'"
         if ($service) {
+            # Remove-ServiceKey took its key, and Windows still lists it.
+            if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$name")) { throw $RestartFirst }
             $path = $service.PathName.Trim('"')
             return [pscustomobject]@{
                 Name    = $name
@@ -334,6 +337,18 @@ function Remove-State {
     try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
 }
 
+function Remove-ServiceKey {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    # Windows forgets a service at its next start where its key is gone.
+    param([string[]]$Name)
+    $machine = Get-LocalMachine
+    try {
+        $services = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Services', $true)
+        try { foreach ($service in $Name) { $services.DeleteSubKeyTree($service, $false) } } finally { $services.Dispose() }
+    }
+    finally { $machine.Dispose() }
+}
+
 function Invoke-Sysmon {
     param([string]$Path, [string[]]$Arguments)
 
@@ -352,10 +367,9 @@ function Invoke-Sysmon {
     }
     $name = [IO.Path]::GetFileNameWithoutExtension($Path)
     if ($code -ne 0 -and $Arguments -contains '-u' -and ($output -join ' ') -match 'DeleteService failed') {
-        # Sysmon doesn't say why. sc.exe exits with Windows' own code: 1060 for no such service, 1072 for one marked for deletion.
-        $output = @($output) + @(& sc.exe delete $name 2>&1 | ForEach-Object { "$_" })
-        if ($LASTEXITCODE -in 0, 1060) { $code = 0 }
-        elseif ($LASTEXITCODE -eq 1072) { throw "Windows deletes the $name service once no program holds it open. Close Services, Event Viewer and other PowerShell windows, or restart, then run this again." }
+        # Sysmon 15.31's service can crash while it stops. It keeps its protection, so nothing can delete it, and its driver is gone.
+        Remove-ServiceKey -Name $name, 'SysmonDrv'
+        throw "$RestartFirst`n$($output -join "`n")"
     }
     $global:LASTEXITCODE = $code
     if ($code -eq 32) {

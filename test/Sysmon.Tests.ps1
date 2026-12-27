@@ -559,6 +559,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
         $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         # Read by the installer's own Get-LoadedConfigHash.
         $script:DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
+        $script:RestartFirst = 'Restart it, then run this again.'
     }
 
     AfterAll { Remove-Item -LiteralPath $script:Work -Recurse -Force }
@@ -583,20 +584,20 @@ Describe 'Install-HyperiSysmon when a step fails' {
         { Invoke-SysmonInstall -Path $script:Broken -Config $script:Low } | Should -Throw '*exited 5*the driver is blocked*'
     }
 
-    It '<What> where Sysmon can''t delete its service and Windows says <Code>' -ForEach @(
-        @{ What = 'finishes'; Code = 0; Said = '' }
-        @{ What = 'finishes'; Code = 1060; Said = '' }
-        @{ What = 'names what to do'; Code = 1072; Said = '*holds it open*restart*' }
-        @{ What = 'fails'; Code = 5; Said = '*exited 1*DeleteService failed*' }
-    ) {
-        $half = Join-Path $script:Work 'half.cmd'
+    It 'deletes the service''s key and asks for a restart where Sysmon can''t delete its service' {
+        $half = Join-Path $script:Work 'HyperiHalf.cmd'
         Set-Content -LiteralPath $half -Value '@echo DeleteService failed', '@exit /b 1'
-        $asked = @{ Delete = @(); Answer = $Code }
-        Set-Item -Path 'function:sc.exe' -Value { if ($args[0] -eq 'delete') { $asked.Delete += $args[1]; cmd.exe /c "exit $($asked.Answer)" } else { cmd.exe /c 'exit 1060' } }.GetNewClosure()
+        $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperiHalf'
+        New-Item -Path "$key\Security" -Force | Out-Null
         Set-Item -Path 'function:Start-Sleep' -Value {}
-        $run = { Invoke-Sysmon -Path $half -Arguments '-accepteula', '-u' }
-        if ($Said) { $run | Should -Throw $Said } else { $run | Should -Not -Throw }
-        $asked.Delete | Should -Be 'half'
+        { Invoke-Sysmon -Path $half -Arguments '-accepteula', '-u' } | Should -Throw 'Restart it*DeleteService failed*'
+        Test-Path -LiteralPath $key | Should -BeFalse
+    }
+
+    It 'asks for a restart while Windows still lists a service whose key is gone' {
+        Mock Get-CimInstance { [pscustomobject]@{ PathName = $null } }
+        Mock Test-Path { $false }
+        { Get-InstalledSysmon } | Should -Throw 'Restart it*'
     }
 }
 
