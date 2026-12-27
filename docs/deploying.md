@@ -20,7 +20,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiSysmon.p
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -Overlay dc,webserver -AcceptEula"
 ```
 
-Both exit 0 on success and 1 on any failure. Neither needs a restart, bar a first turn-on of Windows' built-in Sysmon. Its log appears at the next restart, which the output's `RestartNeeded` says. Where the feature is on but its `sysmon.exe` isn't there yet, the script stops and asks for a restart and a second run. `-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off.
+Both exit 0 on success and 1 on any failure. A host needs a restart in three cases:
+
+- The first turn-on of Windows' built-in Sysmon. Its log can need the restart to appear, and the output's `RestartNeeded` is then true.
+- The built-in Sysmon is turned on but its `sysmon.exe` isn't there yet. The run exits 1. Restart, then run it again.
+- Windows can't delete the old Sysmon's service. The run exits 1 and the host has no Sysmon. Restart, then run it again ([when a run fails](sysmon.md#when-a-run-fails)).
+
+`-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off.
 
 ## Configuration Manager and Intune
 
@@ -94,13 +100,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1 -Uninstall
 ```
 
-Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
+Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 where the check is booked and its first run failed. It exits 0 with a warning where Windows hasn't finished that run after a minute. Configuration Manager and Intune detect it with this script, which holds the hash of the release you deploy and the settings you chose:
 
 ```powershell
 $folder = 'C:\Program Files\HyperI\TlsCheck'
 $task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
 if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
-    $task.State -in 'Ready', 'Running' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
+    $task.State -in 'Ready', 'Running', 'Queued' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
     -not (Test-Path "$folder\profile.json")) { 'Installed' }
 ```
 

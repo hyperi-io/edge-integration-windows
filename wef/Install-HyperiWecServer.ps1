@@ -64,7 +64,8 @@ hyperi-wef-sql.
 
 .PARAMETER TlsCheck
 Take the TLS check's results from every domain host, in hyperi-wef-tls. A host
-without the check reports that log unreadable: docs/tls.md.
+that joins sends what that log already holds. One without the check can't join:
+docs/tls.md.
 
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
@@ -174,7 +175,7 @@ function Get-GroupAce {
     return "(A;;GA;;;$sid)"
 }
 
-# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101).
+# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101), or fails to join where that is the only log (event 102).
 $overlays = [ordered]@{ dc = '(A;;GA;;;DD)' }
 if ($DnsServerGroup) { $overlays.dc += Get-GroupAce $DnsServerGroup }
 if ($WebServerGroup) { $overlays.webserver = Get-GroupAce $WebServerGroup }
@@ -184,7 +185,9 @@ foreach ($overlay in $overlays.Keys) {
     $source = "hyperi-wef-overlay-$overlay.xml"
     [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot $source) -Raw -Encoding UTF8
     $overlayQueries = @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
-    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
+    # The check writes its first results before a host can join hyperi-wef-tls, as the log is new too.
+    $existing = $ReadExistingEvents -or $overlay -eq 'tls'
+    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $existing -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
 }
 
 if ($SubscriptionPath) {
@@ -293,6 +296,7 @@ $configure = {
 
     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
     $sha = [Security.Cryptography.SHA256]::Create()
+    $state = $null
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
         # wecutil only answers once the collector service runs, which setup starts above.
@@ -307,17 +311,29 @@ $configure = {
                 $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
                 if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
                 else {
-                    if (-not $Preview) { & wecutil.exe rs $id 2>&1 | Out-Null }
-                    Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                    try {
+                        if (-not $Preview) { Invoke-Native wecutil.exe 'rs', $id | Out-Null }
+                        Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                    }
+                    catch { Format-Step "Subscription $id" "Failed: $($_.Exception.Message)" }
                 }
                 continue
             }
+            $note = ''
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
                 try {
                     [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
-                    if ($existing) { Invoke-Native wecutil.exe 'ds', $id | Out-Null }
-                    Invoke-Native wecutil.exe 'cs', $file | Out-Null
+                    # Changed in place, as deleting one loses each host's place in its logs.
+                    try {
+                        if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
+                        else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
+                    }
+                    catch {
+                        # 15080: saved, and Windows couldn't start it. The next run retries it.
+                        if ($LASTEXITCODE -ne 15080) { throw }
+                        $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
+                    }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
                     $key.SetValue($id, $hash)
                     $key.Dispose()
@@ -329,7 +345,7 @@ $configure = {
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
             }
-            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Replace' } else { 'Create' })"
+            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
@@ -341,9 +357,9 @@ $configure = {
             }
             Format-Step "Subscription $stale" "${verb}Remove, not in this level and mode"
         }
-        if ($state) { $state.Dispose() }
     }
     finally {
+        if ($state) { $state.Dispose() }
         $sha.Dispose()
         $hklm.Dispose()
     }

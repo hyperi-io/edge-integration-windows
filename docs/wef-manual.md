@@ -82,7 +82,7 @@ Size each collector for about 3,000 events a second and 2,000 to 4,000 hosts, wi
 
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
-1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 128 bit encryption" and "AES 256 bit".
+1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
 2. At an elevated prompt, map the collector's SPN to it and write the keytab. `+rndpass` sets a random password, so none is typed:
 
    ```console
@@ -130,6 +130,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 | 104 | The host reached the subscription manager. |
 | 100 | It created the subscription and is forwarding. |
 | 101 | It created the subscription but can't read some of its logs. Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. |
+| 102 | It couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, the TLS check isn't installed there yet. |
 | 105 | It could not reach the subscription manager. The message gives the address and an error code. Code 5, access denied, usually means the subscription does not allow the host's group. |
 | none | The GPO has not applied. `gpresult /r /scope computer` lists the GPOs that did. |
 

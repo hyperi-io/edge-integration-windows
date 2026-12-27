@@ -21,6 +21,7 @@ More at <https://hyperi.io/open-source/edge-integration-windows/>.
 - Loads its config into Windows' built-in Sysmon where that already runs, rather than replacing it.
 - Sets up Windows Event Forwarding by domain group policy: an audit policy GPO, a WEF client GPO and the collector, checked before and after. The collector is a Windows Event Collector server, or a Linux one such as EdgeStream Hub once it takes WEF.
 - Deploys through Configuration Manager, Intune, Ansible or by hand. It's the Windows sibling of [edge-integration-linux](https://github.com/hyperi-io/edge-integration-linux).
+- Checks each host's Windows TLS settings against CNSA 2.0 or [your own profile](docs/tls.md), hourly and opt-in.
 - Carries forward everything worth keeping from HyperCollector 2.x. [History](docs/history.md) shows where each 2.x part went.
 
 ## Quick start
@@ -43,14 +44,16 @@ The first run returns `Action` `Installed`, and the second `Unchanged`. `Get-Win
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-SysmonSource` | Where Sysmon comes from. Microsoft's download by default, or a share an administrator fills. |
 | `-SubscriptionManager` | For WEF: the collector address the client GPO points hosts at. |
+| `-TlsCheck` | For a domain: creates an unlinked GPO that installs the hourly TLS check. On the collector, takes its results. |
 
-Every setting is in [Sysmon](docs/sysmon.md) and [WEF](docs/wef.md).
+Every setting is in [Sysmon](docs/sysmon.md), [WEF](docs/wef.md) and [TLS compliance](docs/tls.md).
 
 ## Documentation
 
 - [Sysmon](docs/sysmon.md): install, levels, DNS tiers and overlays. [Design notes](docs/sysmon-design-notes.md) say why the configs look the way they do.
 - [Deploying](docs/deploying.md): Configuration Manager, Intune and Ansible.
 - [WEF](docs/wef.md): the setup scripts and window. [By hand](docs/wef-manual.md) is the same without scripts.
+- [TLS compliance](docs/tls.md): the hourly check, its profiles, what it sends and what stops misuse.
 - [History](docs/history.md): what came over from HyperCollector 2.x, and where the agent came from.
 
 ## Getting help
@@ -59,7 +62,7 @@ Open an issue at https://github.com/hyperi-io/edge-integration-windows/issues.
 
 ## Contributing
 
-Open a pull request against `main`. CI runs the config and selection checks on Linux and the Sysmon and WEF tests on a Windows runner, and both must pass.
+Open a pull request against `main`. CI runs the config and selection checks on Linux and the Sysmon, WEF and TLS tests on a Windows runner, and both must pass.
 
 ## Licence
 

@@ -17,9 +17,8 @@ accepts the Sysinternals licence terms, so the script stops unless you pass
 The Sysmon config XML to load.
 
 .PARAMETER SysmonSource
-Where Sysmon comes from: the URL of Sysmon.zip, or a path to Sysmon.zip, to the
-Sysmon executable, or to a folder that holds it. The default is Microsoft's
-download URL.
+The HTTPS URL of Sysmon.zip, or a path to Sysmon.zip, to the Sysmon executable,
+or to a folder that holds it. The default is Microsoft's download URL.
 
 .PARAMETER DnsTier
 DNS query logging to use in place of the level's own: targeted (lookups by
@@ -110,6 +109,7 @@ $ProgressPreference = 'SilentlyContinue'
 $LicenceUrl = 'https://learn.microsoft.com/sysinternals/license-terms'
 $DriverParameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
 $StateKey = 'SOFTWARE\HyperI\Sysmon'
+$RestartFirst = "Windows can't delete Sysmon's service: it crashed while it stopped, or a program holds it open. This host has no Sysmon now. Restart it, then run this again."
 # Microsoft Root Certificate Authority 2010 and 2011, which Sysinternals binaries chain to.
 $MicrosoftRoots = @('3B1EFD3A66EA28B16697394703A72CA340A05BD5', '8F43288AD272F3103B6FB1428485EA3014C0BCFE')
 
@@ -144,10 +144,14 @@ function Copy-SysmonSource {
     # Copies the Sysmon executable from a URL, a zip, a folder or the file itself into the staging folder.
     param([string]$Source, [string]$Name, [string]$Staging)
 
-    if ($Source -match '^https?://') {
+    if ($Source -match '^http://') { throw "$Source is not HTTPS." }
+    if ($Source -match '^https://') {
         $archive = Join-Path $Staging 'Sysmon.zip'
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing
+        $protocols = [int][Net.ServicePointManager]::SecurityProtocol
+        # TLS 1.2, and 1.3 (12288) where it was on. 0 leaves the choice to Windows.
+        if ($protocols) { [Net.ServicePointManager]::SecurityProtocol = ($protocols -band 12288) -bor [int][Net.SecurityProtocolType]::Tls12 }
+        try { Invoke-WebRequest -Uri $Source -OutFile $archive -UseBasicParsing }
+        finally { [Net.ServicePointManager]::SecurityProtocol = $protocols }
         $Source = $archive
     }
     if (-not (Test-Path -LiteralPath $Source)) {
@@ -158,9 +162,16 @@ function Copy-SysmonSource {
         Copy-Item -LiteralPath (Join-Path $Source $Name) -Destination $target -WhatIf:$false
     }
     elseif ([IO.Path]::GetExtension($Source) -eq '.zip') {
-        $unpacked = Join-Path $Staging 'unpacked'
-        Expand-Archive -LiteralPath $Source -DestinationPath $unpacked -Force -WhatIf:$false
-        Copy-Item -LiteralPath (Join-Path $unpacked $Name) -Destination $target -WhatIf:$false
+        # Only the program's entry, as an entry named ..\..\file could land outside the folder.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $Source).FullName)
+        try {
+            # Microsoft's zip has the names in lower case, and GetEntry matches case.
+            $entry = $zip.Entries | Where-Object { $_.FullName -eq $Name } | Select-Object -First 1
+            if (-not $entry) { throw "$Source holds no $Name." }
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
+        }
+        finally { $zip.Dispose() }
     }
     else {
         Copy-Item -LiteralPath $Source -Destination $target -WhatIf:$false
@@ -301,6 +312,8 @@ function Get-InstalledSysmon {
     foreach ($name in 'Sysmon64', 'Sysmon64a', 'Sysmon') {
         $service = Get-CimInstance -ClassName Win32_Service -Filter "Name='$name'"
         if ($service) {
+            # Remove-ServiceKey took its key, and Windows still lists it.
+            if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$name")) { throw $RestartFirst }
             $path = $service.PathName.Trim('"')
             return [pscustomobject]@{
                 Name    = $name
@@ -395,10 +408,21 @@ function Save-State {
 
 function Remove-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param()
+    param([switch]$KeepLabels)
 
+    $labels = if ($KeepLabels) { Get-Recorded -Name AttackLabels }
     $machine = Get-LocalMachine
     try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
+    if ($labels) { Save-Label -Labels $labels }
+}
+
+function Remove-ServiceKey {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    # Windows forgets a service at its next start where its key is gone.
+    param([Parameter(Mandatory)][string]$Name)
+    $ErrorActionPreference = 'Stop'
+    $machine = Get-LocalMachine
+    try { $machine.DeleteSubKeyTree("SYSTEM\CurrentControlSet\Services\$Name", $false) } finally { $machine.Dispose() }
 }
 
 function Invoke-Sysmon {
@@ -406,22 +430,29 @@ function Invoke-Sysmon {
 
     # Sysmon prints its banner on stderr, which 'Stop' would turn into a failure.
     $ErrorActionPreference = 'Continue'
-    # Exit 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked.
+    # Error 32 is a sharing violation: an install straight after an uninstall finds the old binary still locked. Sysmon 15.31 exits 1 and prints it.
     for ($attempt = 1; $attempt -le 10; $attempt++) {
         $output = & $Path @Arguments 2>&1 | ForEach-Object { "$_" }
         $code = $LASTEXITCODE
-        if ($code -eq 32) { Start-Sleep -Seconds 2; continue }
-        # An uninstall can stop the service but fail to delete it, leaving it stopped. A later -u finishes the job.
+        $held = $code -eq 32 -or ($code -ne 0 -and ($output -join ' ') -match 'os error 32\b')
+        if ($held) { Start-Sleep -Seconds 2; continue }
+        # An uninstall can stop the service but fail to delete it, leaving it stopped. A later -u can finish the job, except after a crash.
         if ($code -ne 0 -and $Arguments -contains '-u' -and $attempt -le 3 -and ($output -join ' ') -match 'DeleteService failed') { Start-Sleep -Seconds 5; continue }
         # A first install on Windows 11 build 26300 and Server 2025 can fail registering the event manifest, and the next try succeeds.
         if ($code -ne 0 -and $Arguments -contains '-i' -and $attempt -le 3 -and ($output -join ' ') -match 'Event manifest installation failed') { Start-Sleep -Seconds 2; continue }
         break
     }
+    $name = [IO.Path]::GetFileNameWithoutExtension($Path)
+    $stopped = -not (Get-Process -Name $name -ErrorAction SilentlyContinue)
+    if ($code -ne 0 -and $stopped -and $Arguments -contains '-u' -and ($output -join ' ') -match 'DeleteService failed') {
+        # Sysmon 15.31's service can crash while it stops. It keeps its protection, so nothing can delete it. -u has removed its driver.
+        Remove-ServiceKey -Name $name
+        throw "$RestartFirst`n$($output -join "`n")"
+    }
     $global:LASTEXITCODE = $code
-    if ($code -eq 32) {
+    if ($held) {
         throw "$Path could not replace the Sysmon binary in $env:SystemRoot because a process holds it. A PowerShell session that has read Sysmon events keeps it open: close it and run again.`n$($output -join "`n")"
     }
-    $name = [IO.Path]::GetFileNameWithoutExtension($Path)
     if ($code -ne 0) {
         # Name both services' state, so a failed uninstall says what still held them.
         $state = (& sc.exe query $name 2>&1) + (& sc.exe query SysmonDrv 2>&1) | ForEach-Object { "$_" }
@@ -442,6 +473,50 @@ function Invoke-Sysmon {
     }
 }
 
+function Switch-Sysmon {
+    # Throws even where it puts the old one back.
+    param([string]$Installed, [string]$Source, [string]$Config, [string]$Staging)
+
+    Assert-MicrosoftSigned -Path $Installed
+    # An uninstall deletes the program, so this keeps a copy.
+    $folder = Join-Path $Staging 'previous'
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    $previous = Join-Path $folder (Split-Path -Leaf $Installed)
+    Copy-Item -LiteralPath $Installed -Destination $previous
+    $lock = Lock-File -Path $previous
+    try {
+        Assert-MicrosoftSigned -Path $previous
+        # Moving a file to its own name does nothing, and fails where another program would stop it being replaced.
+        try { [IO.File]::Move($Installed, $Installed) }
+        catch { throw "Another program holds $Installed open, so Sysmon was left as it was. Close it and run again.`n$($_.Exception.Message)" }
+        # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
+        # The labels stay, as the next run asks for what the host had.
+        Remove-State -KeepLabels
+        # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
+        try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
+        # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
+        catch { if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) { throw } }
+        # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.
+        Move-Item -LiteralPath $Installed -Destination (Join-Path $folder 'replaced.exe') -Force -ErrorAction SilentlyContinue
+        try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-i', $Config; return }
+        catch { $problem = $_.Exception.Message }
+
+        # Clears what the failed install left, and fails where it left nothing.
+        try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-u', 'force' } catch { $problem += "`n$($_.Exception.Message)" }
+        $running = 'this config'
+        try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-i', $Config }
+        catch {
+            # An older Sysmon rejects a config written for a newer schema.
+            $problem += "`n$($_.Exception.Message)"
+            $running = "Sysmon's default config"
+            try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-i' }
+            catch { throw "This host has no Sysmon. The new one didn't install, and the one before it didn't go back.`n$problem`n$($_.Exception.Message)" }
+        }
+        throw "The new Sysmon didn't install, so $(Get-FileVersion -Path $previous) is back, running $running.`n$problem"
+    }
+    finally { $lock.Dispose() }
+}
+
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this from an elevated session: installing Sysmon needs administrator rights.'
@@ -451,7 +526,11 @@ if ($Uninstall) {
     $action = 'NotInstalled'
     if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
         Assert-MicrosoftSigned -Path $installed.Path
-        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
+        try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
+        catch {
+            if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($installed.Name)")) { Remove-State }
+            throw
+        }
         $action = 'Uninstalled'
     }
     if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
@@ -486,26 +565,24 @@ try {
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
     $installed = Get-InstalledSysmon
+    $standalone = $installed -and -not $installed.BuiltIn
     $action = 'Unchanged'
     $builtIn = Get-BuiltInSysmonPath
-    if ($UseBuiltIn -and -not $builtIn -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable')) {
+    if ($UseBuiltIn -and -not $builtIn) {
+        # A preview stops here, as the built-in Sysmon isn't there to compare.
+        if (-not $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable, and change to the built-in Sysmon')) { return }
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
         catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
         $builtIn = Get-BuiltInSysmonPath
         if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }
-    if ($UseBuiltIn -and $installed -and -not $installed.BuiltIn -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall, for the built-in Sysmon')) {
-        Assert-MicrosoftSigned -Path $installed.Path
-        Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
-        $installed = $null
-    }
-    $builtInSelected = $builtIn -and -not ($installed -and -not $installed.BuiltIn)
-    if ($builtInSelected -and -not $installed) {
+    $toBuiltIn = $builtIn -and $standalone -and $UseBuiltIn
+    if ($toBuiltIn -or ($builtIn -and -not $installed)) {
         $source = $builtIn
         Assert-MicrosoftSigned -Path $source
         $sourceVersion = Get-FileVersion -Path $source
     }
-    elseif (-not ($installed -and $installed.BuiltIn)) {
+    elseif ($standalone -or -not $installed) {
         $source = Copy-SysmonSource -Source $SysmonSource -Name (Get-SysmonExecutableName) -Staging $staging
         $locks += Lock-File -Path $source
         Assert-MicrosoftSigned -Path $source
@@ -518,12 +595,11 @@ try {
             $action = 'Installed'
         }
     }
-    elseif (-not $installed.BuiltIn -and $sourceVersion -gt $installed.Version) {
-        if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", 'Upgrade')) {
-            Assert-MicrosoftSigned -Path $installed.Path
-            Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u'
-            Invoke-Sysmon -Path $source -Arguments '-accepteula', '-i', $config
-            $action = 'Upgraded'
+    elseif ($toBuiltIn -or ($standalone -and $sourceVersion -gt $installed.Version)) {
+        $change = if ($toBuiltIn) { 'Change to the built-in Sysmon' } else { 'Upgrade' }
+        if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
+            Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging
+            $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }
         }
     }
     elseif ((Get-LoadedConfigHash) -ne $wanted -or (Get-RulesHash) -ne (Get-Recorded -Name RulesHash)) {

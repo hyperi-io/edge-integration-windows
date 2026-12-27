@@ -38,7 +38,7 @@ On one host, in an elevated Windows PowerShell, from the `tls` folder of the rel
 Get-WinEvent -LogName HyperI-Compliance -MaxEvents 6 | Format-List TimeCreated, Id, Message
 ```
 
-It returns `Action` `Installed` and `LastResult` 0. The log then holds the first results. A second run returns `Unchanged`.
+It returns `Action` `Installed` and `LastResult` 0. The log then holds the first results. Where Windows hasn't finished the first run after a minute, as on a slow start, it warns and `LastResult` is empty. A second run returns `Unchanged`.
 
 | Parameter | Does |
 |---|---|
@@ -79,6 +79,8 @@ These are the settings an application gets when it sets none. It doesn't cover a
 
 `cnsa2` takes TLS 1.3 with `TLS_AES_256_GCM_SHA384`, and warns on P-384 until its end date. `cnsa2-strict` takes the post-quantum algorithms alone. Both are in [compliance/profiles](../compliance/profiles). A host with Windows' default settings fails `cnsa2`, because TLS 1.2 is on.
 
+To fix a host, compare what `-Show` prints with the profile, then change the setting Microsoft's way: [versions](https://learn.microsoft.com/en-us/windows-server/security/tls/tls-registry-settings), [cipher suites and group order](https://learn.microsoft.com/en-us/windows-server/security/tls/manage-tls), and the [groups each Windows version has](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later). Try it on one host first, as an application or peer that needs TLS 1.2 stops connecting.
+
 A site's own profile is JSON. This one adds two things to `cnsa2`, each with an end date:
 
 ```json
@@ -106,7 +108,7 @@ The log has three kinds of record:
 
 Between daily runs an unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout of [record.schema.json](../compliance/schema/record.schema.json). `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver how often to expect a summary. Alert after a few missed ones, as a host with the check removed sends no more records.
 
-To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host without the check reports that log unreadable, as [event 101](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
+To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
 
 ## What stops misuse
 
@@ -129,5 +131,7 @@ One risk is accepted. Windows gives every service account the right to impersona
 
 - A group policy that sets "Log on as a service" without `NT SERVICE\ALL SERVICES` stops the task. An install that changes something then fails after a minute and names the right. Add that name to the policy.
 - Where hyperi-agent's service is installed and not disabled, the check exits and sends nothing, because the agent reports the host.
-- Our tests run on Windows Server 2022 and 2025. A domain controller as the host is untested.
+- A host with no event in the log two hours after the install has a task Windows never started. `Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName TlsCheck` then gives a `LastTaskResult` of 267011. Look for hosts that never sent a summary, as they can't report it themselves.
+- On one Windows 11 26H2 evaluation host with nobody signed in, Windows queued the task and never started it. Windows 11 25H2 with a user signed in runs it.
+- Our tests run on Windows Server 2022 and 2025 and Windows 11 25H2 (ARM64). A domain controller as the host is untested.
 - Where execution policy is `AllSigned`, sign both scripts with your own certificate.

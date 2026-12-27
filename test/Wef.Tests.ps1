@@ -211,6 +211,8 @@ Describe 'Install-HyperiWecServer' {
         $written.Query.QueryList.Query.Path | Should -Contain $Path
         $written.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
         $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
+        # The TLS check's first results are in its log before a host can join, and no other overlay sends old events.
+        $written.Root.ReadExistingEvents | Should -Be $(if ($Overlay -eq 'tls') { 'true' } else { 'false' })
     }
 
     It 'writes no subscription file under -WhatIf' {
@@ -248,7 +250,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             }
             'Get-ADObject'             = { $GpoStandIn.Object }
             'Set-GPRegistryValue'      = {}
-            'Set-GPPrefRegistryValue'  = { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' }
+            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -350,6 +352,26 @@ Describe 'Collector on Windows Server 2019 and later' {
         (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
     }
 
+    It 'changes a subscription in place, so each host keeps its place in its logs' {
+        $id = 'hyperi-wef'
+        $hosts = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions\$id\EventSources"
+        $old = (& wecutil.exe gs $id /f:xml) -join "`n"
+        $old | Should -Match 'RenderedText'
+        # What the collector keeps for a host that has connected.
+        New-Item -Path "$hosts\pc01.example.com" -Force | Out-Null
+        New-ItemProperty -Path "$hosts\pc01.example.com" -Name Bookmark -Value '<BookmarkList/>' -Force | Out-Null
+        try {
+            $changed = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -ContentFormat Events -Confirm:$false
+            ($changed | Where-Object { $_.Step -eq "Subscription $id" }).Action | Should -BeLike 'Change*' -Because ($changed | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (& wecutil.exe gs $id /f:xml) -join "`n" | Should -Not -Match 'RenderedText'
+            (Get-ItemProperty -Path "$hosts\pc01.example.com").Bookmark | Should -Be '<BookmarkList/>'
+        }
+        finally {
+            Remove-Item -Path "$hosts\pc01.example.com" -Force -ErrorAction SilentlyContinue
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
+        }
+    }
+
     It 'passes a subscription only while it is active' {
         foreach ($check in @($script:Checks | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })) {
             $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
@@ -386,17 +408,35 @@ Describe 'New-HyperiHubIdentity' {
         $result.Spns | Should -Be 'host/hub.example.com', 'http/hub.example.com'
         Test-Path -LiteralPath $keytab | Should -BeFalse
     }
+
+    It 'allows the account the one encryption type its keytab has a key for' {
+        $asked = @{}
+        $record = { param($Call, $Switch, $Name) if ($Call -contains $Switch) { $asked[$Name] = @($Call[[array]::IndexOf($Call, $Switch) + 1]) } }.GetNewClosure()
+        Set-Item -Path 'function:global:New-ADUser' -Value {}
+        Set-Item -Path 'function:global:Set-ADUser' -Value { & $record $args '-KerberosEncryptionType' 'Account' }.GetNewClosure()
+        Set-Item -Path 'function:global:ktpass.exe' -Value {
+            & $record $args '/crypto' 'Keytab'
+            Set-Content -LiteralPath $args[[array]::IndexOf($args, '/out') + 1] -Value 'a keytab'
+            cmd.exe /c 'exit 0'
+        }.GetNewClosure()
+        $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
+        try { & (Join-Path $script:Wef 'New-HyperiHubIdentity.ps1') -HubFqdn 'hub.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
+        finally { Remove-Item -Path 'Function:\global:ktpass.exe' }
+        Test-Path -LiteralPath $keytab | Should -BeTrue
+        $asked['Keytab'] | Should -Be 'AES256-SHA1'
+        $asked['Account'] | Should -Be 'AES256'
+    }
 }
 
 Describe 'Test-HyperiWefFlow' {
     It 'warns on event 101 with the words of the event, and restores the pilot' {
         # Stand-ins for a pilot whose newest forwarding event is a 101, with no waiting.
-        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef-tls is created' } }
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef is created' } }
         Set-Item -Path 'function:Start-Sleep' -Value {}
         $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
-        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef-tls is created'
+        $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 

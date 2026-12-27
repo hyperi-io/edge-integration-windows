@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
     defaults:
       run:
         # Windows PowerShell 5.1, the version every supported host has.
@@ -72,7 +72,7 @@ jobs:
   bench:
     name: bench
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
     timeout-minutes: 45
     defaults:
       run:
@@ -98,7 +98,7 @@ jobs:
   gui:
     name: gui
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{}')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
+    runs-on: ${{ fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light }}
     timeout-minutes: 10
     defaults:
       run:

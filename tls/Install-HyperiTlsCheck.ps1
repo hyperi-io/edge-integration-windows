@@ -9,7 +9,8 @@ A disabled service of that name holds the account and never starts. The check wr
 HyperI-Compliance, that its account and administrators alone can write and Event Log Readers can read.
 
 A second run changes only what differs, so a startup script or a deployment tool can run it each time.
-It fails when the check it booked can't run. Needs administrator rights.
+It fails when the check it booked can't run, and warns when Windows hasn't finished the first run after a minute.
+Needs administrator rights.
 
 .PARAMETER ProfileName
 A built-in profile, cnsa2 or cnsa2-strict.
@@ -139,6 +140,28 @@ function Set-RegistryText {
     }
 }
 
+function Set-LogAccess {
+    # Windows 11 ignores a CustomSD that comes after it registers the log, and its default lets any signed-in user write there.
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Access)
+    if ($WhatIfPreference -and -not (Test-Path -LiteralPath $LogKey)) { return }
+    $deadline = [datetime]::Now.AddSeconds(30)
+    $log = $null
+    while (-not $log) {
+        try { $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($LogName) }
+        catch {
+            if ([datetime]::Now -gt $deadline) { throw }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
+        $log.SecurityDescriptor = $Access
+        $log.SaveChanges()
+        $changes.Add("$LogName log")
+    }
+    $log.Dispose()
+}
+
 function Test-Booked {
     # Whether the booked task is the one to book and its last run ended well. Anything it can't read, such as a task another account made, is not.
     param($Task, [string]$Sid, [string]$Command, [string]$Arguments)
@@ -258,6 +281,7 @@ Set-RegistryText -Path $LogKey -Name 'CustomSD' -Value $access -Type String
 Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
+Set-LogAccess -Access $access
 
 $stateAccess = New-Object Security.AccessControl.RegistrySecurity
 $stateAccess.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
@@ -333,10 +357,18 @@ if ($changes.Count -and $task) {
     do {
         Start-Sleep -Milliseconds 500
         $task = Get-JobTask -Scheduler $scheduler
+        # Read once: each read asks Task Scheduler again.
+        $state = $task.State
         $result = $task.LastTaskResult
-        $ended = $task.LastRunTime -gt $before -and $task.State -notin $Queued, $Running -and $result -notin $NotRunYet, $StillRunning
+        $ended = $task.LastRunTime -gt $before -and $state -notin $Queued, $Running -and $result -notin $NotRunYet, $StillRunning
     } while (-not $ended -and [datetime]::Now -lt $deadline)
-    if (-not $ended) { $problem = "The check is booked and did not finish a run in $RunSeconds seconds. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
+    if (-not $ended) {
+        # The task still holds the last run's result, or 0.
+        $result = $null
+        # Windows can hold a task back for minutes after a slow start.
+        if ($state -in $Queued, $Running) { Write-Warning "The check is booked and its first run has not finished after $RunSeconds seconds. Its results go to the $LogName log when it does." }
+        else { $problem = "The check is booked and did not finish a run in $RunSeconds seconds. NT SERVICE\ALL SERVICES needs the Log on as a service right, which a group policy can take away." }
+    }
     elseif ($result) { $problem = "The check is booked and its run ended with $result. The newest event in the $LogName log says why, and so does running $ScriptName -Show." }
 }
 $action = if ($installed) { 'Installed' } elseif ($changes.Count) { 'Updated' } else { 'Unchanged' }

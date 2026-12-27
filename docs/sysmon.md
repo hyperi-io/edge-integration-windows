@@ -44,7 +44,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | Parameter | Does |
 |---|---|
 | `-ConfigPath` | The level config to load. |
-| `-SysmonSource` | Where Sysmon comes from: the URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
+| `-SysmonSource` | The HTTPS URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
 | `-DnsTier` | `targeted`, `standard` or `full`, in place of the level's own DNS logging. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-AttackLabels` | `on` or `off`, see [ATT&CK labels](#attck-labels). |
@@ -55,9 +55,19 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
+Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing. It returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier`, `Overlay` and `AttackLabels`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing.
+
+The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `RestartNeeded`, `DnsTier`, `Overlay` and `AttackLabels`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+
+## When a run fails
+
+An upgrade uninstalls the old Sysmon first and so does `-UseBuiltIn`. If the new one doesn't install, the script puts the old one back with the new config and reports the failure. If the old one doesn't install with that config, it goes back with Sysmon's default config. If that fails too, the host has no Sysmon and the error says so. The next run tries again.
+
+Both leave Sysmon as it was while another program holds its file open. Close that program and run the script again.
+
+The host also has no Sysmon if Windows can't delete Sysmon's service, because it crashed while it stopped or a program holds it open. Restart the host and run the script again, as the error says.
 
 ## ATT&CK labels
 
