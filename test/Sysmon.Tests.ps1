@@ -488,8 +488,8 @@ Describe '<Name> overlay at low' -ForEach @(
         $copied = & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target
         $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server }
         $found = Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20
-        # 255 is Sysmon's own error report.
-        $logged = if (-not $found) { @(Get-WinEvent -FilterHashtable @{ LogName = $script:Log; Id = 11, 29, 255; StartTime = $since } -ErrorAction SilentlyContinue | ForEach-Object { $_.ToXml() }) -join "`n" }
+        # 255 is Sysmon's own error report. wevtutil reads in its own process, so this one holds no part of Sysmon.
+        $logged = if (-not $found) { @(& wevtutil.exe qe $script:Log '/q:*[System[(EventID=11 or EventID=29 or EventID=255) and TimeCreated[timediff(@SystemTime) <= 60000]]]' /f:xml) -join "`n" }
         $found | Should -Not -BeNullOrEmpty -Because "copy said $copied, the file is there: $(Test-Path -LiteralPath $target), and Sysmon logged:`n$logged"
     }
 }

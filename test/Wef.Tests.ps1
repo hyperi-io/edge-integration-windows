@@ -145,8 +145,8 @@ Describe 'Test-HyperiWefSetup' {
 
     It 'reads the subscription from the first field of events 100, 101 and 102' {
         $provider = (Get-WinEvent -ListLog 'Microsoft-Windows-Forwarding/Operational').OwningProviderName
-        $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 }
-        # An id can have more than one version.
+        $events = (Get-WinEvent -ListProvider $provider).Events | Where-Object { $_.Id -in 100, 101, 102 -and $_.Description }
+        # An id can have more than one version. Windows writes the ones that have text.
         @($events.Id | Sort-Object -Unique) | Should -Be 100, 101, 102
         foreach ($described in $events) { $described.Description | Should -Match 'subscription %1\b' -Because "$($described.Id): $($described.Template)" }
     }
