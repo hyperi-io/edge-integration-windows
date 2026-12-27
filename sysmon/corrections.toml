@@ -201,18 +201,6 @@ from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or
 to = ''
 
 [[correction]]
-module = "1_process_creation/include_suspicious_powershell.xml"
-reason = "include_hyperi_encoded_commands.xml has it ahead of the shells"
-from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or Information" condition="contains">gzip</CommandLine>'
-to = ''
-
-[[correction]]
-module = "1_process_creation/include_suspicious_powershell.xml"
-reason = "include_hyperi_encoded_commands.xml has it ahead of the shells"
-from = '<CommandLine name="technique_id=T1027,technique_name=Obfuscated Files or Information" condition="contains">decompress</CommandLine>'
-to = ''
-
-[[correction]]
 module = "12_13_14_registry_event/include_windows_uac_tampering.xml"
 reason = "Any key named Environments matched"
 from = '>HKU;Environment<'

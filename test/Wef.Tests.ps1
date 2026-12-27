@@ -387,7 +387,12 @@ Describe 'Channel access for WEF' {
         $paths = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
         # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does.
         $paths = $paths | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
-        $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
+        # A Defender platform update takes its log away for about a second.
+        for ($try = 0; $try -lt 30; $try++) {
+            $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
+            if ($logs.Count -eq @($paths).Count) { break }
+            Start-Sleep -Seconds 1
+        }
         $paths | Where-Object { $_ -notin $logs.LogName } | Should -BeNullOrEmpty -Because 'Windows has every log these levels name'
         $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }
         $opened = [regex]::Matches((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "(?m)^    '([^']+)' += 'O:BAG.*\(A;;0x[0-9a-f]*[13579bdf];;;S-1-5-32-573\)").ForEach({ $_.Groups[1].Value })

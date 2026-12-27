@@ -9,7 +9,7 @@
           <Details condition="is">DWORD (0x00000000)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools">
-          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\DeviceGuard\HypervisorEnforcedCodeIntegrity;\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity;\Control\Lsa\LsaCfgFlags</TargetObject>
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
         </Rule>
         <!-- A policy turning memory integrity on, which another rule takes for tampering -->

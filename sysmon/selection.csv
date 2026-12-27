@@ -515,5 +515,5 @@ module,source,low,medium,high,reviewed,reason
 12_13_14_registry_event/include_hyperi_service_tampering.xml,hyperi,y,y,y,y,"Defender's filter driver, the firewall, shadow copies or an event log autologger turned off"
 1_process_creation/include_powershell_7.xml,hyperi,y,y,y,y,PowerShell 7 starts under pwsh.exe
 1_process_creation/include_hyperi_system_tools.xml,hyperi,y,y,y,y,WMIC and other Windows tools an attacker uses
-1_process_creation/include_hyperi_encoded_commands.xml,hyperi,y,y,y,y,Encoded or compressed text on a command line
+1_process_creation/include_hyperi_encoded_commands.xml,hyperi,y,y,y,y,"Encoded text on a command line, or compressed text a script unpacks"
 12_13_14_registry_event/include_hyperi_exact_techniques.xml,hyperi,y,y,y,y,"Credential Guard, PowerShell logging or System Restore turned off, the Startup folder moved, a logon script or a .NET profiler set, the windir variable changed, or the Run box's history cleared"

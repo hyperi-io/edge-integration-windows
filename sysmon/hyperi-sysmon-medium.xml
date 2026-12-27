@@ -592,7 +592,7 @@
           <Details condition="is">DWORD (0x00000000)</Details>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">
-          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\Lsa\LsaCfgFlags</TargetObject>
+          <TargetObject condition="contains any">\Policies\Microsoft\Windows\DeviceGuard;\Control\DeviceGuard\EnableVirtualizationBasedSecurity;\Control\DeviceGuard\HypervisorEnforcedCodeIntegrity;\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity;\Control\Lsa\LsaCfgFlags</TargetObject>
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
         </Rule>
         <!-- A policy turning memory integrity on, which another rule takes for tampering -->
@@ -2149,7 +2149,7 @@
           <CommandLine condition="contains any">ProxyCommand;LocalCommand</CommandLine>
         </Rule>
         <CommandLine condition="contains" name="technique_id=T1027.010,technique_name=Command Obfuscation,rule=include_hyperi_encoded_commands">FromBase64</CommandLine>
-        <CommandLine condition="contains any" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_hyperi_encoded_commands">gzip;decompress</CommandLine>
+        <CommandLine condition="contains any" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_hyperi_encoded_commands">GzipStream;DeflateStream</CommandLine>
         <!-- COMMENT: T1059 Section - Command and Scripting Interpreter -->
         <Rule groupRelation="or" name="Windows Command Shell">
           <OriginalFileName condition="is" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</OriginalFileName>
@@ -2164,6 +2164,8 @@
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_7">pwsh.exe</Image>
         <ParentCommandLine condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentCommandLine>
         <ParentImage condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentImage>
+        <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">gzip</CommandLine>
+        <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">decompress</CommandLine>
         <CommandLine condition="contains">http</CommandLine>
         <CommandLine condition="contains">replace</CommandLine>
         <!--Kill Unicorns-->

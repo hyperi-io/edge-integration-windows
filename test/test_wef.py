@@ -6,6 +6,7 @@ setting value contradicts its inclusion setting.
 """
 
 import csv
+import itertools
 import re
 import tomllib
 import xml.etree.ElementTree as ET
@@ -99,17 +100,17 @@ def test_selection_ids_and_selects_are_unique(path: Path) -> None:
         if rule.tag == "Select"
     ]
     assert len(selects) == len(set(selects)), "a Select appears twice"
-    # A select on event ids alone owns those ids on its channel. A provider, level
-    # or EventData filter narrows a select, so those may overlap.
-    owner: dict[tuple[str | None, int], str | None] = {}
+    # A select on event ids owns those ids on its channel, at each level it takes. A
+    # provider or EventData filter narrows a select, so those may overlap.
+    owner: dict[tuple[str | None, int, int], str | None] = {}
     for query in root:
         for rule in query:
             text = rule.text or ""
-            narrowed = any(word in text for word in ("Provider", "Level", "EventData"))
+            narrowed = any(word in text for word in ("Provider", "EventData"))
             if rule.tag != "Select" or narrowed:
                 continue
-            for event in event_ids(text) or ():
-                key = (rule.get("Path"), event)
+            for event, level in itertools.product(event_ids(text) or (), levels(text)):
+                key = (rule.get("Path"), event, level)
                 first = owner.setdefault(key, query.get("Id"))
                 assert first == query.get("Id"), (
                     f"{key} in queries {first} and {query.get('Id')}"
@@ -178,6 +179,15 @@ def event_ids(condition: str) -> set[int] | None:
     for low, high in ranges:
         found.update(range(int(low), int(high) + 1))
     return found or None
+
+
+def levels(condition: str) -> set[int]:
+    """Return the event levels a query's filter takes."""
+    every = set(range(6))
+    named = {int(n) for n in re.findall(r"Level\s*=\s*(\d)", condition)}
+    return (named or every) - {
+        int(n) for n in re.findall(r"Level\s*!=\s*(\d)", condition)
+    }
 
 
 def providers(condition: str) -> set[str]:

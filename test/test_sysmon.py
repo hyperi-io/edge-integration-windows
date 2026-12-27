@@ -1379,7 +1379,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
             command("powershell.exe", "FromBase64String('a')"),
             "T1027.010",
         ),
-        ("ProcessCreate", command("pwsh.exe", "a gzip"), "T1027"),
+        ("ProcessCreate", command("pwsh.exe", "IO.Compression.GzipStream"), "T1027"),
+        ("ProcessCreate", command("cmd.exe", "/c tar --gzip -cf a b"), "T1059.003"),
         ("ProcessCreate", command("cmd.exe", "/c a"), "T1059.003"),
         (
             "FileCreate",
@@ -1394,6 +1395,14 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", registry(rf"{GUARD}\HVCIMATRequired", OFF), None),
         ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", ON), ""),
         ("RegistryEvent", registry(rf"{GUARD}\{INTEGRITY}", OFF), "T1685"),
+        (
+            "RegistryEvent",
+            registry(
+                rf"{CONTROL}\Control\DeviceGuard\Scenarios\{INTEGRITY}",
+                kind="DeleteKey",
+            ),
+            "T1685",
+        ),
         (
             "RegistryEvent",
             registry(
