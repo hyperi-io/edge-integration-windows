@@ -1434,7 +1434,7 @@ OVERLAYS = list(sysmon_build.overlays())
 
 @pytest.mark.parametrize("name", OVERLAYS)
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
-def test_overlay_never_logs_less_and_loads(
+def test_overlay_never_logs_less(
     rendered: dict[str, Path], tmp_path: Path, level: str, name: str
 ) -> None:
     out = tmp_path / f"{level}-{name}.xml"
