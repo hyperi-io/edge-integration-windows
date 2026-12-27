@@ -168,8 +168,11 @@ elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirecto
 elseif (-not ($wef -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
 
 if ($wef -and -not $SkipPreflight) {
-    $failed = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager | Where-Object { $_.Result -eq 'Fail' } })
-    if ($failed) { throw "Pre-flight failed, nothing changed:`n$(($failed | ForEach-Object { "$($_.Check): $($_.Detail)" } | Select-Object -Unique) -join "`n")" }
+    $checks = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager })
+    $told = { param($Result) $checks | Where-Object { $_.Result -eq $Result } | ForEach-Object { "$($_.Check): $($_.Detail)" } | Select-Object -Unique }
+    & $told 'Warn' | ForEach-Object { Write-Warning $_ }
+    $failed = @(& $told 'Fail')
+    if ($failed) { throw "Pre-flight failed, nothing changed:`n$($failed -join "`n")" }
 }
 
 # Client-side extension and editor GUID pairs, as gPCMachineExtensionNames lists them.

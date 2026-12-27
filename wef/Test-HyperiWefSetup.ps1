@@ -92,8 +92,8 @@ function Get-ServerCertificate {
             return $false
         }
         $tls = New-Object Net.Security.SslStream($client.GetStream(), $false, $inspect)
-        # TLS 1.2, which every host this repo supports can use.
-        $tls.AuthenticateAsClient($Name, (New-Object Security.Cryptography.X509Certificates.X509CertificateCollection), [Security.Authentication.SslProtocols]::Tls12, $false)
+        # TLS 1.2, which every host this repo supports can use, with the revocation check hosts make too.
+        $tls.AuthenticateAsClient($Name, (New-Object Security.Cryptography.X509Certificates.X509CertificateCollection), [Security.Authentication.SslProtocols]::Tls12, $true)
     }
     catch { $seen.Problem = $_.Exception.GetBaseException().Message }
     finally {

@@ -581,6 +581,7 @@ Describe 'New-HyperiCollectorIdentity' {
             & $record $args '/crypto' 'Keytab'
             Set-Content -LiteralPath $args[[array]::IndexOf($args, '/out') + 1] -Value 'a keytab'
             cmd.exe /c 'exit 0'
+            "keylength 32 (0x$('ab' * 32))"
         }.GetNewClosure()
         $keytab = Join-Path $TestDrive 'hosts-wec.keytab'
         try { & (Join-Path $script:Wef 'New-HyperiCollectorIdentity.ps1') -CollectorFqdn 'wec.example.com' -KeytabPath $keytab -SkipPreflight -Confirm:$false | Out-Null }
@@ -596,7 +597,7 @@ Describe 'New-HyperiCollectorIdentity with a password' {
         $script:Identity = Join-Path $script:Wef 'New-HyperiCollectorIdentity.ps1'
         # Its functions alone, without running it.
         $ast = [Management.Automation.Language.Parser]::ParseFile($script:Identity, [ref]$null, [ref]$null)
-        $wanted = 'Get-KerberosKey', 'Get-CheckValue', 'New-AdminOnlySecurity', 'Write-SecretFile'
+        $wanted = 'Get-KerberosKey', 'Get-CheckValue', 'New-AdminOnlySecurity', 'Test-AdminOnly', 'Write-SecretFile'
         foreach ($function in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -in $wanted }, $false)) { . ([scriptblock]::Create($function.Extent.Text)) }
         $script:Mark = 'Signs Windows hosts in to an event collector. Made by New-HyperiCollectorIdentity.ps1 as '
 
@@ -696,7 +697,7 @@ Describe 'New-HyperiCollectorIdentity with a password' {
     It 'changes nothing where <What>' -ForEach @(
         @{ What = 'the file exists'; Before = { Set-Content -LiteralPath $script:File -Value 'in use' }; Said = '*exists. Name a new file*' }
         @{ What = 'the account exists'; Before = { $ad.Account = Get-Made }; Said = '*-Rotate*' }
-        @{ What = 'another account has the name'; Before = { $ad.Owners = @([pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other' }) }; Said = '*already registered to other*' }
+        @{ What = 'another account has the name'; Before = { $ad.Owners = @([pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other' }) }; Said = '*already registered to CN=other*' }
     ) {
         . $Before
         { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false } | Should -Throw $Said
@@ -738,10 +739,55 @@ Describe 'New-HyperiCollectorIdentity with a password' {
         $ad.Calls | Should -BeNullOrEmpty
     }
 
-    It 'makes no keytab for an account that has a password' {
-        $ad.Account = Get-Made
-        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false } | Should -Throw '*-PasswordFile*'
+    It 'makes no keytab for an account <What>' -ForEach @(
+        @{ What = 'that has a password'; With = @{}; Said = '*-PasswordFile*' }
+        @{ What = 'this script did not make'; With = @{ Description = 'SQL Server' }; Said = "*didn't make it*" }
+        @{ What = 'in a group'; With = @{ Description = 'Kerberos identity of the event collector wec.example.com'; MemberOf = @('CN=Backup') }; Said = '*the group CN=Backup*' }
+    ) {
+        $ad.Account = Get-Made $With
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false } | Should -Throw $Said
         $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'never shows the key ktpass prints' {
+        $ad.Account = Get-Made @{ Description = 'Kerberos identity of the event collector wec.example.com' }
+        # ktpass's own line for the key, from a run that fails after it.
+        Set-Item -Path 'function:ktpass.exe' -Value { "keylength 32 (0x$('ab' * 32))"; 'Failed to set the password'; cmd.exe /c 'exit 1' }
+        $problem = $null
+        try { & $script:Identity -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -KeytabPath $script:File -SkipPreflight -Confirm:$false }
+        catch { $problem = $_.Exception.Message }
+        $problem | Should -BeLike 'ktpass exited 1*(key)*Failed to set the password*'
+        $problem | Should -Not -Match 'abab'
+    }
+
+    It 'takes a password file on this computer''s disks alone' {
+        { & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile "\\localhost\C$\Windows\Temp\$([guid]::NewGuid()).txt" -Confirm:$false } | Should -Throw '*on another computer*'
+        $ad.Calls | Should -BeNullOrEmpty
+    }
+
+    It 'writes no password to a disk that keeps no permissions' {
+        $image = Join-Path $TestDrive 'fat.vhd'
+        $mount = Join-Path $TestDrive 'fat'
+        New-Item -ItemType Directory -Path $mount | Out-Null
+        $steps = Join-Path $TestDrive 'attach.txt'
+        Set-Content -LiteralPath $steps -Value "create vdisk file=`"$image`" maximum=64 type=fixed", 'attach vdisk', 'create partition primary', 'format fs=fat32 quick', "assign mount=`"$mount`""
+        $said = & diskpart.exe /s $steps
+        try {
+            $LASTEXITCODE | Should -Be 0 -Because ($said -join "`n")
+            $file = Join-Path $mount 'wec.txt'
+            { Write-SecretFile -Path $file -Text ('a' * 64) } | Should -Throw
+            Test-Path -LiteralPath $file | Should -BeFalse
+        }
+        finally {
+            Set-Content -LiteralPath $steps -Value "select vdisk file=`"$image`"", 'detach vdisk'
+            & diskpart.exe /s $steps | Out-Null
+        }
+    }
+
+    It 'warns where the collector''s name is a computer in the domain' {
+        Set-Item -Path 'function:Get-ADObject' -Value { if ("$args" -like '*host/wec.example.com*') { [pscustomobject]@{ sAMAccountName = 'WEC$'; DistinguishedName = 'CN=WEC,DC=example,DC=com' } } }
+        & $script:Identity -CollectorFqdn 'wec.example.com' -PasswordFile $script:File -Confirm:$false -WarningVariable said -WarningAction SilentlyContinue | Out-Null
+        $said | Should -BeLike '*CN=WEC,DC=example,DC=com*remoting*'
     }
 
     It 'passes a sound account, and changes nothing' {
@@ -775,10 +821,11 @@ Describe 'New-HyperiCollectorIdentity with a password' {
     It 'keeps the old password while a domain controller <What>' -ForEach @(
         @{ What = 'has it'; Set = 'Behind'; Said = '*dc2.example.com not on the newest password*' }
         @{ What = 'does not answer'; Set = 'Down'; Said = "*dc2.example.com (The server is not operational)*" }
+        @{ What = 'gives tickets that never expire'; Set = 'Policy'; Said = '*until every host has restarted*' }
     ) {
         $ad.Account = Get-Made
         $ad.Controllers = 'dc1.example.com', 'dc2.example.com'
-        $ad[$Set] = 'dc2.example.com'
+        $ad[$Set] = if ($Set -eq 'Policy') { "[Kerberos Policy]`nMaxServiceAge = 0" } else { 'dc2.example.com' }
         $check = & $script:Identity -Check -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' | Where-Object { $_.Check -eq 'Password copies' }
         $check.Result | Should -Be 'Warn'
         $check.Detail | Should -BeLike $Said

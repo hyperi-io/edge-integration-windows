@@ -112,6 +112,9 @@ $ErrorActionPreference = 'Stop'
 
 # How -Rotate, -Check and -Remove know an account is this script's. The name it was made with follows.
 $Mark = 'Signs Windows hosts in to an event collector. Made by New-HyperiCollectorIdentity.ps1 as '
+# The same for a keytab's account. The collector's name follows.
+$KeytabMark = 'Kerberos identity of the event collector '
+$AccountProperties = 'Description', 'servicePrincipalName', 'userPrincipalName', 'MemberOf', 'LockedOut', 'PasswordNeverExpires', 'AccountNotDelegated', 'TrustedForDelegation', 'TrustedToAuthForDelegation', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes'
 
 function Get-RandomSecret {
     # 64 letters and digits, about 380 bits, as any domain user can ask for a ticket and guess at the password offline.
@@ -153,28 +156,41 @@ function New-AdminOnlySecurity {
     return $Security
 }
 
+function Test-AdminOnly {
+    param([IO.FileStream]$Stream)
+    $trusted = 'S-1-5-18', 'S-1-5-32-544'
+    $security = if ($PSVersionTable.PSEdition -eq 'Desktop') { $Stream.GetAccessControl() } else { [IO.FileSystemAclExtensions]::GetAccessControl($Stream) }
+    $owner = $security.GetOwner([Security.Principal.SecurityIdentifier])
+    $others = @($security.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Value -notin $trusted })
+    return $owner -and $owner.Value -in $trusted -and -not $others
+}
+
 function Write-SecretFile {
-    # Fails where the file exists. Its permissions are there before the password is.
+    # Fails where the file exists. Its permissions are there before the password is, and FAT keeps none.
     param([string]$Path, [string]$Text)
     $security = New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity)
-    if ($PSVersionTable.PSEdition -eq 'Desktop') { $stream = New-Object IO.FileStream($Path, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::Write, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
-    else { $stream = [IO.FileSystemAclExtensions]::Create([IO.FileInfo]$Path, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::Write, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
+    $rights = [Security.AccessControl.FileSystemRights]'Write, ReadPermissions'
+    if ($PSVersionTable.PSEdition -eq 'Desktop') { $stream = New-Object IO.FileStream($Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
+    else { $stream = [IO.FileSystemAclExtensions]::Create([IO.FileInfo]$Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
+    $written = $false
     try {
+        if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read the password. Name a file on an NTFS disk." }
         $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
         $stream.Write($bytes, 0, $bytes.Length)
+        $written = $true
     }
-    finally { $stream.Dispose() }
+    finally {
+        $stream.Dispose()
+        if (-not $written) { Remove-Item -LiteralPath $Path -Force }
+    }
 }
 
 function Read-SecretFile {
     # Takes a file this script wrote and nobody else could have changed, checked and read through one handle.
     param([string]$Path)
-    $trusted = 'S-1-5-18', 'S-1-5-32-544'
     $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
-        $security = if ($PSVersionTable.PSEdition -eq 'Desktop') { $stream.GetAccessControl() } else { [IO.FileSystemAclExtensions]::GetAccessControl($stream) }
-        $others = @($security.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference.Value -notin $trusted })
-        if ($security.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted -or $others.Count) { throw "$Path can be opened by more than administrators, so its password may not be secret. Write a new one with -Rotate." }
+        if (-not (Test-AdminOnly $stream)) { throw "$Path can be opened by more than administrators, so its password may not be secret. Write a new one with -Rotate." }
         $reader = New-Object IO.StreamReader($stream)
         $text = $reader.ReadToEnd().Trim()
     }
@@ -224,17 +240,17 @@ function Get-NameOwner {
 }
 
 function Assert-FreeName {
-    param([string[]]$Spn)
+    # By distinguished name, as another domain can have an account of the same name.
+    param([string[]]$Spn, [string]$Own = '')
     foreach ($name in $Spn) {
-        foreach ($owner in @(Get-NameOwner -Spn $name)) {
-            if ($owner.sAMAccountName -ne $AccountName) { throw "$name is already registered to $($owner.sAMAccountName). Remove it there first: setspn -D $name $($owner.sAMAccountName)" }
+        foreach ($owner in @(Get-NameOwner -Spn $name | Where-Object { $_.DistinguishedName -ne $Own })) {
+            throw "$name is already registered to $($owner.DistinguishedName). Remove it there first, with setspn -D."
         }
     }
 }
 
 function Get-OwnAccount {
-    $properties = 'Description', 'servicePrincipalName', 'userPrincipalName', 'MemberOf', 'LockedOut', 'PasswordNeverExpires', 'AccountNotDelegated', 'TrustedForDelegation', 'TrustedToAuthForDelegation', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes'
-    $found = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $properties
+    $found = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties
     if (-not $found) { throw "There is no account named $AccountName." }
     if (-not "$($found.Description)".StartsWith($Mark)) { throw "$AccountName wasn't made by this script with -PasswordFile, going by its description, so it is left alone." }
     return $found
@@ -284,6 +300,7 @@ function Test-PasswordCopy {
     if ($unread) { return New-Check 'Password copies' Warn "Couldn't read the account on $($unread -join ', '). Keep the password before this one until every domain controller answers." }
     if ($behind) { return New-Check 'Password copies' Warn "$($behind -join ', ') not on the newest password yet. Keep the one before it, and run this again later." }
     $life = Get-TicketLifetime
+    if (-not $life.Minutes) { return New-Check 'Password copies' Warn 'Every domain controller has the newest password, but the Default Domain Policy lets tickets last for ever (MaxServiceAge = 0). Keep the password before it until every host has restarted.' }
     # Any ticket under the password before this one was given out before now. Five minutes covers clocks that differ.
     $after = (Get-Date).AddMinutes($life.Minutes + 5).ToString('yyyy-MM-dd HH:mm')
     $where = if ($set.Count -eq 1) { 'the one domain controller' } else { "$($set.Count) domain controllers" }
@@ -314,9 +331,9 @@ function Test-Identity {
     $registered = @($account.servicePrincipalName)
     foreach ($fqdn in $Name) {
         $spn = "http/$($fqdn.ToLowerInvariant())"
-        $others = @(Get-NameOwner -Spn $spn | Where-Object { $_.sAMAccountName -ne $sam })
+        $others = @(Get-NameOwner -Spn $spn | Where-Object { $_.DistinguishedName -ne $account.DistinguishedName })
         if ($registered -notcontains $spn) { New-Check "Name $spn" Fail "Not on $sam. Set-ADUser $sam -ServicePrincipalNames @{ Add = '$spn' }" }
-        elseif ($others) { New-Check "Name $spn" Fail "Also on $(@($others.sAMAccountName) -join ', '), so Active Directory gives no ticket for it" }
+        elseif ($others) { New-Check "Name $spn" Fail "Also on $(@($others.DistinguishedName) -join ', '), so Active Directory gives no ticket for it" }
         else { New-Check "Name $spn" Pass "On $sam alone" }
 
         $records = @(Resolve-DnsName -Name $fqdn -Type A -ErrorAction SilentlyContinue)
@@ -357,6 +374,10 @@ foreach ($output in @(if ($PSCmdlet.ParameterSetName -eq 'Keytab') { 'KeytabPath
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Get-Variable -Name $output -ValueOnly))
     if (-not (Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)) { throw "The folder for $path does not exist." }
     Set-Variable -Name $output -Value $path -WhatIf:$false -Confirm:$false
+}
+if ($PasswordFile) {
+    $root = [IO.Path]::GetPathRoot($PasswordFile)
+    if ($root -like '\\*' -or (New-Object IO.DriveInfo($root)).DriveType -eq 'Network') { throw "$PasswordFile is on another computer, and the password would cross the network to it. Name a file on one of this computer's disks." }
 }
 if ($PasswordFile -and -not $Apply -and (Test-Path -LiteralPath $PasswordFile)) { throw "$PasswordFile exists. Name a new file, as this one may hold a password in use." }
 
@@ -407,6 +428,10 @@ if ($PSCmdlet.ParameterSetName -eq 'Rotate') {
 if ($PSCmdlet.ParameterSetName -eq 'Password') {
     if (Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'") { throw "$AccountName exists. Change its password with -Rotate, or name another with -AccountName." }
     Assert-FreeName -Spn $httpSpns
+    foreach ($fqdn in $CollectorFqdn) {
+        # A Linux host joined to the domain has host/ as well, so this can only warn.
+        foreach ($owner in @(Get-NameOwner -Spn "host/$($fqdn.ToLowerInvariant())")) { Write-Warning "$fqdn is the computer $($owner.DistinguishedName). Tickets for http/$fqdn go to $AccountName from now on, so PowerShell remoting to that computer over Kerberos stops if it runs Windows." }
+    }
     if (-not $PSCmdlet.ShouldProcess($AccountName, "Create the account with $($httpSpns -join ', ') and write its password to $PasswordFile")) { return Get-Setting -Name $AccountName -Spn $httpSpns }
     $secret = Get-RandomSecret
     Write-SecretFile -Path $PasswordFile -Text $secret
@@ -431,14 +456,18 @@ if ($PSCmdlet.ParameterSetName -eq 'Password') {
 $hostSpn = "host/$($CollectorFqdn[0].ToLowerInvariant())"
 $httpSpn = $httpSpns[0]
 $principal = "$hostSpn@$realm"
-Assert-FreeName -Spn $hostSpn, $httpSpn
-
-$account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties Description -ErrorAction SilentlyContinue
-if ($account -and "$($account.Description)".StartsWith($Mark)) { throw "$AccountName was made with -PasswordFile. A keytab would change its password, so name another account with -AccountName." }
+$account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties -ErrorAction SilentlyContinue
+if ($account) {
+    if ("$($account.Description)".StartsWith($Mark)) { throw "$AccountName was made with -PasswordFile. A keytab would change its password, so name another account with -AccountName." }
+    if (-not "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName exists, and this script didn't make it, going by its description. A keytab would change its password, so name another account with -AccountName." }
+    $rights = @(Get-Right -Account $account)
+    if ($rights) { throw "$AccountName has $($rights -join ', '), and the keytab's holder would have it too. Take that off first." }
+}
+Assert-FreeName -Spn $hostSpn, $httpSpn -Own $(if ($account) { $account.DistinguishedName })
 if (-not $account -and $PSCmdlet.ShouldProcess($AccountName, 'Create service account')) {
     # ktpass replaces this password straight after.
     New-ADUser -Server $server -Name $AccountName -SamAccountName $AccountName -Path $OrganizationalUnit `
-        -Description "Kerberos identity of the event collector $($CollectorFqdn[0]) for WEF" -AccountPassword (Get-SecureText (Get-RandomSecret)) `
+        -Description ($KeytabMark + $CollectorFqdn[0]) -AccountNotDelegated $true -AccountPassword (Get-SecureText (Get-RandomSecret)) `
         -Enabled $true -PasswordNeverExpires $true -CannotChangePassword $true
 }
 if ($PSCmdlet.ShouldProcess($AccountName, 'Allow AES-256 only')) {
@@ -456,7 +485,8 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
     try {
         $staged = Join-Path $stage 'hosts-wec.keytab'
         $ErrorActionPreference = 'Continue'
-        $output = & ktpass.exe /princ $principal /mapuser $AccountName '+rndPass' /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL '+Answer' /target $server /out $staged 2>&1 | ForEach-Object { "$_" }
+        # ktpass prints the key. It goes before a cmdlet sees it, as PowerShell can log what a cmdlet is given.
+        $output = @(& ktpass.exe /princ $principal /mapuser $AccountName '+rndPass' /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL '+Answer' /target $server /out $staged 2>&1) -replace '0x[0-9A-Fa-f]{32,}', '(key)'
         $exit = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
         if ($exit -ne 0 -or -not (Test-Path -LiteralPath $staged)) { throw "ktpass exited $exit`n$($output -join "`n")" }
