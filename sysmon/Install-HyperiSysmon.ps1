@@ -152,7 +152,8 @@ function Copy-SysmonSource {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $zip = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $Source).FullName)
         try {
-            $entry = $zip.GetEntry($Name)
+            # Microsoft's zip has the names in lower case, and GetEntry matches case.
+            $entry = $zip.Entries | Where-Object { $_.FullName -eq $Name } | Select-Object -First 1
             if (-not $entry) { throw "$Source holds no $Name." }
             [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
         }

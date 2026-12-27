@@ -643,7 +643,7 @@ Describe 'Install-HyperiSysmon reading a zip' {
         Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipFile]::Open($script:Zip, [IO.Compression.ZipArchiveMode]::Create)
         try {
-            foreach ($name in 'Sysmon64.exe', '..\escaped.txt') {
+            foreach ($name in 'sysmon64.exe', '..\escaped.txt') {
                 $writer = New-Object IO.StreamWriter($archive.CreateEntry($name).Open())
                 try { $writer.Write("content of $name") } finally { $writer.Dispose() }
             }
@@ -655,7 +655,7 @@ Describe 'Install-HyperiSysmon reading a zip' {
 
     It 'takes the program and nothing else' {
         $file = Copy-SysmonSource -Source $script:Zip -Name 'Sysmon64.exe' -Staging $script:Inner
-        Get-Content -LiteralPath $file | Should -Be 'content of Sysmon64.exe'
+        Get-Content -LiteralPath $file | Should -Be 'content of sysmon64.exe'
         @(Get-ChildItem -LiteralPath $script:Outer -Recurse -File).Name | Sort-Object | Should -Be 'crafted.zip', 'Sysmon64.exe'
     }
 
