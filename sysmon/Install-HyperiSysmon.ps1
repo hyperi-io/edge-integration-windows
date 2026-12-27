@@ -340,13 +340,9 @@ function Remove-State {
 function Remove-ServiceKey {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
     # Windows forgets a service at its next start where its key is gone.
-    param([string[]]$Name)
+    param([string]$Name)
     $machine = Get-LocalMachine
-    try {
-        $services = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Services', $true)
-        try { foreach ($service in $Name) { $services.DeleteSubKeyTree($service, $false) } } finally { $services.Dispose() }
-    }
-    finally { $machine.Dispose() }
+    try { $machine.DeleteSubKeyTree("SYSTEM\CurrentControlSet\Services\$Name", $false) } finally { $machine.Dispose() }
 }
 
 function Invoke-Sysmon {
@@ -367,8 +363,8 @@ function Invoke-Sysmon {
     }
     $name = [IO.Path]::GetFileNameWithoutExtension($Path)
     if ($code -ne 0 -and $Arguments -contains '-u' -and ($output -join ' ') -match 'DeleteService failed') {
-        # Sysmon 15.31's service can crash while it stops. It keeps its protection, so nothing can delete it, and its driver is gone.
-        Remove-ServiceKey -Name $name, 'SysmonDrv'
+        # Sysmon 15.31's service can crash while it stops. It keeps its protection, so nothing can delete it, and -u has removed its driver.
+        Remove-ServiceKey -Name $name
         throw "$RestartFirst`n$($output -join "`n")"
     }
     $global:LASTEXITCODE = $code
