@@ -189,6 +189,7 @@ def test_selection_flags_are_y_or_n() -> None:
     path = sysmon_build.SYSMON / "selection.csv"
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
+            assert None not in row, f"{row['module']}: a comma outside quotes"
             flags = {row[flag] for flag in (*sysmon_build.LEVELS, "reviewed")}
             assert flags <= {"y", "n"}, row["module"]
 
@@ -1103,6 +1104,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("ProcessCreate", command("net1.exe", "user a b /add /dom"), "T1136.002"),
         ("ProcessCreate", command("net.exe", "user"), "T1087.001"),
         ("ProcessCreate", command("netstat.exe", "-ano"), "T1049"),
+        ("ProcessCreate", command("pwsh.exe", "-File a.ps1"), "T1059.001"),
         ("ProcessCreate", command("at.exe", "\\\\a 12:00 a.exe"), "T1053.002"),
         ("ProcessCreate", command("cmd.exe", r"/c dir C:\a"), "T1083"),
         ("ProcessCreate", command("whoami.exe", "", EXPLORER), "T1033"),

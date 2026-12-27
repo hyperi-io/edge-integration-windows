@@ -332,7 +332,7 @@ module,source,low,medium,high,reviewed,reason
 23_file_delete/include_qualys.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 23_file_delete/include_user_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
 23_file_delete/include_writable_folders.xml,sysmon-modular,n,n,n,n,"Off: archives every deleted file, as sysmon-modular's balanced profile leaves it"
-24_clipboard_change/exclude_all.xml,sysmon-modular,y,y,y,y,Kept: an empty include, which leaves clipboard events off
+24_clipboard_change/exclude_all.xml,sysmon-modular,y,y,y,y,"Kept: an empty include, which leaves clipboard events off"
 25_process_tampering/exclude_firefox.xml,sysmon-modular,n,n,n,y,"Dropped: Firefox logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
 25_process_tampering/exclude_git.xml,sysmon-modular,n,n,n,y,"Dropped: git.exe logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
 25_process_tampering/exclude_microsoft_edge.xml,sysmon-modular,n,n,n,y,"Dropped: Edge logged no tampering event in a test run on Windows Server 2022 and 2025, and the exclusion hid an attacker replacing its image"
@@ -513,3 +513,4 @@ module,source,low,medium,high,reviewed,reason
 26_file_delete_detected/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Deletes of the HyperI TLS check's script, lists or profile, which administrators alone can make"
 1_process_creation/include_hyperi_exact_techniques.xml,hyperi,y,y,y,y,"Command lines that show one technique: LSASS dumped through comsvcs.dll, an account listed, added, changed or removed"
 12_13_14_registry_event/include_hyperi_service_tampering.xml,hyperi,y,y,y,y,"Defender's filter driver, the firewall, shadow copies or an event log autologger turned off"
+1_process_creation/include_powershell_7.xml,hyperi,y,y,y,y,PowerShell 7 starts under pwsh.exe

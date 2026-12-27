@@ -139,6 +139,7 @@ rule=include_ports_proxies
 rule=include_ports_suspicious
 rule=include_possible_dll_injection
 rule=include_powershell
+rule=include_powershell_7
 rule=include_powershell_changes
 rule=include_powershell_scripts
 rule=include_powershell_transcript_folders

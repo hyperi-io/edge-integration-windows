@@ -2064,6 +2064,7 @@
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_wsl">wsl.exe;--exec bash</CommandLine>
           <CommandLine condition="contains all" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_wsl">/dev/tcp</CommandLine>
         </Rule>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_7">pwsh.exe</Image>
         <ParentCommandLine condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentCommandLine>
         <ParentImage condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentImage>
       </ProcessCreate>
@@ -4402,6 +4403,7 @@
         <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job,rule=include_suspicious_processes">taskeng.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">OpenConsole.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">powershell.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">pwsh.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">WindowsTerminal.exe</Image>
         <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_suspicious_processes">cmd.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_suspicious_processes">bash.exe</Image>

@@ -49,6 +49,7 @@
         <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job">taskeng.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">OpenConsole.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">powershell.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">pwsh.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell">WindowsTerminal.exe</Image>
         <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell">cmd.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution">bash.exe</Image>

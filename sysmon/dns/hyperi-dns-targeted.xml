@@ -54,6 +54,7 @@
         <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job,rule=include_suspicious_processes">taskeng.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">OpenConsole.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">powershell.exe</Image>
+        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">pwsh.exe</Image>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_processes">WindowsTerminal.exe</Image>
         <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_suspicious_processes">cmd.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_suspicious_processes">bash.exe</Image>
