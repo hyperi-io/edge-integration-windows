@@ -17,3 +17,4 @@
 /test            export-ignore
 /PSScriptAnalyzerSettings.psd1 export-ignore
 /.ansible-lint   export-ignore
+/.hyperi-classification export-ignore

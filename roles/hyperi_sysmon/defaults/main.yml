@@ -5,11 +5,11 @@ hyperi_sysmon_level: medium
 hyperi_sysmon_dns_tier: ""
 # Any of dc, webserver and sql.
 hyperi_sysmon_overlays: []
-# The URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
+# The HTTPS URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
 hyperi_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
 # true accepts the Sysinternals licence terms for the organisation that runs the hosts. Nothing installs until it is.
 hyperi_sysmon_accept_eula: false
-# true turns on Windows' built-in Sysmon (Windows 11, Server 2025) and uses it in place of the Sysinternals download.
+# true turns on Windows' built-in Sysmon (Windows 11, Server 2022, Server 2025) and uses it in place of the Sysinternals download.
 hyperi_sysmon_use_builtin: false
 # present installs or updates Sysmon, absent uninstalls it.
 hyperi_sysmon_state: present
