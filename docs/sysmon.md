@@ -44,7 +44,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | Parameter | Does |
 |---|---|
 | `-ConfigPath` | The level config to load. |
-| `-SysmonSource` | Where Sysmon comes from: the HTTPS URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
+| `-SysmonSource` | The HTTPS URL of `Sysmon.zip`, or a path to `Sysmon.zip`, the executable or a folder holding it. Default `https://download.sysinternals.com/files/Sysmon.zip`. |
 | `-DnsTier` | `targeted`, `standard` or `full`, in place of the level's own DNS logging. |
 | `-Overlay` | Any of `dc`, `webserver` and `sql`. |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it, uninstalling a Sysinternals Sysmon first. |
@@ -54,7 +54,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
-Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. `-UseBuiltIn` turns the feature on. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
+Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
 It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing.
 
