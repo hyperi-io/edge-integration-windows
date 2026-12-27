@@ -11,7 +11,7 @@ on:
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/tls.yml"
   push:
-    branches: [main, feat/tls-compliance]
+    branches: [main]
     paths: *tested
   workflow_dispatch:
 

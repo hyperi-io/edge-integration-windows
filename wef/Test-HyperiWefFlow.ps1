@@ -59,7 +59,7 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $PolicyKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
-# Its own name, so two tests on one pilot don't undo each other.
+# Its own name, so a test never removes another's value.
 $ValueName = "HyperI-FlowTest-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 $Source = 'HyperI-WEF-Test'
 if (-not $Collector) { $Collector = ([regex]::Match($SubscriptionManager, '^Server=https?://(?<host>[^:/,]+)')).Groups['host'].Value }

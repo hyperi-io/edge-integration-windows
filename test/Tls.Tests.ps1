@@ -48,6 +48,35 @@ Describe 'the shared test cases' {
     }
 }
 
+Describe 'text that only looks like a name' {
+    It 'gives <Want> for <Why>' -TestCases @(
+        @{ Why = 'the name itself'; Group = 'MLKEM1024'; Available = $null; Want = 'met' }
+        @{ Why = 'a soft hyphen in it'; Group = "MLKEM1024$([char]0xAD)"; Available = $null; Want = 'missing' }
+        @{ Why = 'a NUL in it'; Group = "MLKEM1024$([char]0)"; Available = $null; Want = 'missing' }
+        @{ Why = 'one this version lacks'; Group = 'MLKEM1024'; Available = @("MLKEM1024$([char]0xAD)"); Want = 'version_limit' }
+    ) {
+        $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\compliance\cases\met-strict.json'))) -MaxDepth 32
+        $fact = $case['facts'] | Where-Object { $_['check'] -ceq 'tls.groups' }
+        $fact['values'] = @($Group)
+        if ($Available) { $fact['available'] = $Available }
+        $given = Invoke-Judge -Scan $case -Shared $script:SharedDocument
+        ($given.Records | Where-Object { $_['compliance']['control'] -ceq 'tls.groups' })['compliance']['status_code'] | Should -BeExactly $Want
+    }
+
+    It 'takes no profile key with a soft hyphen in it' {
+        $document = ConvertFrom-JsonText -Text "{`"schema`":1.0,`"name`":`"ours`",`"version`":`"1`",`"extends`":`"cnsa2`",`"groups$([char]0xAD)`":`"x25519`"}"
+        { Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names'] } | Should -Throw 'groups[?] is not a key of a profile'
+        [void]$document.Remove("groups$([char]0xAD)")
+        (Read-Profile -Document $document -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names']).Name | Should -BeExactly 'ours'
+    }
+
+    It 'takes a copy of a built-in profile with schema 1.0' {
+        $copy = ConvertFrom-JsonText -Text (ConvertTo-JsonText -Value $script:SharedDocument['profiles']['cnsa2'])
+        $copy['schema'] = [decimal]'1.0'
+        (Read-Profile -Document $copy -BuiltIn $script:SharedDocument['profiles'] -SharedNames $script:SharedDocument['names']).Name | Should -BeExactly 'cnsa2'
+    }
+}
+
 Describe 'who can write a key' {
     It 'finds "<Found>" in <Sddl>' -TestCases @(
         @{ Sddl = 'O:SYG:SYD:(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;BU)'; Found = '' }
@@ -129,7 +158,7 @@ Describe 'a list in the registry' {
     It 'has no names for a number' { Split-NameList -Value 1 | Should -BeNullOrEmpty }
 
     It 'is too large before it is split' {
-        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x,' * 40000; Problem = '' } }
+        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x,' * 70000; Problem = '' } }
         Mock Split-NameList { throw 'split' }
         (Get-ListFact -Names @{ 'os-schannel' = 'Windows default' } -Version '10.0' -Check 'tls.ciphers' -Table $SuiteTable -Name 'Functions')['unreadable'] | Should -BeExactly 'too_large'
     }
@@ -247,6 +276,49 @@ Describe 'this host' {
             (Read-MachineValue -Path 'SOFTWARE\HyperI-Test-Loose\Missing' -Name 'x').Problem | Should -BeExactly 'untrusted'
         }
         finally { Remove-Item $path }
+    }
+
+    It 'gives "<Problem>" for a key two below one where others can <Right>' -TestCases @(
+        @{ Right = 'CreateSubKey'; Problem = 'untrusted' }
+        @{ Right = 'CreateLink'; Problem = 'untrusted' }
+        @{ Right = 'ChangePermissions'; Problem = 'untrusted' }
+        @{ Right = 'TakeOwnership'; Problem = 'untrusted' }
+        @{ Right = 'SetValue'; Problem = '' }
+    ) {
+        $path = 'HKLM:\SOFTWARE\HyperI-Test-Loose'
+        New-Item -Path "$path\Between\Below" -Value 'x' -Force | Out-Null
+        try {
+            $acl = Get-Acl $path
+            $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule([Security.Principal.SecurityIdentifier]'S-1-5-32-545', $Right, 'Allow')))
+            Set-Acl $path $acl
+            $read = Read-MachineValue -Path 'SOFTWARE\HyperI-Test-Loose\Between\Below' -Name ''
+            $read.Problem | Should -BeExactly $Problem
+            $read.Value | Should -Be $(if (-not $Problem) { 'x' })
+        }
+        finally { Remove-Item $path -Recurse }
+    }
+
+    It 'lets Cryptographic Operators write the key above the default lists, and none above that' {
+        $path = 'HKLM:\SOFTWARE\HyperI-Test-Loose'
+        New-Item -Path $path | Out-Null
+        try {
+            $acl = Get-Acl $path
+            $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule([Security.Principal.SecurityIdentifier]'S-1-5-32-569', 'SetValue', 'Allow')))
+            Set-Acl $path $acl
+            $key = Open-MachineKey -Path 'SOFTWARE\HyperI-Test-Loose'
+            try {
+                Test-KeyTrust -Key $key -Path $LocalKey -Mask $KeyWriteMask | Should -BeTrue
+                Test-KeyTrust -Key $key -Path "$LocalKey-Beside" -Mask $KeyWriteMask | Should -BeFalse
+                Test-KeyTrust -Key $key -Path (Split-Path -Path $LocalKey -Parent) -Mask $KeyWriteMask | Should -BeFalse
+            }
+            finally { $key.Dispose() }
+        }
+        finally { Remove-Item $path }
+    }
+
+    It 'has a version where the update number is text' {
+        Mock Read-MachineValue { [pscustomobject]@{ Set = $true; Value = 'x'; Problem = '' } }
+        (Get-WindowsVersion).Version | Should -Match '\A10\.0\.\d+\.0\z'
     }
 }
 
@@ -390,8 +462,8 @@ Describe 'a run' {
     It 'opens nothing another account could connect to, and starts nothing' {
         # Every command and .NET type it uses is on these lists. SECURITY.md rests on none of them taking a connection or starting a program.
         $commands = 'Add-Type', 'ForEach-Object', 'Join-Path', 'Measure-Object', 'New-Object', 'Select-Object', 'Set-StrictMode', 'Sort-Object', 'Split-Path', 'Start-Sleep', 'Where-Object', 'Write-Debug', 'Write-Warning'
-        $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
-        'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'Net.Dns',
+        $types = 'array', 'bool', 'char', 'CmdletBinding', 'datetime', 'DateTimeOffset', 'decimal', 'double', 'guid', 'hashtable', 'int', 'long', 'object', 'ordered', 'pscustomobject', 'ref', 'regex', 'string', 'switch', 'ValidatePattern', 'ValidateRange', 'void',
+        'BitConverter', 'Convert', 'Environment', 'InvalidOperationException', 'Math', 'StringComparer', 'StringComparison', 'UnauthorizedAccessException', 'ValueType', 'Net.Dns',
         'Collections.Generic.HashSet', 'Collections.Generic.List', 'Collections.IDictionary', 'Collections.IList', 'Collections.Specialized.OrderedDictionary',
         'Diagnostics.EventLog', 'Diagnostics.EventLogEntryType', 'Diagnostics.Stopwatch', 'Globalization.CultureInfo', 'Globalization.DateTimeStyles',
         'IO.DirectoryInfo', 'IO.DriveInfo', 'IO.DriveType', 'IO.File', 'IO.FileAccess', 'IO.FileAttributes', 'IO.FileMode', 'IO.FileShare', 'IO.FileStream', 'IO.StreamReader',
@@ -650,7 +722,7 @@ Describe 'a run' {
         $text | Should -Match '(?m)^\$RunSeconds = 60\r?$'
         $copy = Join-Path $hasty 'Install-HyperiTlsCheck.ps1'
         $text | Should -Match 'Start-Sleep -Milliseconds 500'
-        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0').Replace('Start-Sleep -Milliseconds 500', ''))
+        [IO.File]::WriteAllText($copy, $text.Replace('$RunSeconds = 60', '$RunSeconds = 0').Replace('Start-Sleep -Milliseconds 500', 'for ($i = 0; $i -lt 1500 -and (Get-JobTask -Scheduler $scheduler).State -notin $Queued, $Running; $i++) { Start-Sleep -Milliseconds 20 }'))
         try {
             $changed = & $copy -IntervalMinutes 30 -WarningVariable warned -WarningAction SilentlyContinue
             $changed.Changed | Should -Be 'task'
@@ -684,13 +756,27 @@ Describe 'a run' {
         @{ What = 'a trigger that was turned off'; Break = { Disable-Schedule }; Changed = 'task' }
         @{ What = 'a folder that was opened up'; Break = { & "$env:SystemRoot\System32\icacls.exe" $script:Folder /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null }; Changed = 'folder' }
         @{ What = 'a file with access of its own'; Break = { & "$env:SystemRoot\System32\icacls.exe" "$script:Folder\compliance.json" /grant '*S-1-5-32-545:M' | Out-Null }; Changed = 'compliance.json' }
-        @{ What = 'saved results that were removed'; Break = { Remove-Item "HKLM:\$StateKey" -Recurse }; Changed = 'saved results' }
     ) {
         & $Break
         $again = & $script:Installer
         $again.Changed | Should -Be $Changed
         $again.LastResult | Should -Be 0
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
+    It 'clears a log it finds with no saved results' {
+        Remove-Item "HKLM:\$StateKey" -Recurse
+        Write-EventLog -LogName $script:Log -Source $script:Log -EventId 2003 -Message 'planted'
+        (Get-NewEvent -After 0)[-1].Properties[0].Value | Should -BeExactly 'planted'
+        $again = & $script:Installer
+        $again.Changed | Should -Be "$($script:Log) log", 'saved results'
+        $again.LastResult | Should -Be 0
+        Get-Short -Run (Format-Run -Events (Get-NewEvent -After 0) -Code 0) | Should -BeLike 'product 3, tls.versions start, *, tls.summary start'
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
+    It 'runs at least once an hour' {
+        { & $script:Installer -IntervalMinutes 61 -WhatIf } | Should -Throw '*IntervalMinutes*'
     }
 
     It 'runs from a download, and clears its mark from <Where>' -TestCases @(

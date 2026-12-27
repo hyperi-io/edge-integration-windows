@@ -55,16 +55,19 @@ FIRST = frozenset(
     {
         "10_process_access/include_acsc_lsass_winlogon.xml",
         "10_process_access/include_nextron_access_patterns.xml",
+        "11_file_create/include_hyperi_tls_check.xml",
         "11_file_create/include_startup_items.xml",
-        "1_process_creation/include_hyperi_exact_techniques.xml",
-        "1_process_creation/include_registry_hive_dump.xml",
         "12_13_14_registry_event/include_bypass_uac.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
         "12_13_14_registry_event/include_hyperi_service_tampering.xml",
+        "12_13_14_registry_event/include_hyperi_tls_check.xml",
         "12_13_14_registry_event/include_mde_autologger_tampering.xml",
         "12_13_14_registry_event/include_sysmon.xml",
         "12_13_14_registry_event/include_windows_disabling_security_services.xml",
         "12_13_14_registry_event/include_windows_store_tampering.xml",
+        "1_process_creation/include_hyperi_exact_techniques.xml",
+        "1_process_creation/include_registry_hive_dump.xml",
+        "26_file_delete_detected/include_hyperi_tls_check.xml",
     }
 )
 IMAGE_LOAD_DIR = "7_image_load/"

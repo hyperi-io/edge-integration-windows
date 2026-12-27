@@ -1,5 +1,5 @@
 {
-  "about": "And one that couldn't be looked at, whatever the state holds.",
+  "about": "A list that couldn't be looked at makes every check untrusted, whatever the state holds.",
   "set": "tls",
   "now": "2026-12-28T02:00:00Z",
   "boot": "boot-1",

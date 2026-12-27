@@ -1,5 +1,5 @@
 {
-  "about": "And a list that isn't the one the program was built with, such as after half an update.",
+  "about": "A list that isn't the one the program was built with makes every check untrusted, such as after half an update.",
   "set": "tls",
   "now": "2026-12-28T02:00:00Z",
   "boot": "boot-1",

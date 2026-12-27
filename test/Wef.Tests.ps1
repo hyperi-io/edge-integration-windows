@@ -373,7 +373,9 @@ Describe 'Collector on Windows Server 2019 and later' {
     }
 
     It 'passes a subscription only while it is active' {
-        foreach ($check in @($script:Checks | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })) {
+        $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })
+        $checks | Should -Not -BeNullOrEmpty
+        foreach ($check in $checks) {
             $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
             $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
         }

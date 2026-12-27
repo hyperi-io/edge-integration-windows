@@ -1,5 +1,5 @@
 {
-  "about": "A missing key is named before a wrong value.",
+  "about": "A missing key is named before a wrong value, as a profile that isn't valid.",
   "set": "tls",
   "now": "2026-12-28T02:00:00Z",
   "boot": "boot-1",
