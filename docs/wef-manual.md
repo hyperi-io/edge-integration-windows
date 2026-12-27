@@ -85,7 +85,7 @@ Prefer Windows Server 2022 for the collector. Forum reports, not acknowledged by
 A collector that doesn't run Windows needs an AD account and a keytab to accept Kerberos from the hosts. A Windows collector uses its computer account, so skip this for one.
 
 1. In Active Directory Users and Computers, create a user, for example `hyperi-wec`. Set "Password never expires", and under Account options tick "This account supports Kerberos AES 256 bit encryption". Leave AES 128 bit clear, as the keytab below has an AES-256 key alone.
-2. At an elevated prompt, map the collector's SPN to it and write the keytab. `+rndpass` sets a random password, so none is typed:
+2. Make a folder only Administrators can open. In it, at an elevated prompt, map the collector's SPN to the user and write the keytab. `+rndpass` sets a random password, so none is typed. ktpass prints the key, so close the window afterwards:
 
    ```console
    ktpass /princ host/wec.example.com@EXAMPLE.COM /mapuser EXAMPLE\hyperi-wec /pass +rndpass /crypto AES256-SHA1 /ptype KRB5_NT_PRINCIPAL /answer + /out hosts-wec.keytab
@@ -98,7 +98,7 @@ A collector that doesn't run Windows needs an AD account and a keytab to accept 
    setspn -S http/wec.example.com EXAMPLE\hyperi-wec
    ```
 
-4. Restrict the keytab file to Administrators, and give it to the collector's admin. Running ktpass again issues a new key, and the collector then needs the new keytab.
+4. Give the keytab to the collector's admin, then delete it here. Running ktpass again issues a new key, and the collector then needs the new keytab.
 5. On the collector, set the principal it accepts as to `host/wec.example.com@EXAMPLE.COM`, the one entry in the keytab. A collector set to the `http/` name finds no key for it.
 
 If `setspn -Q host/wec.example.com` or `setspn -Q http/wec.example.com` shows the SPN on another account, remove it there first with `setspn -D`. Otherwise Kerberos fails for both.
@@ -127,13 +127,6 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 
 ![The forwarding log on a domain controller](images/manual/forwarding-log.png)
 
-| Event | Means |
-|---|---|
-| 104 | The host reached the subscription manager. |
-| 100 | It created the subscription and is forwarding. |
-| 101 | It created the subscription but can't read some of its logs. Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the GPO set a log's access. |
-| 102 | It couldn't create the subscription. For `hyperi-wef-tls`, with error 5004, the TLS check isn't installed there yet. |
-| 105 | It could not reach the subscription manager. The message gives the address and an error code. Code 5, access denied, usually means the subscription does not allow the host's group. |
-| none | The GPO has not applied. `gpresult /r /scope computer` lists the GPOs that did. |
+Event 104 means the host reached the collector, and event 100 that it created the subscription. [Checking a host](wef.md#checking-a-host) explains the others.
 
 If it goes wrong, check these first: the GPOs are linked to the host's OU, NETWORK SERVICE is in Event Log Readers after a restart, a Linux collector's SPN and keytab match its FQDN, and the subscription includes the Sysmon channel where Sysmon is installed.

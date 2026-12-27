@@ -38,6 +38,7 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is 
 
 .PARAMETER PasswordFile
 The new file to write the password to. With -Rotate -Apply, the file -Rotate wrote.
+Delete it once the collector and the account both have the password.
 
 .PARAMETER Rotate
 Write a new password to a new file and return its check value. The account keeps
@@ -58,7 +59,7 @@ Delete a password's account, after asking. It has to have no names but
 .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
 
 .EXAMPLE
-.\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -PasswordFile .\wec.txt
+.\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -PasswordFile .\wec.password
 
 .NOTES
 A PowerShell port of the EdgeStream Hub keytab screen of the C# WEF wizard in DFE/XDR 2.1
@@ -114,7 +115,7 @@ $ErrorActionPreference = 'Stop'
 $Mark = 'Signs Windows hosts in to an event collector. Made by New-HyperiCollectorIdentity.ps1 as '
 # The same for a keytab's account. The collector's name follows.
 $KeytabMark = 'Kerberos identity of the event collector '
-$AccountProperties = 'Description', 'servicePrincipalName', 'userPrincipalName', 'MemberOf', 'LockedOut', 'PasswordNeverExpires', 'AccountNotDelegated', 'TrustedForDelegation', 'TrustedToAuthForDelegation', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes'
+$AccountProperties = 'Description', 'servicePrincipalName', 'userPrincipalName', 'MemberOf', 'LockedOut', 'PasswordNeverExpires', 'PasswordNotRequired', 'AccountNotDelegated', 'TrustedForDelegation', 'TrustedToAuthForDelegation', 'msDS-AllowedToDelegateTo', 'msDS-SupportedEncryptionTypes'
 
 function Get-RandomSecret {
     # 64 letters and digits, about 380 bits, as any domain user can ask for a ticket and guess at the password offline.
@@ -137,10 +138,7 @@ function Get-RandomSecret {
 
 function Get-SecureText {
     param([string]$Text)
-    $secure = New-Object Security.SecureString
-    foreach ($character in $Text.ToCharArray()) { $secure.AppendChar($character) }
-    $secure.MakeReadOnly()
-    return $secure
+    return (New-Object Net.NetworkCredential('', $Text)).SecurePassword
 }
 
 function New-AdminOnlySecurity {
@@ -174,7 +172,7 @@ function Write-SecretFile {
     else { $stream = [IO.FileSystemAclExtensions]::Create([IO.FileInfo]$Path, [IO.FileMode]::CreateNew, $rights, [IO.FileShare]::None, 4096, [IO.FileOptions]::None, $security) }
     $written = $false
     try {
-        if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read the password. Name a file on an NTFS disk." }
+        if (-not (Test-AdminOnly $stream)) { throw "The disk that holds $Path keeps no file permissions, so anyone could read it. Name a file on an NTFS disk." }
         $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
         $stream.Write($bytes, 0, $bytes.Length)
         $written = $true
@@ -278,11 +276,24 @@ function New-Check {
 }
 
 function Get-TicketLifetime {
-    # How long a host can use a ticket it already has, in minutes.
-    $policy = "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\{31B2F340-016D-11D2-945F-00C04FB984F9}\MACHINE\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
-    $age = [regex]::Match((@(Get-Content -LiteralPath $policy -ErrorAction SilentlyContinue) -join "`n"), '(?m)^\s*MaxServiceAge\s*=\s*(\d+)')
-    if ($age.Success) { return @{ Minutes = [int]$age.Groups[1].Value; From = 'the Default Domain Policy' } }
-    return @{ Minutes = 600; From = "Windows' default, as the Default Domain Policy gave none" }
+    # The longest a host can use a ticket it already has, in minutes, by any policy linked to the domain. 0 is for ever.
+    $default = '{31B2F340-016D-11D2-945F-00C04FB984F9}'
+    $linked = @($domain.LinkedGroupPolicyObjects | ForEach-Object { [regex]::Match("$_", '\{[0-9A-Fa-f-]{36}\}').Value } | Where-Object { $_ })
+    $ages = @(foreach ($id in @($default) + $linked) {
+            $path = "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\$id\MACHINE\Microsoft\Windows NT\SecEdit\GptTmpl.inf"
+            try { $text = @(Get-Content -LiteralPath $path -ErrorAction Stop) -join "`n" }
+            catch [Management.Automation.ItemNotFoundException] {
+                # A policy with no security settings has no such file. The default one always has.
+                if ($id -eq $default) { throw }
+                continue
+            }
+            $age = [regex]::Match($text, '(?m)^\s*MaxServiceAge\s*=\s*(\d+)')
+            if ($age.Success) { [int]$age.Groups[1].Value }
+        })
+    # Windows' own default.
+    if (-not $ages.Count) { return 600 }
+    if ($ages -contains 0) { return 0 }
+    return [int]($ages | Measure-Object -Maximum).Maximum
 }
 
 function Test-PasswordCopy {
@@ -299,12 +310,13 @@ function Test-PasswordCopy {
     $behind = @($set.Keys | Where-Object { $set[$_] -ne $newest } | Sort-Object)
     if ($unread) { return New-Check 'Password copies' Warn "Couldn't read the account on $($unread -join ', '). Keep the password before this one until every domain controller answers." }
     if ($behind) { return New-Check 'Password copies' Warn "$($behind -join ', ') not on the newest password yet. Keep the one before it, and run this again later." }
-    $life = Get-TicketLifetime
-    if (-not $life.Minutes) { return New-Check 'Password copies' Warn 'Every domain controller has the newest password, but the Default Domain Policy lets tickets last for ever (MaxServiceAge = 0). Keep the password before it until every host has restarted.' }
+    try { $minutes = Get-TicketLifetime }
+    catch { return New-Check 'Password copies' Warn "Every domain controller has the newest password, but how long tickets last can't be read from the domain's policies. Keep the password before it until every host has restarted. $($_.Exception.Message)" }
+    if (-not $minutes) { return New-Check 'Password copies' Warn 'Every domain controller has the newest password, but a policy lets tickets last for ever (MaxServiceAge = 0). Keep the password before it until every host has restarted.' }
     # Any ticket under the password before this one was given out before now. Five minutes covers clocks that differ.
-    $after = (Get-Date).AddMinutes($life.Minutes + 5).ToString('yyyy-MM-dd HH:mm')
+    $after = (Get-Date).AddMinutes($minutes + 5).ToString('yyyy-MM-dd HH:mm')
     $where = if ($set.Count -eq 1) { 'the one domain controller' } else { "$($set.Count) domain controllers" }
-    New-Check 'Password copies' Pass "The same on $where, set $([datetime]::FromFileTimeUtc($newest).ToLocalTime().ToString('yyyy-MM-dd HH:mm')). The password before it can go at $after, or at the time an earlier run of this check gave. Tickets last $($life.Minutes) minutes ($($life.From))."
+    New-Check 'Password copies' Pass "The same on $where, set $([datetime]::FromFileTimeUtc($newest).ToLocalTime().ToString('yyyy-MM-dd HH:mm')). The password before it can go at $after, or at an earlier time this check gave for this same password. Tickets last $minutes minutes, the most any policy linked to the domain gives."
 }
 
 function Test-Identity {
@@ -319,14 +331,15 @@ function Test-Identity {
     if ($account.'msDS-SupportedEncryptionTypes' -eq 16) { New-Check 'Encryption' Pass 'AES-256 alone' }
     else { New-Check 'Encryption' Fail "msDS-SupportedEncryptionTypes is '$($account.'msDS-SupportedEncryptionTypes')', and 16 is AES-256 alone. Set-ADUser $sam -KerberosEncryptionType AES256" }
 
-    if ($account.PasswordNeverExpires) { New-Check 'Password' Pass 'Never expires' }
+    if ($account.PasswordNotRequired) { New-Check 'Password' Warn "The account may have an empty password. Set-ADUser $sam -PasswordNotRequired `$false" }
+    elseif ($account.PasswordNeverExpires) { New-Check 'Password' Pass 'Never expires' }
     else { New-Check 'Password' Warn 'It expires, and hosts stop sending when it does' }
     Test-PasswordCopy -Account $account
 
     $made = $account.Description.Substring($Mark.Length)
     if ($made -cne $sam) { New-Check 'Salt' Warn "The account was named $made when its password was set, so the salt is $realm$made until -Rotate -Apply." }
-    elseif ($account.userPrincipalName) { New-Check 'Salt' Warn "The account has the userPrincipalName $($account.userPrincipalName), which can change the salt. This script sets none." }
-    else { New-Check 'Salt' Pass "$realm$sam" }
+    if ($account.userPrincipalName) { New-Check 'Salt' Warn "The account has the userPrincipalName $($account.userPrincipalName), which can change the salt. This script sets none." }
+    if ($made -ceq $sam -and -not $account.userPrincipalName) { New-Check 'Salt' Pass "$realm$sam" }
 
     $registered = @($account.servicePrincipalName)
     foreach ($fqdn in $Name) {
@@ -347,7 +360,8 @@ function Test-Identity {
         # Found by the name, as klist translates its labels.
         $ticket = @($output -split '(?m)^#\d+>' | Where-Object { $_ -match "$([regex]::Escape($spn))\s*@" })
         if (-not $ticket) { New-Check "Ticket $spn" Fail "Active Directory gave this session none:`n$output" }
-        elseif ($ticket[0] -match 'AES-256-CTS-HMAC-SHA1-96') { New-Check "Ticket $spn" Pass 'AES-256' }
+        # The line after the name has the ticket's type. A later one has the session key's.
+        elseif ($ticket[0] -match "$([regex]::Escape($spn))\s*@[^\n]*\n[^\n]*AES-256-CTS-HMAC-SHA1-96") { New-Check "Ticket $spn" Pass 'AES-256' }
         else { New-Check "Ticket $spn" Fail "Not AES-256. Run klist purge, then this again:`n$($ticket[0].Trim())" }
     }
     $extra = @($registered | Where-Object { $_ -and $_ -notin @($Name | ForEach-Object { "http/$($_.ToLowerInvariant())" }) })
@@ -372,12 +386,11 @@ function Get-Right {
 # Resolved against PowerShell's location, and checked before anything in AD changes.
 foreach ($output in @(if ($PSCmdlet.ParameterSetName -eq 'Keytab') { 'KeytabPath' } elseif ($PasswordFile) { 'PasswordFile' })) {
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Get-Variable -Name $output -ValueOnly))
+    $root = [IO.Path]::GetPathRoot($path)
+    if ($root -like '\\*' -or (New-Object IO.DriveInfo($root)).DriveType -eq 'Network') { throw "$path is on another computer, and the secret in it would cross the network. Name a file on one of this computer's disks." }
+    if (Test-Path -LiteralPath $path -PathType Container) { throw "$path is a folder. Name a file in it." }
     if (-not (Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)) { throw "The folder for $path does not exist." }
     Set-Variable -Name $output -Value $path -WhatIf:$false -Confirm:$false
-}
-if ($PasswordFile) {
-    $root = [IO.Path]::GetPathRoot($PasswordFile)
-    if ($root -like '\\*' -or (New-Object IO.DriveInfo($root)).DriveType -eq 'Network') { throw "$PasswordFile is on another computer, and the password would cross the network to it. Name a file on one of this computer's disks." }
 }
 if ($PasswordFile -and -not $Apply -and (Test-Path -LiteralPath $PasswordFile)) { throw "$PasswordFile exists. Name a new file, as this one may hold a password in use." }
 
@@ -389,11 +402,12 @@ if ($PSCmdlet.ParameterSetName -eq 'Keytab') {
     }
 }
 
+if (-not (Get-Command -Name Get-ADDomain -ErrorAction SilentlyContinue)) { throw 'This needs the ActiveDirectory module. Server: Install-WindowsFeature RSAT-AD-PowerShell. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' }
 $domain = Get-ADDomain
 $server = $domain.PDCEmulator
 $realm = $domain.DNSRoot.ToUpperInvariant()
 if (-not $OrganizationalUnit) { $OrganizationalUnit = "CN=Users,$($domain.DistinguishedName)" }
-$httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$($_.ToLowerInvariant())" })
+$httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$($_.ToLowerInvariant())" } | Select-Object -Unique)
 
 if ($PSCmdlet.ParameterSetName -eq 'Check') { return Test-Identity -Name $CollectorFqdn }
 
@@ -402,7 +416,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Remove') {
     $keep = @($account.servicePrincipalName | Where-Object { $_ -and $_ -notin $httpSpns }) + @(Get-Right -Account $account)
     if ($keep) { throw "$AccountName also has $($keep -join ', '), so something else may use it. Take those off first, or name every collector it serves with -CollectorFqdn." }
     if (-not $PSCmdlet.ShouldProcess($account.DistinguishedName, 'Delete the account')) { return }
-    if (-not $PSBoundParameters.ContainsKey('Confirm') -and -not $PSCmdlet.ShouldContinue("Delete $($account.DistinguishedName)? Hosts can't sign in to $($httpSpns -join ', ') after that.", 'Delete the account')) { return }
+    if (-not $PSBoundParameters.ContainsKey('Confirm') -and $ConfirmPreference -ne 'None' -and -not $PSCmdlet.ShouldContinue("Delete $($account.DistinguishedName)? Hosts can't sign in to $($httpSpns -join ', ') after that.", 'Delete the account')) { return }
     Remove-ADUser -Server $server -Identity $account.DistinguishedName -Confirm:$false
     return [pscustomobject]@{ Account = $AccountName; Action = 'Removed' }
 }
@@ -414,8 +428,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Rotate') {
     if (-not $Apply) {
         if (-not $PSCmdlet.ShouldProcess($PasswordFile, 'Write a new password')) { return Get-Setting -Name $account.sAMAccountName -Spn $names }
         $secret = Get-RandomSecret
+        $setting = Get-Setting -Name $account.sAMAccountName -Secret $secret -Spn $names
         Write-SecretFile -Path $PasswordFile -Text $secret
-        return Get-Setting -Name $account.sAMAccountName -Secret $secret -Spn $names
+        return $setting
     }
     $secret = Read-SecretFile -Path $PasswordFile
     if ($PSCmdlet.ShouldProcess($AccountName, "Set the password in $PasswordFile")) {
@@ -434,6 +449,8 @@ if ($PSCmdlet.ParameterSetName -eq 'Password') {
     }
     if (-not $PSCmdlet.ShouldProcess($AccountName, "Create the account with $($httpSpns -join ', ') and write its password to $PasswordFile")) { return Get-Setting -Name $AccountName -Spn $httpSpns }
     $secret = Get-RandomSecret
+    # Before the account, as .NET makes no key from a salt under 8 bytes.
+    $setting = Get-Setting -Name $AccountName -Secret $secret -Spn $httpSpns
     Write-SecretFile -Path $PasswordFile -Text $secret
     $made = $null
     try {
@@ -441,25 +458,29 @@ if ($PSCmdlet.ParameterSetName -eq 'Password') {
         $made = New-ADUser -Server $server -Name $AccountName -SamAccountName $AccountName -Path $OrganizationalUnit -Description ($Mark + $AccountName) `
             -Enabled $false -KerberosEncryptionType AES256 -PasswordNeverExpires $true -CannotChangePassword $true -AccountNotDelegated $true -PassThru
         Set-ADAccountPassword -Server $server -Identity $made.DistinguishedName -Reset -NewPassword (Get-SecureText $secret)
-        Set-ADUser -Server $server -Identity $made.DistinguishedName -ServicePrincipalNames @{ Add = $httpSpns }
+        Set-ADUser -Server $server -Identity $made.DistinguishedName -PasswordNotRequired $false -ServicePrincipalNames @{ Add = $httpSpns }
         Enable-ADAccount -Server $server -Identity $made.DistinguishedName
     }
     catch {
         $problem = $_
-        Remove-Item -LiteralPath $PasswordFile -Force
-        if ($made) { Remove-ADUser -Server $server -Identity $made.DistinguishedName -Confirm:$false }
+        try { if ($made) { Remove-ADUser -Server $server -Identity $made.DistinguishedName -Confirm:$false } }
+        catch { Write-Warning "$($made.DistinguishedName) is left there. Delete it before another run. $($_.Exception.Message)" }
+        try { Remove-Item -LiteralPath $PasswordFile -Force }
+        catch { Write-Warning "Delete $PasswordFile, as its password isn't in use. $($_.Exception.Message)" }
         throw $problem
     }
-    return Get-Setting -Name $AccountName -Secret $secret -Spn $httpSpns
+    return $setting
 }
 
 $hostSpn = "host/$($CollectorFqdn[0].ToLowerInvariant())"
 $httpSpn = $httpSpns[0]
 $principal = "$hostSpn@$realm"
-$account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties -ErrorAction SilentlyContinue
+$account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties
 if ($account) {
     if ("$($account.Description)".StartsWith($Mark)) { throw "$AccountName was made with -PasswordFile. A keytab would change its password, so name another account with -AccountName." }
     if (-not "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName exists, and this script didn't make it, going by its description. A keytab would change its password, so name another account with -AccountName." }
+    $served = $account.Description.Substring($KeytabMark.Length)
+    if ($served -ne $CollectorFqdn[0]) { throw "$AccountName is for the collector $served, and a new keytab would stop that one's. Name another account with -AccountName." }
     $rights = @(Get-Right -Account $account)
     if ($rights) { throw "$AccountName has $($rights -join ', '), and the keytab's holder would have it too. Take that off first." }
 }
@@ -483,6 +504,8 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
     if ($PSVersionTable.PSEdition -eq 'Desktop') { [void][IO.Directory]::CreateDirectory($stage, $folderSecurity) }
     else { [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]$stage, $folderSecurity) }
     try {
+        # Fails on a disk that keeps no permissions, before ktpass changes the key.
+        Write-SecretFile -Path (Join-Path $stage 'probe') -Text ''
         $staged = Join-Path $stage 'hosts-wec.keytab'
         $ErrorActionPreference = 'Continue'
         # ktpass prints the key. It goes before a cmdlet sees it, as PowerShell can log what a cmdlet is given.
@@ -493,7 +516,8 @@ if ($PSCmdlet.ShouldProcess($principal, "Map to $AccountName and write $KeytabPa
         Set-Acl -LiteralPath $staged -AclObject (New-AdminOnlySecurity (New-Object Security.AccessControl.FileSecurity))
         # A file someone else left at the path keeps its owner, so it is replaced, never written over.
         if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Force }
-        Move-Item -LiteralPath $staged -Destination $target
+        # Move-Item would move it into a folder of that name, which can be a link another user made.
+        [IO.File]::Move($staged, $target)
     }
     finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
 }

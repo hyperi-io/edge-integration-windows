@@ -88,12 +88,15 @@ function Get-ServerCertificate {
         $inspect = [Net.Security.RemoteCertificateValidationCallback] {
             $seen.Certificate = New-Object Security.Cryptography.X509Certificates.X509Certificate2($args[1])
             $seen.Errors = $args[3]
+            $seen.Revoked = @($args[2].ChainStatus | Where-Object { $_.Status -band [Security.Cryptography.X509Certificates.X509ChainStatusFlags]::Revoked }).Count -gt 0
             $seen.Chain = @($args[2].ChainStatus | ForEach-Object { $_.StatusInformation.Trim() }) -join ' '
             return $false
         }
         $tls = New-Object Net.Security.SslStream($client.GetStream(), $false, $inspect)
-        # TLS 1.2, which every host this repo supports can use, with the revocation check hosts make too.
-        $tls.AuthenticateAsClient($Name, (New-Object Security.Cryptography.X509Certificates.X509CertificateCollection), [Security.Authentication.SslProtocols]::Tls12, $true)
+        # TLS 1.2, and 1.3 (12288) where Windows has it, with the revocation check hosts make too.
+        $protocols = 3072
+        if ([Environment]::OSVersion.Version.Build -ge 20348) { $protocols += 12288 }
+        $tls.AuthenticateAsClient($Name, (New-Object Security.Cryptography.X509Certificates.X509CertificateCollection), [Security.Authentication.SslProtocols]$protocols, $true)
     }
     catch { $seen.Problem = $_.Exception.GetBaseException().Message }
     finally {
@@ -104,9 +107,11 @@ function Get-ServerCertificate {
 }
 
 function Test-ServerCertificate {
-    param([string]$Name, [int]$Port)
+    param([string]$Name, [int]$Port, [bool]$AsksForClient)
     $seen = Get-ServerCertificate -Name $Name -Port $Port
-    if (-not $seen.ContainsKey('Certificate')) { return New-Check 'Collector certificate' Fail "$Name showed none on TCP $Port over TLS 1.2: $($seen.Problem)" }
+    # .NET gives out the server's certificate once the handshake ends, and a server can end the connection before then.
+    if (-not $seen.ContainsKey('Certificate') -and $AsksForClient) { return New-Check 'Collector certificate' Warn "Couldn't read it on TCP ${Port}, which is normal where $Name turns away a computer with no client certificate. Check on the collector that it is for $Name and hasn't expired. $($seen.Problem)" }
+    if (-not $seen.ContainsKey('Certificate')) { return New-Check 'Collector certificate' Fail "$Name showed this computer none on TCP ${Port}: $($seen.Problem)" }
     $certificate = $seen.Certificate
     $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($certificate)
     $ecdsa = [Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPublicKey($certificate)
@@ -114,14 +119,16 @@ function Test-ServerCertificate {
     $days = [int][Math]::Floor(($certificate.NotAfter - (Get-Date)).TotalDays)
     $about = "$($certificate.Subject), $key, $days days left"
     if ($seen.Errors -band [Net.Security.SslPolicyErrors]::RemoteCertificateNameMismatch) { New-Check 'Collector certificate' Fail "$about. It isn't for $Name, so hosts won't send to it." }
+    elseif ($certificate.NotBefore -gt (Get-Date)) { New-Check 'Collector certificate' Fail "$about. It isn't valid until $($certificate.NotBefore), and hosts won't send to it before then." }
     elseif ($days -lt 0) { New-Check 'Collector certificate' Fail "$about. Renew it: hosts won't send to an expired one." }
+    elseif ($seen.Revoked) { New-Check 'Collector certificate' Fail "$about. Its CA has revoked it, so hosts won't send to it." }
     elseif ($seen.Errors -ne [Net.Security.SslPolicyErrors]::None) { New-Check 'Collector certificate' Warn "$about. This computer doesn't trust it, and each host must: $($seen.Chain)" }
     elseif ($days -lt 30) { New-Check 'Collector certificate' Warn "$about. Renew it." }
     else { New-Check 'Collector certificate' Pass $about }
 }
 
 function Test-Preflight {
-    param([string]$SubscriptionManager, [string]$CollectorFqdn, [string]$AccountName)
+    param([string]$SubscriptionManager, [string]$CollectorFqdn, [string]$AccountName, [bool]$AccountGiven)
 
     $tools = @{
         GroupPolicy     = 'Server: Install-WindowsFeature GPMC. Windows 10 or 11: Add-WindowsCapability -Online -Name Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0'
@@ -145,7 +152,7 @@ function Test-Preflight {
     $port = 0
     $services = 'host', 'http'
     if ($SubscriptionManager) {
-        $pattern = '^Server=(?<scheme>https?)://(?<host>[^:/,]+):(?<port>\d+)/wsman/SubscriptionManager/WEC(?<rest>(,[A-Za-z]+=[^,]+)*)$'
+        $pattern = '^Server=(?<scheme>https?)://(?<host>[^:/,]+):(?<port>\d+)/wsman/SubscriptionManager/WEC(?<rest>(,(?!Server=)[A-Za-z]+=[^,]+)*)$'
         $match = [regex]::Match($SubscriptionManager, $pattern)
         if (-not $match.Success) {
             New-Check 'Subscription manager' Fail "Expected Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60"
@@ -165,24 +172,31 @@ function Test-Preflight {
     if ($hub) {
         try {
             $addresses = @(Resolve-DnsName -Name $hub -Type A -ErrorAction Stop | Where-Object { $_.Type -eq 'A' } | ForEach-Object { $_.IPAddress })
-            New-Check 'Collector name' Pass "$hub resolves to $($addresses -join ', ')"
+            if ($addresses) { New-Check 'Collector name' Pass "$hub resolves to $($addresses -join ', ')" }
+            else { New-Check 'Collector name' Fail "$hub has no A record. Hosts find the collector by this name, and Kerberos needs it." }
         }
         catch { New-Check 'Collector name' Fail "$hub does not resolve. Hosts find the collector by this name, and Kerberos needs it." }
         if ($port) {
-            if (Test-Port -Name $hub -Port $port) {
-                New-Check 'Collector port' Pass "$hub accepts TCP $port"
-                if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $match.Groups['host'].Value -Port $port }
+            $target = $match.Groups['host'].Value
+            if (Test-Port -Name $target -Port $port) {
+                New-Check 'Collector port' Pass "$target accepts TCP $port"
+                if ($match.Groups['scheme'].Value -eq 'https') { Test-ServerCertificate -Name $target -Port $port -AsksForClient ($match.Groups['rest'].Value -match ',IssuerCA=') }
             }
-            else { New-Check 'Collector port' Fail "$hub does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
+            else { New-Check 'Collector port' Fail "$target does not accept TCP $port from here. Use -SkipPreflight to stage the GPOs before the collector is up." }
         }
         if ($domain) {
+            $ownersOf = { param([string]$Spn) Get-ADObject -LDAPFilter "(servicePrincipalName=$Spn)" -Properties sAMAccountName | ForEach-Object { $_.sAMAccountName } }
             foreach ($spn in $services | ForEach-Object { "$_/$($hub.ToLowerInvariant())" }) {
-                $owner = Get-ADObject -LDAPFilter "(servicePrincipalName=$spn)" -Properties sAMAccountName
-                if (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
-                elseif ($owner.sAMAccountName -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
+                $owner = @(& $ownersOf $spn)
+                # Active Directory takes a computer's host/ name for http/ too.
+                if (-not $owner) { $owner = @(& $ownersOf ($spn -replace '^http/', 'host/') | Where-Object { $_ -like '*$' }) }
+                if ($owner.Count -gt 1) { New-Check 'Collector SPN' Fail "$spn is on $($owner -join ', '), so Active Directory gives no ticket for it. Leave it on one." }
+                elseif (-not $owner) { New-Check 'Collector SPN' Warn "$spn is not registered. A Linux collector needs New-HyperiCollectorIdentity.ps1, or Kerberos to it fails." }
+                elseif ($owner[0] -eq $AccountName) { New-Check 'Collector SPN' Pass "$spn belongs to $AccountName" }
                 # A Windows collector accepts Kerberos as its own computer account.
-                elseif ($owner.sAMAccountName -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner.sAMAccountName): a Windows collector" }
-                else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner.sAMAccountName), not $AccountName" }
+                elseif ($owner[0] -like '*$') { New-Check 'Collector SPN' Pass "$spn belongs to the computer account $($owner[0]): a Windows collector" }
+                elseif (-not $AccountGiven) { New-Check 'Collector SPN' Warn "$spn belongs to $($owner[0]). Check that is the collector's account." }
+                else { New-Check 'Collector SPN' Fail "$spn belongs to $($owner[0]), not $AccountName" }
             }
         }
     }
@@ -226,13 +240,28 @@ function Test-Endpoint {
         else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
     }
 
-    $latest = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = 100, 101, 102, 104, 105 } -MaxEvents 1 -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $latest) { New-Check 'Forwarding' Fail 'No forwarding events. The WEF client GPO has not reached the host.' }
-    elseif ($latest.Id -eq 105) { New-Check 'Forwarding' Fail $latest.Message }
-    else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
+    # Each id by itself, as a subscription that keeps failing would fill a shared list. Newest first.
+    $events = @(foreach ($id in 100, 101, 102, 104, 105, 107) {
+            Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = $id } -MaxEvents 100 -ErrorAction SilentlyContinue
+        }) | Sort-Object -Property TimeCreated -Descending
+    $contact = @($events | Where-Object { $_.Id -in 104, 105 })
+    $made = @($events | Where-Object { $_.Id -in 100, 101, 102 })
+    # One line for each collector's address.
+    foreach ($group in ($contact | Group-Object { $_.Properties[0].Value })) {
+        $newest = $group.Group[0]
+        if ($newest.Id -eq 104) { New-Check 'Forwarding' Pass "Reached $($group.Name) at $($newest.TimeCreated)" }
+        else { New-Check 'Forwarding' Fail $newest.Message }
+    }
+    if (-not $contact) {
+        if ($made) { New-Check 'Forwarding' Pass "Event $($made[0].Id) at $($made[0].TimeCreated)" }
+        else { New-Check 'Forwarding' Fail 'No collector reached. With no event 107 either, the WEF client GPO has not reached the host.' }
+    }
+    $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
+    if ($turnedDown) {
+        $since = @($contact | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated })
+        New-Check 'Client certificate' $(if ($since) { 'Warn' } else { 'Fail' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)"
+    }
 
-    # Newest first, so the first of each subscription is how it stands.
-    $made = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = 100, 101, 102 } -MaxEvents 100 -ErrorAction SilentlyContinue)
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]
@@ -278,7 +307,7 @@ $testCollector = {
 }
 
 switch ($Stage) {
-    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -CollectorFqdn $CollectorFqdn -AccountName $AccountName }
+    'Preflight' { Test-Preflight -SubscriptionManager $SubscriptionManager -CollectorFqdn $CollectorFqdn -AccountName $AccountName -AccountGiven $PSBoundParameters.ContainsKey('AccountName') }
     'Host' { Test-Endpoint -Prefix $Prefix }
     'Collector' {
         if (-not $ComputerName) { & $testCollector }

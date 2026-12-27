@@ -47,7 +47,8 @@ does this alone and creates no GPO.
 .PARAMETER RemoveDomainAudit
 Take away the audit entries -AuditReplication, -AuditDirectoryChanges or both
 added, and do nothing else. Leave them where Microsoft Defender for Identity
-runs, as it needs the same ones.
+runs, as it needs the same ones. Windows joins an entry of your own to these where
+it covers fewer rights on the same objects, and it goes with them.
 
 .PARAMETER DomainControllerReaders
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
@@ -95,14 +96,8 @@ param(
 
     [string]$Prefix = 'HyperI',
 
-    [Parameter(ParameterSetName = 'Wef')]
-    [Parameter(ParameterSetName = 'Tls')]
-    [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditReplication,
 
-    [Parameter(ParameterSetName = 'Wef')]
-    [Parameter(ParameterSetName = 'Tls')]
-    [Parameter(ParameterSetName = 'Remove')]
     [switch]$AuditDirectoryChanges,
 
     [Parameter(Mandatory, ParameterSetName = 'Remove')]
@@ -165,7 +160,7 @@ if ($TlsCheck) {
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
-elseif (-not ($wef -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or both.' }
+elseif (-not ($wef -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
 
 if ($wef -and -not $SkipPreflight) {
     $checks = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager })

@@ -157,7 +157,7 @@ function Get-ManagerValue {
     $refresh = [int]$Parts.Refresh.Value
     if ($Parts.Https.Checked -and $Parts.Https.Visible) {
         $thumbprint = if ($Parts.IssuerCA.Text -match '([0-9A-Fa-f]{40})\s*$') { $Matches[1] } else { $Parts.IssuerCA.Text -replace '\s', '' }
-        return "Server=https://${fqdn}:5986/wsman/SubscriptionManager/WEC,Refresh=$refresh,IssuerCA=$thumbprint"
+        return "Server=https://${fqdn}:5986/wsman/SubscriptionManager/WEC,Refresh=$refresh$(if ($thumbprint) { ",IssuerCA=$thumbprint" })"
     }
     return "Server=http://${fqdn}:5985/wsman/SubscriptionManager/WEC,Refresh=$refresh"
 }
@@ -212,7 +212,7 @@ function Invoke-Tab {
 function Show-Output {
     # Writes the result line by line: Fail and Failed in red, Warn in amber, Pass in green.
     param([Windows.Forms.RichTextBox]$Box, [string]$Text)
-    $colours = @{ Fail = [Drawing.Color]::FromArgb(196, 30, 58); Warn = [Drawing.Color]::FromArgb(176, 106, 0); Pass = [Drawing.Color]::FromArgb(0, 120, 90) }
+    $colours = @{ Fail = [Drawing.Color]::FromArgb(196, 30, 58); Warn = [Drawing.Color]::FromArgb(160, 96, 0); Pass = [Drawing.Color]::FromArgb(0, 120, 90) }
     $Box.Clear()
     $failing = $false
     foreach ($line in ($Text -split "`r?`n")) {
@@ -319,10 +319,10 @@ function Get-ManagerPart {
     $fqdn = Get-ComboBox -Source 'Servers' -Default ''
     $fqdn.Name = 'Fqdn'
     $labels = @(Add-Row -Table $Table -Label "$Label FQDN" -Control $fqdn)
-    $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
+    $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS, 5986' }) -Default 'Kerberos'
     $labels += Add-Row -Table $Table -Label 'Transport' -Control $transport
     $issuer = Get-ComboBox -Source 'IssuerCAs' -Default ''
-    $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Its thumbprint goes in the value."
+    $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Leave it empty where hosts sign in with Kerberos."
     $refresh = New-Object Windows.Forms.NumericUpDown
     $refresh.Minimum = 10
     $refresh.Maximum = 86400

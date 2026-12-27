@@ -19,6 +19,7 @@
 # Credentials and key material: Kerberos keytabs, and the certificates and
 # private keys of WEF over TLS.
 *.keytab
+*.password
 *.pfx
 *.p12
 *.pem

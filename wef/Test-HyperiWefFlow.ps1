@@ -140,12 +140,12 @@ try {
         $connected = Invoke-Pilot {
             param($Since)
             Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue |
-                Where-Object { $_.TimeCreated -ge $Since -and $_.Id -in 100, 101, 104, 105 } | Select-Object -First 1 Id, Message
+                Where-Object { $_.TimeCreated -ge $Since -and $_.Id -in 100, 101, 104, 105, 107 } | Select-Object -First 1 Id, Message
         } -Arguments $started
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
     if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
-    if ($connected.Id -eq 105) { return Format-Result 'Pilot connects' Fail "Event 105: $($connected.Message)" }
+    if ($connected.Id -in 105, 107) { return Format-Result 'Pilot connects' Fail "Event $($connected.Id): $($connected.Message)" }
     # 101: created, but with channels it can't read. The event's own text names the subscription.
     if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "The pilot reached the collector, but some channels can't be read. Before the WEF client GPO and a restart that is expected, as NETWORK SERVICE isn't in Event Log Readers yet. After that, check that Sysmon is installed there and that the host has restarted since the GPO set the logs' access. Event 101: $($connected.Message)" }
     else { Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector" }
