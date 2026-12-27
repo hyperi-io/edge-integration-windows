@@ -970,7 +970,7 @@ function Invoke-Judge {
     The records one scan sends, and the state the next scan needs.
 
     .DESCRIPTION
-    Takes facts, a profile, the time and the last state, laid out as a test case in compliance/cases.
+    Takes facts, a profile, the time and the last state, laid out as a test case in shared/compliance/cases.
     It reads nothing and runs nothing. Problem says why a site's own profile could not be read.
     #>
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')

@@ -1,7 +1,7 @@
 """Build the Sysmon configs from sysmon/selection.csv.
 
 Each level is one merge of the modules its column selects: sysmon-modular's at
-the commit pinned in sysmon/sources.toml, and ours in sysmon/modules/. Image load
+the commit pinned in sysmon/sources.yaml, and ours in sysmon/modules/. Image load
 rules on a file's stored name become rules on its path. The merge tool comes from
 the same upstream release and is checked against its pinned sha256 before every run.
 
@@ -18,7 +18,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import tomllib
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -27,14 +26,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
+import yaml
+
 HERE = Path(__file__).parent
 SYSMON = HERE.parent / "sysmon"
-ATTACK = HERE.parent / "attack"
+ATTACK = HERE.parent / "shared" / "attack"
 CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
-# Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
+# Chosen per DNS tier in sysmon/dns_tiers.yaml, never per level.
 DNS_DIR = "22_dns_query/"
 # Include modules so broad that their rules match before narrower ones with a
 # technique. They merge last, in this order.
@@ -132,9 +133,9 @@ class Decision:
 
 
 def pin() -> dict[str, Any]:
-    """Return the sysmon-modular pin from sysmon/sources.toml."""
-    with (SYSMON / "sources.toml").open("rb") as handle:
-        return tomllib.load(handle)[UPSTREAM]
+    """Return the sysmon-modular pin from sysmon/sources.yaml."""
+    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
+        return yaml.safe_load(handle)[UPSTREAM]
 
 
 def run(argv: Sequence[str], cwd: Path | None = None) -> str:
@@ -174,8 +175,8 @@ def checkout(name: str) -> Path:
     Raises:
         RuntimeError: If the checkout is not at the pinned commit.
     """
-    with (SYSMON / "sources.toml").open("rb") as handle:
-        source = tomllib.load(handle)[name]
+    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
+        source = yaml.safe_load(handle)[name]
     commit = source["commit"]
     path = CACHE / f"{name}-{commit[:12]}"
     if not path.exists():
@@ -209,7 +210,7 @@ def tool() -> Path:
     key = f"{platform.system().lower()}-{machine}"
     wanted = pin()["tool_sha256"].get(key)
     if wanted is None:
-        raise RuntimeError(f"sysmon/sources.toml pins no merge tool for {key}")
+        raise RuntimeError(f"sysmon/sources.yaml pins no merge tool for {key}")
     url = f"{pin()['repo']}/releases/download/{pin()['release']}/sysmon-modular-{key}"
     path = CACHE / f"{pin()['release']}-{key}"
     if path.exists():
@@ -250,8 +251,8 @@ def source_config(name: str) -> Path:
     Raises:
         RuntimeError: If the sha256 of the file differs from the pin.
     """
-    with (SYSMON / "sources.toml").open("rb") as handle:
-        source = tomllib.load(handle)[name]
+    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
+        source = yaml.safe_load(handle)[name]
     path = checkout(name) / source["path"]
     found = hashlib.sha256(path.read_bytes()).hexdigest()
     if found != source["sha256"]:
@@ -323,9 +324,9 @@ def ledger() -> list[Decision]:
 
 
 def dns_tiers() -> dict[str, Any]:
-    """Return sysmon/dns_tiers.toml: each tier's modules and each level's default."""
-    with (SYSMON / "dns_tiers.toml").open("rb") as handle:
-        return tomllib.load(handle)
+    """Return sysmon/dns_tiers.yaml: each tier's modules and each level's default."""
+    with (SYSMON / "dns_tiers.yaml").open(encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
 
 
 def dns_modules(tier: str) -> list[tuple[str, Path]]:
@@ -354,9 +355,9 @@ def render(level: str, output: Path, dns: str | None = None) -> None:
 
 
 def overlays() -> dict[str, list[str]]:
-    """Return each overlay's module paths from sysmon/overlays.toml."""
-    with (SYSMON / "overlays.toml").open("rb") as handle:
-        return tomllib.load(handle)["overlays"]
+    """Return each overlay's module paths from sysmon/overlays.yaml."""
+    with (SYSMON / "overlays.yaml").open(encoding="utf-8") as handle:
+        return yaml.safe_load(handle)["overlays"]
 
 
 def render_overlay(name: str, output: Path) -> None:
@@ -560,10 +561,10 @@ def full_name(name: str, module: str) -> str:
 
 @functools.cache
 def corrections() -> dict[str, list[tuple[str, str]]]:
-    """Return each module's (from, to) texts from sysmon/corrections.toml."""
+    """Return each module's (from, to) texts from sysmon/corrections.yaml."""
     found: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    with (SYSMON / "corrections.toml").open("rb") as handle:
-        for row in tomllib.load(handle)["correction"]:
+    with (SYSMON / "corrections.yaml").open(encoding="utf-8") as handle:
+        for row in yaml.safe_load(handle)["corrections"]:
             found[row["module"]].append((row["from"], row["to"]))
     return found
 
@@ -572,7 +573,7 @@ def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
     """Return a module as the build uses it, and whether that differs from its file.
 
     Args:
-        path: The module's path, as sysmon/corrections.toml has it.
+        path: The module's path, as sysmon/corrections.yaml has it.
         source: The file to read.
 
     Returns:
@@ -586,7 +587,7 @@ def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
     text = original
     for wrong, right in corrections().get(path, []):
         if wrong not in text:
-            raise ValueError(f"{path} no longer has {wrong}: see corrections.toml")
+            raise ValueError(f"{path} no longer has {wrong}: see corrections.yaml")
         text = text.replace(wrong, right)
     if path.startswith(IMAGE_LOAD_DIR):
         try:

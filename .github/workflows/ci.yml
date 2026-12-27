@@ -46,7 +46,7 @@ jobs:
         working-directory: test
         run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
       - name: shellcheck
-        run: shellcheck build-zip.sh
+        run: shellcheck build-zip.sh scripts/*.sh
       - name: ansible-lint
         # From GitHub, as a Galaxy outage would fail every lint.
         run: |

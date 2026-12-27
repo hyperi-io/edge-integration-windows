@@ -221,6 +221,51 @@ Describe 'Install-HyperiWecServer' {
         Test-Path -LiteralPath $folder | Should -BeFalse
     }
 
+    Context 'with noise rules' {
+        BeforeAll {
+            # The shared set can have none, so two are put in a copy of wef/.
+            $script:Noisy = Join-Path $TestDrive 'noisy'
+            Copy-Item -LiteralPath $script:Wef -Destination $script:Noisy -Recurse
+            $path = Join-Path $script:Noisy 'hyperi-wef-medium.xml'
+            $drops = foreach ($id in 'win-one', 'win-two') { "<!-- noise $id -->`n    <Suppress Path=`"Security`">*[System[(EventID=4624)]] and *[EventData[Data[@Name=`"TargetUserSid`"]=`"S-1-5-18`"]]</Suppress>`n  " }
+            $text = [regex]::new('(?=</Query>)').Replace([IO.File]::ReadAllText($path), ($drops -join '  '), 1)
+            [IO.File]::WriteAllText($path, $text)
+            function Get-Noise {
+                param([hashtable]$Asked)
+                $folder = Join-Path $TestDrive ([guid]::NewGuid())
+                & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') @Asked -SubscriptionPath $folder 3>$null | Out-Null
+                foreach ($file in Get-ChildItem -LiteralPath $folder -Filter *.xml) {
+                    $query = (Get-Written -Folder $folder -Id $file.BaseName).Query
+                    $query.SelectNodes('//comment()') | Where-Object { $_.Value -match '^ noise (\S+) $' } | ForEach-Object {
+                        $_.NextSibling.LocalName | Should -Be 'Suppress'
+                        $Matches[1]
+                    }
+                }
+            }
+            $script:Own = @(([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-medium.xml') -Raw)).SelectNodes('//Suppress')).Count
+        }
+
+        It 'filters <Want> <When>' -ForEach @(
+            @{ When = 'unasked'; Asked = @{}; Want = 'win-one', 'win-two' }
+            @{ When = 'with one left out'; Asked = @{ NoiseFilterExcept = 'win-one' }; Want = @('win-two') }
+            @{ When = 'with a name it does not have'; Asked = @{ NoiseFilterExcept = 'win-three' }; Want = 'win-one', 'win-two' }
+            @{ When = 'switched off'; Asked = @{ NoiseFilter = 'Off' }; Want = @() }
+        ) {
+            @(Get-Noise $Asked) -join ',' | Should -Be ($Want -join ',')
+        }
+
+        It 'keeps the suppressions that are part of a query when it is off' {
+            $folder = Join-Path $TestDrive 'off'
+            & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilter Off -DeliveryMode Normal -SubscriptionPath $folder | Out-Null
+            (Get-Written -Folder $folder -Id 'hyperi-wef').Query.SelectNodes('//Suppress').Count | Should -Be $script:Own
+        }
+
+        It 'warns about a noise rule it does not have' {
+            $said = & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilterExcept 'win-three' -SubscriptionPath (Join-Path $TestDrive 'unknown') 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] }
+            "$said" | Should -BeLike '*win-three*'
+        }
+    }
+
     It 'leaves out the webserver, sql and tls overlays unasked' {
         $folder = Join-Path $TestDrive 'no-groups'
         & $script:Installer -SubscriptionPath $folder | Out-Null
@@ -372,6 +417,25 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
     }
 
+    It 'keeps the noise choice on a run that does not name it' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        $said = { param([hashtable]$Asked) (& $installer @Asked -Confirm:$false 3>$null | Where-Object { $_.Step -eq 'Noise filter' }).Action }
+        try {
+            & $said @{ NoiseFilter = 'Off'; NoiseFilterExcept = 'win-one' } | Should -Be 'Set to Off, without win-one'
+            & $said @{} | Should -Be 'Unchanged, Off, without win-one'
+            & $said @{ NoiseFilter = 'On' } | Should -Be 'Set to On, without win-one'
+            & $said @{ NoiseFilterExcept = @() } | Should -Be 'Set to On'
+        }
+        finally { & $said @{ NoiseFilter = 'On'; NoiseFilterExcept = @() } | Out-Null }
+    }
+
+    It 'names the rules its subscriptions were made from' {
+        $pin = Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Raw | ConvertFrom-Json
+        $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
+        $check.Result | Should -Be 'Pass'
+        $check.Detail | Should -BeLike "*$($pin.version)*"
+    }
+
     It 'passes a subscription only while it is active' {
         $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })
         $checks | Should -Not -BeNullOrEmpty
@@ -379,6 +443,37 @@ Describe 'Collector on Windows Server 2019 and later' {
             $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
             $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
         }
+    }
+}
+
+Describe 'Every query as a subscription' {
+    BeforeAll {
+        $script:Logs = @(Get-WinEvent -ListLog * -ErrorAction SilentlyContinue).LogName
+        function Open-Query {
+            param([Xml.XmlElement]$Query)
+            # A log this Windows doesn't have gets another's name, so its filter is still read.
+            foreach ($node in $Query.SelectNodes('Select | Suppress')) { if ($script:Logs -notcontains $node.Path) { $node.SetAttribute('Path', 'Application') } }
+            $asked = [Diagnostics.Eventing.Reader.EventLogQuery]::new([NullString]::Value, 'LogName', "<QueryList>$($Query.OuterXml)</QueryList>")
+            $watcher = [Diagnostics.Eventing.Reader.EventLogWatcher]::new($asked)
+            try { $watcher.Enabled = $true } finally { $watcher.Dispose() }
+        }
+    }
+
+    It 'opens each one in <_>' -ForEach @(Get-ChildItem -Path (Join-Path $PSScriptRoot '..\wef\hyperi-wef-*.xml') | ForEach-Object { $_.Name }) {
+        $queries = @(([xml](Get-Content -LiteralPath (Join-Path $script:Wef $_) -Raw)).QueryList.Query)
+        $queries | Should -Not -BeNullOrEmpty
+        $rejected = foreach ($query in $queries) {
+            try { Open-Query $query } catch { "$($query.Id): $($_.Exception.GetBaseException().Message)" }
+        }
+        $rejected | Should -BeNullOrEmpty
+    }
+
+    It 'sees Windows reject <What>' -ForEach @(
+        @{ What = 'a filter it cannot read'; Filter = '*[System[(EventID=)]]' }
+        @{ What = 'a filter with too many ids'; Filter = "*[System[($((1..24 | ForEach-Object { "EventID=$_" }) -join ' or '))]]" }
+    ) {
+        $query = ([xml]"<Query Id=`"0`" Path=`"System`"><Select Path=`"System`">$Filter</Select></Query>").DocumentElement
+        { Open-Query $query } | Should -Throw
     }
 }
 

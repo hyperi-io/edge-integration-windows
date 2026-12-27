@@ -16,7 +16,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).parent.parent
 BINARY_SUFFIXES = {".exe", ".msi", ".msu", ".cab", ".dll", ".sys"}
@@ -50,16 +49,16 @@ def test_no_windows_binary_is_tracked() -> None:
     [
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-subst", "set"),
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-ignore", "unspecified"),
-        ("compliance/compliance.json", "export-ignore", "unspecified"),
-        ("compliance/README.md", "linguist-generated", "set"),
-        ("attack/attack.json", "linguist-generated", "set"),
+        ("shared/pin.json", "export-ignore", "unspecified"),
+        ("shared/compliance/compliance.json", "export-ignore", "unspecified"),
+        ("shared/attack/attack.json", "linguist-generated", "set"),
         ("sysmon/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
         ("sysmon/attack.csv", "linguist-generated", "unspecified"),
-        ("attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
-        ("compliance/cases", "export-ignore", "set"),
-        ("compliance/config-cases", "export-ignore", "set"),
-        ("compliance/services", "export-ignore", "set"),
-        ("compliance/defaults", "export-ignore", "set"),
+        ("shared/attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
+        ("shared/compliance/cases", "export-ignore", "set"),
+        ("shared/rules", "export-ignore", "set"),
+        ("shared/scripts", "export-ignore", "set"),
+        ("scripts", "export-ignore", "set"),
         ("test", "export-ignore", "set"),
     ],
 )
@@ -94,26 +93,30 @@ def test_the_release_zip_has_its_version_in_the_script(tmp_path: Path) -> None:
         assert b"$ProductVersion = 'v9.8.7' -replace" in release.read(name)
 
 
-def test_the_shared_lists_are_one_release() -> None:
-    folder = ROOT / "compliance"
-    lists = json.loads((folder / "compliance.json").read_text(encoding="utf-8"))
+def test_every_shared_file_is_the_one_its_pin_names() -> None:
+    folder = ROOT / "shared"
+    pin = json.loads((folder / "pin.json").read_text(encoding="utf-8"))
+    found = {
+        path.relative_to(folder).as_posix(): hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+        for path in tracked()
+        if folder in path.parents and path.name != "pin.json"
+    }
+    assert found == pin["files"], "change it in hyperi-agent, never here"
 
-    def read(path: Path) -> object:
-        # BaseLoader keeps a date and a number as text, so both sides go through it.
-        return yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)  # noqa: S506
 
-    def as_text(value: object) -> object:
-        return yaml.load(json.dumps(value), Loader=yaml.BaseLoader)  # noqa: S506
+def test_the_shared_workflow_is_unchanged() -> None:
+    ours = ROOT / ".github" / "workflows" / "shared-files.yml"
+    copy = ROOT / "shared" / "rules" / "workflow" / "shared-files.yml"
+    assert ours.read_bytes() == copy.read_bytes(), f"copy {copy} over {ours}"
 
-    for name in ("names", "checks"):
-        assert as_text(lists[name]) == read(folder / f"{name}.yaml"), name
-    for name in ("profiles", "defaults", "services"):
-        found = {path.stem: read(path) for path in (folder / name).glob("*.yaml")}
-        assert as_text(lists[name]) == found, name
 
+def test_the_tls_check_names_its_lists() -> None:
     script = (ROOT / "tls" / "Invoke-HyperiTlsCheck.ps1").read_text(encoding="utf-8")
-    digest = hashlib.sha256((folder / "compliance.json").read_bytes()).hexdigest()
-    assert f"$ListsHash = '{digest}'" in script, "update $ListsHash with the copy"
+    lists = ROOT / "shared" / "compliance" / "compliance.json"
+    digest = hashlib.sha256(lists.read_bytes()).hexdigest()
+    assert f"$ListsHash = '{digest}'" in script, "run scripts/regenerate-shared.sh"
 
 
 @pytest.mark.parametrize(
@@ -154,18 +157,10 @@ def wef_techniques() -> set[str]:
     return found
 
 
-# hyperi-agent makes attack/attack.json. Update this with each new copy.
-ATTACK_SHA256 = "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701"
-
-
-def test_the_technique_list_is_an_unedited_copy() -> None:
-    copy = (ROOT / "attack" / "attack.json").read_bytes()
-    assert hashlib.sha256(copy).hexdigest() == ATTACK_SHA256
-
-
 @pytest.mark.parametrize("techniques", [sysmon_techniques, wef_techniques])
 def test_every_technique_is_known(techniques: Callable[[], set[str]]) -> None:
-    lists = json.loads((ROOT / "attack" / "attack.json").read_text(encoding="utf-8"))
+    table = ROOT / "shared" / "attack" / "attack.json"
+    lists = json.loads(table.read_text(encoding="utf-8"))
     found = techniques()
     assert found
     old = found & lists["retired"].keys()

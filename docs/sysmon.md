@@ -100,13 +100,13 @@ Medium logs every process start bar its exclusions. High does the same for netwo
 | DNS query (22) | `targeted` tier | `standard` tier | `full` tier |
 | Executable written (29) | include rules | as low | as low |
 
-DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
+DNS logging is picked apart from the level, from `sysmon/dns_tiers.yaml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
 
 - `targeted`: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
 - `standard`: as `full`, without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
 - `full`: every lookup except those by Defender for Endpoint (`MsSense.exe`) and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
-An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
+An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.yaml`.
 
 - `dc`: every raw disk read. Writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`.
 - `webserver`: every process IIS (`w3wp.exe`), Apache, nginx, PHP or Tomcat starts, and every executable they write. Writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`.
@@ -129,16 +129,16 @@ The three levels' CPU times overlap from round to round. Each round measured Sys
 
 ## Where the rules come from
 
-The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes its own copy of a module. `sysmon/corrections.toml` fixes rules that match the wrong thing or name the wrong technique. `sysmon/attack.csv` gives a technique to a rule that has none. [Rule names and order](sysmon-design-notes.md#rule-names-and-order) says how rules are named. An image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. The build stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.toml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
+The configs are built on [sysmon-modular](https://github.com/olafhartong/sysmon-modular) at a pinned commit. The build changes its own copy of a module. `sysmon/corrections.yaml` fixes rules that match the wrong thing or name the wrong technique. `sysmon/attack.csv` gives a technique to a rule that has none. [Rule names and order](sysmon-design-notes.md#rule-names-and-order) says how rules are named. An image load rule that includes one `OriginalFileName` becomes a test on the end of the file's path. The build stops on any other `OriginalFileName` test there, so an exclusion needs a module of its own. HyperI modules hold the rules kept from Nextron Systems' sysmon-config and the ACSC's Windows event logging config. Sources, commits and licences are in `sysmon/sources.yaml` and the [third-party notices](../LICENSES/THIRD-PARTY-NOTICES.md).
 
 | File | Records |
 |---|---|
 | `sysmon/selection.csv` | Each module, which levels take it, and why. |
 | `sysmon/ledger.csv` | Each Nextron and ACSC rule, kept or dropped, and why. |
 | `sysmon/modules/` | HyperI modules. Each says what it logs, or names the module it adapts. |
-| `sysmon/corrections.toml` | Each text changed in a sysmon-modular module and why. |
+| `sysmon/corrections.yaml` | Each text changed in a sysmon-modular module and why. |
 | `sysmon/attack.csv` | The ATT&CK technique of each rule whose module gives none. |
 
-The level configs are generated. After a change to a module, `attack/attack.json` or any file here but `ledger.csv`, run `uv run --locked python sysmon_build.py render` in `test/`. The same goes for `dns_tiers.toml` and `overlays.toml`. A config that is out of date fails the tests.
+The level configs are generated. After a change to a module, `shared/attack/attack.json` or any file here but `ledger.csv`, run `uv run --locked python sysmon_build.py render` in `test/`. The same goes for `dns_tiers.yaml` and `overlays.yaml`. A config that is out of date fails the tests.
 
-The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for the Sysmon version pinned in `sysmon/sources.toml`, and each level must log what the level below it does. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a GitHub Windows runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.
+The Python tests run on Linux. Each config must be current and pass the merge tool's schema check for the Sysmon version pinned in `sysmon/sources.yaml`, and each level must log what the level below it does. No exclusion may trust a binary listed by [LOLBAS](https://lolbas-project.github.io/). Each Sigma Sysmon log category must have its event on, bar raw disk reads at low and medium. `test/Sysmon.Tests.ps1` runs on a GitHub Windows runner: it installs Sysmon at each level, DNS tier and overlay, fires detections and reads each event back from `Microsoft-Windows-Sysmon/Operational`.

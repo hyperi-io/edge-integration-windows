@@ -213,6 +213,18 @@ $testCollector = {
         if ($status -match 'RunTimeStatus:\s*Active') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
         else { New-Check "Subscription $name" Fail "$status. wecutil gr $name gives the error, and Install-HyperiWecServer.ps1 retries an inactive one." }
     }
+    if ($subscriptions) {
+        # The drops in the subscriptions themselves, as the setting alone doesn't show what hosts run.
+        $queries = @($subscriptions | ForEach-Object { & wecutil.exe gs $_ /f:xml 2>$null }) -join "`n"
+        $noise = @([regex]::Matches($queries, '<!-- noise ([a-z0-9-]+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+        $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
+        $rules = if ($state) { $state.GetValue('Rules') }
+        if ($state) { $state.Dispose() }
+        $hklm.Dispose()
+        if ($rules) { New-Check 'Event rules' Pass "hyperi-agent $rules. Hosts leave out as noise: $(if ($noise) { $noise -join ', ' } else { 'nothing' })." }
+        else { New-Check 'Event rules' Warn 'No version recorded. Run Install-HyperiWecServer.ps1.' }
+    }
 }
 
 switch ($Stage) {

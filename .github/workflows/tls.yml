@@ -6,7 +6,7 @@ on:
   pull_request:
     paths: &tested
       - "tls/**"
-      - "compliance/**"
+      - "shared/compliance/**"
       - "test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/tls.yml"
