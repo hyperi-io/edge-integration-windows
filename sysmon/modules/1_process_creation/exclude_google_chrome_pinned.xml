@@ -1,15 +1,17 @@
 <Sysmon schemaversion="4.30">
-  <!-- sysmon-modular 1_process_creation/exclude_google_chrome.xml (MIT), each image anchored to an administrator-only folder. -->
+  <!-- sysmon-modular 1_process_creation/exclude_google_chrome.xml (MIT), each image anchored to an administrator-only folder. A helper is excluded only when Chrome started it. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <ProcessCreate onmatch="exclude">
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
           <CommandLine condition="begin with">"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --type=</CommandLine>
+          <ParentImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</Image>
           <CommandLine condition="begin with">"C:\Program Files\Google\Chrome\Application\chrome.exe" --type=</CommandLine>
+          <ParentImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</ParentImage>
         </Rule>
         <Image condition="begin with">C:\Program Files (x86)\Google\Update\</Image>
       </ProcessCreate>

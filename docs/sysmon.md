@@ -72,7 +72,7 @@ A new install is off. Without the parameter, a host keeps what it has, so an upg
 
 ## What it logs
 
-Each level logs everything the level below it does, bar one DNS case, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell. Medium and high leave out those programs' reverse lookups and lookups of OCSP and CRL hosts. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
+Each level logs everything the level below it does, bar one DNS case, and `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell. Medium and high leave out those programs' lookups of OCSP and CRL hosts, and medium their reverse lookups. Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
 | Event | low | medium | high |
 |---|---|---|---|
@@ -91,8 +91,8 @@ Each level logs everything the level below it does, bar one DNS case, and `test_
 DNS logging is picked apart from the level, from `sysmon/dns_tiers.toml`. Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither.
 
 - `targeted`: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
-- `standard`: as `full`, without lookups by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
-- `full`: every lookup except reverse lookups, those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
+- `standard`: as `full`, without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
+- `full`: every lookup except those by Defender for Endpoint (`MsSense.exe`), and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
 An overlay adds logging for what a host does, on top of any level. It never takes any away: the build rejects an overlay with an exclusion rule, and `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.toml`.
 

@@ -1,0 +1,12 @@
+<Sysmon schemaversion="4.50">
+  <!-- sysmon-modular 22_dns_query/exclude_local_machine.xml (MIT), without its reverse lookups. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <QueryName condition="end with">.msftncsi.com</QueryName>
+        <QueryName condition="end with">.localmachine</QueryName>
+        <QueryName condition="is">localhost</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

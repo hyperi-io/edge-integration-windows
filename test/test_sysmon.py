@@ -844,6 +844,7 @@ def test_image_load_is_logged_or_not(
 
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 CHROME_32 = CHROME.replace("Program Files", "Program Files (x86)")
+FIREFOX = r"C:\Program Files\Mozilla Firefox\firefox.exe"
 CONTROL = r"HKLM\System\CurrentControlSet"
 RUN = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
 TOOLBAR = r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Internet Explorer\Toolbar\Locked"
@@ -905,6 +906,11 @@ def svchost(parent: str) -> dict[str, str]:
     image = r"C:\Windows\system32\svchost.exe"
     command = f"{image} -k netsvcs"
     return {"Image": image, "CommandLine": command, "ParentImage": parent}
+
+
+def chrome_helper(parent: str) -> dict[str, str]:
+    command = f'"{CHROME}" --type=renderer'
+    return {"Image": CHROME, "CommandLine": command, "ParentImage": parent}
 
 
 def new_key(target: str) -> dict[str, str]:
@@ -1075,6 +1081,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("ProcessTampering", {"Image": r"C:\Tools\unknown process.exe"}, ""),
         ("ProcessTampering", {"Image": "<unknown process>"}, None),
+        ("ProcessTampering", {"Image": FIREFOX}, ""),
         (
             "FileCreate",
             {"Image": OUTLOOK, "TargetFilename": rf"{OUTLOOK_DATA}\Outlook.xml"},
@@ -1135,12 +1142,26 @@ def start_type(service: str, details: str) -> dict[str, str]:
             {"Image": MPCMDRUN, "ParentImage": WORD},
             "T1137",
         ),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Windows\System32\wermgr.exe", "ParentImage": WORD},
+            "T1137",
+        ),
+        ("ProcessCreate", chrome_helper(CHROME), None),
+        ("ProcessCreate", chrome_helper(WORD), "T1137"),
     ],
 )
 def test_event_is_logged_or_not(
     level: str, event: str, fields: Mapping[str, str], technique: str | None
 ) -> None:
     tag = event_tag(sysmon_build.reference(level), event, fields)
+    assert_tag(tag, technique)
+
+
+@pytest.mark.parametrize(("level", "technique"), [("medium", None), ("high", LOGGED)])
+def test_full_dns_logs_reverse_lookups(level: str, technique: str | None) -> None:
+    fields = {"Image": POWERSHELL, "QueryName": "a.example.ip6.arpa"}
+    tag = event_tag(sysmon_build.reference(level), "DnsQuery", fields)
     assert_tag(tag, technique)
 
 

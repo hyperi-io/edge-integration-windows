@@ -13,7 +13,7 @@ Sysmon drops an event that matches an exclusion, and malware picks its own file 
 
 Three more stay although any program can match them:
 
-- a DNS name whose owner is trusted, and reverse lookups, both covered below
+- a DNS name whose owner is trusted, and in the `standard` tier reverse lookups, both covered below
 - a process opened with one of four access masks that can only query it or wait for it to end
 - a registry key being created, as the value set in it is logged. Keys that work empty are logged: `MiniNt`, which stops the event log, and those that register an AMSI, credential or pre-logon provider, a browser helper object or a shell handler such as a context menu
 
@@ -27,7 +27,7 @@ Some events are cheaper to log whole than to filter well. Every driver load (eve
 
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
-DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. Reverse lookups are excluded for their volume, so DNS tunnelling through a reverse zone an attacker owns isn't logged. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
+DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. The `standard` tier excludes reverse lookups for their volume, so only `full` logs DNS tunnelling through a reverse zone an attacker owns. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
 
 Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, along with the rules on every service's registry key and on every program Explorer starts. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks. `FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any use of `reg.exe` (T1012). An overlay's rules go ahead of the level's, so a program `w3wp.exe` starts is tagged as a web shell's.
 
