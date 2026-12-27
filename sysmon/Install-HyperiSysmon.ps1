@@ -251,11 +251,13 @@ function Remove-AttackLabel {
     $document = New-Object Xml.XmlDocument
     $document.PreserveWhitespace = $true
     $document.Load($ConfigFile)
-    foreach ($named in @($document.SelectNodes("//*[contains(@name, 'technique_')]"))) {
+    $labelled = @($document.SelectNodes("//*[contains(@name, 'technique_')]"))
+    foreach ($named in $labelled) {
         $kept = @($named.GetAttribute('name').Trim() -split '\s*,\s*(?=\w+=)' | Where-Object { $_ -notlike 'technique_*' }) -join ','
         if ($kept) { $named.SetAttribute('name', $kept) } else { $named.RemoveAttribute('name') }
     }
-    $document.Save($ConfigFile)
+    # Saving changes line endings, and with them the hash.
+    if ($labelled) { $document.Save($ConfigFile) }
 }
 
 function Lock-File {

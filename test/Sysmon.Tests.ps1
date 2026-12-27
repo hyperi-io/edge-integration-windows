@@ -767,6 +767,16 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $loaded | Should -Not -Match 'technique_'
     }
 
+    It 'loads a config with no technique as it is' {
+        $own = Join-Path $TestDrive 'no-technique.xml'
+        $text = (Get-Content -LiteralPath $script:Low -Raw) -replace 'technique_id=[^"]*?,rule=', 'rule=' -replace '\r?\n', "`r`n"
+        ([xml]$text).SelectNodes("//*[contains(@name, 'technique_')]").Count | Should -Be 0
+        [IO.File]::WriteAllText($own, $text)
+        $result = & $script:Installer -ConfigPath $own -AcceptEula
+        $result.AttackLabels | Should -Be 'off'
+        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $own -Algorithm SHA256).Hash
+    }
+
     It 'takes a record it does not know as off' {
         Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels -Value 'true'
         (& $script:Installer -ConfigPath $script:Low -AcceptEula).AttackLabels | Should -Be 'off'

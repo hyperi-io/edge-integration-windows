@@ -116,16 +116,16 @@ Every level already logs writes of `.aspx`, `.asp`, `.asa`, `.ashx`, `.asmx`, `.
 
 ## What it costs
 
-`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 tries at a TCP connection. Medians of five rounds (`-Repeat 5`) in the `bench` job of `.github/workflows/windows.yml`, on a GitHub-hosted Windows Server 2025 runner ([the run](https://github.com/hyperi-io/edge-integration-windows/actions/runs/52029191821)):
+`test/Measure-Sysmon.ps1` runs one workload with Sysmon off, then at each level: 200 process starts, file writes and registry writes, 50 DNS lookups and 50 tries at a TCP connection. Medians of five rounds (`-Repeat 5`) in the `bench` job of `.github/workflows/windows.yml`, on a GitHub-hosted Windows Server 2025 runner ([the run](https://github.com/hyperi-io/edge-integration-windows/actions/runs/52125160767)):
 
 | Level | Workload (ms) | Sysmon CPU (ms) | Events |
 |---|---:|---:|---:|
-| off | 2,583 | 0 | 0 |
-| low | 3,242 | 484 | 524 |
-| medium | 3,179 | 391 | 519 |
-| high | 3,200 | 328 | 935 |
+| off | 2,641 | 0 | 0 |
+| low | 2,994 | 281 | 536 |
+| medium | 2,979 | 250 | 536 |
+| high | 3,094 | 266 | 942 |
 
-The three levels' CPU times overlap from round to round. Each round measured Sysmon off, ran the workload once on low unmeasured, then measured low, medium and high. The counts include a few events from Windows itself, which is why low's can be above medium's. This is one host and one workload, too little to size a host from.
+The three levels' CPU times overlap from round to round. Each round measured Sysmon off, ran the workload once on low unmeasured, then measured low, medium and high. The counts include a few events from Windows itself, which is why low's can match medium's. This is one host and one workload, too little to size a host from.
 
 ## Where the rules come from
 
