@@ -571,7 +571,6 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <TargetObject condition="contains" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\Control\WMI\Autologger\EventLog-</TargetObject>
-        <NewName condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\Control\MiniNt</NewName>
         <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug\Debugger</TargetObject>
         <TargetObject condition="end with" name="technique_id=T1112,technique_name=Modify Registry">\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\AeDebug\Debugger</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1685,technique_name=Disable or Modify Tools">\SOFTWARE\Microsoft\AMSI\Providers\</TargetObject>

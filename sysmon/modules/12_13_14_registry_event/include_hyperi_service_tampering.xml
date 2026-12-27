@@ -16,7 +16,6 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <TargetObject condition="contains" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\Control\WMI\Autologger\EventLog-</TargetObject>
-        <NewName condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log">\Control\MiniNt</NewName>
       </RegistryEvent>
     </RuleGroup>
   </EventFiltering>

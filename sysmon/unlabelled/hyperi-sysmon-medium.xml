@@ -571,7 +571,6 @@
           <Details condition="is">DWORD (0x00000004)</Details>
         </Rule>
         <TargetObject condition="contains" name="rule=include_hyperi_service_tampering">\Control\WMI\Autologger\EventLog-</TargetObject>
-        <NewName condition="end with" name="rule=include_hyperi_service_tampering">\Control\MiniNt</NewName>
         <TargetObject condition="end with" name="rule=include_aedebug_debugger_changes">\SOFTWARE\Microsoft\Windows NT\CurrentVersion\AeDebug\Debugger</TargetObject>
         <TargetObject condition="end with" name="rule=include_aedebug_debugger_changes">\SOFTWARE\WOW6432Node\Microsoft\Windows NT\CurrentVersion\AeDebug\Debugger</TargetObject>
         <TargetObject condition="contains" name="rule=include_amsi_provider_changes">\SOFTWARE\Microsoft\AMSI\Providers\</TargetObject>

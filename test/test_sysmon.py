@@ -767,6 +767,14 @@ def event_tag(config: Path, name: str, fields: Mapping[str, str]) -> str | None:
     return None
 
 
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_registry_rules_use_the_fields_of_one_event(level: str) -> None:
+    # Sysmon rejects a config with Details (event 13) and NewName (event 14) rules.
+    events = ET.parse(sysmon_build.reference(level)).getroot().iter("RegistryEvent")
+    used = {node.tag for event in events for node in event.iter()}
+    assert not {"Details", "NewName"} <= used
+
+
 # An event that must be logged, whatever its tag.
 LOGGED = "logged"
 
@@ -988,7 +996,6 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("RegistryEvent", start_type("mpssvc", DISABLED), "T1686.003"),
         ("RegistryEvent", start_type("VSS", DISABLED), "T1490"),
         ("RegistryEvent", {"TargetObject": EVENT_AUTOLOGGER}, "T1685.001"),
-        ("RegistryEvent", {"NewName": MININT, "TargetObject": "a"}, "T1685.001"),
         ("RegistryEvent", {"TargetObject": WEBCAM, "Image": FAKE_CHROME}, "T1125"),
         ("RegistryEvent", {"TargetObject": WEBCAM, "Image": CHROME}, None),
         ("FileCreate", {"TargetFilename": r"C:\a\Startup\a.lnk"}, "T1547.001"),
