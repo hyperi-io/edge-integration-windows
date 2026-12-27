@@ -47,7 +47,6 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.CommandLine -like "*$($t.Marker)*" -and $t.Event.RuleName -like '*T1685*' }
         }
         @{
-            # Only a rule whose spaces Sysmon keeps tells a hive from a key under it.
             Name    = 'export of a key under SYSTEM, without the ATT&CK tag of the whole hive'
             EventId = 1
             Fires   = 'low', 'medium', 'high'
@@ -436,6 +435,12 @@ BeforeAll {
         return $null
     }
 
+    function Get-LoadedText {
+        # The rules Sysmon has loaded, whose text is UTF-16.
+        $rules = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters').Rules
+        return [Text.Encoding]::GetEncoding(28591).GetString([byte[]]$rules) -replace "`0"
+    }
+
     function Install-Sysmon {
         # sysmon -c returns before the service applies the rules, which it logs as event 16.
         param([hashtable]$Arguments)
@@ -696,7 +701,7 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
     }
 
     It 'takes the DNS tier and the overlay without labels too' {
-        $names = [Text.Encoding]::GetEncoding(28591).GetString([byte[]](Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters').Rules) -replace "`0"
+        $names = Get-LoadedText
         $names | Should -Match 'rule=include_'
         $names | Should -Not -Match 'technique_id='
         $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -730,40 +735,23 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $again.AttackLabels | Should -Be 'off'
     }
 
-    It 'loads its own copy without labels, not one planted beside the config' {
-        $given = Join-Path $TestDrive 'site.xml'
-        Copy-Item -LiteralPath $script:Low -Destination $given
-        New-Item -ItemType Directory -Path (Join-Path $TestDrive 'unlabelled') | Out-Null
-        # It logs the same events and has a name of ours, so its place alone rules it out.
-        $planted = (Get-Content -LiteralPath $script:Low -Raw) -replace 'name="technique_id=[^"]*"', 'name="planted"'
-        Set-Content -LiteralPath (Join-Path $TestDrive 'unlabelled\hyperi-sysmon-low.xml') -Value $planted -NoNewline
-        $result = & $script:Installer -ConfigPath $given -AcceptEula
-        $result.AttackLabels | Should -Be 'off'
-        $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'unlabelled\hyperi-sysmon-low.xml') -Algorithm SHA256).Hash
-    }
-
-    It 'loads an edited config as it is, warns of its ids, and changes nothing on a second run' {
+    It 'takes the technique off the names of an edited config, and changes nothing on a second run' {
         $own = Join-Path $TestDrive 'own.xml'
         (Get-Content -LiteralPath $script:Low -Raw).Replace('>whoami.exe<', '>whoami2.exe<') | Set-Content -LiteralPath $own -NoNewline
-        $result = & $script:Installer -ConfigPath $own -Overlay webserver -AttackLabels off -AcceptEula -WarningVariable warned -WarningAction SilentlyContinue
-        $result.Action | Should -Be 'ConfigUpdated'
-        "$warned" | Should -BeLike '*own.xml has ATT&CK technique ids*'
-        $loaded = [Text.Encoding]::GetEncoding(28591).GetString([byte[]](Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters').Rules) -replace "`0"
+        (& $script:Installer -ConfigPath $own -Overlay webserver -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        $loaded = Get-LoadedText
         $loaded | Should -Match 'whoami2\.exe'
-        $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula -WarningAction SilentlyContinue
+        $loaded | Should -Not -Match 'technique_id='
+        $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula
         $again.Action | Should -Be 'Unchanged'
         $again.AttackLabels | Should -Be 'off'
     }
 
-    It 'leaves no record of a config where a change of labels fails to load' {
+    It 'keeps the last choice where a change of it fails to load' {
         $newer = Join-Path $TestDrive 'newer.xml'
         New-NewerConfig -From $script:Low -To $newer
-        $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
-        # As if this config had loaded before the change.
-        Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value (Get-FileHash -LiteralPath $newer -Algorithm SHA256).Hash
         { & $script:Installer -ConfigPath $newer -AttackLabels on -AcceptEula } | Should -Throw
-        (Get-ItemProperty -LiteralPath $record).PSObject.Properties.Name | Should -Not -Contain 'ConfigFileHash'
-        & $script:Installer -ConfigPath $script:Low -AttackLabels off -AcceptEula | Out-Null
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
     }
 
     It 'reads a read-only config' {
@@ -772,13 +760,6 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         [IO.File]::SetAttributes($given, [IO.FileAttributes]::ReadOnly)
         try { (& $script:Installer -ConfigPath $given -Overlay sql -AcceptEula).Action | Should -Be 'ConfigUpdated' }
         finally { [IO.File]::SetAttributes($given, [IO.FileAttributes]::Normal) }
-    }
-
-    It 'stops where the configs without labels are missing' {
-        $alone = Join-Path $TestDrive 'alone'
-        New-Item -ItemType Directory -Path $alone | Out-Null
-        Copy-Item -LiteralPath $script:Installer -Destination $alone
-        { & (Join-Path $alone 'Install-HyperiSysmon.ps1') -ConfigPath $script:Low -AcceptEula } | Should -Throw '*without ATT&CK labels not found*'
     }
 
     It 'turns back on' {
@@ -992,12 +973,9 @@ Describe 'Install-HyperiSysmon -Uninstall' {
         (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
     }
 
-    It 'keeps the choice of labels when an install fails' {
-        try {
-            { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AttackLabels on -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
-            (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'on'
-        }
-        finally { & $script:Installer -Uninstall | Out-Null }
+    It 'records nothing when an install fails' {
+        { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AttackLabels on -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
     }
 }
 
@@ -1070,7 +1048,7 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
         # A new install has no labels.
-        $script:Second.ConfigHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'unlabelled\hyperi-sysmon-high.xml') -Algorithm SHA256).Hash
+        $script:Second.AttackLabels | Should -Be 'off'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
 }

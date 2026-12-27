@@ -91,7 +91,6 @@ rule=include_local_account_creation
 rule=include_local_port_monitor
 rule=include_lsa_package_changes
 rule=include_lsass_access
-rule=include_lsass_comsvcs_dump
 rule=include_lsass_dump_files
 rule=include_macros
 rule=include_mavinject

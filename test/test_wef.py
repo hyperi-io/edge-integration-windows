@@ -179,15 +179,16 @@ def event_ids(condition: str) -> set[int] | None:
 
 
 def providers(condition: str) -> set[str]:
-    """Return the providers a query's filter names."""
+    """Return the providers a query's filter names, in lower case."""
     named = " ".join(re.findall(r"Provider\[(.*?)\]", condition))
-    return set(re.findall(r"""@Name\s*=\s*['"]([^'"]+)""", named))
+    names = re.findall(r"""@Name\s*=\s*['"]([^'"]+)""", named)
+    return {name.casefold() for name in names}
 
 
 def selects(condition: str, provider: str, event: int) -> bool:
     """Return whether a query's filter takes an event id from a provider."""
     named, ids = providers(condition), event_ids(condition)
-    return (not named or provider in named) and (ids is None or event in ids)
+    return (not named or provider.casefold() in named) and (ids is None or event in ids)
 
 
 @pytest.mark.parametrize(
@@ -198,7 +199,7 @@ def selects(condition: str, provider: str, event: int) -> bool:
         ("*[System[(EventID=1 or EventID = 2)]]", "", 12, False),
         ("*[System[(EventID >= 5 and EventID <= 7)]]", "", 7, True),
         ("*[System[(EventID >= 5 and EventID <= 7)]]", "", 8, False),
-        ("*[System[Provider[@Name='a']]]", "a", 9, True),
+        ("*[System[Provider[@Name='a']]]", "A", 9, True),
         ('*[System[Provider[@Name="a"]]]', "a", 9, True),
         ("*[System[Provider[@Name='a' or @Name='b']]]", "b", 9, True),
         ("*[System[Provider[@Name='a']]]", "c", 9, False),
@@ -213,9 +214,6 @@ def test_selects(condition: str, provider: str, event: int, taken: bool) -> None
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:
     root = ET.parse(WEF / "hyperi-wef-queries.xml").getroot()
     queries = [(s.get("Path"), s.text or "") for s in root.iter("Select")]
-    named: set[str] = set()
-    for _, condition in queries:
-        named |= providers(condition)
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert rows
@@ -223,7 +221,8 @@ def test_attack_lookup_rows_are_events_a_query_selects() -> None:
         event, provider = int(row["event_id"]), row["provider"]
         on_channel = [text for path, text in queries if path == row["channel"]]
         assert any(selects(text, provider, event) for text in on_channel), row
-        assert not provider or provider in named, f"no query names {provider}"
+        named = set().union(*(providers(text) for text in on_channel))
+        assert not provider or provider.casefold() in named, f"no query names {row}"
 
 
 @pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])

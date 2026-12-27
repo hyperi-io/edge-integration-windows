@@ -34,4 +34,3 @@
 /sysmon/hyperi-sysmon-*.xml linguist-generated
 /sysmon/dns/** linguist-generated
 /sysmon/overlays/** linguist-generated
-/sysmon/unlabelled/** linguist-generated

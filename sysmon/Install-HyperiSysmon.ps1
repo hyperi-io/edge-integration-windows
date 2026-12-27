@@ -35,11 +35,9 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
-RuleName, off the name of the rule's file. A rule that fits no technique has
-neither. Left out, a host keeps what the last run gave it, and a new one is off.
-The configs without labels are in unlabelled\ beside this script. A config of
-your own has none there, so it loads as it is, with a warning if its rules have
-technique ids.
+RuleName, ahead of the name of the rule's file. off leaves the file's name alone.
+A rule that fits no technique has neither. Left out, a host keeps what it has,
+and a new one is off.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -183,9 +181,9 @@ function Copy-SysmonSource {
 function Set-DnsTier {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
-    param([string]$ConfigFile, [string]$Tier, [string]$Folder)
+    param([string]$ConfigFile, [string]$Tier)
 
-    $fragmentPath = Join-Path $Folder "dns\hyperi-dns-$Tier.xml"
+    $fragmentPath = Join-Path $PSScriptRoot "dns\hyperi-dns-$Tier.xml"
     if (-not (Test-Path -LiteralPath $fragmentPath)) {
         throw "DNS tier file not found: $fragmentPath"
     }
@@ -208,9 +206,9 @@ function Add-Overlay {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # An overlay include joins the level's include filter for that event, only where one exists, so it never
     # narrows an event the level logs in full. An overlay's empty exclude logs the event in full.
-    param([string]$ConfigFile, [string]$Name, [string]$Folder)
+    param([string]$ConfigFile, [string]$Name)
 
-    $overlayPath = Join-Path $Folder "overlays\hyperi-overlay-$Name.xml"
+    $overlayPath = Join-Path $PSScriptRoot "overlays\hyperi-overlay-$Name.xml"
     if (-not (Test-Path -LiteralPath $overlayPath)) {
         throw "Overlay file not found: $overlayPath"
     }
@@ -243,37 +241,19 @@ function Add-Overlay {
     $document.Save($ConfigFile)
 }
 
-function Get-NamelessConfig {
-    # A config with its rule and group names taken out, so two that log the same events are equal.
-    param([string]$Path)
-
-    $document = New-Object Xml.XmlDocument
-    $document.Load($Path)
-    foreach ($named in @($document.SelectNodes('//*[@name]'))) { $named.RemoveAttribute('name') }
-    return $document.OuterXml
-}
-
 function Remove-AttackLabel {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
-    # Swaps the staged config for the copy without labels that logs the same events. The copies come from this
-    # script's folder, because a user may be able to write beside -ConfigPath.
+    # Our names have the technique ahead of rule=<module file>, which stays.
     param([string]$ConfigFile)
 
-    $folder = Join-Path $PSScriptRoot 'unlabelled'
-    if (-not (Test-Path -LiteralPath $folder)) { throw "Configs without ATT&CK labels not found: $folder" }
-    $wanted = Get-NamelessConfig -Path $ConfigFile
-    foreach ($copy in @(Get-ChildItem -LiteralPath $folder -Filter 'hyperi-sysmon-*.xml' -File)) {
-        if ((Get-NamelessConfig -Path $copy.FullName) -ceq $wanted) {
-            # Copy-Item would bring a read-only attribute with it.
-            [IO.File]::WriteAllBytes($ConfigFile, [IO.File]::ReadAllBytes($copy.FullName))
-            return
-        }
-    }
     $document = New-Object Xml.XmlDocument
+    $document.PreserveWhitespace = $true
     $document.Load($ConfigFile)
-    if ($document.SelectSingleNode("//*[contains(@name, 'technique_id=')]")) {
-        Write-Warning "$ConfigPath has ATT&CK technique ids and no copy without them in $folder, so its rules keep them."
+    foreach ($named in @($document.SelectNodes("//*[contains(@name, 'technique_id=')]"))) {
+        $kept = @($named.GetAttribute('name') -split ',(?=\w+=)' | Where-Object { $_ -notlike 'technique_*' }) -join ','
+        if ($kept) { $named.SetAttribute('name', $kept) } else { $named.RemoveAttribute('name') }
     }
+    $document.Save($ConfigFile)
 }
 
 function Lock-File {
@@ -378,19 +358,14 @@ function Save-Label {
     $machine = Get-LocalMachine
     try {
         $key = $machine.CreateSubKey($StateKey)
-        try {
-            # -ConfigPath is the same file with labels or without, so its hash would say this change had loaded.
-            if ($key.GetValue('AttackLabels') -ne $Labels) { $key.DeleteValue('ConfigFileHash', $false) }
-            $key.SetValue('AttackLabels', $Labels)
-        }
-        finally { $key.Dispose() }
+        try { $key.SetValue('AttackLabels', $Labels) } finally { $key.Dispose() }
     }
     finally { $machine.Dispose() }
 }
 
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash)
+    param([string]$ConfigFileHash, [string]$Labels)
 
     $machine = Get-LocalMachine
     try {
@@ -398,6 +373,7 @@ function Save-State {
         try {
             $key.SetValue('RulesHash', (Get-RulesHash))
             $key.SetValue('ConfigFileHash', $ConfigFileHash)
+            $key.SetValue('AttackLabels', $Labels)
             $key.SetValue('DnsTier', [string]$DnsTier)
             $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
         }
@@ -552,15 +528,9 @@ try {
     $labels = $AttackLabels
     if (-not $labels) { $labels = Get-Recorded -Name AttackLabels }
     if (-not $labels) { $labels = 'off' }
-    # Recorded before anything changes, so a run that fails after an uninstall keeps the choice.
-    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", "Record ATT&CK labels $labels")) { Save-Label -Labels $labels }
-    $fragments = $PSScriptRoot
-    if ($labels -eq 'off') {
-        $fragments = Join-Path $PSScriptRoot 'unlabelled'
-        Remove-AttackLabel -ConfigFile $config
-    }
-    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier -Folder $fragments }
-    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name -Folder $fragments }
+    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
+    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
+    if ($labels -eq 'off') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -619,7 +589,7 @@ try {
         }
     }
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash
+        Save-State -ConfigFileHash $configFileHash -Labels $labels
     }
     [pscustomobject]@{
         Action     = $action

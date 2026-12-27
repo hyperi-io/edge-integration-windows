@@ -45,93 +45,70 @@ def filters(path: Path) -> dict[tuple[str, str], set[str]]:
 
 
 @pytest.fixture(scope="session")
-def written(tmp_path_factory: pytest.TempPathFactory) -> dict[bool, Path]:
-    """Build every config into a scratch folder, one with labels and one without."""
-    folders = {}
-    for labels in (True, False):
-        folders[labels] = tmp_path_factory.mktemp("sysmon")
-        sysmon_build.write_all(folders[labels], labels=labels)
-    return folders
+def written(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Build every config into a scratch folder."""
+    folder = tmp_path_factory.mktemp("sysmon")
+    sysmon_build.write_all(folder)
+    return folder
 
 
 @pytest.fixture(scope="session")
-def rendered(written: dict[bool, Path]) -> dict[str, Path]:
-    """Return the new build of every level and DNS tier, with labels."""
-    home = sysmon_build.committed(labels=True)
+def rendered(written: Path) -> dict[str, Path]:
+    """Return the new build of every level and DNS tier."""
     places = {level: sysmon_build.reference(level) for level in sysmon_build.LEVELS}
     places |= {f"dns-{tier}": sysmon_build.dns_reference(tier) for tier in TIERS}
-    return {n: written[True] / path.relative_to(home) for n, path in places.items()}
+    home = sysmon_build.SYSMON
+    return {name: written / path.relative_to(home) for name, path in places.items()}
 
 
 def configs(folder: Path) -> set[Path]:
     """Return the place of every built config in a folder."""
-    places = {path.relative_to(folder) for path in folder.rglob("hyperi-*.xml")}
-    return {place for place in places if place.parts[0] != "unlabelled"}
+    return {path.relative_to(folder) for path in folder.rglob("hyperi-*.xml")}
 
 
 def rule_names(config: Path) -> list[str]:
     return [node.get("name", "") for node in ET.parse(config).iter()]
 
 
-def nameless(config: Path) -> str:
-    """Return a config's text, comments too, with every rule and group name out.
-
-    The installer pairs a config with its unlabelled copy the same way.
-    """
-    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
-    root = ET.parse(config, parser).getroot()
-    for node in root.iter():
-        node.attrib.pop("name", None)
-    return ET.tostring(root, encoding="unicode")
-
-
-@pytest.mark.parametrize("labels", [True, False], ids=["labelled", "unlabelled"])
-def test_configs_are_current(written: dict[bool, Path], labels: bool) -> None:
-    folder = sysmon_build.committed(labels=labels)
-    assert configs(folder) == configs(written[labels])
+def test_configs_are_current(written: Path) -> None:
+    folder = sysmon_build.SYSMON
+    assert configs(folder) == configs(written)
     for place in configs(folder):
-        assert filecmp.cmp(written[labels] / place, folder / place, shallow=False), (
-            f"{folder.name}/{place} is stale: "
+        assert filecmp.cmp(written / place, folder / place, shallow=False), (
+            f"sysmon/{place} is stale: "
             "run `uv run --locked python sysmon_build.py render` in test/"
         )
 
 
-def test_unlabelled_configs_differ_in_names_alone(written: dict[bool, Path]) -> None:
-    for place in configs(written[False]):
-        path, labelled = written[False] / place, written[True] / place
-        assert nameless(path) == nameless(labelled), f"{place} logs something else"
-        for plain, name in zip(rule_names(path), rule_names(labelled), strict=True):
-            assert "technique_" not in plain
-            if "technique_" in name:
-                assert plain, f"{place}: {name} has no plain name"
-            else:
-                assert plain == name
-
-
-def test_plain_rule_names_never_change(written: dict[bool, Path]) -> None:
+def test_names_without_labels_never_change(written: Path) -> None:
     # Sites search on these names, and a renamed module file would change one.
     names: set[str] = set()
-    for place in configs(written[False]):
-        names.update(rule_names(written[False] / place))
+    for place in configs(written):
+        for name in rule_names(written / place):
+            found = re.search(r"(?:^|,)(rule=.*)", name)
+            assert found or "technique_" not in name, f"{place}: {name} has no rule="
+            if found:
+                names.add(found[1])
     listed = Path(__file__).with_name("sysmon_rule_names.txt")
-    assert sorted(n for n in names if n.startswith("rule=")) == (
-        listed.read_text(encoding="utf-8").splitlines()
-    ), f"{listed.name} lists other names"
+    assert sorted(names) == listed.read_text(encoding="utf-8").splitlines(), (
+        f"{listed.name} lists other names"
+    )
 
 
 @pytest.mark.parametrize(
-    ("name", "plain"),
+    ("name", "found"),
     [
-        ("technique_id=T1003,technique_name=OS Credential Dumping", "rule=include_x"),
-        ("technique_id=T1,technique_name=Hide, or seek", "rule=include_x"),
-        ("technique_id=T1546,technique_name=a,rule=AI hooks: Kiro", KIRO),
-        ("rule=AI hooks: Kiro,technique_id=T1546,technique_name=a", KIRO),
-        ("", "rule=include_x"),
+        (
+            "technique_id=T1,technique_name=a, b",
+            "technique_id=T1,technique_name=a, b,X",
+        ),
+        (f"technique_id=T1546,technique_name=a,{KIRO}", None),
+        (KIRO, None),
     ],
 )
-def test_plain_name(name: str, plain: str) -> None:
-    found = sysmon_build.plain_name(name, "10_process_access/include_x.xml")
-    assert found == plain
+def test_full_name(name: str, found: str | None) -> None:
+    wanted = found.replace("X", "rule=include_x") if found else name
+    assert sysmon_build.full_name(name, "10_process_access/include_x.xml") == wanted
 
 
 def test_current_name() -> None:
@@ -1069,7 +1046,14 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "T1012",
         ),
         ("ProcessCreate", command("rundll32.exe", COMSVCS_BY_NUMBER), "T1003.001"),
+        ("ProcessCreate", command("reg.exe", "save HKLM\\SYSTEM\tC:\\a"), "T1003"),
+        (
+            "ProcessCreate",
+            command("rundll32.exe", "comsvcs.dll,#-65512 6 a"),
+            "T1003.001",
+        ),
         ("ProcessCreate", command("net.exe", "user /domain"), "T1087.002"),
+        ("ProcessCreate", command("net.exe", r"user a /homedir:\a/add"), "T1087.001"),
         ("ProcessCreate", command("net.exe", "user a /delete"), "T1531"),
         ("ProcessCreate", command("net.exe", "user a /active:no"), "T1531"),
         ("ProcessCreate", command("net.exe", "user a /active:yes"), "T1098"),

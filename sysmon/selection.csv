@@ -290,7 +290,7 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/include_installutil.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_living_off_the_land.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_local_account_creation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
-1_process_creation/include_lsass_comsvcs_dump.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_lsass_comsvcs_dump.xml,sysmon-modular,n,n,n,y,"Replaced by 1_process_creation/include_hyperi_exact_techniques.xml, which also takes the entry point by its number"
 1_process_creation/include_mavinject.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_microsoft_cmstp.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_msbuild.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
@@ -511,5 +511,5 @@ module,source,low,medium,high,reviewed,reason
 12_13_14_registry_event/include_hyperi_port_proxy.xml,hyperi,y,y,y,y,"Port forwards, which Nextron's rule on the key itself does not match"
 12_13_14_registry_event/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's saved results by another account"
 26_file_delete_detected/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Deletes of the HyperI TLS check's script, lists or profile, which administrators alone can make"
-1_process_creation/include_hyperi_exact_techniques.xml,hyperi,y,y,y,y,"Command lines that show one technique: a registry hive saved, LSASS dumped through comsvcs.dll, an account added"
+1_process_creation/include_hyperi_exact_techniques.xml,hyperi,y,y,y,y,"Command lines that show one technique: a registry hive saved, LSASS dumped through comsvcs.dll, an account listed, added, changed or removed"
 12_13_14_registry_event/include_hyperi_service_tampering.xml,hyperi,y,y,y,y,"Defender's filter driver, the firewall, shadow copies or an event log autologger turned off"

@@ -71,14 +71,14 @@ The host also has no Sysmon if Windows can't delete Sysmon's service, because it
 
 ## ATT&CK labels
 
-Sysmon writes the name of the rule that matched in each event's `RuleName`. With `-AttackLabels on` that name has the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique, and with `off` it names the file the rule came from. A rule that fits no technique has no name, or one of its own, either way. So does an event no include rule matched, such as a named pipe at high. The rules log the same events either way.
+Sysmon writes the name of the rule that matched in each event's `RuleName`. That name has the file the rule came from, and with `-AttackLabels on` the rule's [MITRE ATT&CK](https://attack.mitre.org/) technique ahead of it. A rule that fits no technique has no name, or one of its own, either way. So does an event no include rule matched, such as a named pipe at high. The rules log the same events either way.
 
 | `-AttackLabels` | `RuleName` of `whoami.exe` starting |
 |---|---|
-| `on` | `technique_id=T1033,technique_name=System Owner/User Discovery` |
+| `on` | `technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land` |
 | `off` | `rule=include_living_off_the_land` |
 
-A new install is off. Without the parameter, a host keeps what the last run gave it, so an upgrade doesn't break a search on the technique ids. The `off` configs are in `sysmon/unlabelled/`. The installer finds the one that logs the same events as `-ConfigPath`, so the command is the same for both. A config of your own has none there, so it loads as it is, with a warning if its rules have technique ids.
+A new install is off. Without the parameter, a host keeps what it has, so an upgrade doesn't break a search on the technique ids. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. The `ConfigHash` it returns is then not the file's.
 
 ## What it logs
 

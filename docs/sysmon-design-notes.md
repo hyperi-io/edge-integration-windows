@@ -41,9 +41,9 @@ Sysmon tags an event with the `RuleName` of the first include rule that matches 
 
 `sysmon/corrections.toml` changes sysmon-modular rules that match the wrong thing, in the build's own copy. It covers names matched as part of another word, such as `at.exe` in `netstat.exe`, and rules that skip a program by a path anyone can copy. The build fails when a new pin no longer has the text.
 
-With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...`. Where a module gives a rule none, `sysmon/attack.csv` does, and the build adds it to its own copy of the module. A row names a module and a piece of the rule's text, and the first row that matches wins. The technique's name comes from `attack/attack.json`. An empty id records that no technique fits, such as a rule on a file type alone. `test_every_rule_has_an_attack_decision` fails on a rule with no row, so a new sysmon-modular pin can't bring one in unnoticed.
+With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...,rule=...`. Where a module gives a rule none, `sysmon/attack.csv` does, and the build adds it to its own copy of the module. A row names a module and a piece of the rule's text, and the first row that matches wins. The technique's name comes from `attack/attack.json`. An empty id records that no technique fits, such as a rule on a file type alone. `test_every_rule_has_an_attack_decision` fails on a rule with no row. A row with no text takes every rule its module has left, so read the configs' diff after a new sysmon-modular pin.
 
-Sysmon can't change a rule's name as it runs, so each config is built twice, and the copy in `sysmon/unlabelled/` names each of those rules after its module file. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels, and a host with no record gets none.
+Each of those names ends in `rule=` and the module's file. With labels off, the installer takes the technique out and leaves that. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels, and a host with no record gets none.
 
 ## Image loads are matched by path
 

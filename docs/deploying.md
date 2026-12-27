@@ -1,6 +1,6 @@
 # Deploying
 
-The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/`, `overlays/` and `unlabelled/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
+The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
 Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible role runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a medium host:
 
@@ -71,7 +71,7 @@ Deploy the application as Required to keep it on. To repair drift between deploy
 
 ## Ansible
 
-The `hyperi_sysmon` role copies the installer, the level config, `dns/`, `overlays/` and `unlabelled/` to `C:\Program Files\HyperI\Sysmon`, which only administrators can write to, then runs the installer. It reports changed when the installer's `Action` is anything but `Unchanged`. It needs the `ansible.windows` collection:
+The `hyperi_sysmon` role copies the installer, the level config, `dns/` and `overlays/` to `C:\Program Files\HyperI\Sysmon`, which only administrators can write to, then runs the installer. It reports changed when the installer's `Action` is anything but `Unchanged`. It needs the `ansible.windows` collection:
 
 ```console
 ansible-galaxy collection install -r collections/requirements.yml

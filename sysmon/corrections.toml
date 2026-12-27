@@ -17,8 +17,8 @@ to = 'condition="contains any">/c ls;/c dir;/c "ls;/c "dir<'
 [[correction]]
 module = "1_process_creation/include_registry_hive_dump.xml"
 reason = "An export of any key under SYSTEM matched, and only the whole hive has the boot key"
-from = '>HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM<'
-to = '>HKLM\SYSTEM ;HKLM\SYSTEM";HKEY_LOCAL_MACHINE\SYSTEM ;HKEY_LOCAL_MACHINE\SYSTEM"<'
+from = '>HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM</CommandLine>'
+to = '>HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM</CommandLine><CommandLine condition="excludes any">HKLM\SYSTEM\;HKEY_LOCAL_MACHINE\SYSTEM\</CommandLine>'
 
 [[correction]]
 module = "1_process_creation/include_firewall_disable_commands.xml"

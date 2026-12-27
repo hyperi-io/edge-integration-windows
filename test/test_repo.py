@@ -53,7 +53,7 @@ def test_no_windows_binary_is_tracked() -> None:
         ("compliance/compliance.json", "export-ignore", "unspecified"),
         ("compliance/README.md", "linguist-generated", "set"),
         ("attack/attack.json", "linguist-generated", "set"),
-        ("sysmon/unlabelled/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
+        ("sysmon/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
         ("sysmon/attack.csv", "linguist-generated", "unspecified"),
         ("attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
         ("compliance/cases", "export-ignore", "set"),
