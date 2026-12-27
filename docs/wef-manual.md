@@ -13,8 +13,6 @@ The audit policy GPO turns on the Security events the event selection forwards. 
    ![Both HyperI GPOs under Group Policy Objects](images/manual/gpmc-gpos.png)
 2. Edit it, and go to Computer Configuration, Policies, Windows Settings, Security Settings, Advanced Audit Policy Configuration, Audit Policies.
 3. Right-click Audit Policies, choose Import Settings, and pick `wef/hyperi-windows-audit-policy.csv`. A message confirms the import, and each category, such as Logon/Logoff, shows its settings.
-
-   ![Logon/Logoff settings after the import](images/manual/audit-import.png)
 4. Go to Security Settings, Local Policies, Security Options, and enable "Audit: Force audit policy subcategory settings (Windows Vista or later) to override audit policy category settings". Without it, a legacy category setting elsewhere can switch the subcategories back off.
 
    ![The force subcategory setting, Enabled](images/manual/audit-force.png)

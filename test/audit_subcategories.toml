@@ -2,6 +2,7 @@
 # Microsoft's page on each subcategory:
 # https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/advanced-security-audit-policy-settings
 
+"Account Lockout" = [4625]
 "Audit Policy Change" = [4715, 4719, 4906, 4908, 4912]
 "Authentication Policy Change" = [4706, 4707, 4713, 4716, 4717, 4718, 4739, 4865, 4866, 4867]
 "Authorization Policy Change" = [4704, 4705]
