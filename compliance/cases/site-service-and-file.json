@@ -1,5 +1,5 @@
 {
-  "about": "It can't name both.",
+  "about": "A setting can't name both a service and a file.",
   "set": "site",
   "now": "2026-12-28T02:00:00Z",
   "boot": "boot-1",

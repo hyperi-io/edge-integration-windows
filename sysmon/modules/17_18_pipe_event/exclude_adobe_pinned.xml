@@ -1,5 +1,5 @@
 <Sysmon schemaversion="4.60">
-  <!-- sysmon-modular 17_18_pipe_event/exclude_adobe.xml (MIT), each image anchored to an administrator-only folder. -->
+  <!-- sysmon-modular 17_18_pipe_event/exclude_adobe.xml (MIT), each image anchored to an administrator-only folder and without node.exe, which runs any script. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <PipeEvent onmatch="exclude">
@@ -36,14 +36,6 @@
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\AdobeGCClient\AGMService.exe</Image>
           <PipeName condition="begin with">\gc_pipe_</PipeName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
-          <PipeName condition="begin with">\uv\</PipeName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is">C:\Program Files (x86)\Common Files\Adobe\Creative Cloud Libraries\libs\node.exe</Image>
-          <PipeName condition="begin with">\uv\</PipeName>
         </Rule>
       </PipeEvent>
     </RuleGroup>

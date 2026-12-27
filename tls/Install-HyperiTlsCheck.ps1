@@ -19,7 +19,7 @@ A built-in profile, cnsa2 or cnsa2-strict.
 A profile of your own as JSON, which takes the place of -ProfileName.
 
 .PARAMETER IntervalMinutes
-How often the check runs.
+How often the check runs, up to an hour. The first run after 24 hours sends every result, so a longer interval would send them late.
 
 .PARAMETER Uninstall
 Remove the task, the service, the files, the saved results and the log with its records. Windows holds the account's user folder
@@ -43,7 +43,7 @@ param(
     [string]$ProfilePath,
 
     [Parameter(ParameterSetName = 'Install')]
-    [ValidateRange(5, 1440)]
+    [ValidateRange(5, 60)]
     [int]$IntervalMinutes = 60,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
@@ -154,12 +154,20 @@ function Set-LogAccess {
             Start-Sleep -Milliseconds 200
         }
     }
-    if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
-        $log.SecurityDescriptor = $Access
-        $log.SaveChanges()
-        $changes.Add("$LogName log")
+    try {
+        if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
+            $log.SecurityDescriptor = $Access
+            $log.SaveChanges()
+            $changes.Add("$LogName log")
+        }
+        # With no saved results nothing there is the check's, and another account could write there until now. Clearing an empty log would send event 104, which reads as tampering.
+        $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
+        if (-not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
+            $session.ClearLog($LogName)
+            $changes.Add("$LogName log")
+        }
     }
-    $log.Dispose()
+    finally { $log.Dispose() }
 }
 
 function Test-Booked {

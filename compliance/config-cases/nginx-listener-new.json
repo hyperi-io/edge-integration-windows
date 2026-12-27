@@ -1,5 +1,5 @@
 {
-  "about": "From 1.29.2 each has its own.",
+  "about": "From nginx 1.29.2 two servers on one address each have their own versions.",
   "service": "nginx",
   "version": "1.29.2",
   "package": "nginx",
@@ -68,9 +68,25 @@
       "check": "tls.groups",
       "method": "default",
       "values": [
+        "X25519",
+        "P-256"
+      ]
+    },
+    {
+      "check": "tls.groups",
+      "method": "default",
+      "values": [
         "X25519MLKEM768",
         "X25519",
         "P-256"
+      ]
+    },
+    {
+      "check": "tls.signatures",
+      "method": "default",
+      "values": [
+        "ecdsa_secp384r1_sha384",
+        "rsa_pss_rsae_sha256"
       ]
     },
     {

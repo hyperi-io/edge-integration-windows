@@ -44,7 +44,7 @@ It returns `Action` `Installed` and `LastResult` 0. The log then holds the first
 |---|---|
 | `-ProfileName` | `cnsa2`, the default, or `cnsa2-strict` |
 | `-ProfilePath` | A profile of your own, in place of `-ProfileName` |
-| `-IntervalMinutes` | How often it runs, 60 by default. The GPO always books 60 |
+| `-IntervalMinutes` | How often it runs, 5 to 60. The default is 60 and the GPO always books that |
 | `-Uninstall` | Removes the task, its account, files, results and log |
 | `-WhatIf` | Shows what it would do |
 
@@ -94,7 +94,7 @@ A site's own profile is JSON. This one adds two things to `cnsa2`, each with an 
 }
 ```
 
-New guidance is a changed profile: edit your own, or take the release that updates the built-in ones. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that says what is wrong. The [shared format](../compliance/README.md#profiles) explains profiles, and [profile.schema.json](../compliance/schema/profile.schema.json) has every key.
+New guidance is a changed profile: edit your own, or take the release that updates the built-in ones. A mistake in one stops the check and sends a summary with `status_code` `profile_error` that says what is wrong. The [profile rules](../compliance/profile-rules.md) say what each list does, and [profile.schema.json](../compliance/schema/profile.schema.json) has every key.
 
 ## What it sends
 
@@ -131,7 +131,7 @@ One risk is accepted. Windows gives every service account the right to impersona
 
 - A group policy that sets "Log on as a service" without `NT SERVICE\ALL SERVICES` stops the task. An install that changes something then fails after a minute and names the right. Add that name to the policy.
 - Where hyperi-agent's service is installed and not disabled, the check exits and sends nothing, because the agent reports the host.
-- A host with no event in the log two hours after the install has a task Windows never started. `Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName TlsCheck` then gives a `LastTaskResult` of 267011. Look for hosts that never sent a summary, as they can't report it themselves.
+- Windows may never start the task. `Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName TlsCheck` then still gives a `LastTaskResult` of 267011 two hours after the install. Such a host can't report it, so look for hosts that never sent a summary.
 - On one Windows 11 26H2 evaluation host with nobody signed in, Windows queued the task and never started it. Windows 11 25H2 with a user signed in runs it.
 - Our tests run on Windows Server 2022 and 2025 and Windows 11 25H2 (ARM64). A domain controller as the host is untested.
 - Where execution policy is `AllSigned`, sign both scripts with your own certificate.

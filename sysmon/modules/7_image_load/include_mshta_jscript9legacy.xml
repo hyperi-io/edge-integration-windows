@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.30">
+  <!-- mshta.exe loading Windows 11's jscript9legacy.dll, beside sysmon-modular's jscript.dll and jscript9.dll rules. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Rule groupRelation="and">
+          <ImageLoaded name="technique_id=T1218.005,technique_name=Mshta" condition="end with">\jscript9legacy.dll</ImageLoaded>
+          <Image condition="end with">mshta.exe</Image>
+        </Rule>
+      </ImageLoad>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

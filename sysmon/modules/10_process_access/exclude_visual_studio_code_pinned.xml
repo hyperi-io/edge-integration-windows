@@ -1,0 +1,15 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 10_process_access/exclude_visual_studio_code.xml (MIT), without the install in a user's own folder. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <Rule groupRelation="and">
+          <SourceImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</SourceImage>
+          <TargetImage condition="is">C:\Program Files\Microsoft VS Code\Code.exe</TargetImage>
+          <GrantedAccess condition="is any">0x100000;0x1401</GrantedAccess>
+          <!-- 0x100000 is SYNCHRONIZE. 0x1401 is PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_QUERY_INFORMATION and PROCESS_TERMINATE. -->
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

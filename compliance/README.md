@@ -1,114 +1,95 @@
 # Periodic checks
 
-What hyperi-agent and the edge integrations share, so one report reads them all. TLS is the first set.
+hyperi-agent and the edge integrations use the same checks, profiles and record format. Each has to give the records in the shared cases.
 
 | File | Holds |
 |---|---|
 | `profiles/` | The built-in reporting profiles, `cnsa2` and `cnsa2-strict` |
 | `names.yaml` | Each algorithm's IANA name, code point and other spellings |
 | `checks.yaml` | The checks, by stable id |
-| `defaults/` | What a stock OS uses, by the exact version measured |
-| [`services/`](services/README.md) | Where a service keeps its settings |
-| `compliance.json` | The five above as one JSON file |
+| `defaults/` | What a stock OS uses, by the version measured |
+| `services/` | Where a service keeps its settings |
+| `compliance.json` | The five above, for a reporter with no YAML reader |
 | `schema/` | JSON Schemas for the files, records and state |
 | `cases/` | What a reader found, and the records it has to give |
 | `config-cases/` | A service's files, and the facts a reader has to give |
-| `examples/` | The product record, at start and daily |
+| `examples/` | The product record |
+| `reader-rules.md` | What a reader may open |
+| `fact-rules.md` | What a fact says, and how several make one record |
+| `profile-rules.md` | What a profile may hold |
 
-`compliance.json` is for a reporter with no YAML reader. In hyperi-agent, `uv run scripts/compliance.py` runs every file in `cases/` through a reference judge and checks the JSON file. Of `config-cases/` it checks the form, and a reader's tests the facts. An integration copies this folder from a release tag and never edits its copy.
+In hyperi-agent, `uv run scripts/compliance.py` runs every file in `cases/` through a reference judge and checks `compliance.json`. An integration copies this folder from a release tag and never edits its copy.
 
-## Two halves
+## Reader and judge
 
-A reporter has a reader and a judge, and nothing passes between them but the facts in a test case.
+Only facts pass between the two.
 
-- The reader finds the settings and gives each value as the TLS stack spells it. It says why when it can't read one, and never guesses a default it has no source for.
-- The judge takes facts, a profile, the time and the last state, and gives records.
+- The reader finds the settings and gives each value as the TLS stack spells it. It says why when it can't read one. It never guesses a default it has no source for.
+- The judge takes facts, a profile, the time and the last state. It gives records and the next state.
 
-A judge passes when each case gives the same records, whatever the key order and white space. They follow the first fact of each target and check, then come the checks that went away, then the summary.
-
-### Facts
-
-- An empty list passes only a check that wants `present: false`. A service with TLS off is `off`, a key set nowhere is `not_set`, and a package that isn't installed has no values. A path or a package database that is missing is `not_found`.
-- A setting is every value its key is given, in the file and in each file it includes. `default` stands in only when all of them were read.
-- A running service with a config that can't be read gives an unreadable fact, never none.
-- Two facts on one target and check make one record, the worst: a failure, an unknown, a warning, a pass, then nothing to check. Of two unknowns a `not_set` is the lesser, of two warnings the one with the later date, and otherwise the first counts. A change in any is a change. Two OpenSSL versions on one host are two facts, and so are Windows' server and client settings.
-- A default comes from `defaults/` by the exact version of the OS, or of the library where `by` says so. No row is `not_set`.
-- A package version has no epoch and no distro revision. One that isn't plain numbers and dots is unknown.
-- More than 512 values, or a file over 4 MiB, is `too_large` and never judged in part.
-- An OS target has its id and name from `targets` in `checks.yaml`, so a host keeps its findings when it moves from an integration to hyperi-agent. The target id of a site's own check is its check id without `site.`.
-
-## Profiles
-
-A profile says what passes on each of `versions`, `ciphers`, `groups`, `signatures` and `certificates`:
-
-```yaml
-schema: 1
-name: site-web
-version: "2027.1"
-extends: cnsa2
-groups:
-  allow: x25519
-  until:
-    - { name: secp256r1, date: "2027-06-30" }
-```
-
-- `allow` passes. `until` passes with a warning up to and including its date in UTC, then fails. `require` has to be there, and with `from` its absence is a warning before that date. Any other name in `names.yaml` fails, and one it doesn't have is `unrecognized`.
-- With `extends`, an axis adds to the base's, and `replace: true` takes its place. An axis left out keeps the base's, or with no base sets nothing.
-- A name is any spelling in `names.yaml` or a code point, with case ignored and `-`, `_`, `.` and a space the same. A profile's own `names` adds an algorithm this release doesn't know. `RSA-3072` takes an RSA key of 3,072 bits or more.
-- A site's profile can't take a built-in's name. The hash in each record covers its lists and its own names.
-- A mistake in a profile or a site's check file stops the check, not the reporter. One summary goes out at high severity as `profile_error` or `checks_error`, and the state stays as it was. Of several mistakes it names the first: a key that isn't one (in alphabetical order), then a key that is missing, then a wrong value (in the schema's order), then a name nothing knows. For a check file it's the first check that is wrong.
-
-A reporting profile never changes what the agent's own connections accept. The two built-ins carry scalo's lists, with an end date on what CNSA 2.0 doesn't take.
+A judge passes when each case gives the same `records` and `state_after`, whatever the key order and white space. The records follow the first fact of each target and check, then the checks that went away in the order of `target/check`, then the summary.
 
 ## Results
 
-Each record has one status in `compliance.status_id` and one code in `status_code`.
+A record has one status, `compliance.status_id`, and one `status_code`.
 
 | Status | Means | Codes |
 |---|---|---|
 | 1 Pass | Within the profile | `met` |
 | 2 Warning | Passes until a date | `allowed_until` |
 | 3 Fail | Outside it | `not_allowed`, `missing`, `version_limit` and more |
-| 0 Unknown | Couldn't be told, with the reason | `not_set`, `unrecognized`, `error` and more |
+| 0 Unknown | Couldn't be told | `not_set`, `unrecognized`, `error` and more |
 | 99 Other | Nothing to check | `tls_off`, `not_in_profile`, `removed` |
 
-`expired` is a failure that passed until its date, and `live_differs` one that only the live test saw. `version_limit` is a failure no setting of the installed version can fix. An unknown is never counted as a pass, and one that the last scan could still tell has the severity of a failure. A `not_set` hasn't, as an OS update can give it on every host at once. The summary has the highest severity of its checks. `schema/record.schema.json` lists every code.
+The summary's code is the worst its checks gave: `fail`, `unknown`, `warn` or `met`, and `none_apply` with nothing to check.
 
-Each finding's id starts with `device.hostname`, so that is the name set on the host, never one the network gave. On a Mac it's LocalHostName, with no `.local`.
+`expired` is a failure that passed until its date, and `live_differs` one that only the live test saw. `version_limit` is a failure no setting of the installed version can fix. An unknown is never counted as a pass. One that the last scan could still tell has the severity of a failure, unless it is `not_set`. The summary has the highest severity of its checks. Every code is in [the record schema](schema/record.schema.json).
 
-The live test is the belt to the config's braces: it asks the running service on loopback, and `check.live` says whether it `agrees` with the config or `differs`. It's off until a site turns it on, and hyperi-agent alone has it. One that can't run says `failed` and changes no result. It has one deadline and a limit on what it reads, and drops nothing from the service's log.
+Each finding's id starts with `device.hostname` in lower case. That is the name set on the host. Linux falls back to the running name where `/etc/hostname` gives none. Where each OS keeps it is in [the record schema](schema/record.schema.json).
+
+## The live test
+
+The live test asks a running service what it takes, on loopback or the host's own address in its config. It asks for TLS 1.0 to 1.3. Where every name in the config's lists is known it also asks for the cipher suites of 1.2 and 1.3 and the groups of 1.3. It's off by default and hyperi-agent alone has it.
+
+| `check.live` | When |
+|---|---|
+| empty | No live fact to compare |
+| `agrees` | The test found no difference |
+| `differs` | It takes more, or rejects a version its config lists |
+| `only` | The config couldn't be read |
+| `failed` | An address didn't answer, with nothing new from the rest |
+
+- A rejected version changes no result. Nor does a `failed` test.
+- A service that takes TLS with it off in its config is judged by the live test alone. A test that didn't end leaves an unknown there.
+- It asks PostgreSQL even with `ssl` off, as a running one may not have read that yet.
+- It doesn't prove who answered. A service with no process running isn't asked. Where one runs without its port any local account can listen on a port above 1023.
+- It has a deadline and a read limit. It drops nothing from the service's log. PostgreSQL logs a line for a connection it gets no further with.
 
 ## When records go
 
-- The check runs at start and every hour. Two scans are at least a full second apart, a restart included, so no two records of one check have the same `time`.
-- Every check's record goes at the first scan after a boot or with no state, once a day, and when its result changes. Between them the summary goes alone, hourly.
+- The check runs at start and every hour, or at a site's interval of 5 minutes to a day. A scan waits out the second the last one ran in, over a restart too. So no two records of one check share a `time`.
+- A summary goes after every scan, one for the TLS checks and one for a site's own.
+- Every check's record goes at the first scan after the host or the agent starts, with no state and once a day. Between those a record goes only for a check whose result changed. A long interval is cut short for the daily one.
 - A check that goes away sends a last record, `removed`, over a restart too.
 - The state moves on only once the records are handed over. One that breaks its schema or comes from the future counts as none.
 
 ### The product record
 
-Each product says at start and once a day what it is, in `schema/product.schema.json`:
+An integration says what it is at start and once a day, in `schema/product.schema.json`. It's one record on the path the integration's other records take. The text of hyperi-agent's is the pattern:
 
 > hyperi-agent `<version>` by HyperI started, <https://hyperi.io/open-source/hyperi-agent/>
 
-It's one record of our own on the path the product's records take. A customer's events are never changed or added to. hyperi-agent puts the same text and `product` in its start record, in its own layout, and `product` in its heartbeat.
+hyperi-agent puts that text and `product` in its start record and `product` in its heartbeat. It sends no daily record of its own for it. A start on the last good config says that in place of the text, and so does a reload that restarts the pipeline. No product changes a customer's events.
 
 ## Security
 
-A periodic job on every host is what malware looks for, so hijacking one must gain nothing that didn't already take an administrator.
+Only administrators may change a reporter's program, checks and profile. A reporter that can't tell judges nothing and says `untrusted`.
 
-- A profile and a check are data. No value from one is ever run, put in a command line, used as a pattern or followed as a link. Neither file can use a YAML alias or nest more than 16 deep.
-- The profile, the check file, the program, the job and every folder above them can be written by an administrator alone. The reporter checks that at each run, and doesn't run otherwise. It sends one summary, `untrusted`, that names the first such path and leaves out the profile and `checker_hash`, as neither can be trusted. It judges no fact, leaves the state alone, and always gives `interval`. A long path is cut, never the reason. An error it didn't expect goes out the same way, as `error`. The state can be written by an administrator and the job's own account.
+- A profile and a check are data. No value from one is ever run, put in a command line or used as a pattern. An integration's file can't use a YAML alias or nest more than 16 deep. hyperi-agent reads both from its own config, with that file's limits.
+- The profile, the check file, the program, the job and every folder above them can be written by an administrator alone. The reporter checks that at each run. hyperi-agent also checks as it loads its config, and a failure there stands until a reload.
+- Where that fails one `untrusted` summary names the first such path, with the profile's fields and `checker_hash` empty. The reporter judges no fact, leaves the state alone and always gives `interval`. A long path is cut, never the reason. An error it didn't expect goes out the same way as `error`.
+- The state can be written by an administrator and the job's own account.
 - hyperi-agent checks in its own process, with no job, script or child.
-- An integration's job is a oneshot of the OS's own scheduler, or on a Mac a child of the forwarder's LaunchDaemon with a time limit. It runs under a low-rights account that nothing else on the host uses. It holds no credential, and starts only the programs on a fixed list, each by full path, with a clean environment. On Linux systemd takes its network away.
-- An integration writes records where its own account and an administrator alone can write, and the forwarder knows them by that place. A marker in a record proves nothing, as any user can log one. A receiver that can tell which host sent a record should check `device` against it.
-- `checker_hash` shows drift between hosts. It doesn't show tampering, as a changed program reports what it likes. The host's audit rules watch the program, the profile, the job and the state for that. A host whose summary stops is a finding.
-
-## What a reader may open
-
-- A regular file on a local disk, checked after it is open, up to 4 MiB and 5 seconds. A path has no `..`, share, stream or device name. A registry key has to be one that administrators alone can write.
-- Two keys that stock Windows lets another account write are accepted: Cryptographic Operators (`S-1-5-32-569`) on `Cryptography\Configuration\Local\SSL`, and `NT SERVICE\sppsvc` on `Windows NT\CurrentVersion`. What is read there is compared or reported, and never opened as a path.
-- For a site's own check, a file every local user can read, or one on the reporter's own list, such as `sshd_config`.
-- Never a private key, a password store or the agent's secrets. From a file that holds a key and certificates, it takes the `CERTIFICATE` blocks.
-- A record holds a value a site's check looked for when the check lists it or compares it as a version, or it's a plain word such as `yes`. Any other from a file or the registry is `a value not shown`, as it could be a password. A package's, a service's and a file's own facts are always shown. The state holds hashes of values and never a value. No record holds a line of a file or a parser's own error text.
-- A site's own check picks from the readers in `schema/checks.schema.json`. None runs a command, so a site runs its own script from its own scheduler and logs the result.
+- An integration's job is a oneshot of the OS's own scheduler, or on a Mac a child of the forwarder's LaunchDaemon with a time limit. It runs under a low-rights account that nothing else uses. It holds no credential. It starts only the programs on a fixed list, each by full path with a clean environment. On Linux systemd takes its network away.
+- An integration writes records where its own account and an administrator alone can write. The forwarder knows them by that place. A file's folder is an administrator's, whose job rotates it. The account can't create, rename, delete or link there. An install follows no link above it. A receiver that can tell which host sent a record should check `device` against it.
+- `checker_hash` shows drift between hosts. For tampering the host's audit rules watch the program, the profile, the job and the state. A host whose summary stops is a finding.

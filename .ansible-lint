@@ -4,5 +4,7 @@ exclude_paths:
   - test/.venv/
   - test/collections/
   - .github/
+  # Copied from hyperi-agent, whose files stay as they are.
+  - compliance/
   - .hyperi-ai/
   - test/.cache/

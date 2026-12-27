@@ -1,0 +1,10 @@
+<Sysmon schemaversion="4.30">
+  <!-- sysmon-modular 11_file_create/exclude_sccm.xml (MIT), for Configuration Manager's own service alone. Users can write to CCM\Logs. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <Image condition="is">C:\WINDOWS\CCM\CcmExec.exe</Image>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

@@ -65,7 +65,7 @@ flowchart LR
 
 - Domain hosts forward over WEF with Kerberos. Hosts outside a domain need WEF over TLS with client certificates, or hyperi-agent.
 - Sysmon goes on by any of Configuration Manager, Intune, Ansible or by hand. All of them run the same installer.
-- Windows 11 and Server 2025 may run Windows' built-in Sysmon, which takes our config in place.
+- Windows 11, Server 2022 and Server 2025 may run Windows' built-in Sysmon, which takes our config in place.
 
 ## Design considerations
 

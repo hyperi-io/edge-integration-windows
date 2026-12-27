@@ -80,6 +80,7 @@ docs/superpowers/
 .playwright-mcp/
 .mcp.json
 .worktrees/
+node_modules/
 .tmp/
 .kube/
 .secrets/
