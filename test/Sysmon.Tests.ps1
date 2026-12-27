@@ -692,6 +692,14 @@ Describe 'Install-HyperiSysmon records what it loaded' {
         $state.Overlay | Should -Be 'dc,sql'
         $state.AttackLabels | Should -Be 'on'
     }
+
+    It 'leaves the record alone under -WhatIf' {
+        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
+    }
 }
 
 Describe 'Install-HyperiSysmon -AttackLabels off' {
@@ -745,6 +753,24 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula
         $again.Action | Should -Be 'Unchanged'
         $again.AttackLabels | Should -Be 'off'
+    }
+
+    It 'takes a technique written with spaces off, and leaves the rest of the name' {
+        $own = Join-Path $TestDrive 'spaced.xml'
+        $name = 'name="technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land">whoami.exe<'
+        $text = Get-Content -LiteralPath $script:Low -Raw
+        $text | Should -Match ([regex]::Escape($name))
+        $text.Replace($name, 'name="rule=site_watch, technique_id=T1033, technique_name=System Owner/User Discovery">whoami.exe<') | Set-Content -LiteralPath $own -NoNewline
+        (& $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        $loaded = Get-LoadedText
+        $loaded | Should -Match 'rule=site_watch'
+        $loaded | Should -Not -Match 'technique_'
+    }
+
+    It 'takes a record it does not know as off' {
+        Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels -Value 'true'
+        (& $script:Installer -ConfigPath $script:Low -AcceptEula).AttackLabels | Should -Be 'off'
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
     }
 
     It 'keeps the last choice where a change of it fails to load' {
@@ -883,7 +909,8 @@ Describe 'Install-HyperiSysmon when a step fails' {
             { Switch-Sysmon -Installed $script:Before.Path -Source $blocker -Config $script:Low -Staging $script:Work } |
                 Should -Throw 'This host has no Sysmon*the driver is blocked*'
         }
-        finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force }
+        # Where Sysmon's own uninstall crashes, no folder is there to remove, and an error here would hide the crash.
+        finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force -ErrorAction SilentlyContinue }
         Get-InstalledSysmon | Should -BeNullOrEmpty
         Get-Recorded -Name AttackLabels | Should -Be 'on'
         Get-Recorded -Name ConfigFileHash | Should -BeNullOrEmpty

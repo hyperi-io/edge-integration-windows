@@ -35,7 +35,7 @@ DCSync is a directory replication request, logged as Security event 4662 when Di
 
 ## Rule names and order
 
-Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, along with the rules on every service's registry key, every program Explorer starts, every named pipe and any file in `Desktop` or `Downloads`. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks.
+Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last, along with the rules on every service's registry key, every program Explorer starts, every named pipe and any file in `Desktop`, `Downloads` or the Windows folder. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks.
 
 `FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any use of `reg.exe` (T1012). An overlay's rules go ahead of the level's, so a program `w3wp.exe` starts is tagged as a web shell's.
 
@@ -43,7 +43,7 @@ Sysmon tags an event with the `RuleName` of the first include rule that matches 
 
 With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...,rule=...`. Where a module gives a rule none, `sysmon/attack.csv` does, and the build adds it to its own copy of the module. A row names a module and a piece of the rule's text, and the first row that matches wins. The technique's name comes from `attack/attack.json`. An empty id records that no technique fits, such as a rule on a file type alone. `test_every_rule_has_an_attack_decision` fails on a rule with no row. A row with no text takes every rule its module has left, so read the configs' diff after a new sysmon-modular pin.
 
-Each of those names ends in `rule=` and the module's file. With labels off, the installer takes the technique out and leaves that. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels, and a host with no record gets none.
+Each of those names ends in `rule=` and the module's file, bar five AI agent hook rules that sysmon-modular names itself. With labels off, the installer takes the technique out and leaves that. Sites search on those names. `test/sysmon_rule_names.txt` lists them, and a test fails when one changes. The installer records whether a host has labels, and a host with no record gets none.
 
 ## Image loads are matched by path
 

@@ -37,18 +37,17 @@ OURS = "hyperi"
 # Chosen per DNS tier in sysmon/dns_tiers.toml, never per level.
 DNS_DIR = "22_dns_query/"
 # Include modules so broad that their rules match before narrower ones with a
-# technique. They merge last.
-CATCH_ALL = frozenset(
-    {
-        "11_file_create/include_desktop.xml",
-        "11_file_create/include_downloaded_files.xml",
-        "11_file_create/include_executables.xml",
-        "15_file_create_stream_hash/include_suspicious_locations.xml",
-        "17_18_pipe_event/include_all.xml",
-        "1_process_creation/include_every_process.xml",
-        "1_process_creation/include_explorer.xml",
-        "12_13_14_registry_event/include_services.xml",
-    }
+# technique. They merge last, in this order.
+CATCH_ALL = (
+    "11_file_create/include_system_drive.xml",
+    "11_file_create/include_desktop.xml",
+    "11_file_create/include_downloaded_files.xml",
+    "11_file_create/include_executables.xml",
+    "15_file_create_stream_hash/include_suspicious_locations.xml",
+    "17_18_pipe_event/include_all.xml",
+    "1_process_creation/include_explorer.xml",
+    "1_process_creation/include_every_process.xml",
+    "12_13_14_registry_event/include_services.xml",
 )
 TECHNIQUE = re.compile(r"technique_id=(T\d[\d.]*)")
 # Rules on one technique that a broader rule would otherwise match first.
@@ -585,6 +584,13 @@ def read_module(path: str, source: Path) -> tuple[ET.Element, bool]:
     return ET.fromstring(text, parser), text != original
 
 
+def priority(path: str) -> int:
+    """Return a module's merge priority, where the highest merges first."""
+    if path in CATCH_ALL:
+        return -CATCH_ALL.index(path) - 1
+    return int(path in FIRST)
+
+
 def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
     """Merge module files, each at its path under one tree, into a Sysmon config.
 
@@ -617,8 +623,7 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 else:
                     shutil.copyfile(source, target)
                 # Sysmon tags an event with the first rule that matches it.
-                priority = 0 if path in CATCH_ALL else 2 if path in FIRST else 1
-                writer.writerow([path, priority])
+                writer.writerow([path, priority(path)])
         run(
             [
                 str(tool()),

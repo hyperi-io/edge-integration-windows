@@ -245,7 +245,7 @@ def merged_modules() -> dict[str, Path]:
     "listed",
     [
         sysmon_build.FIRST,
-        sysmon_build.CATCH_ALL,
+        set(sysmon_build.CATCH_ALL),
         sysmon_build.corrections().keys(),
         sysmon_build.attack_rows().keys(),
     ],
@@ -909,6 +909,9 @@ OPERATOR = 'localgroup "Remote Desktop Users" a /add'
 FIREWALL_OFF = "advfirewall set allprofiles state off"
 FIREWALL_POLICY = rf"{CONTROL}\Services\SharedAccess\Parameters\FirewallPolicy"
 FIREWALL_APPS = rf"{FIREWALL_POLICY}\StandardProfile\AuthorizedApplications\List\a"
+SYSTEM32 = r"C:\Windows\System32"
+CODE_POLICY = rf"{SYSTEM32}\CodeIntegrity\CIPolicies\Active\a.cip"
+LSA = rf"{CONTROL}\Control\Lsa"
 NO_DEFINITIONS = {
     "Image": MPCMDRUN,
     "OriginalFileName": "MpCmdRun.exe",
@@ -1059,10 +1062,20 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("ProcessCreate", command("net.exe", "user a /active:yes"), "T1098"),
         ("ProcessCreate", command("net.exe", "user a b /ad"), "T1136.001"),
         ("ProcessCreate", command("net.exe", OPERATOR), "T1098.007"),
+        ("ProcessCreate", command("net.exe", "localgroup a user /add"), "T1098.007"),
+        ("ProcessCreate", command("net.exe", "localgroup user"), "T1018"),
         ("ProcessCreate", command("fltMC.exe", "unload a"), "T1685"),
         ("ProcessCreate", command("netsh.exe", FIREWALL_OFF), "T1686.003"),
         ("ProcessCreate", NO_DEFINITIONS, "T1685"),
         ("RegistryEvent", start_type("BFE", DISABLED), "T1686.003"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\RunAsPPL"}, "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\NtlmMinClientSec"}, "T1685"),
+        ("RegistryEvent", {"TargetObject": rf"{LSA}\Authentication"}, "T1547.002"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\mimilsa.log"}, "T1003.001"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\kiwissp.log"}, "T1547.005"),
+        ("FileCreate", {"TargetFilename": CODE_POLICY}, "T1685"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.txt"}, "T1574.010"),
+        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.exe"}, "T1574.010"),
         ("RegistryEvent", {"TargetObject": FIREWALL_APPS}, "T1686.003"),
         ("FileCreate", {"TargetFilename": r"C:\a\Downloads\a.ps1"}, "T1059.001"),
         ("FileCreate", {"TargetFilename": r"C:\a\Desktop\a.docm"}, "T1059.005"),

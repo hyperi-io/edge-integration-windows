@@ -39,6 +39,18 @@ from = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="co
 to = 'technique_id=T1686.003,technique_name=Windows Host Firewall" condition="contains all">'
 
 [[correction]]
+module = "12_13_14_registry_event/include_authentication_package.xml"
+reason = "This value turns LSASS protection off"
+from = 'technique_id=T1547.002,technique_name=Authentication Package" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RunAsPPL<'
+to = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\RunAsPPL<'
+
+[[correction]]
+module = "12_13_14_registry_event/include_authentication_package.xml"
+reason = "This value lowers the security NTLM asks for"
+from = 'technique_id=T1547.002,technique_name=Authentication Package" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\NtlmMinClientSec<'
+to = 'technique_id=T1685,technique_name=Disable or Modify Tools" condition="begin with">HKLM\SYSTEM\CurrentControlSet\Control\Lsa\NtlmMinClientSec<'
+
+[[correction]]
 module = "29_file_executable_detected/include_living_off_the_land.xml"
 reason = "Every program with at.exe at the end of its name matched"
 from = 'condition="contains any">at.exe;At.exe<'

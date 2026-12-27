@@ -11,36 +11,43 @@
         <Rule groupRelation="and" name="technique_id=T1136.002,technique_name=Domain Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
           <CommandLine condition="contains"> /ad</CommandLine>
           <CommandLine condition="contains"> /do</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1136.001,technique_name=Local Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
           <CommandLine condition="contains"> /ad</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1531,technique_name=Account Access Removal">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
           <CommandLine condition="contains any"> /del; /active:n</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1098,technique_name=Account Manipulation">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
           <CommandLine condition="contains"> /active</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1087.002,technique_name=Domain Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
           <CommandLine condition="contains"> /do</CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1087.001,technique_name=Local Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="contains"> user </CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
         </Rule>
         <Rule groupRelation="and" name="technique_id=T1087.001,technique_name=Local Account">
           <OriginalFileName condition="is any">net.exe;net1.exe</OriginalFileName>
           <CommandLine condition="end with"> user</CommandLine>
+          <CommandLine condition="excludes any"> localgroup ; group </CommandLine>
         </Rule>
       </ProcessCreate>
     </RuleGroup>

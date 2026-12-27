@@ -78,7 +78,7 @@ Sysmon writes the name of the rule that matched in each event's `RuleName`. That
 | `on` | `technique_id=T1033,technique_name=System Owner/User Discovery,rule=include_living_off_the_land` |
 | `off` | `rule=include_living_off_the_land` |
 
-A new install is off. Without the parameter, a host keeps what it has, so an upgrade doesn't break a search on the technique ids. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. The `ConfigHash` it returns is then not the file's.
+Without the parameter, a host keeps its last choice, and one that never had the parameter is off. The configs have both parts, and the installer takes the technique off its own copy, a config of your own included. The `ConfigHash` it returns is then not the file's.
 
 ## What it logs
 

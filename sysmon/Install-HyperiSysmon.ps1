@@ -36,8 +36,8 @@ PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
 .PARAMETER AttackLabels
 on puts the MITRE ATT&CK technique of the rule that matched in each event's
 RuleName, ahead of the name of the rule's file. off leaves the file's name alone.
-A rule that fits no technique has neither. Left out, a host keeps what it has,
-and a new one is off.
+A rule that fits no technique has neither. Left out, a host keeps its last
+choice, and one that never had the parameter is off.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -249,8 +249,8 @@ function Remove-AttackLabel {
     $document = New-Object Xml.XmlDocument
     $document.PreserveWhitespace = $true
     $document.Load($ConfigFile)
-    foreach ($named in @($document.SelectNodes("//*[contains(@name, 'technique_id=')]"))) {
-        $kept = @($named.GetAttribute('name') -split ',(?=\w+=)' | Where-Object { $_ -notlike 'technique_*' }) -join ','
+    foreach ($named in @($document.SelectNodes("//*[contains(@name, 'technique_')]"))) {
+        $kept = @($named.GetAttribute('name').Trim() -split '\s*,\s*(?=\w+=)' | Where-Object { $_ -notlike 'technique_*' }) -join ','
         if ($kept) { $named.SetAttribute('name', $kept) } else { $named.RemoveAttribute('name') }
     }
     $document.Save($ConfigFile)
@@ -525,9 +525,8 @@ try {
     # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
     [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
-    $labels = $AttackLabels
-    if (-not $labels) { $labels = Get-Recorded -Name AttackLabels }
-    if (-not $labels) { $labels = 'off' }
+    $labels = if ($AttackLabels) { $AttackLabels } else { Get-Recorded -Name AttackLabels }
+    $labels = if ($labels -eq 'on') { 'on' } else { 'off' }
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
     foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
     if ($labels -eq 'off') { Remove-AttackLabel -ConfigFile $config }
