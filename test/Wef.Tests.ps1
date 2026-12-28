@@ -8,6 +8,33 @@ test certificate and attaches a virtual disk.
 
 BeforeAll {
     $script:Wef = Join-Path $PSScriptRoot '..\wef'
+
+    function Copy-NoisyWef {
+        # A copy of wef/ with two noise rules in place of the shared ones, and what the scripts read beside it.
+        param([string]$To)
+        New-Item -ItemType Directory -Path (Join-Path $To 'shared') -Force | Out-Null
+        Copy-Item -LiteralPath $script:Wef -Destination (Join-Path $To 'wef') -Recurse
+        Copy-Item -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Destination (Join-Path $To 'shared')
+        foreach ($file in Get-ChildItem -Path (Join-Path $To 'wef\hyperi-wef-*.xml')) {
+            $text = [IO.File]::ReadAllText($file.FullName) -replace '<!-- noise [a-z0-9-]+ -->\s*<Suppress [^>]*>[^<]*</Suppress>'
+            if ($file.Name -eq 'hyperi-wef-medium.xml') {
+                $drops = foreach ($rule in @{ Id = 'win-one'; Event = 9001 }, @{ Id = 'win-two'; Event = 9002 }) { "<!-- noise $($rule.Id) -->`n    <Suppress Path=`"Security`">*[System[(EventID=$($rule.Event))]]</Suppress>`n  " }
+                $text = [regex]::new('(?=</Query>)').Replace($text, ($drops -join '  '), 1)
+            }
+            [IO.File]::WriteAllText($file.FullName, $text)
+        }
+        return Join-Path $To 'wef'
+    }
+
+    function Get-Drop {
+        # The noise rules in a query's text, by what they filter and by their names, which have to agree.
+        param([string]$Query)
+        $ids = @{ 9001 = 'win-one'; 9002 = 'win-two' }
+        $filtered = @([regex]::Matches($Query, '<Suppress [^>]*>[^<]*EventID=(900[12])\)') | ForEach-Object { $ids[[int]$_.Groups[1].Value] })
+        $named = @([regex]::Matches($Query, '<!-- noise (\S+) -->') | ForEach-Object { $_.Groups[1].Value })
+        $named -join ',' | Should -Be ($filtered -join ',')
+        return $filtered -join ','
+    }
 }
 
 Describe 'Start-HyperiWefSetup' {
@@ -286,6 +313,19 @@ Describe 'Test-HyperiWefSetup' {
         $result.Check | Should -Not -Contain 'Subscription hyperi-wef-old' -Because 'the host has left it'
     }
 
+    It 'fails a subscription whose query Windows cannot read' {
+        $now = Get-Date
+        $logged = { param($Id, $Name, $Code, $Minutes) [pscustomobject]@{ Id = $Id; RecordId = 0; TimeCreated = $now.AddMinutes(-$Minutes); Message = "The subscription $Name can not be created. The error code is $Code."; Properties = @([pscustomobject]@{ Value = $Name }) } }
+        $log = @((& $logged 102 'broken' 15001 1), (& $logged 100 'broken' 0 2), (& $logged 102 'no-log' 15007 1), (& $logged 100 'mended' 0 1), (& $logged 102 'mended' 15001 2), (& $logged 101 'partly' 0 1), (& $logged 102 'partly' 15001 2))
+        Set-Item -Path 'function:Get-WinEvent' -Value {
+            $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
+            if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
+        }.GetNewClosure()
+        $result = @(& $script:Checker -Stage Host | Where-Object { $_.Check -like 'Subscription *' })
+        $result.Count | Should -Be 4
+        ($result | Where-Object { $_.Result -eq 'Fail' }).Check | Should -Be 'Subscription broken'
+    }
+
     It 'reports every host check on a host with no WEF GPO' {
         $result = @(& $script:Checker -Stage Host)
         $result.Check | Should -Contain 'Forwarding'
@@ -411,6 +451,41 @@ Describe 'Install-HyperiWecServer' {
         $folder = Join-Path $TestDrive 'whatif'
         & $script:Installer -SubscriptionPath $folder -WhatIf | Out-Null
         Test-Path -LiteralPath $folder | Should -BeFalse
+    }
+
+    Context 'with noise rules' {
+        BeforeAll {
+            $script:Noisy = Copy-NoisyWef -To (Join-Path $TestDrive 'noisy')
+            function Get-Noise {
+                param([hashtable]$Asked)
+                $folder = Join-Path $TestDrive ([guid]::NewGuid())
+                & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') @Asked -SubscriptionPath $folder 3>$null | Out-Null
+                Get-Drop -Query (@(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n")
+            }
+            # The two noise rules aside.
+            $script:Own = @(([xml](Get-Content -LiteralPath (Join-Path $script:Noisy 'hyperi-wef-medium.xml') -Raw)).SelectNodes('//Suppress')).Count - 2
+        }
+
+        It 'filters <Want> <When>' -ForEach @(
+            @{ When = 'unasked'; Asked = @{}; Want = 'win-one', 'win-two' }
+            @{ When = 'with one left out'; Asked = @{ NoiseFilterExcept = 'win-one' }; Want = @('win-two') }
+            @{ When = 'with both left out in one text'; Asked = @{ NoiseFilterExcept = 'win-one, win-two' }; Want = @() }
+            @{ When = 'with a name it does not have'; Asked = @{ NoiseFilterExcept = 'win-three' }; Want = 'win-one', 'win-two' }
+            @{ When = 'switched off'; Asked = @{ NoiseFilter = 'Off' }; Want = @() }
+        ) {
+            Get-Noise $Asked | Should -Be ($Want -join ',')
+        }
+
+        It 'keeps the suppressions that are part of a query when it is off' {
+            $folder = Join-Path $TestDrive 'off'
+            & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilter Off -DeliveryMode Normal -SubscriptionPath $folder | Out-Null
+            (Get-Written -Folder $folder -Id 'hyperi-wef').Query.SelectNodes('//Suppress').Count | Should -Be $script:Own
+        }
+
+        It 'warns about a noise rule it does not have' {
+            $said = & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilterExcept 'win-three' -SubscriptionPath (Join-Path $TestDrive 'unknown') 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] }
+            "$said" | Should -BeLike '*win-three*'
+        }
     }
 
     It 'leaves out the webserver, sql and tls overlays unasked' {
@@ -688,6 +763,53 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
     }
 
+    It 'filters noise as asked, and keeps the choice on a run that does not name it' {
+        $noisy = Copy-NoisyWef -To (Join-Path $TestDrive 'collector')
+        $said = {
+            param([hashtable]$Asked)
+            $steps = @(& (Join-Path $noisy 'Install-HyperiWecServer.ps1') @Asked -Confirm:$false 3>$null)
+            # A subscription for a domain's computers can't start on a runner with no domain.
+            $steps | Where-Object { $_.Step -eq 'Connect or configure' } | ForEach-Object { "$($_.Step): $($_.Action)" } | Should -BeNullOrEmpty
+            ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action
+            $runs = Get-Drop -Query (@(& wecutil.exe es | Where-Object { $_ -like 'hyperi-wef*' } | ForEach-Object { & wecutil.exe gs $_ /f:xml }) -join "`n")
+            $check = & (Join-Path $noisy 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
+            $check.Detail | Should -BeLike "*noise: $(if ($runs) { $runs -replace ',', ', ' } else { 'nothing' })."
+            $runs
+        }
+        try {
+            (& $said @{ NoiseFilter = 'On'; NoiseFilterExcept = @() })[1] | Should -Be 'win-one,win-two'
+            & $said @{ NoiseFilter = 'Off'; NoiseFilterExcept = 'win-one' } | Should -Be 'Set to Off, without win-one', ''
+            & $said @{} | Should -Be 'Unchanged, Off, without win-one', ''
+            & $said @{ NoiseFilter = 'On' } | Should -Be 'Set to On, without win-one', 'win-two'
+            & $said @{ NoiseFilterExcept = @() } | Should -Be 'Set to On', 'win-one,win-two'
+        }
+        finally { & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilter On -NoiseFilterExcept @() -Confirm:$false | Out-Null }
+    }
+
+    It 'names the rules its subscriptions were made from' {
+        $pin = Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Raw | ConvertFrom-Json
+        $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
+        $check.Result | Should -Be 'Pass'
+        $check.Detail | Should -BeLike "*$($pin.version)*"
+    }
+
+    It 'names no rules after a run in which a subscription failed' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        $check = { (& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }).Result }
+        try {
+            # wecutil saves a subscription for a group it can't read, but not one of an unknown type.
+            $broken = Join-Path (Copy-NoisyWef -To (Join-Path $TestDrive 'broken')) 'Install-HyperiWecServer.ps1'
+            $script = [IO.File]::ReadAllText($broken)
+            $script | Should -Match '<SubscriptionType>SourceInitiated<'
+            [IO.File]::WriteAllText($broken, $script.Replace('<SubscriptionType>SourceInitiated<', '<SubscriptionType>Unknown<'))
+            $steps = & $broken -Confirm:$false
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Failed*'
+            & $check | Should -Be 'Warn'
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+        & $check | Should -Be 'Pass'
+    }
+
     It 'passes a subscription only while it is active' {
         $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })
         $checks | Should -Not -BeNullOrEmpty
@@ -695,6 +817,42 @@ Describe 'Collector on Windows Server 2019 and later' {
             $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
             $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
         }
+    }
+}
+
+Describe 'Every query as a subscription' {
+    BeforeAll {
+        $script:Logs = @(Get-WinEvent -ListLog * -ErrorAction SilentlyContinue).LogName
+        function Open-Query {
+            param([Xml.XmlElement]$Query)
+            # A log this Windows doesn't have gets another's name, so its filter is still read.
+            foreach ($node in $Query.SelectNodes('Select | Suppress')) { if ($script:Logs -notcontains $node.Path) { $node.SetAttribute('Path', 'Application') } }
+            $asked = [Diagnostics.Eventing.Reader.EventLogQuery]::new([NullString]::Value, 'LogName', "<QueryList>$($Query.OuterXml)</QueryList>")
+            $watcher = [Diagnostics.Eventing.Reader.EventLogWatcher]::new($asked)
+            try { $watcher.Enabled = $true } finally { $watcher.Dispose() }
+        }
+    }
+
+    It 'opens each one in <_>' -ForEach @(Get-ChildItem -Path (Join-Path $PSScriptRoot '..\wef\hyperi-wef-*.xml') | ForEach-Object { $_.Name }) {
+        $queries = @(([xml](Get-Content -LiteralPath (Join-Path $script:Wef $_) -Raw)).QueryList.Query)
+        $queries | Should -Not -BeNullOrEmpty
+        $rejected = foreach ($query in $queries) {
+            try { Open-Query $query }
+            catch {
+                # A Defender platform update takes its log away for about a second.
+                Start-Sleep -Seconds 5
+                try { Open-Query $query } catch { "$($query.Id): $($_.Exception.GetBaseException().Message)" }
+            }
+        }
+        $rejected | Should -BeNullOrEmpty
+    }
+
+    It 'sees Windows reject <What>' -ForEach @(
+        @{ What = 'a filter it cannot read'; Filter = '*[System[(EventID=)]]' }
+        @{ What = 'a filter with too many ids'; Filter = "*[System[($((1..24 | ForEach-Object { "EventID=$_" }) -join ' or '))]]" }
+    ) {
+        $query = ([xml]"<Query Id=`"0`" Path=`"System`"><Select Path=`"System`">$Filter</Select></Query>").DocumentElement
+        { Open-Query $query } | Should -Throw
     }
 }
 

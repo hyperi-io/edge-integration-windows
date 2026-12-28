@@ -238,7 +238,10 @@ function Test-Endpoint {
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
     else { New-Check 'Event Log Readers' Fail $missing }
 
+    # Under Stop, Windows PowerShell 5.1 ends the script on a line a program writes to stderr.
+    $ErrorActionPreference = 'Continue'
     $applied = (& gpresult.exe /r /scope computer 2>$null) -join "`n"
+    $ErrorActionPreference = 'Stop'
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
         if ($applied -match [regex]::Escape($name)) { New-Check "GPO $name" Pass 'Applied' }
         else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
@@ -284,13 +287,18 @@ function Test-Endpoint {
         switch ($newest.Id) {
             100 { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated).$whose" }
             101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal.$whose" }
-            102 { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself.$whose $($newest.Message)" }
+            102 {
+                # 15001 is a query Windows can't read. A host with none of a subscription's logs has a 102 with another code.
+                if ($newest.Message -match '\b15001\b') { New-Check "Subscription $($group.Name)" Fail "Event 102 at $($newest.TimeCreated): Windows can't read its query, so this host sends none of its events. Run Install-HyperiWecServer.ps1 again.$whose $($newest.Message)" }
+                else { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself.$whose $($newest.Message)" }
+            }
         }
     }
 }
 
 # Runs on each collector, here or over WinRM, so it builds its own result objects.
 $testCollector = {
+    $ErrorActionPreference = 'Continue'
     function New-Check {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds a result object.')]
         param([string]$Check, [string]$Result, [string]$Detail)
@@ -319,6 +327,23 @@ $testCollector = {
         $status = "$(@(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1))".Trim()
         if ($status -match 'RunTimeStatus:\s*Active') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
         else { New-Check "Subscription $name" Fail "$status. wecutil gr $name gives the error, and Install-HyperiWecServer.ps1 retries an inactive one." }
+    }
+    if ($subscriptions) {
+        # The drops in the subscriptions themselves, as the setting alone doesn't show what hosts run.
+        $unread = @()
+        $queries = @(foreach ($name in $subscriptions) {
+                & wecutil.exe gs $name /f:xml 2>$null
+                if ($LASTEXITCODE) { $unread += $name }
+            }) -join "`n"
+        $noise = @([regex]::Matches($queries, '<!-- noise ([a-z0-9-]+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+        $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
+        $rules = if ($state) { $state.GetValue('Rules') }
+        if ($state) { $state.Dispose() }
+        $hklm.Dispose()
+        if ($unread) { New-Check 'Event rules' Warn "wecutil can't read $($unread -join ', '), so what hosts leave out isn't known." }
+        elseif ($rules) { New-Check 'Event rules' Pass "hyperi-agent $rules. Hosts leave out as noise: $(if ($noise) { $noise -join ', ' } else { 'nothing' })." }
+        else { New-Check 'Event rules' Warn 'No version recorded: the last run of Install-HyperiWecServer.ps1 failed, had no shared folder beside wef, or never happened.' }
     }
 }
 

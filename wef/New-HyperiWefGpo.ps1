@@ -146,7 +146,7 @@ $wef = $PSCmdlet.ParameterSetName -eq 'Wef'
 $repo = Split-Path $PSScriptRoot -Parent
 $tlsFiles = [ordered]@{}
 if ($TlsCheck) {
-    foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $repo $leaf)).ProviderPath }
+    foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'shared\compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $repo $leaf)).ProviderPath }
     # A mistake here would otherwise show up as a failed startup script on every host.
     if ($TlsProfilePath) {
         $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath

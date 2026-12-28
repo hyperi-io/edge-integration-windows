@@ -13,7 +13,7 @@ param()
 
 BeforeDiscovery {
     # A case with a "checks" key is for a site's own checks, which are not read on Windows.
-    $Cases = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\compliance\cases') -Filter *.json |
+    $Cases = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..\shared\compliance\cases') -Filter *.json |
             Where-Object { -not (Select-String -LiteralPath $_.FullName -Pattern '^  "checks": ' -Quiet) } | ForEach-Object { @{ Name = $_.BaseName; Path = $_.FullName } })
 }
 
@@ -29,7 +29,7 @@ BeforeAll {
     }
     . ([scriptblock]::Create((@('Set-StrictMode -Version 3.0') + @($wanted | ForEach-Object { $_.Extent.Text })) -join "`n"))
 
-    $script:SharedDocument = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\compliance\compliance.json')))
+    $script:SharedDocument = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\shared\compliance\compliance.json')))
 }
 
 Describe 'the shared test cases' {
@@ -55,7 +55,7 @@ Describe 'text that only looks like a name' {
         @{ Why = 'a NUL in it'; Group = "MLKEM1024$([char]0)"; Available = $null; Want = 'missing' }
         @{ Why = 'one this version lacks'; Group = 'MLKEM1024'; Available = @("MLKEM1024$([char]0xAD)"); Want = 'version_limit' }
     ) {
-        $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\compliance\cases\met-strict.json'))) -MaxDepth 32
+        $case = ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\shared\compliance\cases\met-strict.json'))) -MaxDepth 32
         $fact = $case['facts'] | Where-Object { $_['check'] -ceq 'tls.groups' }
         $fact['values'] = @($Group)
         if ($Available) { $fact['available'] = $Available }
@@ -349,7 +349,7 @@ Describe 'a run' {
         }
         function Get-ExampleKey {
             param([string]$Name)
-            return Get-KeyPath -Table (ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\compliance\examples\$Name.json")))) | Sort-Object
+            return Get-KeyPath -Table (ConvertFrom-JsonText -Text ([IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\shared\compliance\examples\$Name.json")))) | Sort-Object
         }
         function Get-CheckSid { return ([Security.Principal.NTAccount]'NT SERVICE\HyperITlsCheck').Translate([Security.Principal.SecurityIdentifier]).Value }
         function Disable-Schedule {

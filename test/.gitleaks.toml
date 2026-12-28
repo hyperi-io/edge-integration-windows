@@ -1,3 +1,4 @@
+# For hyperi-ci check --project-dir test, which scans the whole repo.
 [extend]
 useDefault = true
 
@@ -12,3 +13,11 @@ regexes = [
   '''^55a6ac740ad17b4846941051e1e8b0a7548d93b0ab30a8bc3ff16280382b8c2a$''',
   '''^89adee3608db8bc71f1bfbfe459486b05618b70cbae22092534e56c553ba4b34$''',
 ]
+
+[[allowlists]]
+description = "The file hashes in shared/pin.json, beside names with secret or key in them"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^shared/pin\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
