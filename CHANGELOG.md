@@ -2,6 +2,16 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.4](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.3...v2.8.4) (2026-12-28)
+
+* **deps:** move the release tooling to semantic-release 26 ([b065c90](https://github.com/hyperi-io/edge-integration-windows/commit/b065c90fe1b2f9dfdf261bd5c61184448b8662ca)), references [#74](https://github.com/hyperi-io/edge-integration-windows/issues/74) [#75](https://github.com/hyperi-io/edge-integration-windows/issues/75) [#76](https://github.com/hyperi-io/edge-integration-windows/issues/76)
+* **sysmon:** wait until Sysmon runs its rules after a load ([e06ecb9](https://github.com/hyperi-io/edge-integration-windows/commit/e06ecb9e6f3e7b0aac6f22d6b7334fb0e52b6034))
+* **wef:** cover setup over WinRM and the previews ([d6e353c](https://github.com/hyperi-io/edge-integration-windows/commit/d6e353c12cd27d82d06438e21acd98dabd4c6a82))
+
+### Bug Fixes
+
+* **wef:** leave out firewall blocks Windows adds for its own apps ([bf71ba6](https://github.com/hyperi-io/edge-integration-windows/commit/bf71ba6ba9cb13502aa6c92a2d30b9404bd17c8b))
+
 ## [2.8.3](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.2...v2.8.3) (2026-12-28)
 
 ### Bug Fixes
