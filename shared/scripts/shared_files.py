@@ -1,6 +1,8 @@
 # /// script
 # requires-python = ">=3.15"
 # dependencies = ["jsonschema>=4.26.0,<5"]
+# [tool.uv]
+# exclude-newer = "7 days"
 # ///
 # Project:   hyperi-agent
 # File:      scripts/shared_files.py
@@ -50,6 +52,9 @@ VERSION = re.compile(r"(v[0-9]+(?:\.[0-9]+)+)(?:\+([1-9][0-9]*))?")
 KEYS = {"from", "version", "commit", "hold", "files"}
 # What git calls a file that is no link and no program.
 PLAIN = "100644"
+# The workflow a repo runs, and the pinned copy it is made from.
+WORKFLOW = "rules/workflow/shared-files.yml"
+RUNS = ".github/workflows/shared-files.yml"
 
 type Pin = dict[str, Any]
 type Fetch = Callable[[str], bytes]
@@ -117,23 +122,22 @@ def is_under(name: str, folder: str) -> bool:
 
 
 def listed(pin: Pin, commit: str, get: Fetch) -> set[str]:
-    """Return every file the pin copies at a commit: those it names, and all in its folders."""
-    named = {name for name in pin["files"] if not is_in_folders(pin, name)}
-    if not pin["folders"]:
-        return named
+    """Return the files at a commit that the pin copies: those it names, and all in its folders."""
     url = f"https://api.github.com/repos/{pin['from']}/git/trees/{commit}?recursive=1"
     tree = json.loads(get(url))
     if tree["truncated"]:
         raise ValueError(f"GitHub lists only part of {commit}")
     there = {row["path"]: row["mode"] for row in tree["tree"] if row["type"] != "tree"}
-    there = {name: mode for name, mode in there.items() if is_in_folders(pin, name)}
-    for name, mode in there.items():
-        if mode != PLAIN or not is_inside(name):
+    copied = {
+        name for name in there if name in pin["files"] or is_in_folders(pin, name)
+    }
+    for name in copied:
+        if there[name] != PLAIN or not is_inside(name):
             raise ValueError(f"{name!r} at {commit} is not a plain file")
     for one in pin["folders"]:
-        if not any(is_under(name, one) for name in there):
+        if not any(is_under(name, one) for name in copied):
             raise ValueError(f"{one} has no file at {commit}")
-    return named | there.keys()
+    return copied
 
 
 def pin_faults(path: Path) -> Iterator[str]:
@@ -153,6 +157,16 @@ def pin_faults(path: Path) -> Iterator[str]:
         # A page about the files is read by nobody's build.
         if copy.suffix != ".md" or is_in_folders(pin, name):
             yield f"{copy} isn't in {path}, so nothing holds it to {pin['from']}"
+    runs, want = folder.resolve().parent / RUNS, pin["files"].get(WORKFLOW)
+    if runs.is_file() and want is None:
+        yield f"{runs} is held to nothing: {path} doesn't list {WORKFLOW}"
+    # A copy that isn't in the repo's root has no workflow beside it.
+    elif (
+        want
+        and (folder.resolve().parent / ".github").is_dir()
+        and not (runs.is_file() and digest(runs.read_bytes()) == want)
+    ):
+        yield f"{runs} is not the pinned one: copy {folder / WORKFLOW} over it"
     collected = rules.rules_of(rules.load(folder), "collect")
     for one in pin["hold"]:
         if one in collected:
@@ -178,7 +192,7 @@ def upstream_faults(path: Path, get: Fetch) -> Iterator[str]:
     if apart := sorted(listed(pin, commit, get) ^ pin["files"].keys()):
         for name in apart:
             holder = "the pin" if name in pin["files"] else pin["from"]
-            yield f"{path}: only {holder} has {name}, in a folder copied whole"
+            yield f"{path}: only {holder} has {name}"
         return
     for name, want in pin["files"].items():
         if digest(get(raw_url(pin, commit, name))) != want:
@@ -254,8 +268,9 @@ def write(folder: Path, bodies: Mapping[str, bytes], gone: Iterable[str] = ()) -
     """Write each file and take out the gone ones, or leave all as it was when one fails."""
     for name in [*gone, *bodies]:
         place(folder, name)
-    beside = folder.resolve().parent
-    with tempfile.TemporaryDirectory(dir=beside, prefix=".update-") as made:
+    # `.` can't be renamed.
+    folder = folder.resolve()
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".update-") as made:
         new, old = Path(made, "new"), Path(made, "old")
         shutil.copytree(folder, new, symlinks=True)
         for name in gone:
@@ -263,13 +278,16 @@ def write(folder: Path, bodies: Mapping[str, bytes], gone: Iterable[str] = ()) -
             clear(new, (new / name).parent)
         for name, body in bodies.items():
             (new / name).parent.mkdir(parents=True, exist_ok=True)
+            # The old one may be read-only.
+            (new / name).unlink(missing_ok=True)
             (new / name).write_bytes(body)
         # The two renames are all that touches the copy, and neither takes more of the disk.
-        folder.rename(old)
         try:
+            folder.rename(old)
             new.rename(folder)
-        except OSError:
-            old.rename(folder)
+        except BaseException:
+            if old.exists():
+                old.rename(folder)
             raise
 
 
@@ -293,6 +311,9 @@ def update(path: Path, commit: str | None, get: Fetch) -> str | None:
     moved = [f"`{name}`" for name in names if name in was and files[name] != was[name]]
     moved += [f"`{name}`, which is new" for name in names if name not in was]
     gone = sorted(was.keys() - files.keys())
+    # An empty hash is a file not copied yet, so its name is wrong.
+    if never := [name for name in gone if not was[name]]:
+        raise ValueError(f"{pin['from']} has no {', '.join(never)} at {sha}")
     moved += [f"`{name}`, which is gone" for name in gone]
     if not moved:
         return None
@@ -343,11 +364,13 @@ def main() -> int:
         return 1 if found else 0
     if not args.report.parent.is_dir():
         parser.error(f"{args.report.parent} is not a folder to write the report in")
+    # An update replaces the folder this may be run from.
+    report = args.report.resolve()
     text = update(args.pin, args.commit or None, fetch)
     if text is None:
         print(f"{args.pin} has nothing newer to take")
         return 0
-    args.report.write_text(text, encoding="utf-8", newline="\n")
+    report.write_text(text, encoding="utf-8", newline="\n")
     print(text)
     return 0
 

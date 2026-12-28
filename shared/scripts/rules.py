@@ -1,6 +1,8 @@
 # /// script
 # requires-python = ">=3.15"
 # dependencies = ["jsonschema>=4.26.0,<5"]
+# [tool.uv]
+# exclude-newer = "7 days"
 # ///
 # Project:   hyperi-agent
 # File:      scripts/rules.py
@@ -45,6 +47,11 @@ OPERATORS: dict[str, Callable[[str, str], bool]] = {
 MIN_SHARE = 0.01
 # A word that ends inside the text it is in.
 WORD = re.compile(r"[A-Za-z]{3,}(?=[^A-Za-z])")
+# What a program fills in, such as `%@`, `%ld` and `%{public}s`, and the words around it.
+HOLE = re.compile(
+    r"%%|%(?:\d+\$)?(?:\{[^}]*\})?(?:\d+\$)?[-+ #'0-9.*]*(?:hh|h|ll|l|q|t|z|j)?[@a-zA-Z]"
+)
+WORDS = re.compile(r"[A-Za-z]{3,}")
 # The Event Log takes 21 comparisons on event data, or 23 event ids, in one XPath.
 MAX_COMPARISONS = 20
 # The most Suppress elements one Query takes, and the most Query elements one list does.
@@ -129,8 +136,8 @@ def load_at(root: Path, ref: str) -> Files:
     """Return what load does, as the files were at a git ref."""
 
     def git(*args: str) -> str:
-        done = subprocess.run(
-            ["git", "-C", str(root), *args],
+        done = subprocess.run(  # noqa: S603
+            ["git", "-C", str(root), *args],  # noqa: S607
             check=True,
             capture_output=True,
             encoding="utf-8",
@@ -233,11 +240,23 @@ def drop_faults(rule: Rule, fields: Mapping[str, Rule]) -> Iterator[str]:
     tested = twice((line["field"], bool(line.get("not"))) for line in lines)
     if tested:
         yield f"two lines test {tested[0][0]}, which narrows it no further than one"
+    templated = any(
+        fields[line["field"]]["type"] == "template" and not line.get("not")
+        for line in lines
+    )
     for line in lines:
-        if fields[line["field"]]["type"] != "message":
+        kind = fields[line["field"]]["type"]
+        if kind == "template":
+            if operator(line) != "equals":
+                yield f"{line['field']} takes `equals` alone, as a program's text is fixed"
+            if any(len(WORDS.findall(HOLE.sub(" ", v))) < 2 for v in values(line)):
+                yield f"{line['field']}: a template with no words of its own fits any message"
+        if kind != "message":
             continue
-        if operator(line) != "prefix":
-            yield f"{line['field']} takes `prefix` alone"
+        if operator(line) != "prefix" and not (
+            templated and operator(line) == "suffix"
+        ):
+            yield f"{line['field']} takes `prefix` alone, or `suffix` beside a template"
         if not all(WORD.search(value) for value in values(line)):
             yield f"{line['field']}: a prefix with no whole word fits too many messages"
         if any("%" in value for value in values(line)):
@@ -245,7 +264,7 @@ def drop_faults(rule: Rule, fields: Mapping[str, Rule]) -> Iterator[str]:
     if rule["source"] == "windows-event":
         yield from windows_faults(rule, fields)
     elif not any(
-        fields[line["field"]]["type"] == "message" and not line.get("not")
+        fields[line["field"]]["type"] in ("message", "template") and not line.get("not")
         for line in lines
     ):
         yield "no line tests the message"
@@ -402,8 +421,10 @@ def form_faults(name: str, file: Any, schema: Rule) -> Iterator[str]:
         if "]]>" in json.dumps(rule):
             yield f"{name}: {rule['id']}: `]]>` ends an XML text"
         # A query list's comments hold each rule's reason.
-        if "collect" in rule and "--" in rule["why"]:
-            yield f"{name}: {rule['id']}: `--` in `why` ends an XML comment"
+        for part in [rule, *rule.get("suppress", ())] if "collect" in rule else ():
+            for key in ("why", "hides"):
+                if "--" in part.get(key, ""):
+                    yield f"{name}: {rule['id']}: `--` in `{key}` ends an XML comment"
 
 
 def faults(files: Files, extra: Files | None = None) -> list[str]:
