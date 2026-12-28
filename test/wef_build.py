@@ -86,11 +86,22 @@ def drops() -> list[Rule]:
     return [rule for rule in rules("noise") if rule["id"] not in pin["hold"]]
 
 
+def quoted(text: str) -> str:
+    """Return a value as XPath text.
+
+    Raises:
+        ValueError: If it has a double quote, which would end the text.
+    """
+    if '"' in text:
+        raise ValueError(f"an XPath value can't hold {text!r}")
+    return f'"{text}"'
+
+
 def suppress_xpath(drop: Rule) -> str:
     """Return the filter that takes a drop's events out of a query."""
     fields = json.loads((SHARED / "rules" / "fields.json").read_text(encoding="utf-8"))
     name = drop.get("provider")
-    provider = f'Provider[@Name="{name}"] and ' if name else ""
+    provider = f"Provider[@Name={quoted(name)}] and " if name else ""
     events = " or ".join(f"EventID={number}" for number in drop["event_ids"])
     parts = [f"*[System[{provider}({events})]]"]
     for line in drop["match"]:
@@ -101,7 +112,9 @@ def suppress_xpath(drop: Rule) -> str:
         if line.get("not"):
             # A missing field fails !=, and the empty value keeps an empty one too.
             sign, joint, values = "!=", " and ", [*values, ""]
-        tests = [field["test"].replace("{}", f'{sign}"{value}"') for value in values]
+        tests = [
+            field["test"].replace("{}", f"{sign}{quoted(value)}") for value in values
+        ]
         parts.append(f"*[{field['element']}[{joint.join(tests)}]]")
     return " and ".join(parts)
 

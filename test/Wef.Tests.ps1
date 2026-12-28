@@ -467,6 +467,45 @@ Describe 'Collector on Windows Server 2019 and later' {
         finally { & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilter On -NoiseFilterExcept @() -Confirm:$false | Out-Null }
     }
 
+    It 'changes no saved setting under -WhatIf' {
+        $saved = { $key = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'; try { ($key.GetValueNames() | Sort-Object | ForEach-Object { "$_=$($key.GetValue($_))" }) -join '; ' } finally { $key.Dispose() } }
+        $before = & $saved
+        $before | Should -Match 'NoiseFilter=On.*Rules='
+        $steps = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilter Off -WhatIf
+        ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action | Should -Be 'Would Set to Off'
+        & $saved | Should -Be $before
+    }
+
+    It 'sets up and checks a collector over WinRM' {
+        $noisy = Copy-NoisyWef -To (Join-Path $TestDrive 'remote')
+        # A local administrator has no administrator rights over WinRM without it.
+        New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+        try {
+            $steps = @(& (Join-Path $noisy 'Install-HyperiWecServer.ps1') -ComputerName localhost -NoiseFilterExcept win-one -Confirm:$false)
+            $steps | Where-Object { $_.Step -eq 'Connect or configure' } | ForEach-Object { $_.Action } | Should -BeNullOrEmpty
+            ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action | Should -Be 'Set to On, without win-one'
+            $checks = @(& (Join-Path $noisy 'Test-HyperiWefSetup.ps1') -Stage Collector -ComputerName localhost)
+            $checks.Server | Sort-Object -Unique | Should -Be $env:COMPUTERNAME
+            $rules = $checks | Where-Object { $_.Check -eq 'Event rules' }
+            $rules.Result | Should -Be 'Pass'
+            $rules.Detail | Should -BeLike '*noise: win-two.'
+        }
+        finally {
+            Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilterExcept @() -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'warns about a subscription wecutil cannot read' {
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'gs') { & cmd.exe /c exit 5 } else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }
+        try { $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' } }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        $check.Result | Should -Be 'Warn'
+        $check.Detail | Should -BeLike "wecutil can't read hyperi-wef*"
+    }
+
     It 'names the rules its subscriptions were made from' {
         $pin = Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Raw | ConvertFrom-Json
         $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }

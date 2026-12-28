@@ -227,6 +227,19 @@ def test_a_noise_drop_is_a_filter_windows_reads(changes: dict, xpath: str) -> No
     assert wef_build.suppress_xpath({"event_ids": [4624, 4634], **changes}) == xpath
 
 
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"provider": 'A"B', "match": []},
+        {"match": [{"field": "ServiceName", "equals": 'a"b'}]},
+        {"match": [{"field": "ServiceName", "equals": ["a", '"']}]},
+    ],
+)
+def test_a_noise_drop_with_a_double_quote_stops_the_build(changes: dict) -> None:
+    with pytest.raises(ValueError, match="an XPath value"):
+        wef_build.suppress_xpath({"event_ids": [1], **changes})
+
+
 def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -395,6 +408,9 @@ def test_attack_lookup_rows_are_events_a_query_selects() -> None:
         # A provider ending in * is one name of many, such as a SQL Server instance's.
         name = "" if provider.endswith("*") else provider
         assert any(selects(text, name, event) for text in on_channel), row
+    # The Security log's own service events, which its queries pick by id alone.
+    own = {r["event_id"]: r["provider"] for r in rows if r["channel"] == "Security"}
+    assert {own["1100"], own["1102"]} == {"Microsoft-Windows-Eventlog"}
 
 
 @pytest.mark.parametrize(("lower", "higher"), [("low", "medium"), ("medium", "high")])
