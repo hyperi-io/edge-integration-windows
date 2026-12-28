@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Set
 from pathlib import Path
 
+import jinja2
 import pytest
 import yaml
 
@@ -1773,8 +1774,6 @@ def test_installer_offers_what_the_build_writes(
     ],
 )
 def test_the_role_passes_its_labels_setting_on(given: object, passed: str) -> None:
-    # Ansible's own template engine, which the lint group brings.
-    jinja2 = pytest.importorskip("jinja2")
     role = sysmon_build.HERE.parent / "roles" / "hyperi_sysmon"
     tasks = yaml.safe_load((role / "tasks" / "main.yml").read_text(encoding="utf-8"))
     checks = tasks[0]["ansible.builtin.assert"]["that"]
@@ -1782,8 +1781,14 @@ def test_the_role_passes_its_labels_setting_on(given: object, passed: str) -> No
     parameters = install["ansible.windows.win_powershell"]["parameters"]
     setting = {"hyperi_sysmon_attack_labels": given}
     check = next(c for c in checks if "attack_labels" in c)
-    allowed = jinja2.Environment().from_string(f"{{{{ {check} }}}}").render(setting)
+    allowed = (
+        jinja2.Environment(autoescape=True)
+        .from_string(f"{{{{ {check} }}}}")
+        .render(setting)
+    )
     assert allowed == str(passed is not None)
     if passed is not None:
-        template = jinja2.Environment().from_string(parameters["AttackLabels"])
+        template = jinja2.Environment(autoescape=True).from_string(
+            parameters["AttackLabels"]
+        )
         assert template.render(setting) == passed

@@ -9,15 +9,19 @@ import csv
 import itertools
 import json
 import re
+import shutil
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 
 import wef_build
 
-WEF = Path(__file__).parent.parent / "wef"
+ROOT = Path(__file__).parent.parent
+WEF = ROOT / "wef"
 SELECTIONS = sorted(WEF.glob("*.xml"))
 AUDIT_POLICY = WEF / "hyperi-windows-audit-policy.csv"
 
@@ -207,42 +211,46 @@ def test_a_noise_drop_is_a_filter_windows_reads(changes: dict, xpath: str) -> No
     assert wef_build.suppress_xpath({"event_ids": [4624, 4634], **changes}) == xpath
 
 
-def test_a_noise_drop_is_in_each_query_on_its_log_and_marked() -> None:
+def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shutil.copytree(ROOT / "shared" / "rules", tmp_path / "rules")
     drop = {
-        "id": "win-noise",
         "channel": "security",
         "event_ids": [4624],
         "match": [{"field": "TargetUserSid", "equals": SYSTEM_SID}],
     }
-    marked = '<!-- noise win-noise -->\n    <Suppress Path="Security">'
-    on_log = 0
-    for rule in wef_build.queries():
-        channels = [select["channel"] for select in rule["select"]]
-        text = "\n".join(wef_build.render_query(rule, [drop]))
-        assert text.count(marked) == ("Security" in channels), rule["id"]
-        on_log += "Security" in channels
-    assert on_log
-
-
-def test_a_held_drop_is_left_out(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    path = tmp_path / "rules" / "noise" / "windows.json"
-    path.parent.mkdir(parents=True)
-    rules = [{"id": "win-one"}, {"id": "win-two"}]
-    path.write_text(json.dumps({"format": 1, "rules": rules}), encoding="utf-8")
-    (tmp_path / "pin.json").write_text('{"hold": ["win-one"]}', encoding="utf-8")
+    rules = [{"id": "win-live", **drop}, {"id": "win-held", **drop}]
+    (tmp_path / "rules" / "noise" / "windows.json").write_text(
+        json.dumps({"format": 1, "rules": rules}), encoding="utf-8"
+    )
+    (tmp_path / "pin.json").write_text('{"hold": ["win-held"]}', encoding="utf-8")
     monkeypatch.setattr(wef_build, "SHARED", tmp_path)
-    assert wef_build.drops() == [{"id": "win-two"}]
+    marked = '<!-- noise win-live -->\n    <Suppress Path="Security">'
+    on_log = 0
+    for file, xml in wef_build.outputs().items():
+        if file.suffix != ".xml":
+            continue
+        assert "win-held" not in xml
+        queries = [
+            query
+            for query in ET.fromstring(xml)
+            if any(select.get("Path") == "Security" for select in query.iter("Select"))
+        ]
+        assert xml.count(marked) == len(queries), file.name
+        on_log += len(queries)
+    assert on_log
 
 
 @pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)
 def test_no_filter_is_longer_than_windows_takes(path: Path) -> None:
-    # Windows rejects a filter with over 21 comparisons on event data, or 23 ids.
+    # Windows takes 21 comparisons on event data and 22 ids in one filter.
     for rule in ET.parse(path).getroot().iter():
         if rule.tag in ("Select", "Suppress"):
-            compared = re.findall(r"(?<!@Name)[!<>]?=", rule.text or "")
-            assert len(compared) <= 20, rule.text
+            compared = re.findall(r"(\w*)[\])]?\s*(?<!@Name)[!<>]?=", rule.text or "")
+            ids = compared.count("EventID")
+            assert ids <= 22, rule.text
+            assert len(compared) - ids <= 21, rule.text
 
 
 def event_ids(condition: str) -> set[int] | None:
@@ -302,6 +310,26 @@ def selected_filters() -> list[tuple[str, str]]:
     return [(s["channel"], s["xpath"]) for rule in found for s in rule["select"]]
 
 
+def unaudited(rule: Mapping[str, Any], audited: Mapping[str, str]) -> list[str]:
+    """Return the audit settings a rule needs that the audit policy leaves off."""
+    return [
+        f"{need['subcategory']} {result}"
+        for need in rule.get("needs", ())
+        for result in ("success", "failure")
+        if need[result]
+        and result.capitalize()
+        not in audited.get(need["subcategory"].removeprefix("Audit "), "")
+    ]
+
+
+def test_a_rule_that_needs_an_audit_setting_we_leave_off_is_found() -> None:
+    need = {"subcategory": "Audit Logon", "success": True, "failure": True}
+    audited = {"Logon": "Success"}
+    assert unaudited({"needs": [need]}, audited) == ["Audit Logon failure"]
+    assert unaudited({"needs": [{**need, "failure": False}]}, audited) == []
+    assert unaudited({}, audited) == []
+
+
 def test_every_security_event_selected_is_audited() -> None:
     # Group policy clears a host's own audit settings before it applies ours, so an
     # event whose subcategory has no row here is never written.
@@ -316,12 +344,8 @@ def test_every_security_event_selected_is_audited() -> None:
     for name in table["events"]:
         needed = table["needs"].get(name, "Success").split(" and ")
         assert set(needed) <= set(audited.get(name, "").split(" and ")), name
-    for rule in wef_build.queries():
-        for need in rule.get("needs", ()):
-            name = need["subcategory"].removeprefix("Audit ")
-            for result in ("success", "failure"):
-                on = result.capitalize() in audited.get(name, "")
-                assert on or not need[result], (rule["id"], name, result)
+    missing = [(rule["id"], unaudited(rule, audited)) for rule in wef_build.queries()]
+    assert [rule for rule in missing if rule[1]] == []
     selected: set[int] = set()
     for channel, xpath in selected_filters():
         if channel == "Security":
@@ -332,13 +356,25 @@ def test_every_security_event_selected_is_audited() -> None:
     assert selected == listed, "update test/audit_subcategories.yaml with the queries"
 
 
+# Providers of labelled events whose query names none.
+UNNAMED = {
+    "Microsoft-Windows-DNS-Server-Service",
+    "Microsoft-Windows-Security-Auditing",
+    "MSSQLSERVER",
+    "MSSQL$*",
+    "PowerShell",
+}
+
+
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:
     queries = selected_filters()
+    named = set().union(*(providers(text) for _, text in queries))
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert rows
     for row in rows:
         event, provider = int(row["event_id"]), row["provider"]
+        assert provider in {"", *UNNAMED} or provider.casefold() in named, row
         on_channel = [text for path, text in queries if path == row["channel"]]
         # A provider ending in * is one name of many, such as a SQL Server instance's.
         name = "" if provider.endswith("*") else provider

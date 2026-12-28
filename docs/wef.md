@@ -145,7 +145,7 @@ The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi
 
 Where the shared rules call an event noise, hosts leave it out before they send. Each of those rules is a `Suppress` in `wef/` with `<!-- noise <id> -->` above it. `Test-HyperiWefSetup.ps1 -Stage Collector` lists the ones running and the version of the rules.
 
-- `Install-HyperiWecServer.ps1 -NoiseFilterExcept <id>` has hosts send one rule's events again.
+- `Install-HyperiWecServer.ps1 -NoiseFilterExcept <id>, <id>` has hosts send those rules' events again. The list replaces the last one, and an empty list clears it.
 - `-NoiseFilter Off` has them send all of it.
 
 Each collector keeps both choices, so a later run that doesn't name them changes neither. With `-SubscriptionPath` they apply to that run alone. A `Suppress` with no such comment is part of its query and always applies.

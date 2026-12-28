@@ -206,7 +206,7 @@ foreach ($overlay in $overlays.Keys) {
 
 $noise = @([regex]::Matches(@($subscriptions.Values) -join '', '<!-- noise ([a-z0-9-]+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
 # powershell -File passes a,b as one text.
-$NoiseFilterExcept = @($NoiseFilterExcept -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$NoiseFilterExcept = @($NoiseFilterExcept -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Sort-Object -Unique)
 foreach ($id in $NoiseFilterExcept) { if ($noise -notcontains $id) { Write-Warning "No noise rule in these subscriptions is named $id." } }
 
 # The subscriptions with the noise rules a site turned off taken out. Each collector runs it on its own choice.
@@ -339,6 +339,8 @@ $configure = {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
             $key.SetValue('NoiseFilter', $NoiseFilter)
             $key.SetValue('NoiseFilterExcept', $NoiseExcept -join ',')
+            # Written back once every subscription has these rules.
+            $key.DeleteValue('Rules', $false)
             $key.Dispose()
         }
         # wecutil only answers once the collector service runs, which setup starts above.
@@ -391,12 +393,6 @@ $configure = {
             }
             Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
         }
-        # A subscription that failed can still hold the last version's queries.
-        if (-not $Preview -and -not $failed) {
-            $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-            $key.SetValue('Rules', $Rules)
-            $key.Dispose()
-        }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
             if (-not $Preview) {
@@ -407,6 +403,11 @@ $configure = {
             }
             Format-Step "Subscription $stale" "${verb}Remove, not in this level and mode"
         }
+        if ($Rules -and -not $Preview -and -not $failed) {
+            $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+            $key.SetValue('Rules', $Rules)
+            $key.Dispose()
+        }
     }
     finally {
         if ($state) { $state.Dispose() }
@@ -415,7 +416,7 @@ $configure = {
     }
 }
 $pin = Join-Path $PSScriptRoot '..\shared\pin.json'
-$rules = if (Test-Path -LiteralPath $pin) { (Get-Content -LiteralPath $pin -Raw -Encoding UTF8 | ConvertFrom-Json).version } else { 'unknown' }
+$rules = if (Test-Path -LiteralPath $pin) { (Get-Content -LiteralPath $pin -Raw -Encoding UTF8 | ConvertFrom-Json).version }
 $targets = if ($ComputerName) { $ComputerName } else { @($env:COMPUTERNAME) }
 $preview = [bool]$WhatIfPreference
 foreach ($target in $targets) {

@@ -104,7 +104,7 @@ def test_every_shared_file_is_the_one_its_pin_names() -> None:
             path.read_bytes()
         ).hexdigest()
         for path in tracked()
-        if folder in path.parents and path.name != "pin.json"
+        if folder in path.parents and path != folder / "pin.json"
     }
     assert found == pin["files"], "change it in hyperi-agent, never here"
 
