@@ -1,6 +1,6 @@
 # The WEF setup app
 
-`wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs nothing beyond the Windows PowerShell 5.1 that Windows ships.
+`wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs the ActiveDirectory and GroupPolicy modules, and step 2 shows which are missing. A Linux collector's keytab needs `ktpass` as well.
 
 Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
 
@@ -34,7 +34,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Group policy output](images/setup-app/2-windows-group-policy-output.png)
 
-7. On **Flow test**, name a pilot host. `localhost` runs the test on this computer, for a workstation with WinRM off. The test proves events reach the collector before any GPO is linked, then restores the pilot.
+7. On **Flow test**, name a pilot host. `localhost` runs the test on this computer, for a workstation with WinRM off. Pick a host whose policy doesn't already name this collector. The test proves events reach the collector before any GPO is linked, then restores the pilot. It can take 20 minutes.
 
    ![Flow test tab](images/setup-app/3-windows-flow-test-fields.png)
 
@@ -42,6 +42,8 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Check tab](images/setup-app/4-windows-check-fields.png)
 
-For a Linux collector, choose **EdgeStream Hub or other** at step 2. The first tab becomes **Linux collector identity**: give the collector's FQDN, and the app creates its AD account, SPNs and keytab for the collector's admin. Steps 5 to 8 are the same.
+## A Linux collector
+
+At step 2, choose **EdgeStream Hub or other**. The first tab becomes **Linux collector identity**: give the collector's FQDN, then preview and apply as in step 4. The app creates its AD account, SPNs and keytab for the collector's admin. Skip that tab for a collector that takes Kerberos inside HTTPS. It needs a password in place of the keytab, so [run the script](wef-sign-in.md#kerberos-inside-https) for it instead. Steps 5 and 6 are the same, with a choice of HTTPS. At step 7, tick **Stop after writing the marker** and search the collector's events for the marker. At step 8, **Windows collectors** doesn't apply.
 
 ![Linux collector identity tab](images/setup-app/5-linux-linux-collector-identity-fields.png)

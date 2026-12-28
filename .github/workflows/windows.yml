@@ -27,15 +27,19 @@ concurrency:
 jobs:
   # Installs Sysmon with each level's config and fires the detections. A
   # public repo runs on both Windows Server versions and Windows 11 on ARM64, a
-  # private one on one.
-  sysmon:
-    name: sysmon (${{ matrix.runner }})
+  # private one on one. The WEF tests don't run on ARM64.
+  tests:
+    name: ${{ matrix.suite }} (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022", "windows-11-arm"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+        suite: [Sysmon, Wef]
+        exclude:
+          - runner: windows-11-arm
+            suite: Wef
     defaults:
       run:
         # Windows PowerShell 5.1, the version every supported host has.
@@ -45,6 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - name: PSScriptAnalyzer
+        if: ${{ matrix.suite == 'Sysmon' }}
         run: |
           $found = Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1
           $found | Format-Table -AutoSize -Wrap
@@ -52,18 +57,20 @@ jobs:
       # The WEF window's fit test needs a screen as tall as an admin workstation's.
       # Set-DisplayResolution exists on Windows Server only. Skipped after a lint failure, it would fail that test too.
       - name: Raise the screen resolution
-        if: ${{ !cancelled() && matrix.runner != 'windows-11-arm' }}
+        if: ${{ !cancelled() && matrix.suite == 'Wef' }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           "Screen: $($screen.Width)x$($screen.Height)"
           if ($screen.Height -lt 1080) { Set-DisplayResolution -Width 1920 -Height 1080 -Force }
-      - name: Install Sysmon and fire the detections, build the WEF window
+      - name: Run the ${{ matrix.suite }} tests
         if: ${{ !cancelled() }}
+        env:
+          SUITE: ${{ matrix.suite }}
         run: |
           Import-Module Pester -MinimumVersion 5.5.0
           $config = New-PesterConfiguration
-          $config.Run.Path = @('test/Sysmon.Tests.ps1'; if ($env:PROCESSOR_ARCHITECTURE -ne 'ARM64') { 'test/Wef.Tests.ps1' })
+          $config.Run.Path = "test/$env:SUITE.Tests.ps1"
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config

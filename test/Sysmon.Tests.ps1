@@ -706,9 +706,12 @@ Describe '<Name> overlay at low' -ForEach @(
     It 'logs an executable <Parent> writes' {
         $target = Join-Path $script:Folder ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.exe')
         $since = (Get-Date).AddSeconds(-1)
-        & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target | Out-Null
+        $copied = & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target
         $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server }
-        Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+        $found = Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20
+        # 255 is Sysmon's own error report. wevtutil reads in its own process, so this one holds no part of Sysmon.
+        $logged = if (-not $found) { @(& wevtutil.exe qe $script:Log '/q:*[System[(EventID=11 or EventID=29 or EventID=255) and TimeCreated[timediff(@SystemTime) <= 60000]]]' /f:xml) -join "`n" }
+        $found | Should -Not -BeNullOrEmpty -Because "copy said $copied, the file is there: $(Test-Path -LiteralPath $target), and Sysmon logged:`n$logged"
     }
 }
 

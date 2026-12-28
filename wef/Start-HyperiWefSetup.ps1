@@ -16,9 +16,7 @@ Preview runs with -WhatIf and is on by default.
 Build the window and return it without showing it.
 
 .NOTES
-A PowerShell port of the C# WEF wizard in DFE/XDR 2.1 (https://github.com/hyperi-io/edge-wef-wizard),
-a WPF app on .NET Framework 4.6.1. This window runs in Windows PowerShell 5.1 with nothing to build
-or install, and gives up the wizard's styling and its OU browser, which linked the GPOs.
+A PowerShell port of the C# WEF wizard in DFE/XDR 2.1 (https://github.com/hyperi-io/edge-wef-wizard).
 Why: docs/architecture.md.
 #>
 #Requires -Version 5.1
@@ -52,15 +50,14 @@ $Tabs = @(
     }
     @{
         Title  = 'Linux collector identity'
-        Script = 'New-HyperiHubIdentity.ps1'
+        Script = 'New-HyperiCollectorIdentity.ps1'
         Modes  = @('Linux')
         Intro  = 'Creates the AD account, http/ and host/ SPNs and keytab a Linux collector needs for Kerberos.'
         Fields = @(
-            @{ Name = 'HubFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Collector FQDN'; Required = $true }
+            @{ Name = 'CollectorFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Collector FQDN'; Required = $true }
             @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Service account'; Default = 'hyperi-wec' }
             @{ Name = 'OrganizationalUnit'; Kind = 'Combo'; Source = 'OUs'; Label = 'OU'; Hint = 'Leave empty for the Users container' }
             @{ Name = 'KeytabPath'; Kind = 'Path'; Label = 'Keytab file'; Default = (Join-Path (Get-Location) 'hosts-wec.keytab') }
-            @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks' }
         )
     }
     @{
@@ -71,8 +68,8 @@ $Tabs = @(
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
-            @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain root, for DCSync' }
-            @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD (5136-5141)' }
+            @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain at once, for DCSync' }
+            @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD at once (5136-5141)' }
             @{ Name = 'DomainControllerReaders'; Kind = 'Switch'; Label = 'Let domain controllers forward: add NETWORK SERVICE to the domain''s Event Log Readers' }
             @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Add a third GPO that reports each host''s TLS settings hourly' }
             @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks, to stage before the collector is reachable' }
@@ -102,8 +99,7 @@ $Tabs = @(
             }
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'None ticked checks this computer'; When = @{ Field = 'Stage'; Value = 'Collector' } }
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
-            @{ Name = 'HubFqdn'; Kind = 'Combo'; Source = 'Servers'; Label = 'Linux collector FQDN'; Modes = @('Linux'); Hint = 'Checks its SPNs'; When = @{ Field = 'Stage'; Value = 'Preflight' } }
-            @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Default = 'hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
+            @{ Name = 'AccountName'; Kind = 'Text'; Label = 'Linux collector account'; Hint = 'Leave empty if you kept the name hyperi-wec'; Modes = @('Linux'); When = @{ Field = 'Stage'; Value = 'Preflight' } }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI'; When = @{ Field = 'Stage'; Value = 'Host' } }
         )
     }
@@ -157,7 +153,7 @@ function Get-ManagerValue {
     $refresh = [int]$Parts.Refresh.Value
     if ($Parts.Https.Checked -and $Parts.Https.Visible) {
         $thumbprint = if ($Parts.IssuerCA.Text -match '([0-9A-Fa-f]{40})\s*$') { $Matches[1] } else { $Parts.IssuerCA.Text -replace '\s', '' }
-        return "Server=https://${fqdn}:5986/wsman/SubscriptionManager/WEC,Refresh=$refresh,IssuerCA=$thumbprint"
+        return "Server=https://${fqdn}:5986/wsman/SubscriptionManager/WEC,Refresh=$refresh$(if ($thumbprint) { ",IssuerCA=$thumbprint" })"
     }
     return "Server=http://${fqdn}:5985/wsman/SubscriptionManager/WEC,Refresh=$refresh"
 }
@@ -212,7 +208,7 @@ function Invoke-Tab {
 function Show-Output {
     # Writes the result line by line: Fail and Failed in red, Warn in amber, Pass in green.
     param([Windows.Forms.RichTextBox]$Box, [string]$Text)
-    $colours = @{ Fail = [Drawing.Color]::FromArgb(196, 30, 58); Warn = [Drawing.Color]::FromArgb(176, 106, 0); Pass = [Drawing.Color]::FromArgb(0, 120, 90) }
+    $colours = @{ Fail = [Drawing.Color]::FromArgb(196, 30, 58); Warn = [Drawing.Color]::FromArgb(160, 96, 0); Pass = [Drawing.Color]::FromArgb(0, 120, 90) }
     $Box.Clear()
     $failing = $false
     foreach ($line in ($Text -split "`r?`n")) {
@@ -319,10 +315,11 @@ function Get-ManagerPart {
     $fqdn = Get-ComboBox -Source 'Servers' -Default ''
     $fqdn.Name = 'Fqdn'
     $labels = @(Add-Row -Table $Table -Label "$Label FQDN" -Control $fqdn)
-    $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS with client certificates, 5986' }) -Default 'Kerberos'
+    $transport = Get-ChoicePanel -Options ([ordered]@{ Kerberos = 'Kerberos, HTTP 5985'; Https = 'HTTPS, 5986' }) -Default 'Kerberos'
     $labels += Add-Row -Table $Table -Label 'Transport' -Control $transport
     $issuer = Get-ComboBox -Source 'IssuerCAs' -Default ''
-    $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Its thumbprint goes in the value."
+    $issuer.Name = 'IssuerCA'
+    $labels += Add-Row -Table $Table -Label 'Client certificate CA' -Control $issuer -Hint "The CA that issues the hosts' client certificates. Leave it empty where hosts sign in with Kerberos."
     $refresh = New-Object Windows.Forms.NumericUpDown
     $refresh.Minimum = 10
     $refresh.Maximum = 86400
