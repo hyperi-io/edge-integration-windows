@@ -5,7 +5,7 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: The Sysmon configs, the event queries and the TLS lists are built from the Sysmon modules and the rules shared with hyperi-agent. The installer loads a config into Sysmon on each Windows host. The setup scripts give a Windows Event Collector the event queries and point the host's WEF client at it. The TLS check compares the host's settings with a shared profile. The collector receives the events of all three.
+    accDescr: The Sysmon configs and the event queries are built from the Sysmon modules and the rules shared with hyperi-agent. The TLS lists are copied from hyperi-agent. The installer loads a config into Sysmon on each Windows host. The setup scripts give a Windows Event Collector the event queries and point the host's WEF client at it. The TLS check compares the host's settings with a shared profile. The collector receives the events of all three.
 
     modules[("Sysmon modules")]
     shared[("Shared rules")]
@@ -60,12 +60,12 @@ flowchart LR
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
-- `shared/`, copied unedited from a hyperi-agent release. The build, the tests and the scripts don't need that repo. The pull request check on `shared/` and the weekly update read it from GitHub.
+- `shared/`, copied from hyperi-agent: [Shared rules](#shared-rules). The pull request check on it and the weekly update read that repo from GitHub.
 - The pinned sources in `sysmon/sources.yaml`, read at build time only.
 
 ## Shared rules
 
-hyperi-agent holds the rules its endpoint integrations share: which events to collect, drop and label, and the TLS profiles. They are edited there. This repo has a copy of the Windows event rules and the TLS profiles, and works without the others.
+hyperi-agent holds the rules its endpoint integrations share: which events to collect, drop and label, and the TLS profiles. They are edited there. This repo has an unedited copy of the Windows event rules and the TLS profiles, so both report a host the same way, and it works without the others.
 
 - `shared/pin.json` names the hyperi-agent version and the hash of every file. A test checks each hash.
 - Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow. Copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.

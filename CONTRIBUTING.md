@@ -87,6 +87,8 @@ cd .. && uv run --project test --locked --group lint ansible-lint
 
 `render` after a change to anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. After a change in `shared/`, run `scripts/regenerate-shared.sh`. Where `shared/rules/workflow/shared-files.yml` changed, copy it into `.github/workflows/` too.
 
+An event query and its technique label are in hyperi-agent's `rules/`. Take its commit with `uv run shared/scripts/shared_files.py update shared/pin.json --commit <sha> --report <file>`, then run `scripts/regenerate-shared.sh`. The TLS check's own query is in `test/wef_build.py`.
+
 The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025, windows-2022 and windows-11-arm. The WEF tests don't run on ARM64. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
 The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `shared/compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
@@ -100,7 +102,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
-| Edit a file in `wef/` that `test/wef_build.py` writes | Change the query and its technique label in hyperi-agent's `rules/`. Take that commit with `uv run shared/scripts/shared_files.py update shared/pin.json --commit <sha> --report <file>` and run `scripts/regenerate-shared.sh`. The TLS check's query is in `test/wef_build.py` | The next build would undo it |
+| Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
 | Take a new query and stop there | List each audited Security event it selects in `test/audit_subcategories.yaml` and check `wef/hyperi-windows-audit-policy.csv` turns its subcategory on | Windows never writes an audited event our policy leaves off |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
