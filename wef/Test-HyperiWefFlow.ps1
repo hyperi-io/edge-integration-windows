@@ -123,7 +123,7 @@ catch { return Format-Result 'Reach pilot' Fail "$PilotHost over WinRM: $($_.Exc
 Format-Result 'Reach pilot' Pass $(if ($local) { "Running on the pilot, $pilotName" } else { "$PilotHost answers as $pilotName" })
 
 if (-not $PSCmdlet.ShouldProcess($PilotHost, "Point WEF at $Collector for a flow test, then restore")) {
-    Format-Result 'Plan' Info "Would add $ValueName to $PolicyKey on $PilotHost, start WinRM if stopped, write '$marker' to Application, look for it in ForwardedEvents on $Collector, then restore WinRM and remove both."
+    Format-Result 'Plan' Info "Would add $ValueName to $PolicyKey on $PilotHost, start WinRM if stopped, write '$marker' to Application, look for it in ForwardedEvents on $Collector, then restore WinRM and remove both. It stops without a change where the pilot's policy already names this collector in another value."
     return
 }
 
@@ -141,7 +141,8 @@ try {
     $others = @($before.Values | Where-Object { $_ -ne $SubscriptionManager })
     $same = @($others | Where-Object {
             $name = [regex]::Match($_, 'Server=https?://(?<host>[^:/,]+)', 'IgnoreCase').Groups['host'].Value
-            $name -eq $address -or $name -like "$address.*" -or $address -like "$name.*"
+            # A short name is any host of that name, and a full one is itself alone.
+            $name -eq $address -or ($address -notlike '*.*' -and $name -like "$address.*") -or ($name -notlike '*.*' -and $address -like "$name.*")
         })
     if ($same) {
         # Nothing has changed, so there is nothing to restore.
@@ -157,7 +158,8 @@ try {
     # A start that Windows ignores is made good at the next refresh.
     $refresh = [regex]::Match($SubscriptionManager, ',\s*Refresh=(?<seconds>\d{1,9})', 'IgnoreCase').Groups['seconds'].Value
     $connectMinutes = [Math]::Max($WaitMinutes, [Math]::Min(180, [Math]::Ceiling([int]"0$refresh" / 60) + 2))
-    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType). The test now waits up to $connectMinutes minutes for the pilot to connect, then up to $WaitMinutes for the marker"
+    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType)"
+    Format-Result 'Wait' Info "Up to $connectMinutes minutes for the pilot to connect, then up to $WaitMinutes for the marker"
     $wanted = "(?<![\w.-])$([regex]::Escape($address))(?!\.?[\w-])"
     Invoke-PilotWinRMRestart
 

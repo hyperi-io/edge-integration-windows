@@ -276,7 +276,8 @@ function Test-Endpoint {
             $differs = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -ne $newest.Id -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
             $reached = if ($newest.Id -eq 104) { $newest } else { $differs }
             $failed = if ($newest.Id -eq 104) { $differs } else { $newest }
-            if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and one of them may not work: $($failed.Message)" }
+            if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and at least one of them may not work: $($failed.Message)" }
+            elseif ($reached -and $reached.TimeCreated -lt $boot) { New-Check 'Forwarding' Warn "Last reached $collector at $($reached.TimeCreated). Nothing shows it has since this host restarted at $boot." }
             elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
             else { New-Check 'Forwarding' Fail $failed.Message }
         }
@@ -301,11 +302,10 @@ function Test-Endpoint {
             New-Check "Subscription $($group.Name)" Warn "Created at $($created.TimeCreated), but event 102 at $($unread.TimeCreated) says Windows can't read the query a collector sent. Unless you have fixed that since, run Install-HyperiWecServer.ps1 on each.$whose"
             continue
         }
-        # 103 is a subscription the host has left.
+        $partly = $since | Where-Object { $_.Id -eq 101 } | Select-Object -First 1
         switch ($newest.Id) {
             100 {
-                $partly = $since | Where-Object { $_.Id -eq 101 } | Select-Object -First 1
-                if ($partly) { New-Check "Subscription $($group.Name)" Warn "Created at $($newest.TimeCreated), but event 101 at $($partly.TimeCreated) says at least one of its logs can't be read.$whose" }
+                if ($partly) { New-Check "Subscription $($group.Name)" Warn "Created at $($newest.TimeCreated), but event 101 at $($partly.TimeCreated) says at least one of its logs can't be read, unless you have fixed that since.$whose" }
                 else { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated).$whose" }
             }
             101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal.$whose" }
@@ -313,6 +313,11 @@ function Test-Endpoint {
                 # 15001 is a query Windows can't read. A host with none of a subscription's logs has a 102 with another code.
                 if ($newest.Message -match '\b15001\b') { New-Check "Subscription $($group.Name)" Fail "Event 102 at $($newest.TimeCreated): Windows can't read its query, so this host sends none of its events. Run Install-HyperiWecServer.ps1 again.$whose $($newest.Message)" }
                 else { New-Check "Subscription $($group.Name)" Warn "Not created, usually because this host has none of its logs. It tries again by itself.$whose $($newest.Message)" }
+            }
+            103 {
+                # The host has left this one, but a fault before that can be another collector's.
+                $fault = @($unread; $partly) | Where-Object { $_ } | Select-Object -First 1
+                if ($fault) { New-Check "Subscription $($group.Name)" Warn "This host left one at $($newest.TimeCreated), and event $($fault.Id) at $($fault.TimeCreated) may be about another collector's.$whose $($fault.Message)" }
             }
         }
     }

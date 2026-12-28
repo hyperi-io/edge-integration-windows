@@ -268,7 +268,7 @@ Describe 'Test-HyperiWefSetup' {
 
     It 'says what to do for each subscription as it stands' {
         $now = Get-Date
-        $logged = { param($Id, $Name, $Minutes, $Record = 0) [pscustomobject]@{ Id = $Id; RecordId = $Record; TimeCreated = $now.AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
+        $logged = { param($Id, $Name, $Seconds, $Record = 0) [pscustomobject]@{ Id = $Id; RecordId = $Record; TimeCreated = $now.AddSeconds(-$Seconds); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
         $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
@@ -331,7 +331,9 @@ Describe 'Test-HyperiWefSetup' {
     It 'warns where one collector''s event can hide another''s' {
         $now = Get-Date
         $logged = { param($Id, $Name, $Seconds, $Text) [pscustomobject]@{ Id = $Id; RecordId = 0; TimeCreated = $now.AddSeconds(-$Seconds); Message = $Text; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = @((& $logged 104 'http://a:5985/wsman' 1 'reached'), (& $logged 105 'https://a:5986/wsman' 2 'not reached'), (& $logged 105 'http://b:5985/wsman' 2 'b not reached'), (& $logged 104 'https://b:5986/wsman' 3 'reached'), (& $logged 104 'http://c:5985/wsman' 3 'reached'),
+        $earlier = ($now - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime).TotalSeconds + 60
+        $log = @((& $logged 104 'http://d:5985/wsman' $earlier 'reached'), (& $logged 103 'left' 4 'left'), (& $logged 101 'left' 5 'made'),
+            (& $logged 104 'http://a:5985/wsman' 1 'reached'), (& $logged 105 'https://a:5986/wsman' 2 'not reached'), (& $logged 105 'http://b:5985/wsman' 2 'b not reached'), (& $logged 104 'https://b:5986/wsman' 3 'reached'), (& $logged 104 'http://c:5985/wsman' 3 'reached'),
             (& $logged 100 'made-last' 4 'made'), (& $logged 102 'made-last' 5 'Fehlercode 15001'), (& $logged 102 'failed-last' 4 'Fehlercode 15001'), (& $logged 100 'failed-last' 5 'made'),
             (& $logged 100 'partly' 4 'made'), (& $logged 101 'partly' 5 'made'), (& $logged 102 'failed' 4 'Fehlercode 15001'), (& $logged 100 'whole' 4 'made'), (& $logged 102 'whole' 5 'Fehlercode 5004'))
         Set-Item -Path 'function:Get-WinEvent' -Value {
@@ -341,17 +343,18 @@ Describe 'Test-HyperiWefSetup' {
         $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
         New-Item -Path $policy -Force | Out-Null
         try {
-            foreach ($each in @{ Name = '1'; At = 'http://a:5985' }, @{ Name = '2'; At = 'https://a:5986' }, @{ Name = '3'; At = 'http://b:5985' }, @{ Name = '4'; At = 'https://b:5986' }, @{ Name = '5'; At = 'http://c:5985' }) { New-ItemProperty -LiteralPath $policy -Name $each.Name -Value "Server=$($each.At)/wsman/SubscriptionManager/WEC,Refresh=60" | Out-Null }
+            foreach ($each in @{ Name = '1'; At = 'http://a:5985' }, @{ Name = '2'; At = 'https://a:5986' }, @{ Name = '3'; At = 'http://b:5985' }, @{ Name = '4'; At = 'https://b:5986' }, @{ Name = '5'; At = 'http://c:5985' }, @{ Name = '6'; At = 'http://d:5985' }) { New-ItemProperty -LiteralPath $policy -Name $each.Name -Value "Server=$($each.At)/wsman/SubscriptionManager/WEC,Refresh=60" | Out-Null }
             $result = @(& $script:Checker -Stage Host)
         }
         finally { Remove-Item -LiteralPath $policy -Force }
         $forwarding = @($result | Where-Object { $_.Check -eq 'Forwarding' })
-        $forwarding.Result | Should -Be 'Warn', 'Warn', 'Pass'
+        $forwarding.Result | Should -Be 'Warn', 'Warn', 'Pass', 'Warn'
         $forwarding[0].Detail | Should -BeLike '*names it 2 times*not reached'
         $forwarding[1].Detail | Should -BeLike 'Reached b at *b not reached'
+        $forwarding[3].Detail | Should -BeLike 'Last reached d at *'
         $made = @{}
         $result | Where-Object { $_.Check -like 'Subscription *' } | ForEach-Object { $made[$_.Check.Split(' ')[1]] = $_.Result }
-        foreach ($name in 'made-last', 'failed-last', 'partly') { $made[$name] | Should -Be 'Warn' -Because $name }
+        foreach ($name in 'made-last', 'failed-last', 'partly', 'left') { $made[$name] | Should -Be 'Warn' -Because $name }
         $made['failed'] | Should -Be 'Fail' -Because 'no collector''s was made'
         $made['whole'] | Should -Be 'Pass' -Because 'only this host''s missing log failed it'
     }
@@ -1469,6 +1472,7 @@ Describe 'Test-HyperiWefFlow' {
 
     It 'on a host with another collector, <What>' -ForEach @(
         @{ What = 'passes on contact with this one'; Id = 104; Name = 'wec.example.com'; Expected = 'Pass'; Said = 'Event 104*' }
+        @{ What = 'tells its name from a longer one'; Id = 104; Name = 'wec.example.com'; Other = 'Server=http://wec.example.com.au:5985/wsman/SubscriptionManager/WEC,Refresh=60'; Expected = 'Pass'; Said = 'Event 104*' }
         @{ What = 'warns on a new subscription, which can be either one''s'; Id = 100; Name = 'new'; Expected = 'Warn'; Said = '*event 100 doesn''t say whose*The marker shows*' }
         @{ What = 'warns on a new one it can only partly read'; Id = 101; Name = 'new'; Expected = 'Warn'; Said = '*event 101 doesn''t say whose*' }
         @{ What = 'waits out the refresh, then leaves it to the marker'; Id = 100; Name = 'hyperi-wef'; Expected = 'Warn'; Said = '*within 17 minutes*The marker shows*' }
@@ -1494,7 +1498,7 @@ Describe 'Test-HyperiWefFlow' {
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike $Said
-        ($results | Where-Object { $_.Step -eq 'Pilot policy' }).Detail | Should -BeLike '*waits up to 17 minutes for the pilot to connect, then up to 10 for the marker'
+        ($results | Where-Object { $_.Step -eq 'Wait' }).Detail | Should -Be 'Up to 17 minutes for the pilot to connect, then up to 10 for the marker'
         ($results | Where-Object { $_.Step -eq 'Marker' }).Result | Should -Be 'Pass'
     }
 

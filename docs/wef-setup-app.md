@@ -34,7 +34,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Group policy output](images/setup-app/2-windows-group-policy-output.png)
 
-7. On **Flow test**, name a pilot host. `localhost` runs the test on this computer, for a workstation with WinRM off. Pick a host whose policy doesn't already name this collector. The test proves events reach the collector before any GPO is linked, then restores the pilot.
+7. On **Flow test**, name a pilot host. `localhost` runs the test on this computer, for a workstation with WinRM off. Pick a host whose policy doesn't already name this collector. The test proves events reach the collector before any GPO is linked, then restores the pilot. It can take 20 minutes.
 
    ![Flow test tab](images/setup-app/3-windows-flow-test-fields.png)
 
