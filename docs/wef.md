@@ -152,7 +152,7 @@ The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi
 
 ## Noise filter
 
-Where the shared rules call an event noise, hosts leave it out before they send. The filter is on from the first run. Each of those rules is a `Suppress` in `wef/` with `<!-- noise <id> -->` above it. `Test-HyperiWefSetup.ps1 -Stage Collector` lists the ones running and the version of the rules.
+Where the shared rules call an event noise, hosts leave it out before they send. The filter is on from the first run. Each of those rules is a `Suppress` in `wef/` with `<!-- noise <id> -->` above it. `Test-HyperiWefSetup.ps1 -Stage Collector` lists the ones running and the version of the rules. [The rules' file](https://github.com/hyperi-io/edge-integration-windows/blob/main/shared/rules/noise/windows.json) says what each one hides and the share of events it saved on six hosts.
 
 - `Install-HyperiWecServer.ps1 -NoiseFilterExcept <id>, <id>` has hosts send those rules' events again. The list replaces the last one. `@()` clears it.
 - `-NoiseFilter Off` has them send all the noise. `-NoiseFilter On` turns the filter back on.

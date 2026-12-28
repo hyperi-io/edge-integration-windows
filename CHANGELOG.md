@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.4](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.3...v2.8.4) (2026-12-28)
+
+### Bug Fixes
+
+* **wef:** leave out firewall blocks Windows adds for its own apps ([bf71ba6](https://github.com/hyperi-io/edge-integration-windows/commit/bf71ba6ba9cb13502aa6c92a2d30b9404bd17c8b))
+
 ## [2.8.3](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.2...v2.8.3) (2026-12-28)
 
 ### Bug Fixes

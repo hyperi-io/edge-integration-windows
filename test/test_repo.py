@@ -117,6 +117,16 @@ def test_the_shared_workflow_is_unchanged() -> None:
     assert ours.read_bytes() == copy.read_bytes(), f"copy {copy} over {ours}"
 
 
+def test_release_notes_hide_each_commit_type_with_no_heading() -> None:
+    config = json.loads((ROOT / ".releaserc.json").read_text(encoding="utf-8"))
+    options = dict(plugin for plugin in config["plugins"])
+    notes = options["@semantic-release/release-notes-generator"]
+    bare = [row for row in notes["presetConfig"]["types"] if "section" not in row]
+    assert bare, "no commit type is hidden"
+    # The preset lists a type under any other key, such as `hidden`, with no warning.
+    assert all(row == {"type": row["type"], "effect": "hidden"} for row in bare)
+
+
 def test_the_tls_check_names_its_lists() -> None:
     script = (ROOT / "tls" / "Invoke-HyperiTlsCheck.ps1").read_text(encoding="utf-8")
     lists = ROOT / "shared" / "compliance" / "compliance.json"

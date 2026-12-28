@@ -131,7 +131,7 @@
   </Query>
   <Query Id="28" Path="Security">
     <!-- urgent -->
-    <!-- win-administrators-member-removed: User removed from local Administrators group. -->
+    <!-- win-administrators-member-removed: User removed from local Administrators group, by its SID as Windows translates the group's name. -->
     <Select Path="Security">*[System[(EventID=4733)]] and (*[EventData[Data[@Name="TargetSid"]="S-1-5-32-544"]])</Select>
   </Query>
   <Query Id="29" Path="Microsoft-Windows-TerminalServices-RDPClient/Operational">
@@ -268,6 +268,8 @@
     <!-- urgent -->
     <!-- win-firewall-rules: Firewall rule added, changed or deleted: 2004-2006 and 2033, and 2097, 2099 and 2052 on Windows 11 and Server 2022 onwards. -->
     <Select Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[(EventID=2004 or EventID=2005 or EventID=2006 or EventID=2033 or EventID=2052 or EventID=2097 or EventID=2099)]]</Select>
+    <!-- noise win-firewall-app-blocks -->
+    <Suppress Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[Provider[@Name="Microsoft-Windows-Windows Firewall With Advanced Security"] and (EventID=2004 or EventID=2097)]] and *[EventData[Data[@Name="ModifyingUser"]="S-1-5-80-3088073201-1464728630-1879813800-1107566885-823218052"]] and *[EventData[Data[@Name="Action"]="2"]] and *[EventData[Data[@Name="Protocol"]="256"]]</Suppress>
   </Query>
   <Query Id="64" Path="Microsoft-Windows-Bits-Client/Operational">
     <!-- win-bits-transfers: BITS job created (3), transfer started (59) and stopped (60), with the URL. -->
@@ -331,6 +333,8 @@
     <!-- urgent -->
     <!-- win-firewall-settings-changed: Firewall setting changed, such as a profile turned off: 2002 and 2003, and 2082 and 2083 on newer Windows. -->
     <Select Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[(EventID=2002 or EventID=2003 or EventID=2082 or EventID=2083)]]</Select>
+    <!-- noise win-firewall-app-blocks -->
+    <Suppress Path="Microsoft-Windows-Windows Firewall With Advanced Security/Firewall">*[System[Provider[@Name="Microsoft-Windows-Windows Firewall With Advanced Security"] and (EventID=2004 or EventID=2097)]] and *[EventData[Data[@Name="ModifyingUser"]="S-1-5-80-3088073201-1464728630-1879813800-1107566885-823218052"]] and *[EventData[Data[@Name="Action"]="2"]] and *[EventData[Data[@Name="Protocol"]="256"]]</Suppress>
   </Query>
   <Query Id="85" Path="Security">
     <!-- win-account-changes: Accounts: password change (4723), account changed (4738), locked out (4740), unlocked (4767). -->
