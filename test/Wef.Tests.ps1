@@ -478,9 +478,13 @@ Describe 'Collector on Windows Server 2019 and later' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         $check = { (& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }).Result }
         try {
-            # A SID has at most 15 parts after S-1-5.
-            $steps = & $installer -WebServerGroup "S-1-5$('-1' * 16)" -Confirm:$false
-            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-webserver' }).Action | Should -BeLike 'Failed*'
+            # wecutil saves a subscription for a group it can't read, but not one of an unknown type.
+            $broken = Join-Path (Copy-NoisyWef -To (Join-Path $TestDrive 'broken')) 'Install-HyperiWecServer.ps1'
+            $script = [IO.File]::ReadAllText($broken)
+            $script | Should -Match '<SubscriptionType>SourceInitiated<'
+            [IO.File]::WriteAllText($broken, $script.Replace('<SubscriptionType>SourceInitiated<', '<SubscriptionType>Unknown<'))
+            $steps = & $broken -Confirm:$false
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Failed*'
             & $check | Should -Be 'Warn'
         }
         finally { & $installer -Confirm:$false | Out-Null }
