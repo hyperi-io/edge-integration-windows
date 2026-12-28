@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.3](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.2...v2.8.3) (2026-12-28)
+
+### Bug Fixes
+
+* **rules:** build event forwarding from hyperi-agent's shared rules ([9b57653](https://github.com/hyperi-io/edge-integration-windows/commit/9b576536d316c519f4beb5b9787a246a8392ab82))
+
 ## [2.8.2](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.1...v2.8.2) (2026-12-27)
 
 ### Bug Fixes
