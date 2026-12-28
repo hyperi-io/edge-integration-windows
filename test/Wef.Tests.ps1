@@ -1442,7 +1442,7 @@ Describe 'Test-HyperiWefFlow' {
         $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
         $written = ($results | Where-Object { $_.Step -eq 'Marker' }).Detail -replace '\A.*?: '
         $written | Should -BeLike 'HyperI WEF flow test *'
-        ($results | Where-Object { $_.Step -eq 'Collector' }).Detail | Should -BeLike "*Search for '$written' wherever the collector stores events."
+        ($results | Where-Object { $_.Step -eq 'Collector' }).Detail | Should -BeLike "*Search for '$written' wherever the collector stores events.*"
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 
@@ -1494,6 +1494,7 @@ Describe 'Test-HyperiWefFlow' {
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike $Said
+        ($results | Where-Object { $_.Step -eq 'Pilot policy' }).Detail | Should -BeLike '*waits up to 17 minutes for the pilot to connect, then up to 10 for the marker'
         ($results | Where-Object { $_.Step -eq 'Marker' }).Result | Should -Be 'Pass'
     }
 

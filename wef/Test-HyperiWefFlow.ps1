@@ -20,6 +20,8 @@ another value, as neither the log nor the marker can tell the two apart.
 
 The marker is in the urgent subscription, which a split collector delivers
 within 5 minutes. Under -DeliveryMode MinLatency it arrives within 30 seconds.
+With the defaults the test takes up to 20 minutes: 10 for the pilot to connect
+and 10 for the marker.
 
 .PARAMETER PilotHost
 The domain host to test from. localhost runs every pilot step on this computer,
@@ -41,6 +43,7 @@ Stop once the marker is written, for a collector this host cannot query.
 .PARAMETER WaitMinutes
 How long to wait for the pilot to connect, then for the marker to arrive. The
 pilot gets at least the value's Refresh time and 2 minutes to connect, 3 hours at most.
+Set it above the collector's delivery time where that is 10 minutes or more.
 
 .EXAMPLE
 .\Test-HyperiWefFlow.ps1 -PilotHost pc01.example.com -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
@@ -151,14 +154,14 @@ try {
         New-ItemProperty -LiteralPath $Key -Name $Name -Value $Value -PropertyType String -Force | Out-Null
         if ((Get-Service -Name WinRM).Status -ne 'Running') { Set-Service -Name WinRM -StartupType Manual; Start-Service -Name WinRM }
     } -Arguments $PolicyKey, $ValueName, $SubscriptionManager
-    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType)"
+    # A start that Windows ignores is made good at the next refresh.
+    $refresh = [regex]::Match($SubscriptionManager, ',\s*Refresh=(?<seconds>\d{1,9})', 'IgnoreCase').Groups['seconds'].Value
+    $connectMinutes = [Math]::Max($WaitMinutes, [Math]::Min(180, [Math]::Ceiling([int]"0$refresh" / 60) + 2))
+    Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType). The test now waits up to $connectMinutes minutes for the pilot to connect, then up to $WaitMinutes for the marker"
     $wanted = "(?<![\w.-])$([regex]::Escape($address))(?!\.?[\w-])"
     Invoke-PilotWinRMRestart
 
     $connected = $null
-    # A start that Windows ignores is made good at the next refresh.
-    $refresh = [regex]::Match($SubscriptionManager, ',\s*Refresh=(?<seconds>\d{1,9})', 'IgnoreCase').Groups['seconds'].Value
-    $connectMinutes = [Math]::Max($WaitMinutes, [Math]::Min(180, [Math]::Ceiling([int]"0$refresh" / 60) + 2))
     $deadline = (Get-Date).AddMinutes($connectMinutes)
     # Events 104 and 105 give the collector's address, 100 and 101 the subscription's name, and 107 neither.
     $mayTurnDown = $SubscriptionManager -match ',\s*IssuerCA=' -and -not ($others -match ',\s*IssuerCA=')
@@ -190,7 +193,7 @@ try {
     if ($SkipCollectorCheck) {
         # The urgent subscription batches for up to 5 minutes, and the marker only leaves while WinRM runs.
         Start-Sleep -Seconds ($WaitMinutes * 60)
-        return Format-Result 'Collector' Info "WinRM kept running $WaitMinutes minutes for delivery. Search for '$marker' wherever the collector stores events."
+        return Format-Result 'Collector' Info "WinRM kept running $WaitMinutes minutes for delivery. Search for '$marker' wherever the collector stores events. A collector that takes delivery less often than that needs a longer -WaitMinutes."
     }
     $found = $null
     $deadline = (Get-Date).AddMinutes($WaitMinutes)

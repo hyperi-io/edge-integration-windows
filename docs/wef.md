@@ -28,7 +28,7 @@ To set it up, roll out in stages: a few test hosts, then servers, then workstati
    .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
    ```
 
-   Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself, as Windows clients ship with WinRM off. It turns WinRM on for the run and back off if it was off. For a Linux collector add `-SkipCollectorCheck` and search the collector's events for the marker it prints:
+   Prove events flow from one pilot host before any GPO is linked. Run it on the pilot itself, as Windows clients ship with WinRM off. It turns WinRM on for the run and back off if it was off. For a Linux collector add `-SkipCollectorCheck` and search the collector's events for the marker it prints. The run can take 20 minutes. Raise `-WaitMinutes` where the collector takes delivery every 10 minutes or more:
 
    ```powershell
    .\Test-HyperiWefFlow.ps1 -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
