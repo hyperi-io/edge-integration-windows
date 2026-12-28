@@ -1,10 +1,10 @@
 ---
 profile: production
 exclude_paths:
-  - test/.venv/
-  - test/collections/
   - .github/
   # Copied from hyperi-agent, whose files stay as they are.
-  - compliance/
+  - shared/
   - .hyperi-ai/
-  - test/.cache/
+  # Their YAML is build data.
+  - sysmon/
+  - test/

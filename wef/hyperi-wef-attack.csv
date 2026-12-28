@@ -1,13 +1,15 @@
 channel,provider,event_id,technique_ids
-Application,,15281,T1505.001
-Application,,18456,T1110
 Application,ASP.NET 2.0.50727.0,1309,T1190
 Application,ASP.NET 2.0.50727.0,1316,T1190
 Application,ASP.NET 4.0.30319.0,1309,T1190
 Application,ASP.NET 4.0.30319.0,1316,T1190
-DNS Server,,150,T1574.001
-DNS Server,,770,T1574.001
-DNS Server,,771,T1574.001
+Application,MSSQL$*,15281,T1505.001
+Application,MSSQL$*,18456,T1110
+Application,MSSQLSERVER,15281,T1505.001
+Application,MSSQLSERVER,18456,T1110
+DNS Server,Microsoft-Windows-DNS-Server-Service,150,T1574.001
+DNS Server,Microsoft-Windows-DNS-Server-Service,770,T1574.001
+DNS Server,Microsoft-Windows-DNS-Server-Service,771,T1574.001
 Microsoft-IIS-Configuration/Operational,,29,T1505.004
 Microsoft-Windows-Bits-Client/Operational,,3,T1197
 Microsoft-Windows-Bits-Client/Operational,,59,T1197
@@ -39,54 +41,54 @@ Microsoft-Windows-Windows Firewall With Advanced Security/Firewall,,2082,T1686.0
 Microsoft-Windows-Windows Firewall With Advanced Security/Firewall,,2083,T1686.003
 Microsoft-Windows-Windows Firewall With Advanced Security/Firewall,,2097,T1686.003
 Microsoft-Windows-Windows Firewall With Advanced Security/Firewall,,2099,T1686.003
-Security,,1100,T1685.001
-Security,,1102,T1685.005
-Security,,4625,T1110
-Security,,4697,T1543.003
-Security,,4698,T1053.005
-Security,,4699,T1070.009
-Security,,4702,T1053.005
-Security,,4704,T1098
-Security,,4706,T1484.002
-Security,,4713,T1484.001
-Security,,4715,T1685.001
-Security,,4716,T1484.002
-Security,,4717,T1098
-Security,,4719,T1685.001
-Security,,4720,T1136
-Security,,4722,T1098
-Security,,4723,T1098
-Security,,4724,T1098
-Security,,4725,T1531
-Security,,4726,T1531
-Security,,4728,T1098.007
-Security,,4729,T1531
-Security,,4732,T1098.007
-Security,,4733,T1531
-Security,,4738,T1098
-Security,,4739,T1484.001
-Security,,4740,T1110
-Security,,4741,T1136.002
-Security,,4756,T1098.007
-Security,,4757,T1531
-Security,,4765,T1134.005
-Security,,4766,T1134.005
-Security,,4771,T1110
-Security,,4781,T1036.010
-Security,,4794,T1098
-Security,,4825,T1021.001
-Security,,4865,T1484.002
-Security,,4867,T1484.002
-Security,,4876,T1649
-Security,,4885,T1685.001
-Security,,4886,T1649
-Security,,4887,T1649
-Security,,4899,T1649
-Security,,4900,T1649
-Security,,4906,T1685.001
-Security,,4912,T1685.001
-Security,,5025,T1686.003
-Security,,5376,T1555.004
+Security,Microsoft-Windows-Eventlog,1100,T1685.001
+Security,Microsoft-Windows-Eventlog,1102,T1685.005
+Security,Microsoft-Windows-Security-Auditing,4625,T1110
+Security,Microsoft-Windows-Security-Auditing,4697,T1543.003
+Security,Microsoft-Windows-Security-Auditing,4698,T1053.005
+Security,Microsoft-Windows-Security-Auditing,4699,T1070.009
+Security,Microsoft-Windows-Security-Auditing,4702,T1053.005
+Security,Microsoft-Windows-Security-Auditing,4704,T1098
+Security,Microsoft-Windows-Security-Auditing,4706,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4713,T1484.001
+Security,Microsoft-Windows-Security-Auditing,4715,T1685.001
+Security,Microsoft-Windows-Security-Auditing,4716,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4717,T1098
+Security,Microsoft-Windows-Security-Auditing,4719,T1685.001
+Security,Microsoft-Windows-Security-Auditing,4720,T1136
+Security,Microsoft-Windows-Security-Auditing,4722,T1098
+Security,Microsoft-Windows-Security-Auditing,4723,T1098
+Security,Microsoft-Windows-Security-Auditing,4724,T1098
+Security,Microsoft-Windows-Security-Auditing,4725,T1531
+Security,Microsoft-Windows-Security-Auditing,4726,T1531
+Security,Microsoft-Windows-Security-Auditing,4728,T1098.007
+Security,Microsoft-Windows-Security-Auditing,4729,T1531
+Security,Microsoft-Windows-Security-Auditing,4732,T1098.007
+Security,Microsoft-Windows-Security-Auditing,4733,T1531
+Security,Microsoft-Windows-Security-Auditing,4738,T1098
+Security,Microsoft-Windows-Security-Auditing,4739,T1484.001
+Security,Microsoft-Windows-Security-Auditing,4740,T1110
+Security,Microsoft-Windows-Security-Auditing,4741,T1136.002
+Security,Microsoft-Windows-Security-Auditing,4756,T1098.007
+Security,Microsoft-Windows-Security-Auditing,4757,T1531
+Security,Microsoft-Windows-Security-Auditing,4765,T1134.005
+Security,Microsoft-Windows-Security-Auditing,4766,T1134.005
+Security,Microsoft-Windows-Security-Auditing,4771,T1110
+Security,Microsoft-Windows-Security-Auditing,4781,T1036.010
+Security,Microsoft-Windows-Security-Auditing,4794,T1098
+Security,Microsoft-Windows-Security-Auditing,4825,T1021.001
+Security,Microsoft-Windows-Security-Auditing,4865,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4867,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4876,T1649
+Security,Microsoft-Windows-Security-Auditing,4885,T1685.001
+Security,Microsoft-Windows-Security-Auditing,4886,T1649
+Security,Microsoft-Windows-Security-Auditing,4887,T1649
+Security,Microsoft-Windows-Security-Auditing,4899,T1649
+Security,Microsoft-Windows-Security-Auditing,4900,T1649
+Security,Microsoft-Windows-Security-Auditing,4906,T1685.001
+Security,Microsoft-Windows-Security-Auditing,4912,T1685.001
+Security,Microsoft-Windows-Security-Auditing,5025,T1686.003
+Security,Microsoft-Windows-Security-Auditing,5376,T1555.004
 System,Microsoft-Windows-Eventlog,104,T1685.005
 System,Microsoft-Windows-FilterManager,1,T1685
 System,Microsoft-Windows-Kerberos-Key-Distribution-Center,39,T1649
@@ -97,4 +99,4 @@ System,Microsoft-Windows-TaskScheduler,141,T1070.009
 System,Service Control Manager,7040,T1543.003
 System,Service Control Manager,7045,T1543.003
 System,USER32,1074,T1529
-Windows PowerShell,,800,T1059.001
+Windows PowerShell,PowerShell,800,T1059.001

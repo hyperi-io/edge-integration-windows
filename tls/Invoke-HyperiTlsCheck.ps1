@@ -440,7 +440,7 @@ function Test-FullPath {
 }
 
 function Test-State {
-    # What the last scan left. One that breaks its schema or comes from the future counts as none.
+    # What the last scan left. One that breaks its schema, names a summary as a check or comes from the future counts as none.
     param($Value, [datetime]$Now)
     if (-not (Test-KeySet -Value $Value -Required 'schema', 'boot', 'full', 'results' -Allowed 'schema', 'boot', 'full', 'results')) { return $false }
     if (-not (Test-WholeNumber -Value $Value['schema']) -or $Value['schema'] -ne 1) { return $false }
@@ -452,7 +452,7 @@ function Test-State {
     if ($rows.Count -gt 5000) { return $false }
     $fields = 'status_id', 'status_code', 'seen', 'name', 'kind'
     foreach ($row in $rows) {
-        if (-not (Test-Text -Value $row -Pattern '^[a-z0-9][a-z0-9._:-]{0,127}/[a-z][a-z0-9-]{0,31}\.[a-z0-9][a-z0-9-]{0,63}$')) { return $false }
+        if (-not (Test-Text -Value $row -Pattern '^[a-z0-9][a-z0-9._:-]{0,127}/[a-z][a-z0-9-]{0,31}\.(?!summary$)[a-z0-9][a-z0-9-]{0,63}$')) { return $false }
         $was = $results[$row]
         if (-not (Test-KeySet -Value $was -Required $fields -Allowed $fields)) { return $false }
         if (-not (Test-WholeNumber -Value $was['status_id']) -or @(0, 1, 2, 3, 99) -notcontains $was['status_id']) { return $false }
@@ -970,7 +970,7 @@ function Invoke-Judge {
     The records one scan sends, and the state the next scan needs.
 
     .DESCRIPTION
-    Takes facts, a profile, the time and the last state, laid out as a test case in compliance/cases.
+    Takes facts, a profile, the time and the last state, laid out as a test case in shared/compliance/cases.
     It reads nothing and runs nothing. Problem says why a site's own profile could not be read.
     #>
     param([Collections.IDictionary]$Scan, [Collections.IDictionary]$Shared, [string]$Problem = '')

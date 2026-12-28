@@ -93,7 +93,7 @@ The example inventory reaches hosts over OpenSSH, which Windows Server 2019 and 
 
 ## TLS check
 
-The [TLS check](tls.md) is a package of its own: the `tls` folder with `compliance.json` from the `compliance` folder copied into it, and your `profile.json` if you have one. Add `-ProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
+The [TLS check](tls.md) is a package of its own: the `tls` folder with `shared/compliance/compliance.json` copied into it, and your `profile.json` if you have one. Add `-ProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
 
 ```console
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1

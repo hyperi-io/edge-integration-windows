@@ -15,7 +15,9 @@ import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Set
 from pathlib import Path
 
+import jinja2
 import pytest
+import yaml
 
 import sysmon_build
 
@@ -250,7 +252,7 @@ def merged_modules() -> dict[str, Path]:
         sysmon_build.corrections().keys(),
         sysmon_build.attack_rows().keys(),
     ],
-    ids=["FIRST", "CATCH_ALL", "corrections.toml", "attack.csv"],
+    ids=["FIRST", "CATCH_ALL", "corrections.yaml", "attack.csv"],
 )
 def test_a_list_names_modules_the_build_merges(listed: Set[str]) -> None:
     assert not listed - merged_modules().keys()
@@ -1757,3 +1759,36 @@ def test_installer_offers_what_the_build_writes(
     )
     assert found, f"no ValidateSet on -{parameter}"
     assert sorted(re.findall(r"'([^']+)'", found.group(1))) == sorted(names)
+
+
+@pytest.mark.parametrize(
+    ("given", "passed"),
+    [
+        (True, "on"),
+        (False, "off"),
+        ("true", "on"),
+        ("on", "on"),
+        ("off", "off"),
+        ("", ""),
+        ("yes", None),
+    ],
+)
+def test_the_role_passes_its_labels_setting_on(given: object, passed: str) -> None:
+    role = sysmon_build.HERE.parent / "roles" / "hyperi_sysmon"
+    tasks = yaml.safe_load((role / "tasks" / "main.yml").read_text(encoding="utf-8"))
+    checks = tasks[0]["ansible.builtin.assert"]["that"]
+    install = next(t for t in tasks if "ansible.windows.win_powershell" in t)
+    parameters = install["ansible.windows.win_powershell"]["parameters"]
+    setting = {"hyperi_sysmon_attack_labels": given}
+    check = next(c for c in checks if "attack_labels" in c)
+    allowed = (
+        jinja2.Environment(autoescape=True)
+        .from_string(f"{{{{ {check} }}}}")
+        .render(setting)
+    )
+    assert allowed == str(passed is not None)
+    if passed is not None:
+        template = jinja2.Environment(autoescape=True).from_string(
+            parameters["AttackLabels"]
+        )
+        assert template.render(setting) == passed

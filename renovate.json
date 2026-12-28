@@ -1,8 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "The org preset, plus test/: config:recommended ignores test directories, and the lint toolchain's lock lives in test/.",
+  "description": "The org preset, plus test/: config:recommended ignores test directories, and the lint toolchain's lock lives in test/. The shared files change in hyperi-agent.",
   "extends": ["github>hyperi-io/renovate-config"],
-  "ignorePaths": ["**/node_modules/**"],
+  "ignorePaths": ["**/node_modules/**", "shared/**", ".github/workflows/shared-files.yml"],
   "packageRules": [
     {
       "description": "Group the harness Python lock (pep621 reads test/pyproject.toml and test/uv.lock).",

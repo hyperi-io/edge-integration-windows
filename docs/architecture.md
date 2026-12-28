@@ -5,31 +5,31 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, which take ATT&CK technique names from hyperi-agent's list. The installer loads a config into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which receives its Sysmon and Security events. The TLS check compares the host's settings with a shared profile and writes the results to a log that is forwarded too.
+    accDescr: The Sysmon configs and the event queries are built from the Sysmon modules and the rules shared with hyperi-agent. The TLS lists are copied from hyperi-agent. The installer loads a config into Sysmon on each Windows host. The setup scripts give a Windows Event Collector the event queries and point the host's WEF client at it. The TLS check compares the host's settings with a shared profile. The collector receives the events of all three.
 
     modules[("Sysmon modules")]
-    attack[("ATT&CK data")]
-    configs[("Level configs")]
+    shared[("Shared rules")]
+    configs[("Configs, queries and lists")]
     installer["Installer"]
-    gpo["GPO and identity scripts"]
-    lists[("Shared TLS lists")]
+    gpo["WEF setup scripts"]
     tls["TLS check"]
     winhost["Windows host"]
     hub["WEC collector"]
 
     modules --> configs
-    attack --> configs
+    shared --> configs
     configs --> installer
+    configs --> gpo
+    configs --> tls
     installer --> winhost
     gpo --> winhost
-    lists --> tls
     tls --> winhost
     winhost --> hub
 
     classDef default fill:#F8FAFC,stroke:#64748B,stroke-width:1px,color:#0F172A
     classDef store fill:#DDF3EC,stroke:#00785A,stroke-width:1px,color:#0B3327
     classDef ext fill:#EEF0F2,stroke:#6B7280,stroke-width:1px,stroke-dasharray:4 3,color:#1F2937
-    class modules,attack,configs,lists store
+    class modules,shared,configs store
     class hub ext
 ```
 
@@ -40,7 +40,7 @@ flowchart LR
 1. `test/sysmon_build.py` merges the Sysmon modules into three level configs, plus DNS tiers and overlays. CI fails a config that is out of date.
 2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
 3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
-4. Each host connects out to the hub, reads its subscription, and pushes the Sysmon and Security events the subscription selects.
+4. The collector's subscriptions hold the event queries `test/wef_build.py` writes from the shared rules and its own TLS query. Each host connects out to the collector, reads its subscriptions and sends the events they select.
 5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log of its own. The collector script adds a subscription for that log when it's run with `-TlsCheck`.
 
 ## Components
@@ -52,8 +52,7 @@ flowchart LR
 | Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
 | GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
 | TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
-| Shared TLS lists | The profiles, algorithm names, record layout and test cases, copied from hyperi-agent | [compliance](../compliance/README.md) |
-| ATT&CK data | The names, tactics and current id of each technique, copied from hyperi-agent | [attack](../attack/README.md) |
+| Shared rules | The event queries, noise filter, technique labels, ATT&CK data and TLS profiles, copied from hyperi-agent into `shared/` | [Shared rules](#shared-rules) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
 ## External dependencies
@@ -61,9 +60,18 @@ flowchart LR
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
-- `compliance/`, copied unedited from a hyperi-agent release, so both report TLS the same way.
-- `attack/`, copied unedited from hyperi-agent. The Sysmon build takes technique names from it.
-- The pinned sources in `sysmon/sources.toml`, read at build time only.
+- `shared/`, copied from hyperi-agent: [Shared rules](#shared-rules). The pull request check on it and the weekly update read that repo from GitHub.
+- The pinned sources in `sysmon/sources.yaml`, read at build time only.
+
+## Shared rules
+
+hyperi-agent holds the rules its endpoint integrations share: which events to collect, drop and label, and the TLS profiles. They are edited there. This repo has an unedited copy of the Windows event rules and the TLS profiles, so both report a host the same way, and it works without the others.
+
+- `shared/pin.json` names the hyperi-agent version and the hash of every file. A test checks each hash.
+- Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow. Copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.
+- An id under `hold` in the pin leaves a noise rule out of the build. Other fixes go to hyperi-agent.
+
+Sysmon rules aren't shared, as an event gets one rule name and the order of the rules decides it.
 
 ## Deployment variants
 

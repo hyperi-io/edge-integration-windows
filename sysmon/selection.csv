@@ -315,12 +315,12 @@ module,source,low,medium,high,reviewed,reason
 22_dns_query/exclude_ads.xml,sysmon-modular,n,n,n,y,"Dropped: ad network names, excluded by query alone. Lookups by an unexpected process are worth seeing, and volume is the bench's call"
 22_dns_query/exclude_browser_updates.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_cdn_networks.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
-22_dns_query/exclude_local_machine.xml,sysmon-modular,n,n,n,y,"Kept: localhost and the Windows connectivity check, which cannot carry attacker traffic, and reverse lookups, for their volume. Merged per DNS tier in sysmon/dns_tiers.toml, not per level"
+22_dns_query/exclude_local_machine.xml,sysmon-modular,n,n,n,y,"Kept: localhost and the Windows connectivity check, which cannot carry attacker traffic, and reverse lookups, for their volume. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
 22_dns_query/exclude_logitech.xml,sysmon-modular,n,n,n,y,"Dropped: trusts a binary under ProgramData, which users can write"
-22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,n,n,n,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition. Merged per DNS tier in sysmon/dns_tiers.toml, not per level"
+22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,n,n,n,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
 22_dns_query/exclude_microsoft_domains.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_o365_azure.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
-22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,n,n,n,y,"Kept: certificate status hosts of the public CAs. Their zones belong to the CA, so they cannot carry attacker traffic. Merged per DNS tier in sysmon/dns_tiers.toml, not per level"
+22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,n,n,n,y,"Kept: certificate status hosts of the public CAs. Their zones belong to the CA, so they cannot carry attacker traffic. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
 22_dns_query/exclude_sentinelone.xml,sysmon-modular,n,n,n,y,Replaced by 22_dns_query/exclude_sentinelone_pinned.xml
 22_dns_query/exclude_spotify.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_windows_search.xml,sysmon-modular,n,n,n,y,Replaced by 22_dns_query/exclude_windows_search_pinned.xml
@@ -464,8 +464,8 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_adobe_supporting_processes_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_adobe_supporting_processes.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 1_process_creation/exclude_dotnet-3-or-4_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_dotnet-3-or-4.xml without ngen.exe, which LOLBAS lists for downloads, and with no parent trusted, as a process can choose its parent"
 1_process_creation/exclude_svchost_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_svchost.xml with svchost.exe at its install path, excluded only when services.exe starts it"
-22_dns_query/exclude_sentinelone_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_sentinelone.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.toml, not per level"
-22_dns_query/exclude_windows_search_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_windows_search.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.toml, not per level"
+22_dns_query/exclude_sentinelone_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_sentinelone.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
+22_dns_query/exclude_windows_search_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_windows_search.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
 3_network_connection_initiated/exclude_owncloud_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_owncloud.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 8_create_remote_thread/exclude_google_chrome_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_google_chrome.xml with Chrome at its install paths, excluded only when the thread comes from Chrome itself"
 1_process_creation/exclude_adobe_acrobat_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_adobe_acrobat.xml with each image at its install path. AGSService.exe's children and AcroRd32.exe are logged
@@ -501,12 +501,12 @@ module,source,low,medium,high,reviewed,reason
 6_driver_loaded_into_kernel/exclude_none.xml,hyperi,y,y,y,y,"An explicit empty exclude filter, so every driver load is logged with hashes. LOLDrivers hashes are matched downstream"
 29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"
 9_raw_access_read/exclude_none.xml,hyperi,n,n,y,y,"High logs every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs"
-11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Domain controller overlay only (sysmon/overlays.toml): writes to the NTDS folder, ntds.dit copies and SYSVOL"
-1_process_creation/include_webserver_children.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
-11_file_create/include_webserver_scripts.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
-29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.toml)
-1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)
-29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.toml)
+11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Domain controller overlay only (sysmon/overlays.yaml): writes to the NTDS folder, ntds.dit copies and SYSVOL"
+1_process_creation/include_webserver_children.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
+11_file_create/include_webserver_scripts.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
+29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
+1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.yaml)
+29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.yaml)
 11_file_create/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's script, lists or profile, which administrators alone can make"
 12_13_14_registry_event/include_hyperi_port_proxy.xml,hyperi,y,y,y,y,"Port forwards, which Nextron's rule on the key itself does not match"
 12_13_14_registry_event/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's saved results by another account"
