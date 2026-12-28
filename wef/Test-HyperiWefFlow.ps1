@@ -7,12 +7,16 @@ Run from an admin host. Over WinRM, it gives the pilot host a temporary
 subscription manager value (HyperI-FlowTest-...) and restarts WinRM so the
 forwarding client reads it. It waits for the pilot to reach the collector
 (Forwarding event 104 or 100, a Warn on 101 and a Fail on 105, or on 107 where
-the value has an IssuerCA). Events 100, 101 and 107 don't say which collector
-they are about, so on a pilot with others the test warns and leaves the answer to
-the marker, unless a 104 or 105 names this one. It then writes a marker event and
-looks for that marker in the collector's ForwardedEvents. Whatever happens, it then removes the value
-and the marker's event source and restarts WinRM again, so the pilot ends as it
-started. No GPO is created, linked or changed.
+the value has an IssuerCA). Events 100 and 101 don't say which collector they are
+about, so on a pilot with others the test warns and leaves the answer to the
+marker, unless a 104 or 105 names this one. A 107 doesn't say either, so it is a
+Fail only where no other value has an IssuerCA. It then writes a marker event and
+looks for that marker in the collector's ForwardedEvents. Whatever happens, it
+then removes the value and the marker's event source and restarts WinRM again, so
+the pilot ends as it started. No GPO is created, linked or changed.
+
+It changes nothing on a pilot whose policy already names the same collector in
+another value, as neither the log nor the marker can tell the two apart.
 
 The marker is in the urgent subscription, which a split collector delivers
 within 5 minutes. Under -DeliveryMode MinLatency it arrives within 30 seconds.
@@ -131,6 +135,16 @@ try {
         $named = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -ErrorAction SilentlyContinue | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties.Count } | ForEach-Object { "$($_.Properties[0].Value)" } | Sort-Object -Unique)
         [pscustomobject]@{ KeyExisted = [bool]$existing; Values = @(if ($existing) { $existing.GetValueNames() | ForEach-Object { "$($existing.GetValue($_))" } }); Subscriptions = $named; Time = Get-Date; Status = "$($service.Status)"; StartType = "$($service.StartType)" }
     } -Arguments $PolicyKey
+    $others = @($before.Values | Where-Object { $_ -ne $SubscriptionManager })
+    $same = @($others | Where-Object {
+            $name = [regex]::Match($_, 'Server=https?://(?<host>[^:/,]+)', 'IgnoreCase').Groups['host'].Value
+            $name -eq $address -or $name -like "$address.*" -or $address -like "$name.*"
+        })
+    if ($same) {
+        # Nothing has changed, so there is nothing to restore.
+        $before = $null
+        return Format-Result 'Same collector' Warn "Nothing was tested or changed. The pilot's policy already names $address in another value, and neither the log nor the marker can tell the two apart. Test on a pilot without it: $($same -join '; ')"
+    }
     Invoke-Pilot {
         param($Key, $Name, $Value)
         if (-not (Test-Path -LiteralPath $Key)) { New-Item -Path $Key -Force | Out-Null }
@@ -138,9 +152,7 @@ try {
         if ((Get-Service -Name WinRM).Status -ne 'Running') { Set-Service -Name WinRM -StartupType Manual; Start-Service -Name WinRM }
     } -Arguments $PolicyKey, $ValueName, $SubscriptionManager
     Format-Result 'Pilot policy' Pass "$ValueName set to $SubscriptionManager. WinRM was $($before.Status), $($before.StartType)"
-    $others = @($before.Values | Where-Object { $_ -ne $SubscriptionManager })
     $wanted = "(?<![\w.-])$([regex]::Escape($address))(?!\.?[\w-])"
-    if ($others -match "Server=https?://$([regex]::Escape($address))(?![\w.-])") { Format-Result 'Same collector' Warn "The pilot's policy already names $address in another value. The log and the marker can't tell the two apart, so a Pass can be the other one's. Test on a pilot without it." }
     Invoke-PilotWinRMRestart
 
     $connected = $null
@@ -194,7 +206,7 @@ try {
         if (-not $found) { Start-Sleep -Seconds 15 }
     }
     if ($found) { Format-Result 'Collector' Pass "Marker arrived on $Collector from $($found.MachineName) at $($found.TimeCreated)" }
-    else { Format-Result 'Collector' Fail "Marker not in ForwardedEvents on $Collector within $WaitMinutes minutes. Check the subscription with Test-HyperiWefSetup.ps1 -Stage Collector." }
+    else { Format-Result 'Collector' Fail "Marker not in ForwardedEvents on $Collector within $WaitMinutes minutes. This reads its newest 5,000 events every 15 seconds, so on a busier collector search for the marker by hand. Check the subscription with Test-HyperiWefSetup.ps1 -Stage Collector." }
 }
 catch { Format-Result 'Flow test' Fail $_.Exception.Message }
 finally {

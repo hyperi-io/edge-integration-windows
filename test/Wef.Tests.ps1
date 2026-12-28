@@ -269,7 +269,7 @@ Describe 'Test-HyperiWefSetup' {
     It 'says what to do for each subscription as it stands' {
         $now = Get-Date
         $logged = { param($Id, $Name, $Minutes, $Record = 0) [pscustomobject]@{ Id = $Id; RecordId = $Record; TimeCreated = $now.AddMinutes(-$Minutes); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 101 'hyperi-wef' 4), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
+        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
             if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
@@ -309,7 +309,9 @@ Describe 'Test-HyperiWefSetup' {
         ($forwarding | Where-Object { $_.Detail -like 'The policy names new, *' }).Result | Should -Be 'Warn'
         ($forwarding | Where-Object { $_.Detail -eq 'event 105 for http://b' }).Result | Should -Be 'Fail'
         ($two | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' -Because 'the host reached b after it'
-        ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Fail' -Because 'it may be about new'
+        $certificate = $result | Where-Object { $_.Check -eq 'Client certificate' }
+        $certificate.Result | Should -Be 'Warn' -Because 'the host reached b after it, and it may be about new'
+        $certificate.Detail | Should -BeLike "*hasn't reached new since."
         $result.Check | Should -Not -Contain 'Subscription hyperi-wef-old' -Because 'the host has left it'
     }
 
@@ -326,10 +328,12 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Result -eq 'Fail' }).Check | Should -Be 'Subscription broken'
     }
 
-    It 'warns where one collector''s success can hide another''s failure' {
+    It 'warns where one collector''s event can hide another''s' {
         $now = Get-Date
         $logged = { param($Id, $Name, $Seconds, $Text) [pscustomobject]@{ Id = $Id; RecordId = 0; TimeCreated = $now.AddSeconds(-$Seconds); Message = $Text; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = @((& $logged 104 'http://a:5985/wsman' 1 'reached'), (& $logged 105 'https://a:5986/wsman' 2 'not reached'), (& $logged 104 'http://b:5985/wsman' 3 'reached'), (& $logged 100 'hyperi-wef' 4 'made'), (& $logged 102 'hyperi-wef' 5 'Fehlercode 15001'))
+        $log = @((& $logged 104 'http://a:5985/wsman' 1 'reached'), (& $logged 105 'https://a:5986/wsman' 2 'not reached'), (& $logged 105 'http://b:5985/wsman' 2 'b not reached'), (& $logged 104 'https://b:5986/wsman' 3 'reached'), (& $logged 104 'http://c:5985/wsman' 3 'reached'),
+            (& $logged 100 'made-last' 4 'made'), (& $logged 102 'made-last' 5 'Fehlercode 15001'), (& $logged 102 'failed-last' 4 'Fehlercode 15001'), (& $logged 100 'failed-last' 5 'made'),
+            (& $logged 100 'partly' 4 'made'), (& $logged 101 'partly' 5 'made'), (& $logged 102 'failed' 4 'Fehlercode 15001'), (& $logged 100 'whole' 4 'made'), (& $logged 102 'whole' 5 'Fehlercode 5004'))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
             if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
@@ -337,14 +341,19 @@ Describe 'Test-HyperiWefSetup' {
         $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
         New-Item -Path $policy -Force | Out-Null
         try {
-            foreach ($each in @{ Name = '1'; At = 'http://a:5985' }, @{ Name = '2'; At = 'https://a:5986' }, @{ Name = '3'; At = 'http://b:5985' }) { New-ItemProperty -LiteralPath $policy -Name $each.Name -Value "Server=$($each.At)/wsman/SubscriptionManager/WEC,Refresh=60" | Out-Null }
+            foreach ($each in @{ Name = '1'; At = 'http://a:5985' }, @{ Name = '2'; At = 'https://a:5986' }, @{ Name = '3'; At = 'http://b:5985' }, @{ Name = '4'; At = 'https://b:5986' }, @{ Name = '5'; At = 'http://c:5985' }) { New-ItemProperty -LiteralPath $policy -Name $each.Name -Value "Server=$($each.At)/wsman/SubscriptionManager/WEC,Refresh=60" | Out-Null }
             $result = @(& $script:Checker -Stage Host)
         }
         finally { Remove-Item -LiteralPath $policy -Force }
         $forwarding = @($result | Where-Object { $_.Check -eq 'Forwarding' })
-        $forwarding.Result | Should -Be 'Warn', 'Pass'
+        $forwarding.Result | Should -Be 'Warn', 'Warn', 'Pass'
         $forwarding[0].Detail | Should -BeLike '*names it 2 times*not reached'
-        ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Result | Should -Be 'Warn'
+        $forwarding[1].Detail | Should -BeLike 'Reached b at *b not reached'
+        $made = @{}
+        $result | Where-Object { $_.Check -like 'Subscription *' } | ForEach-Object { $made[$_.Check.Split(' ')[1]] = $_.Result }
+        foreach ($name in 'made-last', 'failed-last', 'partly') { $made[$name] | Should -Be 'Warn' -Because $name }
+        $made['failed'] | Should -Be 'Fail' -Because 'no collector''s was made'
+        $made['whole'] | Should -Be 'Pass' -Because 'only this host''s missing log failed it'
     }
 
     It 'reports every host check on a host with no WEF GPO' {
@@ -1466,7 +1475,6 @@ Describe 'Test-HyperiWefFlow' {
         @{ What = 'ignores contact from before the test'; Id = 104; Name = 'wec.example.com'; Minutes = -5; Expected = 'Warn'; Said = '*within 17 minutes*' }
         @{ What = 'reads a value in lower case'; Id = 104; Name = 'http://old.wec.example.com:5985/wsman'; Value = 'server=https://wec.example.com:5986/wsman/subscriptionmanager/wec,refresh=900'; Expected = 'Warn'; Said = '*within 17 minutes*' }
         @{ What = 'takes a certificate error as the other''s'; Id = 107; Name = '5004'; Value = "Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=900, IssuerCA=$('0' * 40)"; Other = "Server=https://old.wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('1' * 40)"; Expected = 'Warn'; Said = '*within 17 minutes*' }
-        @{ What = 'says when both are the same host'; Id = 104; Name = 'wec.example.com'; Other = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; Same = 1; Expected = 'Pass'; Said = 'Event 104*' }
     ) {
         $asked = if ($Value) { $Value } else { 'Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=900' }
         $has = if ($Other) { $Other } else { 'Server=http://old.wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' }
@@ -1487,7 +1495,21 @@ Describe 'Test-HyperiWefFlow' {
         $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike $Said
         ($results | Where-Object { $_.Step -eq 'Marker' }).Result | Should -Be 'Pass'
-        @($results | Where-Object { $_.Step -eq 'Same collector' }).Count | Should -Be $(if ($Same) { 1 } else { 0 })
+    }
+
+    It 'changes nothing where the policy already has <_>' -ForEach 'http://wec.example.com:5985', 'http://WEC:5985' {
+        Set-Item -Path 'function:Get-WinEvent' -Value {}
+        Set-Item -Path 'function:Restart-Service' -Value { throw 'WinRM was restarted' }
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+        New-Item -Path $policy -Force | Out-Null
+        try {
+            New-ItemProperty -LiteralPath $policy -Name 1 -Value "Server=$_/wsman/SubscriptionManager/WEC,Refresh=60" | Out-Null
+            $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
+            (Get-Item -LiteralPath $policy).GetValueNames() | Should -Be '1'
+        }
+        finally { Remove-Item -LiteralPath $policy -Force }
+        $results.Step | Should -Be 'Reach pilot', 'Same collector'
+        $results[1].Result | Should -Be 'Warn'
     }
 
     It 'fails with no other collector and no event, and writes no marker' {

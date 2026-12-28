@@ -247,11 +247,8 @@ function Test-Endpoint {
         else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
     }
 
-    # Each id by itself, as a subscription that keeps failing would fill a shared list. Newest first.
-    # Every 104 and 105, as a collector with a short refresh would push out the others'.
-    $events = @(foreach ($id in 100, 101, 102, 103, 104, 105, 107) {
-            Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = $id } -MaxEvents $(if ($id -in 104, 105) { 100000 } else { 100 }) -ErrorAction SilentlyContinue
-        }) | Sort-Object -Property TimeCreated, RecordId -Descending
+    # The whole log, as a collector with a short refresh would push the others' events out of a shorter list. Newest first.
+    $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; Id = 100, 101, 102, 103, 104, 105, 107 } -ErrorAction SilentlyContinue) | Sort-Object -Property TimeCreated, RecordId -Descending
     $contact = @($events | Where-Object { $_.Id -in 104, 105 })
     $made = @($events | Where-Object { $_.Id -in 100, 101, 102, 103 })
     # A line for each collector the policy names, as the log keeps events of those it no longer does.
@@ -274,30 +271,40 @@ function Test-Endpoint {
     foreach ($collector in $collectors.Keys) {
         $newest = & $eventsOf $collector | Select-Object -First 1
         if (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
-        elseif ($newest.Id -eq 104) {
-            $failed = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -eq 105 -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
-            if ($failed) { New-Check 'Forwarding' Warn "Reached $collector at $($newest.TimeCreated). The policy names it $($values[$collector]) times and one of them may not work: $($failed.Message)" }
-            else { New-Check 'Forwarding' Pass "Reached $collector at $($newest.TimeCreated)" }
+        else {
+            # One value for this collector can work and another fail.
+            $differs = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -ne $newest.Id -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
+            $reached, $failed = if ($newest.Id -eq 104) { $newest, $differs } else { $differs, $newest }
+            if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and one of them may not work: $($failed.Message)" }
+            elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
+            else { New-Check 'Forwarding' Fail $failed.Message }
         }
-        else { New-Check 'Forwarding' Fail $newest.Message }
     }
     $certificates = @($collectors.Keys | Where-Object { $collectors[$_] })
     $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
     if ($certificates -and $turnedDown) {
-        # The event doesn't name the collector, so each one has to have been reached since.
+        # The event doesn't name the collector, so it is a Fail only where none has been reached since.
         $unreached = @($certificates | Where-Object { -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
-        New-Check 'Client certificate' $(if ($unreached) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)"
+        $about = if ($certificates.Count -gt 1) { " The event doesn't say which collector it is about$(if ($unreached) { ", and this host hasn't reached $($unreached -join ' or ') since" })." }
+        New-Check 'Client certificate' $(if ($unreached.Count -eq $certificates.Count) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)$about"
     }
 
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]
+        # With several collectors, the newest event can be about one and an earlier one about another.
+        $since = @(if ($collectors.Count -gt 1) { $group.Group | Where-Object { $_.TimeCreated -gt $boot } })
+        $unread = $since | Where-Object { $_.Id -eq 102 -and $_.Message -match '\b15001\b' } | Select-Object -First 1
+        $created = $since | Where-Object { $_.Id -in 100, 101 } | Select-Object -First 1
+        if ($unread -and $created -and $newest.Id -ne 103) {
+            New-Check "Subscription $($group.Name)" Warn "Created at $($created.TimeCreated), but event 102 at $($unread.TimeCreated) says Windows can't read the query a collector sent. Unless you have fixed that since, run Install-HyperiWecServer.ps1 on each.$whose"
+            continue
+        }
         # 103 is a subscription the host has left.
         switch ($newest.Id) {
             100 {
-                # Another collector's success can follow this one's failure.
-                $failed = if ($collectors.Count -gt 1) { $group.Group | Where-Object { $_.Id -eq 102 -and $_.Message -match '\b15001\b' -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
-                if ($failed) { New-Check "Subscription $($group.Name)" Warn "Created at $($newest.TimeCreated), after event 102 at $($failed.TimeCreated): Windows can't read the query one collector sent. Unless you have fixed that since, run Install-HyperiWecServer.ps1 on each.$whose" }
+                $partly = $since | Where-Object { $_.Id -eq 101 } | Select-Object -First 1
+                if ($partly) { New-Check "Subscription $($group.Name)" Warn "Created at $($newest.TimeCreated), but event 101 at $($partly.TimeCreated) says at least one of its logs can't be read.$whose" }
                 else { New-Check "Subscription $($group.Name)" Pass "Created at $($newest.TimeCreated).$whose" }
             }
             101 { New-Check "Subscription $($group.Name)" Warn "At least one of its logs can't be read. The Security log can't be until a restart after the WEF client GPO applied, and this host last restarted at $boot. A log it doesn't have, such as Sysmon's, is normal.$whose" }
