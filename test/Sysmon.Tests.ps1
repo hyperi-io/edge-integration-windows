@@ -505,6 +505,15 @@ BeforeAll {
             $applied = Get-SysmonEvent -Id 16 -Since $since -Match $match -Test @{ Hash = $result.ConfigHash } -WaitSeconds 30
             if (-not $applied) { throw "Sysmon logged no event 16 for config $($result.ConfigHash) in 30 s" }
             Write-Information -InformationAction Continue "Sysmon event 16 for $($result.ConfigHash.Substring(0, 12)): after $($clock.ElapsedMilliseconds) ms"
+            # For a few seconds after a load Sysmon can run without its rules. Every level names a whoami start.
+            Start-Sleep -Seconds 1
+            $named = { param($t) [int]$t.Event.ProcessId -eq $t.Started -and $t.Event.RuleName -match 'rule=' }
+            do {
+                $asked = (Get-Date).AddSeconds(-1)
+                $whoami = Start-Process -FilePath "$env:SystemRoot\System32\whoami.exe" -WindowStyle Hidden -PassThru
+                $running = Get-SysmonEvent -Id 1 -Since $asked -Match $named -Test @{ Started = $whoami.Id } -WaitSeconds 3
+            } until ($running -or $clock.Elapsed.TotalSeconds -gt 60)
+            if (-not $running) { throw "Sysmon ran without its rules for 60 s after it loaded $($result.ConfigHash)" }
         }
         return $result
     }
