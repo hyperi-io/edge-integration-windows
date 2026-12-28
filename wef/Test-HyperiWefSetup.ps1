@@ -274,7 +274,8 @@ function Test-Endpoint {
         else {
             # One value for this collector can work and another fail.
             $differs = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -ne $newest.Id -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
-            $reached, $failed = if ($newest.Id -eq 104) { $newest, $differs } else { $differs, $newest }
+            $reached = if ($newest.Id -eq 104) { $newest } else { $differs }
+            $failed = if ($newest.Id -eq 104) { $differs } else { $newest }
             if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and one of them may not work: $($failed.Message)" }
             elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
             else { New-Check 'Forwarding' Fail $failed.Message }
