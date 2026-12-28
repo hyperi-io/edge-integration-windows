@@ -510,7 +510,8 @@ Describe 'Collector on Windows Server 2019 and later' {
         $pin = Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Raw | ConvertFrom-Json
         $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
         $check.Result | Should -Be 'Pass'
-        $noise = (Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\rules\noise\windows.json') -Raw | ConvertFrom-Json).rules.id | Where-Object { $_ -notin $pin.hold }
+        $files = 'hyperi-wef-medium.xml', 'hyperi-wef-overlay-dc.xml' | ForEach-Object { Get-Content -LiteralPath (Join-Path $script:Wef $_) -Raw }
+        $noise = [regex]::Matches($files -join "`n", '<!-- noise (\S+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
         $noise | Should -Not -BeNullOrEmpty
         $check.Detail | Should -BeLike "*$($pin.version)*noise: $($noise -join ', ')."
     }
@@ -582,7 +583,8 @@ Describe 'Firewall noise rule' {
     It 'leaves out a block of every protocol by the account it names, and nothing else' {
         $service = 'S-1-5-80-3088073201-1464728630-1879813800-1107566885-823218052'
         $query = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-medium.xml') -Raw)).SelectSingleNode("//Query[Select[contains(., 'EventID=2097')]]").OuterXml
-        $query | Should -BeLike "*<Suppress *$service*"
+        # A Windows version logs one of the two for a new rule.
+        $query | Should -BeLike "*<Suppress *(EventID=2004 or EventID=2097)*$service*"
         $tag = "hyperi-$([guid]::NewGuid().ToString('N'))"
         $read = {
             param([string]$Asked)
@@ -600,7 +602,7 @@ Describe 'Firewall noise rule' {
             $kept | Should -Be 'allow,block,tcp' -Because 'an administrator made them'
 
             # The service adds its own rules only when an app is installed, so the account here stands in for it.
-            $made = Get-WinEvent -LogName 'Microsoft-Windows-Windows Firewall With Advanced Security/Firewall' -MaxEvents 50 | Where-Object { $_.Id -in 2004, 2097 -and $_.ToXml() -like "*$tag-block*" } | Select-Object -First 1
+            $made = Get-WinEvent -LogName 'Microsoft-Windows-Windows Firewall With Advanced Security/Firewall' | Where-Object { $_.Id -in 2004, 2097 -and $_.ToXml() -like "*$tag-block*" } | Select-Object -First 1
             $account = [regex]::Match($made.ToXml(), "Name=['`"]ModifyingUser['`"]>([^<]+)<").Groups[1].Value
             $account | Should -Match '^S-1-'
             & $read $query.Replace($service, $account) | Should -Be 'allow,tcp'
