@@ -24,6 +24,7 @@ Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,106,
 Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,141,T1070.009
 Microsoft-Windows-TerminalServices-RDPClient/Operational,,1024,T1021.001
 Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational,,1149,T1021.001
+Microsoft-Windows-WMI-Activity/Operational,,5861,T1546.003
 Microsoft-Windows-Windows Defender/Operational,,5001,T1685
 Microsoft-Windows-Windows Defender/Operational,,5007,T1685
 Microsoft-Windows-Windows Defender/Operational,,5010,T1685
@@ -82,8 +83,9 @@ Security,Microsoft-Windows-Security-Auditing,4876,T1649
 Security,Microsoft-Windows-Security-Auditing,4885,T1685.001
 Security,Microsoft-Windows-Security-Auditing,4886,T1649
 Security,Microsoft-Windows-Security-Auditing,4887,T1649
+Security,Microsoft-Windows-Security-Auditing,4899,T1649
+Security,Microsoft-Windows-Security-Auditing,4900,T1649
 Security,Microsoft-Windows-Security-Auditing,4906,T1685.001
-Security,Microsoft-Windows-Security-Auditing,4908,T1685.001
 Security,Microsoft-Windows-Security-Auditing,4912,T1685.001
 Security,Microsoft-Windows-Security-Auditing,5025,T1686.003
 Security,Microsoft-Windows-Security-Auditing,5376,T1555.004

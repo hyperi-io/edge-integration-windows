@@ -94,6 +94,16 @@ Describe 'Test-HyperiWefSetup' {
         ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass'
     }
 
+    It 'fails a subscription whose query Windows cannot read' {
+        $logged = { param($Id, $Name, $Code) [pscustomobject]@{ Id = $Id; TimeCreated = Get-Date; Message = "The subscription $Name can not be created. The error code is $Code."; Properties = @([pscustomobject]@{ Value = $Name }) } }
+        # Newest first, as the log is read.
+        $log = @((& $logged 102 'broken' 15001), (& $logged 100 'broken' 0), (& $logged 102 'no-log' 15007), (& $logged 100 'mended' 0), (& $logged 102 'mended' 15001))
+        Set-Item -Path 'function:Get-WinEvent' -Value { $log }.GetNewClosure()
+        $result = @(& $script:Checker -Stage Host | Where-Object { $_.Check -like 'Subscription *' })
+        $result.Check | Should -Be 'Subscription broken'
+        $result.Result | Should -Be 'Fail'
+    }
+
     It 'reports every host check on a host with no WEF GPO' {
         $result = @(& $script:Checker -Stage Host)
         $result.Check | Should -Contain 'Forwarding'

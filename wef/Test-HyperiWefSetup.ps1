@@ -180,6 +180,11 @@ function Test-Endpoint {
     if (-not $latest) { New-Check 'Forwarding' Fail 'No forwarding events. The WEF client GPO has not reached the host.' }
     elseif ($latest.Id -eq 105) { New-Check 'Forwarding' Fail $latest.Message }
     else { New-Check 'Forwarding' Pass "Event $($latest.Id) at $($latest.TimeCreated)" }
+    # 15001 is a query Windows can't read. A host with none of a subscription's logs has a 102 with another code.
+    foreach ($group in ($events | Where-Object { $_.Id -in 100, 102 } | Group-Object { $_.Properties[0].Value })) {
+        $newest = $group.Group[0]
+        if ($newest.Id -eq 102 -and $newest.Message -match '\b15001\b') { New-Check "Subscription $($group.Name)" Fail "Windows can't read its query, so this host sends none of its events. Run Install-HyperiWecServer.ps1 again. $($newest.Message)" }
+    }
 }
 
 # Runs on each collector, here or over WinRM, so it builds its own result objects.
