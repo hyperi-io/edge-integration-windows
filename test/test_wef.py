@@ -157,6 +157,11 @@ def test_every_query_is_in_a_file() -> None:
             {"format": 1, "rules": [{"id": "a", "match": [{"prefix": "b"}]}]},
             "prefix",
         ),
+        (
+            "collect",
+            {"format": 1, "rules": [{"id": "a", "select": [{"unless": "b"}]}]},
+            "unless",
+        ),
     ],
 )
 def test_a_rule_the_build_cannot_write_stops_it(
@@ -311,6 +316,12 @@ def test_every_security_event_selected_is_audited() -> None:
     for name in table["events"]:
         needed = table["needs"].get(name, "Success").split(" and ")
         assert set(needed) <= set(audited.get(name, "").split(" and ")), name
+    for rule in wef_build.queries():
+        for need in rule.get("needs", ()):
+            name = need["subcategory"].removeprefix("Audit ")
+            for result in ("success", "failure"):
+                on = result.capitalize() in audited.get(name, "")
+                assert on or not need[result], (rule["id"], name, result)
     selected: set[int] = set()
     for channel, xpath in selected_filters():
         if channel == "Security":

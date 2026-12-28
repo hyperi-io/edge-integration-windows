@@ -258,6 +258,7 @@ Describe 'Install-HyperiWecServer' {
         It 'filters <Want> <When>' -ForEach @(
             @{ When = 'unasked'; Asked = @{}; Want = 'win-one', 'win-two' }
             @{ When = 'with one left out'; Asked = @{ NoiseFilterExcept = 'win-one' }; Want = @('win-two') }
+            @{ When = 'with both left out in one text'; Asked = @{ NoiseFilterExcept = 'win-one, win-two' }; Want = @() }
             @{ When = 'with a name it does not have'; Asked = @{ NoiseFilterExcept = 'win-three' }; Want = 'win-one', 'win-two' }
             @{ When = 'switched off'; Asked = @{ NoiseFilter = 'Off' }; Want = @() }
         ) {
@@ -450,6 +451,8 @@ Describe 'Collector on Windows Server 2019 and later' {
         $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
         $check.Result | Should -Be 'Pass'
         $check.Detail | Should -BeLike "*$($pin.version)*"
+        # The check finds noise rules by their comments, so Windows has to give a query's comments back.
+        (& wecutil.exe gs hyperi-wef-urgent /f:xml) -join "`n" | Should -Match '<!-- urgent -->'
     }
 
     It 'passes a subscription only while it is active' {

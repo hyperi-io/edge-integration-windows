@@ -230,7 +230,7 @@ if (-not $System32.StartsWith('C:\', [StringComparison]::OrdinalIgnoreCase)) { t
 $sources = [ordered]@{ $ScriptName = Join-Path $PSScriptRoot $ScriptName }
 # The lists sit beside this script in a GPO, and in their own folder in the download.
 $sources['compliance.json'] = @("$PSScriptRoot\compliance.json", "$PSScriptRoot\..\shared\compliance\compliance.json") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\compliance." }
+if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\shared\compliance." }
 $hash = Get-Sha256 -Path $sources['compliance.json']
 if (-not [IO.File]::ReadAllText($sources[$ScriptName]).Contains("'$hash'")) { throw "$($sources['compliance.json']) is not the one $ScriptName was built with. Take both from one release." }
 if ($ProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath }

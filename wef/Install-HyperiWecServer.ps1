@@ -172,7 +172,7 @@ $Query
 
 $queries = @($selection.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
 # A query is urgent when it holds an <!-- urgent --> comment.
-$urgent = @($queries | Where-Object { @($_.ChildNodes | Where-Object { $_.NodeType -eq 'Comment' -and $_.Value.Trim() -like 'urgent*' }).Count })
+$urgent = @($queries | Where-Object { @($_.ChildNodes | Where-Object { $_.NodeType -eq 'Comment' -and $_.Value.Trim() -eq 'urgent' }).Count })
 $bulk = @($queries | Where-Object { $urgent -notcontains $_ })
 $subscriptions = [ordered]@{}
 switch ($DeliveryMode) {
@@ -205,7 +205,9 @@ foreach ($overlay in $overlays.Keys) {
 }
 
 $noise = @([regex]::Matches(@($subscriptions.Values) -join '', '<!-- noise ([a-z0-9-]+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-foreach ($id in $NoiseFilterExcept) { if ($id -and $noise -notcontains $id) { Write-Warning "No noise rule in these subscriptions is named $id." } }
+# powershell -File passes a,b as one text.
+$NoiseFilterExcept = @($NoiseFilterExcept -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+foreach ($id in $NoiseFilterExcept) { if ($noise -notcontains $id) { Write-Warning "No noise rule in these subscriptions is named $id." } }
 
 # The subscriptions with the noise rules a site turned off taken out. Each collector runs it on its own choice.
 $removeNoise = {
@@ -337,11 +339,11 @@ $configure = {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
             $key.SetValue('NoiseFilter', $NoiseFilter)
             $key.SetValue('NoiseFilterExcept', $NoiseExcept -join ',')
-            $key.SetValue('Rules', $Rules)
             $key.Dispose()
         }
         # wecutil only answers once the collector service runs, which setup starts above.
         $present = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') } else { @() }
+        $failed = $false
         for ($i = 0; $i -lt $Ids.Count; $i++) {
             $id = $Ids[$i]
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
@@ -381,12 +383,19 @@ $configure = {
                 }
                 catch {
                     # One subscription failing leaves the others to be made.
+                    $failed = $true
                     Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
                     continue
                 }
                 finally { Remove-Item -LiteralPath $file -Force }
             }
             Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
+        }
+        # A subscription that failed can still hold the last version's queries.
+        if (-not $Preview -and -not $failed) {
+            $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+            $key.SetValue('Rules', $Rules)
+            $key.Dispose()
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {

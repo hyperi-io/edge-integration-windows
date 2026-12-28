@@ -17,6 +17,7 @@
 /scripts         export-ignore
 /test            export-ignore
 /shared/compliance/cases export-ignore
+/shared/compliance/examples export-ignore
 /shared/rules   export-ignore
 /shared/scripts export-ignore
 /PSScriptAnalyzerSettings.psd1 export-ignore

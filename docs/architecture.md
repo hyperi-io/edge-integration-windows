@@ -68,7 +68,7 @@ flowchart LR
 hyperi-agent and the Linux, Windows and macOS endpoint integrations pick up, drop and label the same events, and report TLS the same way. The rules are edited in hyperi-agent. Each repo has its own copy and works without the others.
 
 - `shared/pin.json` names the hyperi-agent version and the hash of every file. A test checks each hash.
-- Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host.
+- Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow, so copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.
 - An id under `hold` in the pin leaves a noise rule out of the build. Other fixes go to hyperi-agent.
 
 Sysmon rules aren't shared, as an event gets one rule name and the order of the rules decides it.

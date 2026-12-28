@@ -1,3 +1,4 @@
+# For hyperi-ci check --project-dir test, which scans the whole repo.
 [extend]
 useDefault = true
 

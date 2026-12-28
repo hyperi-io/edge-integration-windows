@@ -2,14 +2,12 @@
 
 A level file holds its own queries and every lower level's, an overlay file its own
 alone. Each has the noise drops in it, marked with their id so the collector's
-installer can take them out. With --check, exit 1 when a committed file is stale.
+installer can take them out.
 """
 
-import argparse
 import csv
 import io
 import json
-import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -46,10 +44,14 @@ KEYS = {
     },
     "labels": {
         *("id", "source", "channel", "provider", "provider_prefix", "event_ids"),
-        "label",
+        *("label", "why"),
     },
 }
-MATCH_KEYS = {"field", "equals", "not"}
+PARTS = {
+    "match": {"field", "equals", "not"},
+    "select": {"channel", "xpath"},
+    "suppress": {"channel", "xpath", "why", "hides"},
+}
 
 
 def rules(kind: str) -> list[Rule]:
@@ -63,9 +65,11 @@ def rules(kind: str) -> list[Rule]:
     if file["format"] != 1:
         raise ValueError(f"{path} has format {file['format']}, and this build reads 1")
     for rule in file["rules"]:
-        lines = rule.get("match", ())
         unknown = rule.keys() - KEYS[kind]
-        unknown |= {key for line in lines for key in line.keys() - MATCH_KEYS}
+        for name, known in PARTS.items():
+            unknown |= {
+                key for part in rule.get(name, ()) for key in part.keys() - known
+            }
         if unknown:
             raise ValueError(f"{rule['id']}: this build can't write {sorted(unknown)}")
     return file["rules"]
@@ -185,26 +189,11 @@ def outputs() -> dict[Path, str]:
     return files
 
 
-def main() -> int:
-    """Write the generated files, or with --check report the stale ones."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--check", action="store_true", help="exit 1 when a generated file is stale"
-    )
-    args = parser.parse_args()
-    stale = []
+def main() -> None:
+    """Write the generated files."""
     for path, text in outputs().items():
-        if path.exists() and path.read_text(encoding="utf-8") == text:
-            continue
-        if args.check:
-            stale.append(path.name)
-        else:
-            path.write_text(text, encoding="utf-8", newline="\n")
-    if stale:
-        print(f"stale, run test/wef_build.py: {', '.join(stale)}", file=sys.stderr)
-        return 1
-    return 0
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
