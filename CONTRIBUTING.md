@@ -70,8 +70,8 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
-| `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from a hyperi-agent release that `shared/pin.json` names. Never edit them here |
-| `scripts/regenerate-shared.sh` | Writes every file made from `shared/` |
+| `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from the hyperi-agent release or commit that `shared/pin.json` names. Never edit them here |
+| `scripts/regenerate-shared.sh` | Writes the WEF files, the Sysmon configs and the TLS check's hash from `shared/` |
 | `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
 
@@ -85,7 +85,7 @@ uv run --locked --group lint ruff check .
 cd .. && uv run --project test --locked --group lint ansible-lint
 ```
 
-`render` after a change to anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. After a change in `shared/`, run `scripts/regenerate-shared.sh`.
+`render` after a change to anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. After a change in `shared/`, run `scripts/regenerate-shared.sh`. Where `shared/rules/workflow/shared-files.yml` changed, copy it into `.github/workflows/` too.
 
 The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025, windows-2022 and windows-11-arm. The WEF tests don't run on ARM64. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
@@ -100,12 +100,12 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
-| Edit a file in `wef/` that `test/wef_build.py` writes | Change the query and its technique label in hyperi-agent's `rules/`, then take that commit: `uv run shared/scripts/shared_files.py update shared/pin.json --commit <sha> --report <file>` | The next build would undo it |
-| Take a new query and stop there | List each Security event it selects in `test/audit_subcategories.yaml` | Windows never writes a Security event our audit policy leaves off |
+| Edit a file in `wef/` that `test/wef_build.py` writes | Change the query and its technique label in hyperi-agent's `rules/`. Take that commit with `uv run shared/scripts/shared_files.py update shared/pin.json --commit <sha> --report <file>` and run `scripts/regenerate-shared.sh`. The TLS check's query is in `test/wef_build.py` | The next build would undo it |
+| Take a new query and stop there | List each audited Security event it selects in `test/audit_subcategories.yaml` and check `wef/hyperi-windows-audit-policy.csv` turns its subcategory on | Windows never writes an audited event our policy leaves off |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |
-| Take new TLS lists and stop there | Run `scripts/regenerate-shared.sh`, which writes their hash into the check | The check rejects lists other than the ones it was built with, and sends `untrusted` |
+| Take new TLS lists and stop there | Run `scripts/regenerate-shared.sh`, which writes their hash into the check | The check rejects lists other than the ones it was built with and sends `untrusted` |
 | Give the TLS check a pipe, a COM server, a socket or a child process | Read the registry and files it trusts | Its account can impersonate a client that connects, see [SECURITY.md](SECURITY.md#the-tls-check) |
 | Quote counts or versions the files hold | Link the file | They drift on the next change |
 
@@ -118,4 +118,4 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | hyperi-io/hyperi-agent | The agent for what WEF and Sysmon can't reach. Owns the rules in `shared/` |
 | hyperi-io/edge-wef-wizard | The C# WEF wizard of DFE/XDR 2.1 that `wef/` ports to PowerShell |
 | EdgeStream Hub | A Linux WEF collector once it takes WEF. No script here needs it |
-| olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.yaml`. A new pin needs `selection.csv`, the ledger, `corrections.yaml` and `attack.csv` brought up to date |
+| olafhartong/sysmon-modular, NextronSystems/sysmon-config, AustralianCyberSecurityCentre/windows_event_logging, LOLBAS-Project/LOLBAS | Pinned sources in `sysmon/sources.yaml`. A new pin of a config source needs `selection.csv`, the ledger, `corrections.yaml` and `attack.csv` brought up to date |

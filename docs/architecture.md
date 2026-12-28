@@ -5,13 +5,13 @@ Windows endpoint audit for EdgeStream Hub: Sysmon on each host, configured by us
 ```mermaid
 flowchart LR
     accTitle: L3 Components -- edge-integration-windows
-    accDescr: Sysmon modules render into level configs, which take ATT&CK technique names from the rules shared with hyperi-agent. The installer loads a config into Sysmon on each Windows host. The GPO scripts point the host's WEF client at a Windows Event Collector, which asks for the events in the shared rules and receives them. The TLS check compares the host's settings with a profile in the shared rules and writes the results to a log that is forwarded too.
+    accDescr: The Sysmon configs, the event queries and the TLS lists are built from the Sysmon modules and the rules shared with hyperi-agent. The installer loads a config into Sysmon on each Windows host. The setup scripts give a Windows Event Collector the event queries and point the host's WEF client at it. The TLS check compares the host's settings with a shared profile. The collector receives the events of all three.
 
     modules[("Sysmon modules")]
     shared[("Shared rules")]
-    configs[("Level configs")]
+    configs[("Configs, queries and lists")]
     installer["Installer"]
-    gpo["GPO and identity scripts"]
+    gpo["WEF setup scripts"]
     tls["TLS check"]
     winhost["Windows host"]
     hub["WEC collector"]
@@ -19,10 +19,10 @@ flowchart LR
     modules --> configs
     shared --> configs
     configs --> installer
+    configs --> gpo
+    configs --> tls
     installer --> winhost
     gpo --> winhost
-    shared --> tls
-    shared --> hub
     tls --> winhost
     winhost --> hub
 
@@ -40,7 +40,7 @@ flowchart LR
 1. `test/sysmon_build.py` merges the Sysmon modules into three level configs, plus DNS tiers and overlays. CI fails a config that is out of date.
 2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
 3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
-4. The collector's subscriptions hold the event queries `test/wef_build.py` writes from the shared rules. Each host connects out to the collector, reads its subscriptions and sends the events they select.
+4. The collector's subscriptions hold the event queries `test/wef_build.py` writes from the shared rules and its own TLS query. Each host connects out to the collector, reads its subscriptions and sends the events they select.
 5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log of its own. The collector script adds a subscription for that log when it's run with `-TlsCheck`.
 
 ## Components
@@ -60,15 +60,15 @@ flowchart LR
 - Sysmon itself, from Microsoft's download, an administrator's share, or the Windows optional feature. Never shipped here.
 - Active Directory and Group Policy, for WEF and Kerberos.
 - A WEF collector: a Windows Server running the Windows Event Collector service, or a Linux collector such as EdgeStream Hub once it takes WEF. The GPO scripts take its address and nothing else.
-- `shared/`, copied unedited from a hyperi-agent release. Nothing here needs that repo to build, test or run.
+- `shared/`, copied unedited from a hyperi-agent release. The build, the tests and the scripts don't need that repo. The pull request check on `shared/` and the weekly update read it from GitHub.
 - The pinned sources in `sysmon/sources.yaml`, read at build time only.
 
 ## Shared rules
 
-hyperi-agent and the Linux, Windows and macOS endpoint integrations pick up, drop and label the same events, and report TLS the same way. The rules are edited in hyperi-agent. Each repo has its own copy and works without the others.
+hyperi-agent holds the rules its endpoint integrations share: which events to collect, drop and label, and the TLS profiles. They are edited there. This repo has a copy of the Windows event rules and the TLS profiles, and works without the others.
 
 - `shared/pin.json` names the hyperi-agent version and the hash of every file. A test checks each hash.
-- Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow, so copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.
+- Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow. Copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.
 - An id under `hold` in the pin leaves a noise rule out of the build. Other fixes go to hyperi-agent.
 
 Sysmon rules aren't shared, as an event gets one rule name and the order of the rules decides it.
