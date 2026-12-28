@@ -38,7 +38,7 @@ This is for a Linux collector, which makes its key from an account's password.
 ```
 
 - Run it in an elevated session. It creates the account with `http/<collector FQDN>` alone and writes a random password to a new file only administrators can open. Copy that to the collector's secret store, then delete the file.
-- It returns what the collector's admin types in: the realm, the account, the salt, the names, the hosts that may send (`Hosts`) and `CheckValue`, 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account.
+- It returns what the collector's admin types in: the realm, the account, the salt, the names, the hosts that may send (`Hosts`) and `CheckValue`, 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account. Keep the digits, as `-Check` can't show them again.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName. `-Check` warns of both.
 - `-Remove -CollectorFqdn wec.example.com` deletes the account if nothing else uses it.
 

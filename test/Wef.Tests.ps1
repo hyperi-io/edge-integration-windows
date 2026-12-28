@@ -1014,6 +1014,7 @@ Describe 'New-HyperiCollectorIdentity' {
         $ad.Account.Said.Keys | Should -Not -Contain 'UserPrincipalName'
         $result.Realm, $result.Account, $result.Salt, $result.Hosts | Should -BeExactly 'EXAMPLE.COM', 'svc-wec', 'EXAMPLE.COMsvc-wec', '*.example.com'
         $result.CheckValue | Should -Be (Get-CheckValue -Key (Get-KerberosKey -Secret $secret -Salt 'EXAMPLE.COMsvc-wec'))
+        $result.Note | Should -BeLike 'Keep CheckValue*'
         $result | Out-String -Width 500 | Should -Not -Match $secret
     }
 
@@ -1323,7 +1324,7 @@ Describe 'New-HyperiCollectorIdentity' {
 Describe 'Test-HyperiWefFlow' {
     It 'warns on event 101 with the words of the event, and restores the pilot' {
         # Stand-ins for a pilot whose newest forwarding event is a 101, with no waiting.
-        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef is created' } }
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ TimeCreated = (Get-Date).AddMinutes(1); Id = 101; Message = 'The subscription hyperi-wef is created'; Properties = @([pscustomobject]@{ Value = 'hyperi-wef' }) } }
         Set-Item -Path 'function:Start-Sleep' -Value {}
         $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
@@ -1355,6 +1356,43 @@ Describe 'Test-HyperiWefFlow' {
         $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
         $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike $Said
+    }
+
+    It 'on a host with another collector, <What>' -ForEach @(
+        @{ What = 'passes on a subscription it did not have'; Id = 100; Name = 'new'; Expected = 'Pass'; Said = 'Event 100*' }
+        @{ What = 'warns on one it can only partly read'; Id = 101; Name = 'new'; Expected = 'Warn'; Said = '*Event 101*' }
+        @{ What = 'waits out the refresh, then leaves it to the marker'; Id = 100; Name = 'hyperi-wef'; Expected = 'Warn'; Said = '*within 17 minutes*The marker shows*' }
+    ) {
+        $state = @{ Reads = 0; Seconds = 0 }
+        Set-Item -Path 'function:Get-Date' -Value { [datetime]::Now.AddSeconds($state.Seconds) }.GetNewClosure()
+        Set-Item -Path 'function:Start-Sleep' -Value { param($Seconds) $state.Seconds += $Seconds }.GetNewClosure()
+        # The first read is before the test changes anything.
+        Set-Item -Path 'function:Get-WinEvent' -Value {
+            $state.Reads++
+            foreach ($each in @(if ($state.Reads -gt 1) { , @($Id, $Name) }) + , @(100, 'hyperi-wef')) { [pscustomobject]@{ TimeCreated = [datetime]::Now.AddMinutes(1); Id = $each[0]; Message = "event $($each[0])"; Properties = @([pscustomobject]@{ Value = $each[1] }) } }
+        }.GetNewClosure()
+        $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+        New-Item -Path $policy -Force | Out-Null
+        try {
+            New-ItemProperty -LiteralPath $policy -Name 1 -Value 'Server=http://old.wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' | Out-Null
+            $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=https://wec.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=900' -SkipCollectorCheck -Confirm:$false)
+        }
+        finally { Remove-Item -LiteralPath $policy -Force }
+        $connects = $results | Where-Object { $_.Step -eq 'Pilot connects' }
+        $connects.Result | Should -Be $Expected -Because ($results | Out-String -Width 250)
+        $connects.Detail | Should -BeLike $Said
+        ($results | Where-Object { $_.Step -eq 'Marker' }).Result | Should -Be 'Pass'
+    }
+
+    It 'fails with no other collector and no event, and writes no marker' {
+        $state = @{ Seconds = 0 }
+        Set-Item -Path 'function:Get-Date' -Value { [datetime]::Now.AddSeconds($state.Seconds) }.GetNewClosure()
+        Set-Item -Path 'function:Start-Sleep' -Value { param($Seconds) $state.Seconds += $Seconds }.GetNewClosure()
+        Set-Item -Path 'function:Get-WinEvent' -Value {}
+        $results = @(& (Join-Path $script:Wef 'Test-HyperiWefFlow.ps1') -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipCollectorCheck -Confirm:$false)
+        ($results | Where-Object { $_.Step -eq 'Pilot connects' }).Result | Should -Be 'Fail' -Because ($results | Out-String -Width 250)
+        $results.Step | Should -Not -Contain 'Marker'
+        ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }
 
     It 'plans the flow test without changing the pilot under -WhatIf' {

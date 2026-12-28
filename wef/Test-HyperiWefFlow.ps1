@@ -7,9 +7,11 @@ Run from an admin host. Over WinRM, it gives the pilot host a temporary
 subscription manager value (HyperI-FlowTest-...) and restarts WinRM so the
 forwarding client reads it. It waits for the pilot to reach the collector
 (Forwarding event 104 or 100, a Warn on 101 and a Fail on 105, or on 107 where
-the value has an IssuerCA). Events 100 and 101 name no collector, so they count
-only where the pilot has no other. It then writes a marker event and looks for
-that marker in the collector's ForwardedEvents. Whatever happens, it then removes the value
+the value has an IssuerCA). Events 100 and 101 name a subscription and no
+collector, so on a pilot with other collectors they count only for a subscription
+its log didn't name before. Where nothing there names this collector, the test
+warns and goes on. It then writes a marker event and looks for that marker in
+the collector's ForwardedEvents. Whatever happens, it then removes the value
 and the marker's event source and restarts WinRM again, so the pilot ends as it
 started. No GPO is created, linked or changed.
 
@@ -34,7 +36,8 @@ for the marker wherever it stores events.
 Stop once the marker is written, for a collector this host cannot query.
 
 .PARAMETER WaitMinutes
-How long to wait for the pilot to connect, then for the marker to arrive.
+How long to wait for the pilot to connect, then for the marker to arrive. The
+pilot gets at least the value's Refresh time and 2 minutes to connect, 3 hours at most.
 
 .EXAMPLE
 .\Test-HyperiWefFlow.ps1 -PilotHost pc01.example.com -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
@@ -126,7 +129,8 @@ try {
         param($Key)
         $service = Get-Service -Name WinRM
         $existing = Get-Item -LiteralPath $Key -ErrorAction SilentlyContinue
-        [pscustomobject]@{ KeyExisted = [bool]$existing; Others = [bool]($existing -and $existing.ValueCount); Status = "$($service.Status)"; StartType = "$($service.StartType)" }
+        $named = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -ErrorAction SilentlyContinue | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties.Count } | ForEach-Object { "$($_.Properties[0].Value)" } | Sort-Object -Unique)
+        [pscustomobject]@{ KeyExisted = [bool]$existing; Others = [bool]($existing -and $existing.ValueCount); Subscriptions = $named; Status = "$($service.Status)"; StartType = "$($service.StartType)" }
     } -Arguments $PolicyKey
     Invoke-Pilot {
         param($Key, $Name, $Value)
@@ -138,22 +142,26 @@ try {
     Invoke-PilotWinRMRestart
 
     $connected = $null
-    $deadline = (Get-Date).AddMinutes($WaitMinutes)
-    # The pilot may forward to other collectors too. Events 104 and 105 give the collector's address, 100 and 101 none, and 107 needs an IssuerCA.
+    # A start that Windows ignores is made good at the next refresh.
+    $refresh = [regex]::Match($SubscriptionManager, ',\s*Refresh=(?<seconds>\d{1,9})').Groups['seconds'].Value
+    $connectMinutes = [Math]::Max($WaitMinutes, [Math]::Min(180, [Math]::Ceiling([int]"0$refresh" / 60) + 2))
+    $deadline = (Get-Date).AddMinutes($connectMinutes)
+    # The pilot may forward to other collectors too. Events 104 and 105 give the collector's address, 100 and 101 the subscription's name, and 107 needs an IssuerCA.
     $address = [regex]::Match($SubscriptionManager, '^Server=https?://(?<host>[^:/,]+)').Groups['host'].Value
     $wanted = "(?<![\w.-])$([regex]::Escape($address))(?!\.?[\w-])"
     while (-not $connected -and (Get-Date) -lt $deadline) {
         $connected = Invoke-Pilot {
-            param($Since, $Wanted, $HasIssuer, $Others)
+            param($Since, $Wanted, $HasIssuer, $Others, $Subscriptions)
             Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 50 -ErrorAction SilentlyContinue |
-                Where-Object { $_.TimeCreated -ge $Since -and (($_.Id -in 100, 101 -and -not $Others) -or ($_.Id -in 104, 105 -and $_.Properties[0].Value -match $Wanted) -or ($_.Id -eq 107 -and $HasIssuer)) } | Select-Object -First 1 Id, Message
-        } -Arguments $started, $wanted, ($SubscriptionManager -match ',IssuerCA='), $before.Others
+                Where-Object { $_.TimeCreated -ge $Since -and (($_.Id -in 100, 101 -and (-not $Others -or "$($_.Properties[0].Value)" -notin $Subscriptions)) -or ($_.Id -in 104, 105 -and $_.Properties[0].Value -match $Wanted) -or ($_.Id -eq 107 -and $HasIssuer)) } | Select-Object -First 1 Id, Message
+        } -Arguments $started, $wanted, ($SubscriptionManager -match ',IssuerCA='), $before.Others, $before.Subscriptions
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
-    if (-not $connected) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $WaitMinutes minutes." }
-    if ($connected.Id -in 105, 107) { return Format-Result 'Pilot connects' Fail "Event $($connected.Id): $($connected.Message)" }
+    if (-not $connected -and -not $before.Others) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $connectMinutes minutes." }
+    if ($connected -and $connected.Id -in 105, 107) { return Format-Result 'Pilot connects' Fail "Event $($connected.Id): $($connected.Message)" }
     # 101: created, but with channels it can't read. The event's own text names the subscription.
-    if ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "The pilot reached the collector, but some channels can't be read. Before the WEF client GPO and a restart that is expected, as NETWORK SERVICE isn't in Event Log Readers yet. After that, check that Sysmon is installed there and that the host has restarted since the GPO set the logs' access. Event 101: $($connected.Message)" }
+    if (-not $connected) { Format-Result 'Pilot connects' Warn "$PilotHost has other collectors, and within $connectMinutes minutes no event named this one or a new subscription. The marker shows whether it connected." }
+    elseif ($connected.Id -eq 101) { Format-Result 'Pilot connects' Warn "The pilot reached the collector, but some channels can't be read. Before the WEF client GPO and a restart that is expected, as NETWORK SERVICE isn't in Event Log Readers yet. After that, check that Sysmon is installed there and that the host has restarted since the GPO set the logs' access. Event 101: $($connected.Message)" }
     else { Format-Result 'Pilot connects' Pass "Event $($connected.Id): the pilot reached the collector" }
 
     Invoke-Pilot {

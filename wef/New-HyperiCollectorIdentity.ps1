@@ -259,6 +259,7 @@ function Get-Setting {
         Account      = $Name
         Salt         = $salt
         CheckValue   = if ($Secret) { Get-CheckValue -Key (Get-KerberosKey -Secret $Secret -Salt $salt) } else { $null }
+        Note         = if ($Secret) { "Keep CheckValue with the collector's settings. -Check can't show it again." } else { $null }
         Names        = $Spn
         Hosts        = "*.$($domain.DNSRoot.ToLowerInvariant())"
         PasswordFile = $PasswordFile
