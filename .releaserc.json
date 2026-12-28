@@ -35,11 +35,11 @@
             { "type": "perf", "section": "Performance" },
             { "type": "hotfix", "section": "Bug Fixes" },
             { "type": "sec", "section": "Security" },
-            { "type": "refactor", "hidden": true },
-            { "type": "docs", "hidden": true },
-            { "type": "test", "hidden": true },
-            { "type": "chore", "hidden": true },
-            { "type": "ci", "hidden": true }
+            { "type": "refactor", "effect": "hidden" },
+            { "type": "docs", "effect": "hidden" },
+            { "type": "test", "effect": "hidden" },
+            { "type": "chore", "effect": "hidden" },
+            { "type": "ci", "effect": "hidden" }
           ]
         }
       }
