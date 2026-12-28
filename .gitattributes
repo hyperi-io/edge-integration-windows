@@ -29,7 +29,9 @@
 # Copied from hyperi-agent, where they are written and reviewed.
 /shared/** linguist-generated
 
-# Written by test/sysmon_build.py, which a test holds them to.
+# Written by test/sysmon_build.py and test/wef_build.py, which tests hold them to.
+/wef/hyperi-wef-*.xml linguist-generated
+/wef/hyperi-wef-attack.csv linguist-generated
 /sysmon/hyperi-sysmon-*.xml linguist-generated
 /sysmon/dns/** linguist-generated
 /sysmon/overlays/** linguist-generated
