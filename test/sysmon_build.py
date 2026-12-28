@@ -132,10 +132,14 @@ class Decision:
     reason: str
 
 
+def load(name: str) -> dict[str, Any]:
+    """Return a YAML file in sysmon/."""
+    return yaml.safe_load((SYSMON / name).read_text(encoding="utf-8"))
+
+
 def pin() -> dict[str, Any]:
     """Return the sysmon-modular pin from sysmon/sources.yaml."""
-    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)[UPSTREAM]
+    return load("sources.yaml")[UPSTREAM]
 
 
 def run(argv: Sequence[str], cwd: Path | None = None) -> str:
@@ -175,8 +179,7 @@ def checkout(name: str) -> Path:
     Raises:
         RuntimeError: If the checkout is not at the pinned commit.
     """
-    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
-        source = yaml.safe_load(handle)[name]
+    source = load("sources.yaml")[name]
     commit = source["commit"]
     path = CACHE / f"{name}-{commit[:12]}"
     if not path.exists():
@@ -251,8 +254,7 @@ def source_config(name: str) -> Path:
     Raises:
         RuntimeError: If the sha256 of the file differs from the pin.
     """
-    with (SYSMON / "sources.yaml").open(encoding="utf-8") as handle:
-        source = yaml.safe_load(handle)[name]
+    source = load("sources.yaml")[name]
     path = checkout(name) / source["path"]
     found = hashlib.sha256(path.read_bytes()).hexdigest()
     if found != source["sha256"]:
@@ -325,8 +327,7 @@ def ledger() -> list[Decision]:
 
 def dns_tiers() -> dict[str, Any]:
     """Return sysmon/dns_tiers.yaml: each tier's modules and each level's default."""
-    with (SYSMON / "dns_tiers.yaml").open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+    return load("dns_tiers.yaml")
 
 
 def dns_modules(tier: str) -> list[tuple[str, Path]]:
@@ -356,8 +357,7 @@ def render(level: str, output: Path, dns: str | None = None) -> None:
 
 def overlays() -> dict[str, list[str]]:
     """Return each overlay's module paths from sysmon/overlays.yaml."""
-    with (SYSMON / "overlays.yaml").open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)["overlays"]
+    return load("overlays.yaml")["overlays"]
 
 
 def render_overlay(name: str, output: Path) -> None:
@@ -563,9 +563,8 @@ def full_name(name: str, module: str) -> str:
 def corrections() -> dict[str, list[tuple[str, str]]]:
     """Return each module's (from, to) texts from sysmon/corrections.yaml."""
     found: dict[str, list[tuple[str, str]]] = defaultdict(list)
-    with (SYSMON / "corrections.yaml").open(encoding="utf-8") as handle:
-        for row in yaml.safe_load(handle)["corrections"]:
-            found[row["module"]].append((row["from"], row["to"]))
+    for row in load("corrections.yaml")["corrections"]:
+        found[row["module"]].append((row["from"], row["to"]))
     return found
 
 
