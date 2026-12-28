@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.5](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.4...v2.8.5) (2026-12-28)
+
+### Bug Fixes
+
+* **wef:** support a Linux collector that takes events over HTTPS ([9f4ff74](https://github.com/hyperi-io/edge-integration-windows/commit/9f4ff746a6ac7cd140766eeb33c7e45366ee9565))
+
 ## [2.8.4](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.3...v2.8.4) (2026-12-28)
 
 ### Bug Fixes
