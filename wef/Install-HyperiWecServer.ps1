@@ -353,7 +353,9 @@ $configure = {
             $existing = $present -contains $id
             if ($existing -and $recorded -eq $hash) {
                 # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
+                $ErrorActionPreference = 'Continue'
                 $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
+                $ErrorActionPreference = 'Stop'
                 if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
                 else {
                     try {

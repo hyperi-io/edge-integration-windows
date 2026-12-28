@@ -169,7 +169,10 @@ function Test-Endpoint {
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
     else { New-Check 'Event Log Readers' Fail $missing }
 
+    # Under Stop, Windows PowerShell 5.1 ends the script on a line a program writes to stderr.
+    $ErrorActionPreference = 'Continue'
     $applied = (& gpresult.exe /r /scope computer 2>$null) -join "`n"
+    $ErrorActionPreference = 'Stop'
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
         if ($applied -match [regex]::Escape($name)) { New-Check "GPO $name" Pass 'Applied' }
         else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
@@ -189,6 +192,7 @@ function Test-Endpoint {
 
 # Runs on each collector, here or over WinRM, so it builds its own result objects.
 $testCollector = {
+    $ErrorActionPreference = 'Continue'
     function New-Check {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds a result object.')]
         param([string]$Check, [string]$Result, [string]$Detail)

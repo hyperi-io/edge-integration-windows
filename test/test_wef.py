@@ -166,6 +166,11 @@ def test_every_query_is_in_a_file() -> None:
             {"format": 1, "rules": [{"id": "a", "select": [{"unless": "b"}]}]},
             "unless",
         ),
+        (
+            "collect",
+            {"format": 1, "rules": [{"id": "a", "suppress": [{"until": "b"}]}]},
+            "until",
+        ),
     ],
 )
 def test_a_rule_the_build_cannot_write_stops_it(
@@ -177,6 +182,17 @@ def test_a_rule_the_build_cannot_write_stops_it(
     monkeypatch.setattr(wef_build, "SHARED", tmp_path)
     with pytest.raises(ValueError, match=error):
         wef_build.rules(kind)
+
+
+def test_a_label_may_give_its_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    label = {"id": "a", "channel": "c", "label": {}, "why": "b"}
+    path = tmp_path / "rules" / "labels" / "windows.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"format": 1, "rules": [label]}), encoding="utf-8")
+    monkeypatch.setattr(wef_build, "SHARED", tmp_path)
+    assert [rule["why"] for rule in wef_build.rules("labels")] == ["b"]
 
 
 SYSTEM_SID = "S-1-5-18"
@@ -356,26 +372,26 @@ def test_every_security_event_selected_is_audited() -> None:
     assert selected == listed, "update test/audit_subcategories.yaml with the queries"
 
 
-# Providers of labelled events whose query names none.
+# The providers of labelled events, by log, where no query on that log names them.
 UNNAMED = {
-    "Microsoft-Windows-DNS-Server-Service",
-    "Microsoft-Windows-Security-Auditing",
-    "MSSQLSERVER",
-    "MSSQL$*",
-    "PowerShell",
+    "Application": {"MSSQLSERVER", "MSSQL$*"},
+    "DNS Server": {"Microsoft-Windows-DNS-Server-Service"},
+    "Security": {"Microsoft-Windows-Security-Auditing"},
+    "Windows PowerShell": {"PowerShell"},
 }
 
 
 def test_attack_lookup_rows_are_events_a_query_selects() -> None:
     queries = selected_filters()
-    named = set().union(*(providers(text) for _, text in queries))
     with (WEF / "hyperi-wef-attack.csv").open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert rows
     for row in rows:
         event, provider = int(row["event_id"]), row["provider"]
-        assert provider in {"", *UNNAMED} or provider.casefold() in named, row
         on_channel = [text for path, text in queries if path == row["channel"]]
+        named = set().union(*(providers(text) for text in on_channel))
+        known = {"", *UNNAMED.get(row["channel"], ())}
+        assert provider in known or provider.casefold() in named, row
         # A provider ending in * is one name of many, such as a SQL Server instance's.
         name = "" if provider.endswith("*") else provider
         assert any(selects(text, name, event) for text in on_channel), row

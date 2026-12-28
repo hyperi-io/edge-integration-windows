@@ -478,8 +478,8 @@ Describe 'Collector on Windows Server 2019 and later' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         $check = { (& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }).Result }
         try {
-            # A group id too large for Windows to read.
-            $steps = & $installer -WebServerGroup 'S-1-5-99999999999' -Confirm:$false
+            # A SID has at most 15 parts after S-1-5.
+            $steps = & $installer -WebServerGroup "S-1-5$('-1' * 16)" -Confirm:$false
             ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-webserver' }).Action | Should -BeLike 'Failed*'
             & $check | Should -Be 'Warn'
         }

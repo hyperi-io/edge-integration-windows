@@ -50,6 +50,8 @@ def test_no_windows_binary_is_tracked() -> None:
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-subst", "set"),
         ("tls/Invoke-HyperiTlsCheck.ps1", "export-ignore", "unspecified"),
         ("shared/pin.json", "export-ignore", "unspecified"),
+        ("shared", "export-ignore", "unspecified"),
+        ("shared/compliance", "export-ignore", "unspecified"),
         ("shared/compliance/compliance.json", "export-ignore", "unspecified"),
         ("shared/attack/attack.json", "linguist-generated", "set"),
         ("sysmon/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
