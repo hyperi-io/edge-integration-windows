@@ -45,6 +45,10 @@ jobs:
       - name: Event selections and audit policy well-formed, no binary tracked
         working-directory: test
         run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
+      - name: Every file made from shared/ is current
+        run: |
+          scripts/regenerate-shared.sh
+          git diff --exit-code
       - name: shellcheck
         run: shellcheck build-zip.sh scripts/*.sh
       - name: No key twice in a YAML file, where the last one would win
