@@ -157,7 +157,7 @@ try {
             $ours = @($new | Where-Object { ($_.Id -in 100, 101 -and -not $HasOthers) -or ($_.Id -in 104, 105 -and $_.Properties[0].Value -match $Wanted) -or ($_.Id -eq 107 -and $MayTurnDown) })
             $maybe = @($new | Where-Object { $_.Id -in 100, 101 -and $HasOthers -and "$($_.Properties[0].Value)" -notin $Subscriptions })
             $ours + $maybe | Select-Object -First 1 Id, Message
-        } -Arguments $before.Time, $wanted, $mayTurnDown, [bool]$others, $before.Subscriptions
+        } -Arguments $before.Time, $wanted, $mayTurnDown, ([bool]$others), $before.Subscriptions
         if (-not $connected) { Start-Sleep -Seconds 10 }
     }
     if (-not $connected -and -not $others) { return Format-Result 'Pilot connects' Fail "No forwarding event on $PilotHost within $connectMinutes minutes." }
