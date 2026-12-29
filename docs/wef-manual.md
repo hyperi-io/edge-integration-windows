@@ -74,8 +74,8 @@ On a domain member server, at an elevated prompt:
 
    - `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes.
    - `hyperi-wef.xml` delivers the rest every 2 hours, as Microsoft advises for large estates.
-   - `hyperi-wef-dc.xml` delivers the dc overlay every 5 minutes from Domain Controllers alone ([DNS servers](wef.md#dns-servers)).
-   - `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` come with `-WebServerGroup` and `-SqlServerGroup`, for those groups' hosts ([Web and SQL servers](wef.md#web-and-sql-servers)).
+   - `hyperi-wef-dc.xml` delivers the dc overlay every 5 minutes from Domain Controllers alone ([DNS servers](wef-servers.md#dns-servers)).
+   - `hyperi-wef-webserver.xml` and `hyperi-wef-sql.xml` come with `-WebServerGroup` and `-SqlServerGroup`, for those groups' hosts ([Web and SQL servers](wef-servers.md#web-and-sql-servers)).
 
    The first two are source-initiated and allow Domain Computers and Domain Controllers.
 

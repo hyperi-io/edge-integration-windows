@@ -53,6 +53,8 @@ Every setting is in [Sysmon](docs/sysmon.md), [WEF](docs/wef.md) and [TLS compli
 - [Sysmon](docs/sysmon.md): install, levels, DNS tiers and overlays. [Design notes](docs/sysmon-design-notes.md) say why the configs look the way they do.
 - [Deploying](docs/deploying.md): Configuration Manager, Intune and Ansible.
 - [WEF](docs/wef.md): the setup scripts and window. [By hand](docs/wef-manual.md) is the same without scripts.
+- [What hosts send](docs/wef-events.md): event levels, delivery and the noise filter.
+- [DNS, certificate, web and SQL servers](docs/wef-servers.md): the logs to add for each.
 - [TLS compliance](docs/tls.md): the hourly check, its profiles, what it sends and what stops misuse.
 - [History](docs/history.md): what came over from HyperCollector 2.x, and where the agent came from.
 

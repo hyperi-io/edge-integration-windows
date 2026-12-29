@@ -18,7 +18,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Collector choice and prerequisites](images/setup-app/windows-header.png)
 
-3. On **Windows collector**, tick the collector servers, or type their names. Pick the event level, see [Delivery and format](wef.md#delivery-and-format), and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef.md#dns-servers). To collect the hourly [TLS check](tls.md), tick the last switch on every run, as a run without it removes that subscription.
+3. On **Windows collector**, tick the collector servers, or type their names. Pick the event level, see [Delivery and format](wef-events.md#delivery-and-format), and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef-servers.md#dns-servers). To collect the hourly [TLS check](tls.md), tick the last switch on every run, as a run without it removes that subscription.
 
    ![Windows collector tab](images/setup-app/1-windows-windows-collector-fields.png)
 

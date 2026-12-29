@@ -10,7 +10,7 @@ sizes the ForwardedEvents log, and creates source-initiated subscriptions from
 a wef/ event selection level for Domain Computers and Domain Controllers. One
 more, hyperi-wef-dc, has the dc overlay from Domain Controllers and
 -DnsServerGroup alone, as a host with no DNS Server role lacks the DNS server's
-logs and would report them unreadable. docs/wef.md lists what it forwards.
+logs and would report them unreadable. docs/wef-servers.md lists what it forwards.
 -WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
 hyperi-wef-sql, the webserver and sql overlays, for that group's hosts.
 -TlsCheck adds hyperi-wef-tls, the TLS check's results. Hosts
@@ -56,7 +56,7 @@ join hyperi-wef-dc beside the domain controllers.
 .PARAMETER WebServerGroup
 An AD group, by name or SID, of IIS servers, sent the webserver overlay in
 hyperi-wef-webserver. Each needs its IIS-Configuration Operational log on and
-readable by Event Log Readers: docs/wef.md, Web and SQL servers.
+readable by Event Log Readers: docs/wef-servers.md, Web and SQL servers.
 
 .PARAMETER SqlServerGroup
 An AD group, by name or SID, of SQL Server hosts, sent the sql overlay in
