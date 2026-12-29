@@ -132,6 +132,6 @@ One risk is accepted. Windows gives every service account the right to impersona
 - A group policy that sets "Log on as a service" without `NT SERVICE\ALL SERVICES` stops the task. An install that changes something then fails after a minute and names the right. Add that name to the policy.
 - Where hyperi-agent's service is installed and not disabled, the check exits and sends nothing, because the agent reports the host.
 - Windows may never start the task. `Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName TlsCheck` then still gives a `LastTaskResult` of 267011 two hours after the install. Such a host can't report it, so look for hosts that never sent a summary.
-- On one Windows 11 26H2 evaluation host with nobody signed in, Windows queued the task and never started it. Windows 11 25H2 with a user signed in runs it.
+- On one Windows 11 26H2 evaluation host with nobody signed in, Windows queued the task and never started it. After a sign-in, Windows' own service account tasks there ran at their next trigger, the first ones over 5 minutes late. The check itself hasn't been run there after a sign-in. Windows 11 25H2 with a user signed in runs it.
 - Our tests run on Windows Server 2022 and 2025 and Windows 11 25H2 (ARM64). A domain controller as the host is untested.
 - Where execution policy is `AllSigned`, sign both scripts with your own certificate.
