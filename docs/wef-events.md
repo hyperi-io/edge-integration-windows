@@ -4,7 +4,7 @@ How to pick which events hosts forward, how soon they arrive and which noise the
 
 ## Delivery and format
 
-The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi-wef-low.xml`, `-medium.xml` (the default) and `-high.xml`, each holding the one below. `-Level` picks one. The queries are hyperi-agent's, copied into `shared/rules/`, bar the TLS check's. `test/wef_build.py` holds that one and writes the level and overlay files.
+The event selection comes in three levels, as the Sysmon configs do: `wef/hyperi-wef-low.xml`, `-medium.xml` (the default) and `-high.xml`, each holding the one below. `-Level` picks one. It's a separate choice from Sysmon's level. Only medium and high forward Sysmon's log, so with `-Level low` its events stay on the host. The queries are hyperi-agent's, copied into `shared/rules/`, bar the TLS check's. `test/wef_build.py` holds that one and writes the level and overlay files.
 
 `wef/hyperi-wef-attack.csv` lists the [MITRE ATT&CK](https://attack.mitre.org/) techniques of the forwarded events that suggest one, for a SIEM to look up by `channel`, `provider` and `event_id`. Windows forwards an event as it was written. A host can't add them. An empty `provider` matches any. One that ends in `*` matches by its start. Compare `provider` without regard to case. `shared/attack/attack.json` has each technique's name and tactics. Events that fit no single technique, such as process starts, successful logons, service tickets and directory access, have no row. Sysmon events aren't listed, as a technique depends on the rule that matched. It's in the event's `RuleName` where [labels are on](sysmon.md#attck-labels).
 
