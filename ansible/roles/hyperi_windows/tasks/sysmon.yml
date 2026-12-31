@@ -7,6 +7,36 @@
   register: hyperi_windows_copied
   changed_when: not hyperi_windows_absent | bool and hyperi_windows_copied is changed
 
+- name: Note where the host's Sysmon comes from
+  ansible.builtin.set_fact:
+    hyperi_windows_sysmon_url: >-
+      {{ hyperi_windows_sysmon_source if not hyperi_windows_absent | bool and not hyperi_windows_use_built_in | bool
+         and hyperi_windows_sysmon_source is match('https://') else '' }}
+
+- name: Download each Sysmon once, for every host
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "{{ hyperi_windows_sysmon_zips }}{{ item | hash('sha256') }}.zip"
+    mode: "0644"
+    force: true
+  loop: "{{ ansible_play_batch | map('extract', hostvars, 'hyperi_windows_sysmon_url') | select('defined') | select | unique }}"
+  delegate_to: localhost
+  run_once: true
+  # A preview compares with it, and it is no change to a host.
+  check_mode: false
+  changed_when: false
+  vars:
+    ansible_connection: local
+    ansible_shell_type: sh
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+- name: Copy Sysmon
+  ansible.windows.win_copy:
+    src: "{{ hyperi_windows_sysmon_zips }}{{ hyperi_windows_sysmon_url | hash('sha256') }}.zip"
+    dest: "{{ hyperi_windows_dest }}\\sysmon\\Sysmon.zip"
+  when: hyperi_windows_sysmon_url | length > 0
+
 - name: Install, update or uninstall Sysmon
   ansible.windows.win_powershell:
     error_action: stop
@@ -20,7 +50,7 @@
       Profiles: "{{ hyperi_joined.profiles }}"
       LeaveOut: "{{ hyperi_joined.leave_out }}"
       AttackLabels: "{{ hyperi_attack_labels | bool | string | lower }}"
-      SysmonSource: "{{ hyperi_windows_sysmon_source }}"
+      SysmonSource: "{{ hyperi_windows_dest ~ '\\sysmon\\Sysmon.zip' if hyperi_windows_sysmon_url else hyperi_windows_sysmon_source }}"
       UseBuiltIn: "{{ hyperi_windows_use_built_in | bool }}"
       AcceptEula: true
   register: hyperi_windows_ran

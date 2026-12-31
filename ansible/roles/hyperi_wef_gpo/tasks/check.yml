@@ -20,5 +20,13 @@
         hyperi_join_os: windows
         hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
         hyperi_join_own_name: "{{ 'hyperi_wef_gpo_profiles' if hyperi_wef_gpo_profiles else 'hyperi_profiles_all' }}"
-        hyperi_join_own: "{{ hyperi_wef_gpo_profiles or hyperi_profiles_all | default(['medium']) }}"
+        # Hosts get the TLS check from the hyperi_windows role, so a group policy brings it only where this role's own list names it.
+        hyperi_join_own: "{{ hyperi_wef_gpo_profiles or hyperi_profiles_all | default([]) | difference(['tls-check']) or ['medium'] }}"
         hyperi_join_level: medium
+
+    - name: Say which hosts need group policies of their own
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }} has a profile that needs more than these group policies set. Make a second set with another
+          hyperi_wef_gpo_prefix and hyperi_wef_gpo_profiles, and link it to those hosts.
+      loop: "{{ hyperi_wef_gpo_short }}"

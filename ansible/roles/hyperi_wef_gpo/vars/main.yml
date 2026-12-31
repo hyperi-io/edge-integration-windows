@@ -9,6 +9,21 @@ hyperi_wef_gpo_would: >-
 hyperi_wef_gpo_managers: >-
   {{ hyperi_wef_gpo_collectors
      | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
+# These send every script block, so a group policy has PowerShell write them.
+hyperi_wef_gpo_scripts: [high, jump, rd-gateway, sshd]
+hyperi_wef_gpo_needs: >-
+  {{ ['compliance'] + ([] if hyperi_script_blocks | string != '' or hyperi_joined.profiles | intersect(hyperi_wef_gpo_scripts)
+     else hyperi_wef_gpo_scripts) }}
+# The inventory groups whose own profiles need a group policy that these aren't.
+hyperi_wef_gpo_short: "{{ hyperi_wef_gpo_short_lines | default('', true) | split('\n') | select | list }}"
+hyperi_wef_gpo_short_lines: |-
+  {% for name in hyperi_ad_groups %}
+  {% set of = hostvars[groups[name] | default([]) | first | default(inventory_hostname)] %}
+  {% set asked = of['hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_')] | default([]) %}
+  {% if asked | difference(hyperi_joined.profiles) | intersect(hyperi_wef_gpo_needs) %}
+  {{ name }}
+  {% endif %}
+  {% endfor %}
 hyperi_wef_gpo_absent: "{{ hyperi_wef_gpo_state == 'absent' }}"
 # One line for each host that is or was in AD and not in the inventory, or the other way round.
 hyperi_wef_gpo_differ: |-

@@ -371,10 +371,6 @@ function Set-GpoPlan {
     param($Gpo, [object[]]$Plan, [string]$Comment, [bool]$Existing)
     # Without its mark until the end, so the next run finishes a GPO this one left halfway.
     $Gpo.Description = "$Comment $MadeBy"
-    if ($Existing) {
-        # Values an earlier run set and this one doesn't, such as a second collector, would stay.
-        foreach ($key in $PolicyKeys) { try { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $key`: $_" } }
-    }
     foreach ($setting in $Plan) {
         switch ($setting.Kind) {
             'File' {
@@ -389,6 +385,14 @@ function Set-GpoPlan {
                 Unblock-File -LiteralPath $target
             }
             'Policy' { Set-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $setting.Key -ValueName $setting.Name -Type $setting.Type -Value $setting.Value | Out-Null }
+        }
+    }
+    if ($Existing) {
+        # What an earlier run set and this one doesn't, such as a second collector. Last, so a host that refreshes meanwhile always has a collector.
+        foreach ($key in $PolicyKeys) {
+            $wanted = @($Plan | Where-Object { $_.Kind -eq 'Policy' -and $_.Key -eq $key } | ForEach-Object { $_.Name })
+            $there = @(try { Get-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop } catch { Write-Verbose "Nothing at $key`: $_" })
+            foreach ($old in $there | Where-Object { $_.HasValue -and $wanted -notcontains $_.ValueName }) { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ValueName $old.ValueName | Out-Null }
         }
     }
     $Gpo.Description = "$Comment $MadeBy Contents $(Get-PlanMark -Plan $Plan), version $(Get-GpoVersion -Gpo $Gpo)."

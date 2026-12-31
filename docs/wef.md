@@ -51,7 +51,7 @@ Roll out in stages: a few test hosts, then servers, then workstations, then doma
    New-GPLink -Name 'HyperI WEF client' -Target 'OU=WEF test,DC=example,DC=com'
    ```
 
-4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
+4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart. Restart Windows 10 and 11 rather than shut them down, as [a power-on with Fast Startup skips start-up scripts](https://learn.microsoft.com/en-us/archive/blogs/keithmayer/supporting-windows-8-fast-startup-with-group-policy).
 
 ## Running it again, and removal
 

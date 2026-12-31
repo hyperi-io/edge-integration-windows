@@ -311,12 +311,12 @@ $configure = {
         param([string]$Step, [string]$Action)
         [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $Step; Action = $Action }
     }
-    function Save-Before {
-        # What a setting was before this script's first change to it, for -Uninstall.
-        param([string]$Name, [string[]]$Value)
+    function Save-Note {
+        # For -Uninstall: what a setting was Before this script's first change to it, and After its last.
+        param([ValidateSet('Before', 'After')][string]$When, [string]$Name, [string[]]$Value)
         $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
-        $key = $root.CreateSubKey('SOFTWARE\HyperI\Wec\Before')
-        try { if ($key.GetValueNames() -notcontains $Name) { $key.SetValue($Name, $Value, 'MultiString') } }
+        $key = $root.CreateSubKey("SOFTWARE\HyperI\Wec\$When")
+        try { if ($When -eq 'After' -or $key.GetValueNames() -notcontains $Name) { $key.SetValue($Name, $Value, 'MultiString') } }
         finally {
             $key.Dispose()
             $root.Dispose()
@@ -325,7 +325,7 @@ $configure = {
 
     # Windows marks a collector at its first subscription and leaves the mark when the last one goes.
     $made = Get-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue
-    if (-not $Preview -and -not ($made -and ($made.SubKeyCount -or $made.GetValueNames() -contains 'SubscriptionWasCreated'))) { Save-Before 'First subscription' 'None' }
+    if (-not $Preview -and -not ($made -and ($made.SubKeyCount -or $made.GetValueNames() -contains 'SubscriptionWasCreated'))) { Save-Note Before 'First subscription' 'None' }
 
     # Read first, as wecutil's quick config turns this log on.
     $log = Get-WinEvent -ListLog ForwardedEvents
@@ -333,7 +333,7 @@ $configure = {
     if ($wecsvc.Status -eq 'Running' -and $wecsvc.StartType -eq 'Automatic') { Format-Step 'Collector service' 'Unchanged' }
     else {
         if (-not $Preview) {
-            Save-Before 'Collector service' "$($wecsvc.StartType)", "$($wecsvc.Status)"
+            Save-Note Before 'Collector service' "$($wecsvc.StartType)", "$($wecsvc.Status)"
             Invoke-Native wecutil.exe 'qc', '/q' | Out-Null
         }
         Format-Step 'Collector service' "${verb}Start, delayed automatic"
@@ -346,7 +346,7 @@ $configure = {
     else {
         if (-not $Preview) {
             $rulesOn = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' } | ForEach-Object { $_.Name })
-            Save-Before 'WinRM' (@("$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)") + $rulesOn)
+            Save-Note Before 'WinRM' (@("$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)") + $rulesOn)
             # Quick config also sets LocalAccountTokenFilterPolicy to 1, giving local admins full rights remotely, so it is put back.
             $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
             $system = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
@@ -359,6 +359,8 @@ $configure = {
                 $system.Dispose()
                 $machine.Dispose()
             }
+            Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
+            Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
         }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
@@ -369,7 +371,7 @@ $configure = {
     if (@(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue).Count) { Format-Step 'WinRM firewall group' 'Unchanged' }
     else {
         if (-not $Preview) {
-            Save-Before 'WinRM firewall group' 'None'
+            Save-Note Before 'WinRM firewall group' 'None'
             New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain, Private | Out-Null
             New-NetFirewallRule -Name 'WINRM-HTTP-In-TCP-PUBLIC' -DisplayName 'Windows Remote Management (HTTP-In)' -Group $group -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Public -RemoteAddress LocalSubnet | Out-Null
         }
@@ -394,11 +396,12 @@ $configure = {
         if ($shown -match 'Wecsvc' -or $shown -match 'S-1-5-80-4059739203') { Format-Step "URL ACL $url" 'Unchanged'; continue }
         if (-not $Preview) {
             $granted = [regex]::Match($shown, 'D:\([^\r\n]*').Value.Trim()
-            Save-Before "URL ACL $url" $(if ($granted) { $granted } else { 'None' })
+            Save-Note Before "URL ACL $url" $(if ($granted) { $granted } else { 'None' })
             $ErrorActionPreference = 'Continue'
             & netsh.exe http delete urlacl "url=$url" 2>&1 | Out-Null
             $ErrorActionPreference = 'Stop'
             Invoke-Native netsh.exe 'http', 'add', 'urlacl', "url=$url", "sddl=$sddl" | Out-Null
+            Save-Note After "URL ACL $url" ([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())
         }
         Format-Step "URL ACL $url" "${verb}Grant WinRM and Wecsvc"
     }
@@ -406,8 +409,9 @@ $configure = {
     if ($log.MaximumSizeInBytes -eq $Bytes -and $log.IsEnabled) { Format-Step 'ForwardedEvents log' 'Unchanged' }
     else {
         if (-not $Preview) {
-            Save-Before 'ForwardedEvents log' "$($log.IsEnabled)", "$($log.MaximumSizeInBytes)"
+            Save-Note Before 'ForwardedEvents log' "$($log.IsEnabled)", "$($log.MaximumSizeInBytes)"
             Invoke-Native wevtutil.exe 'set-log', 'ForwardedEvents', '/enabled:true', "/maxsize:$Bytes" | Out-Null
+            Save-Note After 'ForwardedEvents log' "$((Get-WinEvent -ListLog ForwardedEvents).MaximumSizeInBytes)"
         }
         Format-Step 'ForwardedEvents log' "${verb}Set to $([math]::Round($Bytes / 1GB)) GB"
     }
@@ -529,11 +533,15 @@ $remove = {
     $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
     try {
         $before = @{}
-        $notes = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec\Before')
-        if ($notes) {
-            foreach ($name in $notes.GetValueNames()) { $before[$name] = @($notes.GetValue($name)) }
+        $after = @{}
+        foreach ($noted in @{ Key = 'Before'; Into = $before }, @{ Key = 'After'; Into = $after }) {
+            $notes = $hklm.OpenSubKey("SOFTWARE\HyperI\Wec\$($noted.Key)")
+            if (-not $notes) { continue }
+            foreach ($name in $notes.GetValueNames()) { $noted.Into[$name] = @($notes.GetValue($name)) }
             $notes.Dispose()
         }
+        # A run that stopped halfway noted no After, and then what is there counts as ours.
+        $changed = { param([string]$Name, [string]$Now) $after.ContainsKey($Name) -and $after[$Name][0] -ne $Now }
         $others = $all.Count - $ours.Count
         if ($failed) { $actions['Collector settings'] = 'Unchanged, as a subscription is left. Run this again.' }
         elseif ($others -and $before.Count) { $actions['Collector settings'] = "Unchanged, as other subscriptions use them ($others left). Run this again once those are gone." }
@@ -541,8 +549,9 @@ $remove = {
             if ($before.ContainsKey('ForwardedEvents log')) {
                 $enabled, $bytes = $before['ForwardedEvents log']
                 $log = Get-WinEvent -ListLog ForwardedEvents
+                if (& $changed 'ForwardedEvents log' $log.MaximumSizeInBytes) { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB" }
                 # Windows makes a log's file no smaller until somebody clears it.
-                if ($log.FileSize -gt [long]$bytes) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
+                elseif ($log.FileSize -gt [long]$bytes) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
                 else {
                     if (-not $Preview) {
                         $log.IsEnabled = $enabled -eq 'True'
@@ -554,6 +563,10 @@ $remove = {
             }
             foreach ($name in @($before.Keys | Where-Object { $_ -like 'URL ACL *' })) {
                 $url = $name -replace '\AURL ACL '
+                if (& $changed $name ([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())) {
+                    $actions[$name] = 'Unchanged. Somebody has changed it since, so it stays'
+                    continue
+                }
                 if (-not $Preview) {
                     $null = & netsh.exe http delete urlacl "url=$url"
                     if ($before[$name][0] -ne 'None') { $null = & netsh.exe http add urlacl "url=$url" "sddl=$($before[$name][0])" }
@@ -562,25 +575,37 @@ $remove = {
             }
             if ($before.ContainsKey('Collector service')) {
                 $type, $status = $before['Collector service']
-                if (-not $Preview) {
-                    Set-Service -Name Wecsvc -StartupType $type
-                    if ($status -eq 'Stopped') { Stop-Service -Name Wecsvc }
+                $now = (Get-Service -Name Wecsvc).StartType
+                if ("$now" -ne 'Automatic') { $actions['Collector service'] = "Unchanged. Somebody has changed it since, so it stays $now" }
+                else {
+                    if (-not $Preview) {
+                        Set-Service -Name Wecsvc -StartupType $type
+                        if ($status -eq 'Stopped') { Stop-Service -Name Wecsvc }
+                    }
+                    $actions['Collector service'] = "${verb}Set to $type and $status, as before"
                 }
-                $actions['Collector service'] = "${verb}Set to $type and $status, as before"
             }
             if ($before.ContainsKey('First subscription') -and -not $Preview) {
                 Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -Name SubscriptionWasCreated -ErrorAction SilentlyContinue
             }
             if ($before.ContainsKey('WinRM')) {
                 $type, $status, $listened, $rulesOn = $before['WinRM']
+                # Rules somebody turned on since stay on.
+                $off = { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name -and (-not $after.ContainsKey('WinRM') -or $after.ContainsKey("Firewall rule $($_.Name)")) }
                 if (-not $Preview) {
                     if ($listened -ne 'True') { Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' } | Remove-Item -Recurse }
-                    Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | Disable-NetFirewallRule
-                    Set-Service -Name WinRM -StartupType $type
-                    if ($status -eq 'Stopped') { Stop-Service -Name WinRM -Force }
-                    elseif ($listened -ne 'True') { Restart-Service -Name WinRM -Force }
+                    Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object $off | Disable-NetFirewallRule
                 }
-                $actions['WinRM'] = "${verb}Set to $type and $status, as before"
+                $now = (Get-Service -Name WinRM).StartType
+                if (& $changed 'WinRM' $now) { $actions['WinRM'] = "Unchanged. Somebody has changed it since, so it stays $now" }
+                else {
+                    if (-not $Preview) {
+                        Set-Service -Name WinRM -StartupType $type
+                        if ($status -eq 'Stopped') { Stop-Service -Name WinRM -Force }
+                        elseif ($listened -ne 'True') { Restart-Service -Name WinRM -Force }
+                    }
+                    $actions['WinRM'] = "${verb}Set to $type and $status, as before"
+                }
             }
             if ($before.ContainsKey('WinRM firewall group')) {
                 if (-not $Preview) { Remove-NetFirewallRule -Name 'WINRM-HTTP-In-TCP', 'WINRM-HTTP-In-TCP-PUBLIC' -ErrorAction SilentlyContinue }

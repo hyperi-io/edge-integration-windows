@@ -24,6 +24,8 @@ A server's job gives it logs that other hosts don't have. This page says which e
 - `wef/hyperi-profiles.json` has every name the endpoint integrations share. One with nothing to forward here is skipped with a line, and any other name stops the run.
 - Give the groups on every run, as one without a group removes that group's subscription.
 
+A query that two groups' lists share has a subscription open to both. Naming the second group moves the query there, and what a host hasn't delivered of it by then (up to 2 hours of events) may be lost.
+
 A host sees a new AD group after a restart. `Restart-Service WinRM` after `klist -li 0x3e4 purge` does it without one. `Sync-HyperiWefGroup.ps1` says which hosts of a list aren't in a group.
 
 ## Domain controllers and DNS servers

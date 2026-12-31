@@ -68,6 +68,8 @@
 - name: Compare or fill the AD groups, which the collectors read
   hosts: windows_gpo:&hyperi_fleet_answers
   gather_facts: false
+  # One at a time, as two domain controllers of one domain would make the same thing twice.
+  serial: 1
   tasks:
     - name: Compare or fill the AD groups
       ansible.builtin.include_role:
@@ -85,6 +87,7 @@
 - name: Make the group policies
   hosts: windows_gpo:&hyperi_fleet_answers
   gather_facts: false
+  serial: 1
   roles:
     - role: hyperi.windows.hyperi_wef_gpo
 
@@ -92,7 +95,8 @@
   hosts: "{{ hyperi_hosts | default('windows') }}:&hyperi_fleet_answers"
   gather_facts: false
   serial: [1, "10%", "50%", "100%"]
-  max_fail_percentage: 0
+  # Ansible reads this before it picks a host, so only -e sets it.
+  max_fail_percentage: "{{ hyperi_max_fail_percentage | default(0) }}"
   roles:
     - role: hyperi.windows.hyperi_windows
 

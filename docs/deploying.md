@@ -102,7 +102,9 @@ ansible-playbook -i inventories/production hyperi.windows.fleet --check
 ansible-playbook -i inventories/production hyperi.windows.fleet
 ```
 
-The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first host that fails. A host that doesn't answer is named at the end and the run exits with an error.
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first host that fails, and `-e hyperi_max_fail_percentage=5` lets 5% of a batch fail. That one works on the command line alone, not in the inventory. A host that doesn't answer is named at the end and the run exits with an error.
+
+The machine you run it from downloads Sysmon once for each batch and copies it to the hosts, so they need no internet access. A path in `hyperi_windows_sysmon_source` has them read a share instead.
 
 `-e hyperi_hosts=canary` runs it for another group. The [group policies](wef.md#setting-it-up) are made and never linked, because linking is your change control step.
 
@@ -128,6 +130,14 @@ Two more are shared by the roles here:
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 
 The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match them to the inventory. It changes a group it made and no other. A host sees a new group after a restart.
+
+### Several collectors or policies
+
+Each host sends everything to every collector its group policy names. To share the load, give each collector policies of its own. List the domain controller in `windows_gpo` once for each, under another name with the same `ansible_host`. Each has its own `hyperi_wef_gpo_prefix` and `hyperi_wef_gpo_collectors`.
+
+The play also names an inventory group whose profile needs a policy that `hyperi_profiles_all` doesn't, such as `high` or `compliance`. A second prefix with `hyperi_wef_gpo_profiles` makes that one too.
+
+### Connecting
 
 The collection reaches hosts over OpenSSH, which Windows Server 2019 and later include, with `ansible_connection: ssh` and `ansible_shell_type: cmd`. WinRM works too, with `ansible_connection: psrp`.
 

@@ -51,6 +51,25 @@ def audit_rows() -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def test_the_group_policies_know_which_profiles_send_script_text() -> None:
+    named = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    sent = {
+        path.stem.removeprefix("hyperi-wef-")
+        for path in SELECTIONS
+        if 'Path="Microsoft-Windows-PowerShell/Operational"' in path.read_text("utf-8")
+        and '<Query Id="118"' in path.read_text("utf-8")
+    }
+    wanted = {name for name, lists in named["profiles"].items() if sent & {*lists}}
+    wanted |= sent & {*named["levels"]}
+    script = (WEF / "New-HyperiWefGpo.ps1").read_text(encoding="utf-8-sig")
+    line = re.search(r"^\$writesScripts = (.+)$", script, re.MULTILINE)
+    assert line
+    assert {*re.findall(r"'([^']+)'", line[1])} == wanted
+    role = ROOT / "ansible/roles/hyperi_wef_gpo/vars/main.yml"
+    held = yaml.safe_load(role.read_text(encoding="utf-8"))
+    assert {*held["hyperi_wef_gpo_scripts"]} == wanted
+
+
 def test_selections_exist() -> None:
     assert SELECTIONS, f"no event selections in {WEF}"
 

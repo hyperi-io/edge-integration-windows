@@ -591,7 +591,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Values = @(); Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
+        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Values = @(); Fewest = [int]::MaxValue; Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
         $PolicyRoot = '\A.*\\(?:Windows|CurrentVersion\\Policies)\\(?=EventLog|PowerShell|System)'
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
@@ -608,7 +608,13 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
                 $made
             }
             'Remove-GPO'               = { foreach ($name in @($GpoStandIn.Made.Keys)) { if ($GpoStandIn.Made[$name].Id -eq $args[3]) { $GpoStandIn.Made.Remove($name) } } }
-            'Remove-GPRegistryValue'   = { $key = $args[5] -replace $PolicyRoot; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key *" }) }
+            'Remove-GPRegistryValue'   = { $key = $args[5] -replace $PolicyRoot; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key $($args[7]) *" }); $GpoStandIn.Fewest = [Math]::Min($GpoStandIn.Fewest, $GpoStandIn.Values.Count) }
+            'Get-GPRegistryValue'      = {
+                $key = $args[5] -replace $PolicyRoot
+                $held = @($GpoStandIn.Values | Where-Object { $_ -like "$key *" })
+                if (-not $held) { throw 'The key holds nothing' }
+                $held | ForEach-Object { [pscustomobject]@{ ValueName = ($_.Substring($key.Length + 1) -split ' ')[0]; HasValue = $true } }
+            }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
                 if ($args -contains '-LDAPFilter') {
@@ -631,7 +637,10 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
                 $acl
             }
             'Set-Acl'                  = { $GpoStandIn.AuditWrites++; $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
-            'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace $PolicyRoot) $($args[7]) $($args[9]) $($args[11])" }
+            'Set-GPRegistryValue'      = {
+                $name = "$($args[5] -replace $PolicyRoot) $($args[7])"
+                $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$name *" }) + "$name $($args[9]) $($args[11])"
+            }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $args[3].$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -771,8 +780,10 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
 
         It 'updates one that is not linked, and leaves nothing of the old settings' {
             & $script:MakeAgain @{ SubscriptionManager = $script:Two, $script:One; SecurityLogSizeMB = 300; ScriptBlocks = 'true' } | Out-Null
+            $GpoStandIn.Fewest = [int]::MaxValue
             $again = & $script:MakeAgain @{ SubscriptionManager = $script:Two }
             $again.Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
+            $GpoStandIn.Fewest | Should -Be $GpoStandIn.Values.Count -Because 'a host that refreshes meanwhile still has its collector'
             $again.Id | Should -Be $script:First.Id
             @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 String $($script:Two)"
             @($GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' }) | Should -Be 'EventLog\Security MaxSize DWord 196608'
@@ -1090,6 +1101,32 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
         finally {
             & cmd.exe /c 'wecutil.exe ds site-own 2>nul'
+            & $installer -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'leaves what somebody has changed since, and names it' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        $url = 'http://+:5985/wsman/'
+        $granted = { [regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim() }
+        $wider = (& $granted) + '(A;;GX;;;BA)'
+        try {
+            & wevtutil.exe set-log ForwardedEvents /maxsize:209715200
+            & netsh.exe http delete urlacl "url=$url" | Out-Null
+            & netsh.exe http add urlacl "url=$url" "sddl=$wider" | Out-Null
+            New-NetFirewallRule -Name 'site-winrm' -DisplayName 'Site WinRM' -Group '@FirewallAPI.dll,-30267' -Direction Inbound -Protocol TCP -LocalPort 5986 -Action Allow | Out-Null
+            $steps = & $installer -Uninstall -Confirm:$false
+            $why = $steps | Format-Table Step, Action -AutoSize | Out-String -Width 250
+            ($steps | Where-Object { $_.Step -eq 'ForwardedEvents log' }).Action | Should -Be 'Unchanged. Somebody has changed it since, so it stays 200 MB' -Because $why
+            ($steps | Where-Object { $_.Step -eq "URL ACL $url" }).Action | Should -Be 'Unchanged. Somebody has changed it since, so it stays' -Because $why
+            (Get-WinEvent -ListLog ForwardedEvents).MaximumSizeInBytes | Should -Be 209715200
+            & $granted | Should -Be $wider
+            "$((Get-NetFirewallRule -Name 'site-winrm').Enabled)" | Should -Be 'True'
+        }
+        finally {
+            Remove-NetFirewallRule -Name 'site-winrm' -ErrorAction SilentlyContinue
+            & wevtutil.exe set-log ForwardedEvents /maxsize:20971520
+            & netsh.exe http delete urlacl "url=$url" | Out-Null
             & $installer -Confirm:$false | Out-Null
         }
     }

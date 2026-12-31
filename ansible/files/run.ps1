@@ -2,6 +2,8 @@
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$Path, [hashtable]$Settings, [string]$Mark)
 
+# Windows words a preview in the host's language, and the roles look for the English one.
+[Threading.Thread]::CurrentThread.CurrentUICulture = 'en-US'
 # In check mode nothing was copied. Without the script here, a removal has work to do where its mark is.
 if (-not (Test-Path -LiteralPath $Path)) {
     $Ansible.Changed = if ($Settings.Uninstall) { [bool]($Mark -and (Test-Path -LiteralPath $Mark)) } else { $true }

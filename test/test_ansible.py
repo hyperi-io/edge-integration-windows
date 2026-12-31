@@ -39,7 +39,10 @@ WEC_PATH = ":5985/wsman/SubscriptionManager/WEC,Refresh=60"
 # What a role works out beyond its profiles, and the variable that holds it.
 ALSO = {
     WEC: ("ad_groups", "hyperi_wec_server_pairs"),
-    GPO: ("managers", "hyperi_wef_gpo_managers"),
+    GPO: (
+        "policies",
+        "{'managers': hyperi_wef_gpo_managers, 'short': hyperi_wef_gpo_short}",
+    ),
 }
 OWN = [
     case(
@@ -115,9 +118,55 @@ OWN = [
     case(
         "group policies for every host",
         GPO,
-        groups={"all": {"hyperi_profiles_all": ["low", "compliance"]}},
+        groups={"all": {"hyperi_profiles_all": ["low", "compliance", "tls-check"]}},
         profiles=["low", "compliance"],
-        managers=[f"Server=http://wec1{WEC_PATH}"],
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
+    ),
+    case(
+        "group policies asked for the TLS check",
+        GPO,
+        host={"hyperi_wef_gpo_profiles": ["low", "tls-check"]},
+        profiles=["low", "tls-check"],
+    ),
+    case(
+        "group policies for no more than the TLS check",
+        GPO,
+        groups={
+            "all": {"hyperi_profiles_all": ["tls-check"]},
+            "web": {"hyperi_profiles_web": ["web"]},
+        },
+        profiles=["medium"],
+    ),
+    case(
+        "groups that need policies of their own",
+        GPO,
+        groups={
+            "all": {"hyperi_profiles_all": ["low", "web"]},
+            "tier0": {"hyperi_profiles_tier0": ["high"]},
+            "bank-hosts": {"hyperi_profiles_bank_hosts": ["compliance"]},
+            "web": {"hyperi_profiles_web": ["web", "iis"]},
+        },
+        host={
+            "hyperi_ad_groups": {
+                "tier0": r"CORP\Tier 0",
+                "bank-hosts": r"CORP\Bank",
+                "web": r"CORP\Web",
+            }
+        },
+        policies={
+            "managers": [f"Server=http://wec1{WEC_PATH}"],
+            "short": ["tier0", "bank-hosts"],
+        },
+    ),
+    case(
+        "script text settled for every host",
+        GPO,
+        groups={"tier0": {"hyperi_profiles_tier0": ["high"]}},
+        host={
+            "hyperi_ad_groups": {"tier0": r"CORP\Tier 0"},
+            "hyperi_script_blocks": False,
+        },
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
     ),
     case(
         "a collector by name and one by its whole address",
@@ -129,10 +178,13 @@ OWN = [
             ]
         },
         profiles=["medium"],
-        managers=[
-            f"Server=http://wec1.example.com{WEC_PATH}",
-            "Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC",
-        ],
+        policies={
+            "managers": [
+                f"Server=http://wec1.example.com{WEC_PATH}",
+                "Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC",
+            ],
+            "short": [],
+        },
     ),
 ]
 EVERY = [{"role": "hyperi_windows", **shared} for shared in CASES] + OWN

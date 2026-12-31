@@ -9,7 +9,7 @@ hyperi_windows_profiles: []
 hyperi_windows_sysmon: true
 # Set it to true to accept Microsoft's licence terms for Sysmon for the organisation that runs the hosts.
 hyperi_windows_accept_eula: false
-# The HTTPS URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
+# The HTTPS URL of Sysmon.zip, which the control node downloads, or a path on the host to Sysmon.zip, the executable or its folder.
 hyperi_windows_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
 # Uses the Sysmon that Windows 11 and Windows Server 2022 and 2025 have built in.
 hyperi_windows_use_built_in: false
