@@ -14,12 +14,13 @@
         parameters:
           Path: "{{ hyperi_wef_gpo_dest }}\\wef\\Sync-HyperiWefGroup.ps1"
           Settings:
-            Group: "{{ item.value }}"
-            Computer: "{{ groups[item.key] }}"
+            Group: "{{ item }}"
+            # Every inventory group of this AD group at once, without the hosts of another OS.
+            Computer: >-
+              {{ hyperi_ad_groups | dict2items | selectattr('value', 'equalto', item) | map(attribute='key')
+                 | map('extract', groups) | flatten | unique | intersect(groups.windows | default(groups.all)) }}
             Fill: "{{ hyperi_wef_gpo_fill_ad_groups | bool }}"
-      loop: "{{ hyperi_ad_groups | dict2items }}"
-      loop_control:
-        label: "{{ item.key }}, {{ item.value }}"
+      loop: "{{ hyperi_ad_groups.values() | unique }}"
       register: hyperi_wef_gpo_ran
       changed_when: hyperi_wef_gpo_ran.changed or hyperi_wef_gpo_would | bool
 

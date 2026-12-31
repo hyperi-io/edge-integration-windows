@@ -75,7 +75,7 @@ The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchange
 | `web` | What a web server starts, and what it writes |
 | `database` | What SQL Server starts, and executables it writes |
 | `developer` | What dev tools start, and files that make them run code |
-| `connections` | Every network connection |
+| `connections` | Every connection the level doesn't exclude |
 | `dns-lookups` | The high level's DNS lookups |
 
 - Name an overlay by a service in it too, such as `iis` for `web` or `mssql` for `database`. `sysmon/hyperi-profiles.json` has every name.
@@ -110,7 +110,7 @@ Labels are off unless the run asks for them. The configs have both parts. With l
 
 ## What it logs
 
-Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell, and every lookup of the tunnelling and paste services it names. Medium and high leave out OCSP and CRL hosts, the local machine and Windows' connectivity check, whatever the program. Medium also leaves out the lookups of SentinelOne and Windows Search, and those of Chrome, Edge and Firefox bar the same tunnelling and paste services. Low and medium leave out reverse lookups.
+Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that.
 
 Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
@@ -133,9 +133,11 @@ Low has events 26 and 29 off because they cost the most CPU: Sysmon hashes each 
 
 Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither. What each level logs of DNS:
 
-- low: lookups by script hosts and tools attackers use, and of tunnelling, dynamic DNS and paste services.
-- medium: as high, without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their install paths.
+- low: lookups by script hosts and tools attackers use, and of the tunnelling, dynamic DNS and paste services it names.
+- medium: as high, without those by SentinelOne and Windows Search, and those by Chrome, Edge and Firefox bar the same services.
 - high: every lookup except those by Defender for Endpoint (`MsSense.exe`) and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
+
+Low and medium leave out reverse lookups. What medium and high leave out by name goes for every program, so PowerShell looking up an OCSP host shows at low alone.
 
 ## What it costs
 

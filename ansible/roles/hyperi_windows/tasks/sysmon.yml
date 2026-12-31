@@ -35,6 +35,7 @@
   ansible.windows.win_copy:
     src: "{{ hyperi_windows_sysmon_zips }}{{ hyperi_windows_sysmon_url | hash('sha256') }}.zip"
     dest: "{{ hyperi_windows_dest }}\\sysmon\\Sysmon.zip"
+  register: hyperi_windows_zip_copied
   when: hyperi_windows_sysmon_url | length > 0
 
 - name: Install, update or uninstall Sysmon
@@ -43,7 +44,9 @@
     script: "{{ hyperi_windows_run }}"
     parameters:
       Path: "{{ hyperi_windows_dest }}\\sysmon\\Install-HyperiSysmon.ps1"
-      Mark: HKLM:\SOFTWARE\HyperI\Sysmon
+      # A removal takes any Sysmon off, whoever installed it.
+      Mark: ['HKLM:\SOFTWARE\HyperI\Sysmon', 'HKLM:\SYSTEM\CurrentControlSet\Services\Sysmon*']
+      Stale: "{{ hyperi_windows_copied is changed or hyperi_windows_zip_copied is changed }}"
       Settings: "{{ {'Uninstall': true} if hyperi_windows_absent | bool else hyperi_windows_sysmon_settings }}"
   vars:
     hyperi_windows_sysmon_settings:
@@ -56,6 +59,11 @@
   register: hyperi_windows_ran
   changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
 
+- name: Say what the installer warns of
+  ansible.builtin.debug:
+    msg: "{{ item }}"
+  loop: "{{ hyperi_windows_ran.result | default([], true) | select('string') | list }}"
+
 - name: Say which events stay
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} keeps Sysmon's events in {{ hyperi_windows_kept }}"
@@ -64,4 +72,6 @@
 - name: Say when a restart is due
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} has to restart before Windows' built-in Sysmon logs."
-  when: hyperi_windows_ran.result[0].RestartNeeded | default(false)
+  when: >-
+    hyperi_windows_ran.result | default([], true) | select('mapping') | selectattr('RestartNeeded', 'defined')
+    | selectattr('RestartNeeded') | length > 0

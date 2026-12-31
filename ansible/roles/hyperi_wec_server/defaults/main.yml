@@ -15,7 +15,7 @@ hyperi_wec_server_log_size_gb: 4
 hyperi_wec_server_read_existing_events: false
 # Where the installer goes. Only administrators can write under Program Files.
 hyperi_wec_server_dest: 'C:\Program Files\HyperI\WecServer'
-# The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+# The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
 hyperi_ad_groups: {}
 # true sends the text of every PowerShell script, which can hold a password. Empty sends it from high and jump. false leaves the scripts Windows warns of.
 hyperi_script_blocks: ""

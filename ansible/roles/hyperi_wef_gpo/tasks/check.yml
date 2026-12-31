@@ -2,17 +2,22 @@
 - name: Check what the group policies are to hold
   when: hyperi_wef_gpo_state == 'present'
   block:
-    - name: Check the collectors and switches
+    - name: Check the collectors, sizes and switches
       ansible.builtin.assert:
         that:
-          - hyperi_wef_gpo_collectors | length > 0
+          - hyperi_wef_gpo_managers | length > 0
+          - hyperi_wef_gpo_security_log_size_mb | int == 0 or hyperi_wef_gpo_security_log_size_mb | int in range(20, 2097152)
+          - hyperi_wef_gpo_powershell_log_size_mb | int in range(1, 4096)
           - hyperi_script_blocks | string | lower in ['', 'true', 'false']
           - hyperi_wef_gpo_command_lines | string | lower in ['', 'true', 'false']
-          - hyperi_tls_check_profile is string or hyperi_tls_check_profile is mapping
+          - >-
+            hyperi_tls_check_profile in hyperi_wef_gpo_tls_names
+            or (hyperi_tls_check_profile is mapping and hyperi_tls_check_profile | length > 0)
         quiet: true
         fail_msg: >-
-          Name the collectors hosts send to in hyperi_wef_gpo_collectors. hyperi_script_blocks and hyperi_wef_gpo_command_lines are
-          true, false or empty, and hyperi_tls_check_profile is a name or a mapping.
+          Name the collectors hosts send to in hyperi_wef_gpo_collectors. hyperi_wef_gpo_security_log_size_mb is 0 or 20 to 2097151,
+          and hyperi_wef_gpo_powershell_log_size_mb 1 to 4095. hyperi_script_blocks and hyperi_wef_gpo_command_lines are true, false
+          or empty, and hyperi_tls_check_profile is {{ hyperi_wef_gpo_tls_names | join(', ') }} or a mapping of your own.
 
     - name: Join the profiles the group policies are for
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"

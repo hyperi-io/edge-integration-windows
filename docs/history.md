@@ -64,7 +64,7 @@ The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.window
 Two things work differently as well:
 
 - No installer remembers a choice. The ATT&CK labels and the noise filter are what the run asks for, so the command or the inventory says what a host has.
-- Removing any part puts back what it changed, see [Removing it](deploying.md#removing-it).
+- Removing any part but Sysmon puts back what it changed, see [Removing it](deploying.md#removing-it).
 
 ## Version trail
 

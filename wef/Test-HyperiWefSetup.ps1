@@ -294,6 +294,7 @@ function Test-Endpoint {
         New-Check 'Client certificate' $(if ($unreached.Count -eq $certificates.Count) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)$about"
     }
 
+    if ($collectors.Count -and -not $made) { New-Check 'Subscription' Warn 'The log has no event 100 to 103, so nothing shows that a collector gave this host a subscription.' }
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]

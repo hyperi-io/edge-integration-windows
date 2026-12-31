@@ -18,7 +18,8 @@
     script: "{{ hyperi_wec_server_run }}"
     parameters:
       Path: "{{ hyperi_wec_server_dest }}\\wef\\Install-HyperiWecServer.ps1"
-      Mark: HKLM:\SOFTWARE\HyperI\Wec
+      Mark: ['HKLM:\SOFTWARE\HyperI\Wec']
+      Stale: "{{ hyperi_wec_server_copied is changed }}"
       Settings: "{{ {'Uninstall': true} if hyperi_wec_server_absent | bool else hyperi_wec_server_settings | combine(hyperi_wec_server_blocks) }}"
   vars:
     hyperi_wec_server_settings:
@@ -34,6 +35,11 @@
     hyperi_wec_server_blocks: "{{ {} if hyperi_script_blocks | string == '' else {'ScriptBlocks': hyperi_script_blocks | bool | string | lower} }}"
   register: hyperi_wec_server_ran
   changed_when: hyperi_wec_server_ran.changed or hyperi_wec_server_would | bool
+
+- name: Say what the installer warns of
+  ansible.builtin.debug:
+    msg: "{{ item }}"
+  loop: "{{ hyperi_wec_server_ran.result | default([], true) | select('string') | list }}"
 
 - name: Say what stays on the collector
   ansible.builtin.debug:
@@ -55,7 +61,13 @@
       if ($failed) { throw ($failed -join "`n") }
     parameters:
       Path: "{{ hyperi_wec_server_dest }}\\wef\\Test-HyperiWefSetup.ps1"
+  register: hyperi_wec_server_checked
   when: not hyperi_wec_server_absent | bool and not ansible_check_mode
+
+- name: Say what the check warns of
+  ansible.builtin.debug:
+    msg: "{{ item }}"
+  loop: "{{ hyperi_wec_server_checked.result | default([], true) | select('match', 'Warn ') | list }}"
 
 - name: Remove the installer
   ansible.windows.win_powershell:
@@ -63,4 +75,5 @@
     script: "{{ lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/clean.ps1') }}"
     parameters:
       Path: "{{ hyperi_wec_server_dest }}"
+      Folder: [wef, shared]
   when: hyperi_wec_server_absent | bool

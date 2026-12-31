@@ -11,7 +11,7 @@
     script: "{{ hyperi_windows_run }}"
     parameters:
       Path: "{{ hyperi_windows_dest }}\\wef\\{{ item.script }}"
-      Mark: "HKLM:\\SOFTWARE\\HyperI\\{{ item.mark }}"
+      Mark: ["HKLM:\\SOFTWARE\\HyperI\\{{ item.mark }}"]
       Settings: { Uninstall: true }
   loop:
     - { script: Set-HyperiRunKeyAudit.ps1, mark: RunKeyAudit }

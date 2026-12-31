@@ -34,7 +34,7 @@ $Tabs = @(
         Title  = 'Windows collector'
         Script = 'Install-HyperiWecServer.ps1'
         Modes  = @('Windows')
-        Intro  = 'Configures the ticked servers over WinRM, or this computer when none is ticked. Needs administrator rights on each.'
+        Intro  = 'Configures these servers over WinRM, or this computer when you name none. Needs administrator rights on each.'
         Fields = @(
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'Tick servers, or type more names separated by commas' }
             @{ Name = 'Profiles'; Kind = 'Text'; Label = 'Every host sends'; Default = 'medium'; Hint = 'low, medium or high, and tls-check for the hourly TLS check''s results' }
@@ -60,7 +60,7 @@ $Tabs = @(
         Title  = 'Group policy'
         Script = 'New-HyperiWefGpo.ps1'
         Modes  = @('Windows', 'Linux')
-        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, and the TLS check GPO if you name tls-check, unlinked. Linking them is your change-board step.'
+        Intro  = 'Creates the group policies in {domain}, unlinked. Linking them is your change-board step.'
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }

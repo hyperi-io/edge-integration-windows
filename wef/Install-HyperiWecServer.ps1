@@ -140,8 +140,12 @@ function Get-Name {
 
 function Get-GroupAce {
     param([string]$Group)
-    $sid = if ($Group -match '^S-1-\d+(-\d+)+$') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
-    return "(A;;GA;;;$sid)"
+    if ($Group -match '^S-1-\d+(-\d+)+$') { return "(A;;GA;;;$Group)" }
+    try { return "(A;;GA;;;$(([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value))" }
+    catch {
+        if (-not $WhatIfPreference) { throw "Windows finds no group $Group`: $($_.Exception.Message)" }
+        Write-Warning "Windows finds no group $Group yet, so this preview has no host in it."
+    }
 }
 
 $known = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-profiles.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -177,6 +181,7 @@ foreach ($list in 'ad-ds', 'dns-server') { Add-Audience $list '(A;;GA;;;DD)' }
 $top = @($levels | Where-Object { $_ -eq $level -or $groupedNames -contains $_ }) | Select-Object -Last 1
 foreach ($entry in $grouped) {
     $lists = if ($levels -contains $entry.Profile) { $entry.Profile } elseif ($entry.Profile -eq 'no-sysmon') { "no-sysmon-$top" } else { $brings[$entry.Profile] }
+    if (-not $lists) { Write-Warning "$($entry.Profile) has no events to forward here, so its group is skipped." }
     foreach ($list in $lists) { Add-Audience $list $entry.Ace }
 }
 if ($asked -contains 'tls-check') { Add-Audience 'tls-check' $everyone }
@@ -185,7 +190,7 @@ foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
     $lists = @($brings[$one] | Where-Object { $leftLists -notcontains $_ })
     if (-not $lists) { Write-Warning "$one has no events to forward here, so it is skipped."; continue }
     $open = @($lists | Where-Object { -not $audience.Contains($_) })
-    if ($open.Count -eq $lists.Count) { throw "$one reads logs only its own servers have, so name their AD group: -ProfileGroups '$($lists[0])=<group>'." }
+    if ($open.Count -eq $lists.Count) { throw "$one reads logs only its own servers have, so name their AD group: -ProfileGroups '$($lists[0])=<group>', or hyperi_ad_groups in Ansible." }
     if ($open) { Write-Warning "$one also stands for $($open -join ' and '), which needs an AD group in -ProfileGroups." }
 }
 

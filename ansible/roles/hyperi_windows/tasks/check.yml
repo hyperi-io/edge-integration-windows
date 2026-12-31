@@ -14,9 +14,13 @@
       ansible.builtin.assert:
         that:
           - hyperi_windows_tls_check_minutes | int in range(5, 61)
-          - hyperi_tls_check_profile is string or hyperi_tls_check_profile is mapping
+          - >-
+            hyperi_tls_check_profile in hyperi_windows_tls_names
+            or (hyperi_tls_check_profile is mapping and hyperi_tls_check_profile | length > 0)
         quiet: true
-        fail_msg: hyperi_windows_tls_check_minutes is 5 to 60, and hyperi_tls_check_profile is a name or a mapping.
+        fail_msg: >-
+          hyperi_windows_tls_check_minutes is 5 to 60, and hyperi_tls_check_profile is
+          {{ hyperi_windows_tls_names | join(', ') }} or a mapping of your own.
 
     - name: Join the profiles of the host's groups
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"

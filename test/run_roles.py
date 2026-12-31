@@ -4,11 +4,13 @@ The host has to end up as it was before the first install.
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import collection_build
@@ -18,6 +20,8 @@ STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_sta
 ABSENT = [f"{name}=absent" for name in STATES]
 # In quotes, as the host's cmd.exe would end the command at the first ampersand.
 STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
+# What the inventory below asks of Sysmon.
+SYSMON = r"value HKEY_LOCAL_MACHINE\SOFTWARE\HyperI\Sysmon Profiles=low,web"
 # Windows holds the TLS check's empty log file and its account's folder until a restart.
 HELD = {
     r"file C:\Windows\ServiceProfiles\HyperITlsCheck",
@@ -134,6 +138,14 @@ def records_kept(after: set[str]) -> bool:
     return any(re.match(r"records HyperI-Compliance [1-9]", line) for line in after)
 
 
+def wait_for_records(given: argparse.Namespace, work: Path) -> bool:
+    """Return whether the TLS check's first run wrote its records within 5 minutes."""
+    end = time.monotonic() + 300
+    while not (kept := records_kept(state(given, work))) and time.monotonic() < end:
+        time.sleep(10)
+    return kept
+
+
 def left_behind(before: set[str], after: set[str]) -> set[str]:
     """Return the lines a removal left, without the logs Windows adds by itself."""
     log = re.compile(r"log (.+?) (?:True|False) ")
@@ -158,17 +170,30 @@ def main() -> None:
     given = parser.parse_args()
     absent = [part for name in ABSENT for part in ("-e", name)]
     purge = ["-e", "hyperi_windows_purge=true"]
-    # Each run, and whether it has anything to change.
+    own = {"hyperi_tls_check_profile": {"name": "ours", "extends": "cnsa2"}}
+    ours = ["-e", json.dumps(own)]
+    sysmon = "Install, update or uninstall Sysmon"
+    tls = "Install, update or uninstall the TLS check"
+    both = {sysmon, tls}
+    if given.domain:
+        both |= {
+            "Set up, update or remove the subscriptions",
+            "Make, update or delete the group policies",
+        }
+    # Each run, and the tasks that have something to change in it.
     runs = [
-        ("preview of an install", True, ["--check"]),
-        ("install", True, []),
-        ("second install", False, []),
-        ("preview of a second install", False, ["--check"]),
-        ("removal", True, absent),
-        ("second removal", False, absent),
-        ("preview of a second removal", False, [*absent, "--check"]),
-        ("preview of a purge", True, [*absent, *purge, "--check"]),
-        ("purge", True, [*absent, *purge]),
+        ("preview of an install", both, ["--check"]),
+        ("install", both, []),
+        ("second install", set(), []),
+        ("preview of a second install", set(), ["--check"]),
+        ("preview of your own TLS profile", {tls}, [*ours, "--check"]),
+        ("your own TLS profile", {tls}, ours),
+        ("preview of a removal", both, [*absent, "--check"]),
+        ("removal", both, absent),
+        ("second removal", set(), absent),
+        ("preview of a second removal", set(), [*absent, "--check"]),
+        ("preview of a purge", {tls}, [*absent, *purge, "--check"]),
+        ("purge", {tls}, [*absent, *purge]),
     ]
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -181,8 +206,13 @@ def main() -> None:
         for name, changes, arguments in runs:
             print(f"=== {name}", flush=True)
             changed = play(hosts, *arguments)
-            if bool(changed) != changes:
+            if not changes <= changed or bool(changed) != bool(changes):
                 wrong.append(f"The {name} changed {sorted(changed)}")
+            if name == "install":
+                if not wait_for_records(given, work):
+                    wrong.append("The TLS check wrote no record")
+                if SYSMON not in state(given, work):
+                    wrong.append(f"The host has no line {SYSMON}")
             if name == "removal" and not records_kept(state(given, work)):
                 wrong.append("The removal took the TLS check's records")
         after = state(given, work) - HELD

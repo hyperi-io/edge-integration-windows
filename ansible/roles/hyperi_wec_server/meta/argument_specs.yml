@@ -35,7 +35,7 @@ argument_specs:
         description: Where the installer goes. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\WecServer'
       hyperi_ad_groups:
-        description: The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+        description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
         type: dict
         default: {}
       hyperi_script_blocks:

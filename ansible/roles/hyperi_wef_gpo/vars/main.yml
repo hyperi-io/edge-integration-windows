@@ -6,8 +6,10 @@ hyperi_wef_gpo_run: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/
 hyperi_wef_gpo_would: >-
   {{ ansible_check_mode and hyperi_wef_gpo_ran.host_out | default('')
   is search('(?m)^What if: (?!Performing the operation .\w+ Alias)') }}
+hyperi_wef_gpo_tls_names: >-
+  {{ (lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/shared/compliance/compliance.json') | from_json).profiles | sort }}
 hyperi_wef_gpo_managers: >-
-  {{ hyperi_wef_gpo_collectors
+  {{ [hyperi_wef_gpo_collectors] | flatten | select
      | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
 # These send every script block, so a group policy has PowerShell write them.
 hyperi_wef_gpo_scripts: [high, jump, rd-gateway, sshd]

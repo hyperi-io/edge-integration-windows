@@ -23,13 +23,13 @@ Three more stay although any program can match them:
 
 ## What is logged in full
 
-Some events are cheaper to log whole than to filter well. Every driver load (event 6) is logged with its hashes, and so is every `.sys` file written (event 29). Known-bad drivers are matched against [LOLDrivers](https://www.loldrivers.io/) downstream, in the hub or SIEM, which also catches a driver written before LOLDrivers listed it. Hashes are md5, sha256 and IMPHASH.
+Some events are cheaper to log whole than to filter well. Every driver load (event 6) is logged with its hashes, and so is every `.sys` file written (event 29) at medium and high. Low logs that write as a file create (11), which has no hash. Known-bad drivers are matched against [LOLDrivers](https://www.loldrivers.io/) downstream, in the hub or SIEM, which also catches a driver written before LOLDrivers listed it. Hashes are md5, sha256 and IMPHASH.
 
 Raw disk reads (event 9) cost CPU on a busy disk, so high and the `directory` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
 DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. Medium excludes reverse lookups for their volume, so DNS tunnelling through a reverse zone an attacker owns needs `high` or the `dns-lookups` overlay. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
 
-Overlays add, never remove. An overlay's include rules join a level's include filter for that event, where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs that event in full, which is how `directory` turns on raw disk reads. An exclude with rules takes the place of the level's filters, which is how `dns-lookups` logs what high does. Each overlay is built once a level, as low has event 29 off and an overlay logs an executable there as a file create. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
+Overlays add, never remove. An overlay's include rules join a level's include filter for that event, where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs the whole event, bar the level's exclusions: `directory` turns on raw disk reads that way. An exclude with rules takes the place of the level's filters, which is how `dns-lookups` logs what high does. Each overlay is built once a level, as low has event 29 off and an overlay logs an executable there as a file create. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
 
 DCSync is a directory replication request, logged as Security event 4662 when Directory Service Access auditing is on. That belongs in the WEF event selection.
 
@@ -45,7 +45,7 @@ Sysmon also takes a name from a condition that matched when the rest of its rule
 
 With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...,rule=...`. Where a module gives a rule none, `sysmon/attack.csv` does. The build adds it to its own copy of the module. A row names a module and a piece of the rule's text. The first row that matches wins. The technique's name comes from `shared/attack/attack.json`. An empty id records that no technique fits, such as the rule on `.rtf` files. `test_every_rule_has_an_attack_decision` fails on a rule with no row. A row with no text takes every rule its module has left. Read the configs' diff after a new sysmon-modular pin.
 
-Each of those names ends in `rule=` and the module's file, bar the AI agent hook rules that sysmon-modular names itself. With labels off, the installer takes the technique out and leaves that. Sites search on those names. `test/sysmon_rule_names.txt` lists them and a test fails when one changes. The installer records whether a host has labels. A host with no record gets none.
+Each of those names ends in `rule=` and the module's file, bar the AI agent hook rules that sysmon-modular names itself. With labels off, the installer takes the technique out and leaves that. Sites search on those names. `test/sysmon_rule_names.txt` lists them and a test fails when one changes. Labels are off unless the run asks for them.
 
 ## Image loads are matched by path
 

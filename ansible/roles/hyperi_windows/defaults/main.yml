@@ -1,5 +1,5 @@
 ---
-# Present to set the host up, absent to remove what this role put there.
+# Present to set the host up, absent to remove Sysmon, whoever installed it, and what this repo put there.
 hyperi_windows_state: present
 # With the TLS check's removal, removes its log and the records in it too.
 hyperi_windows_purge: false

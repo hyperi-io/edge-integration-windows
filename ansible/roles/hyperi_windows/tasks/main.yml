@@ -19,6 +19,7 @@
     script: "{{ lookup('ansible.builtin.file', hyperi_windows_files ~ '/clean.ps1') }}"
     parameters:
       Path: "{{ hyperi_windows_dest }}"
+      Folder: [sysmon, tls, shared, wef]
   when: hyperi_windows_absent | bool
 
 - name: Check the host

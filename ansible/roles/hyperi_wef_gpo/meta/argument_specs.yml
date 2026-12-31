@@ -52,14 +52,14 @@ argument_specs:
         type: bool
         default: false
       hyperi_wef_gpo_fill_ad_groups:
-        description: Makes an AD group that hyperi_ad_groups names, and puts in and takes out hosts until it matches the inventory. false only compares.
+        description: Has the fleet play make the AD groups in hyperi_ad_groups and match them to the inventory. false only compares.
         type: bool
         default: false
       hyperi_wef_gpo_dest:
         description: Where the scripts go. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\WefGpo'
       hyperi_ad_groups:
-        description: The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+        description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
         type: dict
         default: {}
       hyperi_script_blocks:

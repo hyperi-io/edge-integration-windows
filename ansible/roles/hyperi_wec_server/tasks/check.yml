@@ -10,15 +10,23 @@
         quiet: true
         fail_msg: hyperi_wec_server_log_size_gb is 1 to 1024, and hyperi_script_blocks is true, false or empty.
 
-    - name: Check that each inventory group has hosts and profiles
+    - name: Check the profiles of the AD groups named here
+      vars:
+        hyperi_wec_server_unknown: >-
+          {{ hyperi_wec_server_profile_groups | list
+             | difference(lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json | list + ['no-sysmon']) }}
+      ansible.builtin.assert:
+        that: hyperi_wec_server_unknown | length == 0
+        quiet: true
+        fail_msg: hyperi_wec_server_profile_groups names {{ hyperi_wec_server_unknown | join(', ') }}, which is no profile.
+
+    - name: Check that each inventory group has hosts and one list of profiles
       vars:
         hyperi_wec_server_list: "hyperi_profiles_{{ item | regex_replace('[^A-Za-z0-9_]', '_') }}"
       ansible.builtin.assert:
-        that:
-          - groups[item] | default([]) | length > 0
-          - hostvars[groups[item] | first][hyperi_wec_server_list] is defined
+        that: groups[item] | default([]) | map('extract', hostvars, hyperi_wec_server_list) | select('defined') | unique | length == 1
         quiet: true
-        fail_msg: hyperi_ad_groups names {{ item }}, which has no host or no {{ hyperi_wec_server_list }} in the inventory.
+        fail_msg: hyperi_ad_groups names {{ item }}, which needs a host and one {{ hyperi_wec_server_list }} for all its hosts.
       loop: "{{ hyperi_ad_groups | list }}"
 
     - name: Join the profiles every host sends

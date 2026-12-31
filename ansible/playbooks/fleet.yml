@@ -1,6 +1,7 @@
 ---
 # Checks every host's settings, then sets up the collectors, the group policies and the hosts, in growing batches.
-# windows, windows_collectors and windows_gpo are the inventory's groups. -e hyperi_hosts=canary picks other hosts than windows.
+# windows, windows_collectors and windows_gpo are the inventory's groups. -e hyperi_hosts=canary picks other hosts than windows, by any
+# pattern Ansible takes, and --limit canary leaves the collectors and the group policies out too.
 
 - name: Check that there is a host
   hosts: localhost
@@ -12,9 +13,9 @@
   tasks:
     - name: Stop when no host matches
       ansible.builtin.assert:
-        that: q('ansible.builtin.inventory_hostnames', (hyperi_hosts | default('windows')) ~ ':windows_collectors:windows_gpo') | length > 0
+        that: q('ansible.builtin.inventory_hostnames', hyperi_hosts | default('windows:windows_collectors:windows_gpo')) | length > 0
         quiet: true
-        fail_msg: No host is in the groups {{ hyperi_hosts | default('windows') }}, windows_collectors and windows_gpo.
+        fail_msg: No host is in {{ hyperi_hosts | default('windows, windows_collectors or windows_gpo') }}.
 
 - name: Check the settings of every host
   hosts: "{{ hyperi_hosts | default('windows') }}"
@@ -25,6 +26,16 @@
       ansible.builtin.include_role:
         name: hyperi.windows.hyperi_windows
         tasks_from: check
+
+    # A pattern with a comma or an exclusion in it can't be joined to another.
+    - name: Group the hosts to set up
+      # In the inventory's order, so its first host is the first to change.
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: hyperi_fleet_hosts
+      loop: "{{ ansible_play_hosts_all }}"
+      run_once: true
+      changed_when: false
 
 - name: Check the settings of every collector
   hosts: windows_collectors
@@ -47,7 +58,7 @@
         tasks_from: check
 
 - name: Find who answers
-  hosts: "{{ hyperi_hosts | default('windows') }}:windows_collectors:windows_gpo"
+  hosts: hyperi_fleet_hosts:windows_collectors:windows_gpo
   gather_facts: false
   tasks:
     - name: Call the host
@@ -80,7 +91,6 @@
   hosts: windows_collectors:&hyperi_fleet_answers
   gather_facts: false
   serial: 1
-  max_fail_percentage: 0
   roles:
     - role: hyperi.windows.hyperi_wec_server
 
@@ -92,16 +102,25 @@
     - role: hyperi.windows.hyperi_wef_gpo
 
 - name: Set up the hosts
-  hosts: "{{ hyperi_hosts | default('windows') }}:&hyperi_fleet_answers"
+  hosts: hyperi_fleet_hosts:&hyperi_fleet_answers
   gather_facts: false
   serial: [1, "10%", "50%", "100%"]
   # Ansible reads this before it picks a host, so only -e sets it.
   max_fail_percentage: "{{ hyperi_max_fail_percentage | default(0) }}"
+  pre_tasks:
+    # The percentage doesn't count a host that stops answering, and any_errors_fatal counts it twice and goes on.
+    - name: Stop when too many hosts of the batches before were lost
+      ansible.builtin.assert:
+        that: hyperi_fleet_lost | length * 100 <= hyperi_max_fail_percentage | default(0) | float * ansible_play_hosts_all | length
+        quiet: true
+        fail_msg: "These hosts stopped answering while they were set up: {{ hyperi_fleet_lost | join(', ') }}"
+      vars:
+        hyperi_fleet_lost: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
   roles:
     - role: hyperi.windows.hyperi_windows
 
 - name: End with an error when a host didn't answer
-  hosts: "{{ hyperi_hosts | default('windows') }}:windows_collectors:windows_gpo"
+  hosts: hyperi_fleet_hosts:windows_collectors:windows_gpo
   gather_facts: false
   tasks:
     - name: List the hosts that didn't answer

@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +39,7 @@ GPO = "hyperi_wef_gpo"
 WEC_PATH = ":5985/wsman/SubscriptionManager/WEC,Refresh=60"
 # What a role works out beyond its profiles, and the variable that holds it.
 ALSO = {
+    "hyperi_windows": ("tls_check", "hyperi_windows_tls_check_on"),
     WEC: ("ad_groups", "hyperi_wec_server_pairs"),
     GPO: (
         "policies",
@@ -67,6 +69,39 @@ OWN = [
         "hyperi_windows",
         host={"hyperi_windows_tls_check_minutes": 120},
         error="hyperi_windows_tls_check_minutes is 5 to 60",
+    ),
+    case(
+        "a TLS check every four minutes",
+        "hyperi_windows",
+        host={"hyperi_windows_tls_check_minutes": 4},
+        error="hyperi_windows_tls_check_minutes is 5 to 60",
+    ),
+    case(
+        "a TLS check every hour",
+        "hyperi_windows",
+        host={"hyperi_windows_tls_check_minutes": 60},
+        own=["low", "tls-check"],
+        profiles=["low", "tls-check"],
+        tls_check=True,
+    ),
+    case(
+        "a TLS check that hyperi-agent reports",
+        "hyperi_windows",
+        host={"hyperi_forward": False},
+        own=["low", "tls-check"],
+        tls_check=False,
+    ),
+    case(
+        "a TLS profile nobody made",
+        "hyperi_windows",
+        host={"hyperi_tls_check_profile": "cnsa3"},
+        error="hyperi_tls_check_profile is cnsa2, cnsa2-strict",
+    ),
+    case(
+        "an empty TLS profile",
+        "hyperi_windows",
+        host={"hyperi_tls_check_profile": {}},
+        error="hyperi_tls_check_profile is cnsa2, cnsa2-strict",
     ),
     case(
         "a collector takes what every host has, not its own groups' lists",
@@ -101,7 +136,13 @@ OWN = [
         "an AD group for no inventory group",
         WEC,
         host={"hyperi_ad_groups": {"webservers": r"CORP\Web servers"}},
-        error="names webservers, which has no host or no hyperi_profiles_webservers",
+        error="names webservers, which needs a host and one hyperi_profiles_webservers",
+    ),
+    case(
+        "an AD group for a profile nobody made",
+        WEC,
+        host={"hyperi_wec_server_profile_groups": {"isi": r"CORP\Web servers"}},
+        error="hyperi_wec_server_profile_groups names isi, which is no profile",
     ),
     case(
         "script blocks that are neither true nor false",
@@ -114,6 +155,24 @@ OWN = [
         GPO,
         host={"hyperi_wef_gpo_collectors": []},
         error="Name the collectors hosts send to",
+    ),
+    case(
+        "a Security log below the least Windows takes",
+        GPO,
+        host={"hyperi_wef_gpo_security_log_size_mb": 19},
+        error="hyperi_wef_gpo_security_log_size_mb is 0 or 20 to 2097151",
+    ),
+    case(
+        "a PowerShell log above the most Windows takes",
+        GPO,
+        host={"hyperi_wef_gpo_powershell_log_size_mb": 4096},
+        error="hyperi_wef_gpo_powershell_log_size_mb 1 to 4095",
+    ),
+    case(
+        "one collector that isn't in a list",
+        GPO,
+        host={"hyperi_wef_gpo_collectors": "wec1"},
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
     ),
     case(
         "group policies for every host",
@@ -223,19 +282,27 @@ def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
         top["vars"]["hyperi_windows_profiles"] = given["own"]
     (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
     (folder / "hosts.yml").write_text(json.dumps({"all": top}), encoding="utf-8")
+    # The shared cases are about every OS, and this role about one.
+    return ansible(
+        core, folder, work, "play.yml", "-e", f"hyperi_join_os={given['os']}"
+    )
+
+
+def ansible(
+    core: str, folder: Path, collections: Path, *arguments: str
+) -> tuple[int, str]:
+    """Run ansible-playbook in a folder, and return the exit code and the output."""
     command = [
         *("uv", "tool", "run", "--exclude-newer", "7 days", "--python", CORES[core]),
-        *("--from", f"ansible-core=={core}", "ansible-playbook"),
-        *("-i", "hosts.yml", "play.yml"),
-        # The shared cases are about every OS, and this role about one.
-        *("-e", f"hyperi_join_os={given['os']}"),
+        *("--from", f"ansible-core=={core}", "ansible-playbook", "-i", "hosts.yml"),
+        *arguments,
     ]
     done = subprocess.run(
         command,
         cwd=folder,
         env={
             **os.environ,
-            "ANSIBLE_COLLECTIONS_PATH": str(work),
+            "ANSIBLE_COLLECTIONS_PATH": str(collections),
             "ANSIBLE_NOCOLOR": "1",
             "ANSIBLE_HOME": str(folder / "home"),
         },
@@ -285,6 +352,96 @@ def test_a_host_gets_its_profiles_or_stops(
     for name, _ in ALSO.values():
         if name in given:
             assert found[name] == given[name]
+
+
+# The stand-in roles leave a file named after the host.
+STAND_IN = """
+- ansible.builtin.file:
+    path: "{{ playbook_dir }}/did-{{ inventory_hostname }}"
+    state: touch
+    mode: "0644"
+- ansible.builtin.fail: {msg: It broke}
+  when: breaks | default(false)
+- ansible.builtin.raw: exit
+  vars: {ansible_connection: ssh, ansible_host: 127.0.0.1, ansible_port: 1}
+  when: drops_off | default(false)
+"""
+PING = """from ansible.module_utils.basic import AnsibleModule
+
+AnsibleModule({}).exit_json(ping="pong")
+"""
+BREAKS = {"breaks": True}
+DROPS_OFF = {"drops_off": True}
+SILENT = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_port": 1}
+LENIENT = ("-e", "hyperi_max_fail_percentage=50")
+# The batches are a, b, then c and d, then e. w is a collector and p a policy host.
+# Each row: who goes wrong, the arguments, whether the run succeeds, who it reaches.
+ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]] = {
+    "every host answers": ({}, (), True, "wpabcde"),
+    "a silent host": ({"b": SILENT}, (), False, "wpacde"),
+    "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
+    "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
+    "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),
+    "half of a batch may fail": ({"c": BREAKS}, LENIENT, False, "wpabcde"),
+    "half of a batch may drop off": ({"c": DROPS_OFF}, LENIENT, False, "wpabcde"),
+    "a collector that fails": ({"w": BREAKS}, (), False, "w"),
+    "a collector that drops off": ({"w": DROPS_OFF}, (), False, "w"),
+    "a policy host that drops off": ({"p": DROPS_OFF}, (), False, "wp"),
+    "two hosts by name": ({}, ("-e", "hyperi_hosts=a,b"), True, "wpab"),
+    "every host but one": ({}, ("-e", "hyperi_hosts=windows:!a"), True, "wpbcde"),
+    "a group nobody made": ({}, ("-e", "hyperi_hosts=canray"), False, ""),
+    "one host and no server": ({}, ("--limit", "b"), True, "b"),
+}
+
+
+def roll_out(name: str, work: Path) -> tuple[int, set[str], str]:
+    """Run the fleet play over stand-in roles, and return the hosts it reached."""
+    wrong, arguments, _, _ = ROLLOUTS[name]
+    folder = work / re.sub(r"\W+", "-", name)
+    collections = folder / "ansible_collections"
+    for role in NAMES:
+        tasks = collections / "hyperi" / "windows" / "roles" / role / "tasks"
+        tasks.mkdir(parents=True)
+        (tasks / "main.yml").write_text(STAND_IN, encoding="utf-8")
+        for unused in ("check", "ad_groups"):
+            (tasks / f"{unused}.yml").write_text("[]\n", encoding="utf-8")
+    modules = collections / "ansible" / "windows" / "plugins" / "modules"
+    modules.mkdir(parents=True)
+    (modules / "win_ping.py").write_text(PING, encoding="utf-8")
+    shutil.copy(ROOT / "ansible" / "playbooks" / "fleet.yml", folder)
+    members = {"windows": "abcde", "windows_collectors": "w", "windows_gpo": "p"}
+    inventory = {
+        group: {
+            "hosts": {
+                host: {"ansible_connection": "local", **wrong.get(host, {})}
+                for host in hosts
+            }
+        }
+        for group, hosts in members.items()
+    }
+    (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
+    code, output = ansible(max(CORES), folder, folder, "fleet.yml", *arguments)
+    return code, {path.name[-1] for path in folder.glob("did-*")}, output
+
+
+@pytest.fixture(scope="module")
+def rollouts(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> dict[str, tuple[int, set[str], str]]:
+    """Return every rollout's outcome by its name."""
+    work = tmp_path_factory.mktemp("rollouts")
+    with ThreadPoolExecutor(3) as pool:
+        done = pool.map(lambda name: roll_out(name, work), ROLLOUTS)
+        return dict(zip(ROLLOUTS, done, strict=True))
+
+
+@pytest.mark.parametrize("name", ROLLOUTS)
+def test_a_rollout_stops_where_a_host_is_lost(
+    name: str, rollouts: dict[str, tuple[int, set[str], str]]
+) -> None:
+    _, _, passes, reached = ROLLOUTS[name]
+    code, done, output = rollouts[name]
+    assert (code == 0, done) == (passes, set(reached)), output[-4000:]
 
 
 def options(role: str) -> dict[str, dict[str, Any]]:

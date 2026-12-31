@@ -68,7 +68,7 @@ Describe 'Start-HyperiWefSetup' {
                 [Windows.Forms.Application]::DoEvents()
                 $content = $page.Controls.Find('Content', $true)[0]
                 $fields = $page.Controls.Find('Fields', $true)[0]
-                if ($fields.PreferredSize.Height -gt $content.ClientSize.Height) { "$($page.Text) needs $($fields.PreferredSize.Height) of $($content.ClientSize.Height)" }
+                if ($content.VerticalScroll.Visible) { "$($page.Text) needs $($fields.Height) of $($content.ClientSize.Height)" }
             }
             @($over) | Should -BeNullOrEmpty
         }

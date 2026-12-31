@@ -29,6 +29,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 | Value | Holds |
 |---|---|
 | `ConfigFileHash` | The SHA256 of the level's config file, in upper case |
+| `OverlayFileHash` | The same for each overlay, joined with commas |
 | `Profiles` | The level, then each overlay, joined with commas |
 | `AttackLabels` | `true` or `false`, as `-AttackLabels` |
 
@@ -38,7 +39,7 @@ Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which
 (Get-FileHash .\hyperi-sysmon-medium.xml -Algorithm SHA256).Hash
 ```
 
-Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add a `Profiles` clause too. It holds `medium,web` for the command above, where `iis` counts as `web`. Add one for `AttackLabels` when the command passes it. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
+Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add a `Profiles` clause too. It holds `medium,web` for the command above, where `iis` counts as `web`. Add one for `AttackLabels`, `false` where the command doesn't pass it, and with overlays one for `OverlayFileHash`, which has the hash of each one's file in `overlays\<level>` in the order of `Profiles`. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
 
 In Configuration Manager, create an application with a Script Installer deployment type. Point the content location at the `sysmon` folder and use the two commands above. Set the detection method to a registry setting:
 
@@ -88,6 +89,7 @@ all:
 hyperi_profiles_all: [medium, tls-check]
 hyperi_windows_accept_eula: true
 hyperi_wef_gpo_collectors: [wec01.example.com]
+hyperi_wef_gpo_domain_controller_readers: true
 hyperi_ad_groups:
   webservers: CORP\HyperI web
   sqlservers: CORP\HyperI SQL
@@ -102,11 +104,15 @@ ansible-playbook -i inventories/production hyperi.windows.fleet --check
 ansible-playbook -i inventories/production hyperi.windows.fleet
 ```
 
-The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first host that fails, and `-e hyperi_max_fail_percentage=5` lets 5% of a batch fail. That one works on the command line alone, not in the inventory. A host that doesn't answer is named at the end and the run exits with an error.
+`hyperi_wef_gpo_domain_controller_readers` changes the domain at once, linked or not: it adds NETWORK SERVICE to Event Log Readers, which domain controllers need to forward their Security log.
+
+## Rolling out with Ansible
+
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first batch in which a host fails or stops answering. `-e hyperi_max_fail_percentage=5` lets 5% of a batch fail, or 5% of the hosts stop answering. That one works on the command line alone, not in the inventory. A host that didn't answer from the start is named at the end and the run exits with an error.
 
 The machine you run it from downloads Sysmon once for each batch and copies it to the hosts, so they need no internet access. A path in `hyperi_windows_sysmon_source` has them read a share instead.
 
-`-e hyperi_hosts=canary` runs it for another group. The [group policies](wef.md#setting-it-up) are made and never linked, because linking is your change control step.
+`--limit canary` runs it for the hosts of one group and leaves the collectors and group policies alone. `-e hyperi_hosts=canary` does those too. The [group policies](wef.md#setting-it-up) are made and never linked, because linking is your change control step.
 
 ### Settings
 
@@ -125,7 +131,7 @@ These have the same name and meaning in hyperi-agent and the Linux and macOS int
 Two more are shared by the roles here:
 
 - `hyperi_ad_groups` names the AD group of each inventory group. The collector sends that group's events to it.
-- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` and `jump` do. A script can hold a password. With `false` hosts still send the scripts Windows itself warns of, as every level has those.
+- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` and `jump` in `hyperi_profiles_all` do. A script can hold a password. With `false` hosts still send the scripts Windows itself warns of, as every level has those.
 
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 
@@ -141,7 +147,7 @@ The play also names an inventory group whose profile needs a policy that `hyperi
 
 The collection reaches hosts over OpenSSH, which Windows Server 2019 and later include, with `ansible_connection: ssh` and `ansible_shell_type: cmd`. WinRM works too, with `ansible_connection: psrp`.
 
-An update is a newer collection and another run. A second run of the same one changes nothing.
+An update is a newer collection and another run. Where it changes a group policy that is linked, the play stops there, with the collectors done and the hosts as they were. In your change window, `-e hyperi_wef_gpo_update_linked=true` lets it through. A second run of the same collection changes nothing.
 
 ## TLS check
 
@@ -170,7 +176,7 @@ Every part comes off again and, Sysmon aside, puts back what it changed. A setti
 
 1. Unlink the group policies. Windows then takes their own settings off each host by itself.
 2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check. The TLS check's records stay unless you add `-Purge`. Where the policy is already linked, add `-UpdateLinked` too.
-3. Once every host has restarted, unlink that one and run `New-HyperiWefGpo.ps1 -Uninstall`. It deletes the policies. Add `-AuditReplication`, `-AuditDirectoryChanges` and `-DomainControllerReaders` where you used them, and it undoes those in the domain.
+3. Once every host has restarted, unlink that one and run `New-HyperiWefGpo.ps1 -Uninstall`. It deletes the policies. Add `-AuditReplication`, `-AuditDirectoryChanges` and `-DomainControllerReaders` where you used them, and it undoes those in the domain. Leave one out where Defender for Identity or somebody else set [the same thing](wef.md#domain-changes), as the script can't tell whose it was.
 4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host. It takes Sysmon off altogether, one that was there before ours included. An earlier config or an earlier Sysinternals Sysmon isn't put back. The file with Sysmon's events stays, and the output's `Kept` names it.
 5. Run `Install-HyperiWecServer.ps1 -Uninstall` on each collector. The events in ForwardedEvents stay, and the output says how many. While another subscription is left, the collector's services and firewall rules stay too.
 

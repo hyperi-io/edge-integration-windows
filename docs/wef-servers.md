@@ -80,4 +80,4 @@ A host without a log the profile selects reports it unreadable (event 101), so e
 - `sshd`: everything in Windows' own OpenSSH log. Network sign-ins (4624), sign-ins with other credentials (4648) and the text of each PowerShell script come with it.
 - `rd-gateway`: those three without the OpenSSH log.
 
-`-ScriptBlocks false` leaves the script text out.
+PowerShell writes the text of every script only where a group policy turns it on, so give `New-HyperiWefGpo.ps1` `jump` in `-Profiles` for these servers too. `-ScriptBlocks false` leaves that text out, bar the scripts Windows warns of.

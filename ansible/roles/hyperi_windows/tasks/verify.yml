@@ -28,6 +28,12 @@
         parameters:
           Path: "{{ hyperi_windows_dest }}\\wef\\Test-HyperiWefSetup.ps1"
           Prefix: "{{ hyperi_wef_gpo_prefix | default('HyperI') }}"
+      register: hyperi_windows_checked
+
+    - name: Say what the forwarding check warns of
+      ansible.builtin.debug:
+        msg: "{{ item }}"
+      loop: "{{ hyperi_windows_checked.result | default([], true) | select('match', 'Warn ') | list }}"
 
 - name: Run your own arrival check
   ansible.builtin.include_tasks: "{{ hyperi_windows_arrival_check }}"

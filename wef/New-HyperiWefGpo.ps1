@@ -97,6 +97,7 @@ Also update a GPO that is linked, or that someone edited, to what this run asks 
 Make "<Prefix> removal" and nothing else. At startup it removes the TLS check and the Run key audit
 entries, and puts back each log, WinRM and Event Log Readers as they were. Link it once the other
 GPOs are unlinked, and take it away once every host has restarted. A host keeps the TLS check's records.
+With tls-check in -Profiles it removes that check alone.
 
 .PARAMETER Purge
 With -RemoveFromHosts, remove the TLS check's log and its records too.
@@ -140,6 +141,7 @@ param(
 
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
+    [Parameter(ParameterSetName = 'Hosts')]
     [string[]]$Profiles = @(),
 
     [Parameter(ParameterSetName = 'Wef')]
@@ -240,7 +242,8 @@ $left = @(Get-Name $LeaveOut)
 foreach ($one in @(Get-Name $Profiles) + $left) { if ($names -notcontains $one) { throw "$one is no profile. docs/wef-servers.md lists the names." } }
 foreach ($one in $left) { if ($levels -contains $one) { throw '-LeaveOut takes no level. Name a lower one in -Profiles.' } }
 $asked = @(Get-Name $Profiles | Where-Object { $left -notcontains $_ })
-$TlsCheck = $asked -contains 'tls-check'
+$TlsCheck = $asked -contains 'tls-check' -and -not $RemoveFromHosts
+if ($RemoveFromHosts -and $asked -and "$asked" -ne 'tls-check') { throw '-RemoveFromHosts takes nothing but tls-check in -Profiles.' }
 # These send every script block, so PowerShell has to write them.
 $writesScripts = 'high', 'jump', 'sshd', 'rd-gateway'
 $scripts = if ($ScriptBlocks) { $ScriptBlocks -eq 'true' } else { [bool]@($asked | Where-Object { $writesScripts -contains $_ }).Count }
@@ -482,7 +485,8 @@ if ($TlsCheck) {
 }
 
 if ($RemoveFromHosts) {
-    $undone = [ordered]@{ 'tls\Install-HyperiTlsCheck.ps1' = "-Uninstall$(if ($Purge) { ' -Purge' })"; 'wef\Set-HyperiRunKeyAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiWefHost.ps1' = '-Uninstall' }
+    $undone = [ordered]@{ 'tls\Install-HyperiTlsCheck.ps1' = "-Uninstall$(if ($Purge) { ' -Purge' })" }
+    if (-not $asked) { $undone += [ordered]@{ 'wef\Set-HyperiRunKeyAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiWefHost.ps1' = '-Uninstall' } }
     $plans[$removalName] = @{
         Comment = 'Puts hosts back as they were before the other HyperI group policies.'
         Plan    = @(
@@ -505,6 +509,7 @@ $held = @(foreach ($name in $plans.Keys) {
         if ($links) { "'$name' holds other settings and is linked to $($links -join ' and '). With -UpdateLinked its hosts take the change at their next refresh." }
         elseif ("$($gpo.Description)" -notlike "*$MadeBy" -and "$($gpo.Description)" -notlike "*$MadeBy*, version $(Get-GpoVersion -Gpo $gpo).") { "'$name' wasn't made by this script, or was edited since. -UpdateLinked replaces those settings, or give another -Prefix." }
     })
+if ($wef -and -not $TlsCheck -and (Get-GPO -Server $server -Name $tlsName -ErrorAction SilentlyContinue)) { Write-Warning "'$tlsName' stays as it is, as -Profiles doesn't name tls-check. To take the check off hosts, unlink that one and see -RemoveFromHosts." }
 if ($held) { throw "Nothing was changed:`n$($held -join "`n")" }
 
 $done = foreach ($name in $plans.Keys) {

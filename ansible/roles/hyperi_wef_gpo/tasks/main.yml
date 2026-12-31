@@ -16,7 +16,8 @@
   ansible.windows.win_copy:
     content: "{{ hyperi_tls_check_profile | to_nice_json }}"
     dest: "{{ hyperi_wef_gpo_dest }}\\tls\\profile.json"
-  when: not hyperi_wef_gpo_absent | bool and hyperi_tls_check_profile is mapping
+  register: hyperi_wef_gpo_profile_copied
+  when: not hyperi_wef_gpo_absent | bool and 'tls-check' in hyperi_joined.profiles and hyperi_tls_check_profile is mapping
 
 - name: Make, update or delete the group policies
   ansible.windows.win_powershell:
@@ -24,6 +25,7 @@
     script: "{{ hyperi_wef_gpo_run }}"
     parameters:
       Path: "{{ hyperi_wef_gpo_dest }}\\wef\\New-HyperiWefGpo.ps1"
+      Stale: "{{ hyperi_wef_gpo_copied is changed or hyperi_wef_gpo_profile_copied is changed }}"
       Settings: >-
         {{ {'Uninstall': true} | combine(hyperi_wef_gpo_domain) if hyperi_wef_gpo_absent | bool else
            hyperi_wef_gpo_settings | combine(hyperi_wef_gpo_domain, hyperi_wef_gpo_blocks, hyperi_wef_gpo_lines, hyperi_wef_gpo_tls) }}
@@ -50,10 +52,16 @@
   register: hyperi_wef_gpo_ran
   changed_when: hyperi_wef_gpo_ran.changed or hyperi_wef_gpo_would | bool
 
+- name: Say what the script warns of
+  ansible.builtin.debug:
+    msg: "{{ item }}"
+  loop: "{{ hyperi_wef_gpo_ran.result | default([], true) | select('string') | list }}"
+
 - name: Remove the scripts
   ansible.windows.win_powershell:
     error_action: stop
     script: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/clean.ps1') }}"
     parameters:
       Path: "{{ hyperi_wef_gpo_dest }}"
+      Folder: [wef, tls, shared]
   when: hyperi_wef_gpo_absent | bool

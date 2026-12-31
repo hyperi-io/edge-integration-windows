@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 import yaml
 
+import profile_names
 import wef_build
 
 ROOT = Path(__file__).parent.parent
@@ -167,7 +168,10 @@ def test_level_files_match_the_source() -> None:
 
 def test_every_query_is_in_a_file() -> None:
     held = {rule["id"] for rules in wef_build.lists().values() for rule in rules}
-    assert held == {rule["id"] for rule in wef_build.queries()}
+    rules = wef_build.queries()
+    assert held == {rule["id"] for rule in rules}
+    # The collector's installer knows a query by its number, whichever file has it.
+    assert len({rule["query_id"] for rule in rules}) == len(rules)
 
 
 def test_a_list_is_there_for_each_name_that_has_one() -> None:
@@ -177,8 +181,24 @@ def test_a_list_is_there_for_each_name_that_has_one() -> None:
     assert brought | levels | {"script-blocks"} == {
         path.stem[len("hyperi-wef-") :] for path in SELECTIONS
     }
-    assert names["profiles"]["web"] == names["profiles"]["iis"] == ["iis"]
-    assert names["profiles"]["proxy"] == []
+
+
+def test_a_name_brings_what_the_shared_rules_say() -> None:
+    names = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    brings = {
+        name: {id_ for one in lists for id_ in query_ids(WEF / f"hyperi-wef-{one}.xml")}
+        for name, lists in names["profiles"].items()
+    }
+    for service in profile_names.shared("services"):
+        mine = {service["id"], *service["overlays"]}
+        wanted = {
+            str(rule["query_id"])
+            for rule in wef_build.queries()
+            if "windows" in service["on"] and mine & {*rule["collect"]}
+        }
+        assert brings[service["id"]] == wanted, service["id"]
+        for overlay in service["overlays"]:
+            assert brings[overlay] >= wanted, f"{overlay} without {service['id']}"
 
 
 @pytest.mark.parametrize(
@@ -285,6 +305,7 @@ def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
     )
     (tmp_path / "pin.json").write_text('{"hold": ["win-held"]}', encoding="utf-8")
     monkeypatch.setattr(wef_build, "SHARED", tmp_path)
+    text = wef_build.suppress_xpath(drop)
     marked = '<!-- noise win-live -->\n    <Suppress Path="Security">'
     on_log = 0
     for file, xml in wef_build.outputs().items():
@@ -297,6 +318,8 @@ def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
             if any(select.get("Path") == "Security" for select in query.iter("Select"))
         ]
         assert xml.count(marked) == len(queries), file.name
+        for query in queries:
+            assert text in [rule.text for rule in query.iter("Suppress")]
         on_log += len(queries)
     assert on_log
 
@@ -311,7 +334,8 @@ def test_no_filter_is_longer_than_windows_takes(path: Path) -> None:
             assert ids <= 22, rule.text
             assert len(compared) - ids <= 21, rule.text
             # From the eighth "and" it can return the whole log, with no error.
-            assert (rule.text or "").count(" and ") <= 7, rule.text
+            bare = re.sub(r"\"[^\"]*\"|'[^']*'", "", rule.text or "")
+            assert len(re.findall(r"\band\b", bare)) <= 7, rule.text
 
 
 def event_ids(condition: str) -> set[int] | None:
