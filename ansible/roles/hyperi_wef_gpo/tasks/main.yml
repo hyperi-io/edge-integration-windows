@@ -36,9 +36,7 @@
     hyperi_wef_gpo_settings:
       Profiles: "{{ hyperi_joined.profiles }}"
       LeaveOut: "{{ hyperi_joined.leave_out }}"
-      SubscriptionManager: >-
-        {{ hyperi_wef_gpo_collectors
-           | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
+      SubscriptionManager: "{{ hyperi_wef_gpo_managers }}"
       SecurityLogSizeMB: "{{ hyperi_wef_gpo_security_log_size_mb | int }}"
       PowerShellLogSizeMB: "{{ hyperi_wef_gpo_powershell_log_size_mb | int }}"
       UpdateLinked: "{{ hyperi_wef_gpo_update_linked | bool }}"

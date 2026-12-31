@@ -34,6 +34,12 @@ def case(name: str, role: str, **parts: Any) -> dict[str, Any]:
 
 WEC = "hyperi_wec_server"
 GPO = "hyperi_wef_gpo"
+WEC_PATH = ":5985/wsman/SubscriptionManager/WEC,Refresh=60"
+# What a role works out beyond its profiles, and the variable that holds it.
+ALSO = {
+    WEC: ("ad_groups", "hyperi_wec_server_pairs"),
+    GPO: ("managers", "hyperi_wef_gpo_managers"),
+}
 OWN = [
     case(
         "no licence",
@@ -110,6 +116,22 @@ OWN = [
         GPO,
         groups={"all": {"hyperi_profiles_all": ["low", "compliance"]}},
         profiles=["low", "compliance"],
+        managers=[f"Server=http://wec1{WEC_PATH}"],
+    ),
+    case(
+        "a collector by name and one by its whole address",
+        GPO,
+        host={
+            "hyperi_wef_gpo_collectors": [
+                "wec1.example.com",
+                "Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC",
+            ]
+        },
+        profiles=["medium"],
+        managers=[
+            f"Server=http://wec1.example.com{WEC_PATH}",
+            "Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC",
+        ],
     ),
 ]
 EVERY = [{"role": "hyperi_windows", **shared} for shared in CASES] + OWN
@@ -118,8 +140,8 @@ EVERY = [{"role": "hyperi_windows", **shared} for shared in CASES] + OWN
 def play(role: str) -> list[dict[str, Any]]:
     """Return a play that runs a role's check and prints what it worked out."""
     check = {"name": f"hyperi.windows.{role}", "tasks_from": "check"}
-    shown = "{'joined': hyperi_joined | default({}), 'ad_groups': GROUPS}"
-    shown = shown.replace("GROUPS", "hyperi_wec_server_pairs" if role == WEC else "[]")
+    name, held = ALSO.get(role, ("also", "[]"))
+    shown = f"{{'joined': hyperi_joined | default({{}}), '{name}': {held}}}"
     tasks = [
         {"ansible.builtin.include_role": {**check, "public": True}},
         {
@@ -207,8 +229,9 @@ def test_a_host_gets_its_profiles_or_stops(
     if "profiles" in wanted and not {"low", "medium", "high"} & {*wanted["profiles"]}:
         wanted["profiles"] = ["medium", *wanted["profiles"]]
     assert {name: found["joined"][name] for name in wanted} == wanted
-    if "ad_groups" in given:
-        assert found["ad_groups"] == given["ad_groups"]
+    for name, _ in ALSO.values():
+        if name in given:
+            assert found[name] == given[name]
 
 
 def options(role: str) -> dict[str, dict[str, Any]]:
