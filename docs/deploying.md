@@ -131,11 +131,11 @@ These have the same name and meaning in hyperi-agent and the Linux and macOS int
 Two more are shared by the roles here:
 
 - `hyperi_ad_groups` names the AD group of each inventory group. The computers in it may send the collector that group's extra events.
-- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` in `hyperi_profiles_all` turns both on. A group with `high`, `jump`, `sshd` or `rd-gateway` needs [a policy of its own](#several-collectors-or-policies) for the logging. A script can hold a password. With `false` hosts still send the first part of each script Windows itself warns of, as every level has those.
+- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` in `hyperi_profiles_all` turns both on. A group with `high`, `jump`, `sshd` or `rd-gateway` needs [a policy of its own](#several-collectors-or-policies) for the logging. A script can hold a password. With `false` hosts still send the first part of each script Windows itself warns of.
 
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 
-The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match their direct members to the inventory. It changes a group it made and no other. It takes nobody out while a host of the inventory has no account it can find. A host sees a new group after a restart.
+The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match their direct members to the inventory. It changes a group it made and no other. A host sees a new group after a restart.
 
 ### Several collectors or policies
 

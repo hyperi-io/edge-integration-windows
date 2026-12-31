@@ -33,6 +33,8 @@ flowchart LR
 
 Why the configs look the way they do is in [Sysmon design notes](sysmon-design-notes.md). Deploying with Configuration Manager, Intune or Ansible is in [deploying](deploying.md).
 
+## Install it
+
 Run the installer from an elevated Windows PowerShell session, in a copy of the `sysmon` folder:
 
 ```powershell
@@ -72,7 +74,7 @@ The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Recorded
 | Overlay | Adds |
 |---|---|
 | `directory` | Every raw disk read and writes to NTDS and SYSVOL |
-| `web` | What a web server starts and the programs and pages it writes |
+| `web` | What a web server starts, and programs and pages it writes |
 | `database` | What SQL Server starts and the programs it writes |
 | `developer` | What dev tools start and files that make them run code |
 | `connections` | Every connection the level doesn't exclude |
