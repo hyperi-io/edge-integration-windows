@@ -9,6 +9,7 @@ import argparse
 import os
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
 import time
@@ -70,13 +71,16 @@ SETUP_COMPLETE = (
     "powershell.exe -NoProfile -ExecutionPolicy Bypass"
     " -File C:\\Windows\\Setup\\Scripts\\first.ps1\r\n"
 )
-# What a VM that never answered says about its first start.
+# What a VM says about its first start, its last ones and a crash.
 LOGS = (
     "first-start.log",
-    "Windows/Panther/UnattendGC/setupact.log",
-    "Windows/Panther/UnattendGC/setuperr.log",
+    "Windows/Panther/UnattendGC/setup*.log",
     "Windows/Setup/State/State.ini",
+    "Windows/System32/LogFiles/Srt/*.txt",
     "Windows/System32/winevt/Logs/System.evtx",
+    "Windows/System32/winevt/Logs/Microsoft-Windows-GroupPolicy%4Operational.evtx",
+    "Windows/System32/winevt/Logs/Microsoft-Windows-Sysmon%4Operational.evtx",
+    "Windows/Minidump/*.dmp",
 )
 # What tells Windows it's a guest. Without it each clock read leaves the VM, and a busy
 # host can stop a processor for longer than Windows allows.
@@ -134,24 +138,41 @@ def prepare(disk: Path, image: Path, files: dict[str, str]) -> None:
             path.write_text(text, encoding="utf-8")
 
 
+def crash(dump: Path) -> str:
+    """Return a crash dump's stop code and its four parameters."""
+    with dump.open("rb") as file:
+        start = file.read(0x60)
+    code, *values = struct.unpack_from("<I4x4Q", start, 0x38)
+    return f"stop code 0x{code:X}, {', '.join(f'0x{value:X}' for value in values)}"
+
+
 def keep_logs(disk: Path) -> None:
-    """Power a VM off, copy its setup logs beside its disk and print their ends."""
-    process = int(disk.with_suffix(".pid").read_text(encoding="ascii"))
-    os.kill(process, signal.SIGTERM)
-    while Path(f"/proc/{process}").exists():
-        time.sleep(1)
+    """Power a VM off, copy its logs beside its disk and print the ends of them."""
+    running = disk.with_suffix(".pid")
+    if running.exists():
+        process = int(running.read_text(encoding="ascii"))
+        os.kill(process, signal.SIGTERM)
+        while Path(f"/proc/{process}").exists():
+            time.sleep(1)
     kept = disk.with_name(f"{disk.stem}-logs")
     kept.mkdir()
     with windows_drive(disk, "ro") as drive:
-        for name in LOGS:
-            if (drive / name).exists():
-                shutil.copyfile(drive / name, kept / name.replace("/", "-"))
-            else:
-                print(f"{disk.stem} has no {name}")
+        for pattern in LOGS:
+            found = list(drive.glob(pattern, case_sensitive=False))
+            for log in found:
+                name = str(log.relative_to(drive)).replace("/", "-")
+                shutil.copyfile(log, kept / name)
+            if not found:
+                print(f"{disk.stem} has no {pattern}")
+        for dump in drive.glob("Windows/M*/*.dmp", case_sensitive=False):
+            print(f"{disk.stem} {dump.name}: {crash(dump)}")
+        for dump in drive.glob("Windows/MEMORY.DMP", case_sensitive=False):
+            print(f"{disk.stem} {dump.name}: {crash(dump)}")
     for log in sorted(kept.iterdir()):
-        if log.suffix != ".evtx":
-            text = log.read_text(encoding="utf-8", errors="replace")
-            print(f"--- {disk.stem} {log.name}", *text.splitlines()[-40:], sep="\n")
+        if log.suffix in (".log", ".txt", ".ini"):
+            coded = "utf-16" if log.read_bytes()[:2] == b"\xff\xfe" else "utf-8"
+            text = log.read_text(encoding=coded, errors="replace")
+            print(f"--- {disk.stem} {log.name}", *text.splitlines()[-60:], sep="\n")
 
 
 def connect(tap: str) -> None:
@@ -222,17 +243,8 @@ def wait_for_ssh(address: str, key: Path, disk: Path, minutes: int) -> None:
     raise SystemExit(f"No SSH on {address} after {minutes} minutes: {answer.stderr}")
 
 
-def main() -> None:
+def start_all(given: argparse.Namespace) -> None:
     """Prepare and start each VM, then wait for them all."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("vms", nargs="+", help="name:number, its address's end")
-    parser.add_argument("--image", type=Path, required=True)
-    parser.add_argument("--folder", type=Path, required=True)
-    parser.add_argument("--key", type=Path, required=True, help="the private key")
-    parser.add_argument("--dns", required=True, help="the domain controller's address")
-    parser.add_argument("--memory", type=int, default=5)
-    parser.add_argument("--cores", type=int, default=2)
-    given = parser.parse_args()
     public_key = given.key.with_suffix(".pub").read_text(encoding="utf-8").strip()
     disks = {}
     for name, number in (vm.split(":") for vm in given.vms):
@@ -251,6 +263,29 @@ def main() -> None:
         start(disk, int(number), given.memory, given.cores)
     for address, disk in disks.items():
         wait_for_ssh(address, given.key, disk, minutes=12)
+
+
+def main() -> None:
+    """Start VMs, or keep the logs of the ones in a folder."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    logs = commands.add_parser("logs", help="power every VM off and keep its logs")
+    logs.add_argument("--folder", type=Path, required=True)
+    begin = commands.add_parser("start", help="start VMs and wait for them")
+    begin.add_argument("vms", nargs="+", help="name:number, its address's end")
+    begin.add_argument("--image", type=Path, required=True)
+    begin.add_argument("--folder", type=Path, required=True)
+    begin.add_argument("--key", type=Path, required=True, help="the private key")
+    begin.add_argument("--dns", required=True, help="the domain controller's address")
+    begin.add_argument("--memory", type=int, default=5)
+    begin.add_argument("--cores", type=int, default=2)
+    given = parser.parse_args()
+    if given.command == "start":
+        start_all(given)
+        return
+    for disk in sorted(given.folder.glob("*.qcow2")):
+        if not disk.with_name(f"{disk.stem}-logs").exists():
+            keep_logs(disk)
 
 
 if __name__ == "__main__":

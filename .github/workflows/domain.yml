@@ -62,7 +62,7 @@ jobs:
           } >> "$GITHUB_ENV"
           ssh-keygen -q -t ed25519 -N '' -f /vm/key
           read -ra vms <<< "$VMS"
-          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py "${vms[@]}" --image /vm/server.vhdx --folder /vm --key /vm/key --dns 10.99.0.10
+          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py start "${vms[@]}" --image /vm/server.vhdx --folder /vm --key /vm/key --dns 10.99.0.10
       - name: Make the domain
         timeout-minutes: 30
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
@@ -112,6 +112,7 @@ jobs:
             sleep 25
           done
           sudo dmesg | grep -iE 'kvm|br0|tap' | tail -n 40 || true
+          sudo python3 test/windows_vm.py logs --folder /vm || true
           sudo chmod -R a+rX /vm/*.ppm /vm/*-logs || true
           free -m
           df -h /
