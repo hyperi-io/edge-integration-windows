@@ -106,7 +106,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 - Event 104: the host reached the subscription manager. Windows doesn't write one each time.
 - Event 100: it created the subscription, so it reached a collector.
 - Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the WEF client GPO applied. A host that sends everything but Security events needs that restart. A domain controller needs `-DomainControllerReaders` before it.
-- Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` from the newest release with the same settings as before. For `hyperi-wef-tls-check`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
+- Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` from the newest release with the same settings as before. With error 5004 it can read none of the subscription's logs. Ours each read one that every host has.
 - Event 103: it left the subscription.
 - Event 105: it couldn't reach the subscription manager. The message gives the address and an error code. Code 5 (access denied) usually means the subscription doesn't allow the host's group.
 - Event 107: it has no certificate from the CA that `IssuerCA` names and doesn't use that address.

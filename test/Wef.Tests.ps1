@@ -548,8 +548,22 @@ Describe 'Install-HyperiWecServer' {
             [xml]$subscription = Get-Content -LiteralPath (Join-Path $Folder "$Id.xml") -Raw
             $root = $subscription.Subscription
             [xml]$query = $root.Query.'#cdata-section'
-            [pscustomobject]@{ Root = $root; Ids = @($query.QueryList.Query | ForEach-Object { $_.Id }); Query = $query }
+            # 1000 is the installer's own, in a list that doesn't read System.
+            [pscustomobject]@{ Root = $root; Ids = @($query.QueryList.Query | ForEach-Object { $_.Id } | Where-Object { $_ -ne '1000' }); Query = $query }
         }
+    }
+
+    It 'has every host read one log of each subscription, whatever its role' {
+        $folder = Join-Path $TestDrive 'readable'
+        & $script:Installer -Profiles low, tls-check -ProfileGroups 'iis=S-1-5-21-1-2-3-1', 'file=S-1-5-21-1-2-3-3', 'mssql=S-1-5-21-1-2-3-7' -SubscriptionPath $folder | Out-Null
+        $written = @(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { Get-Written -Folder $folder -Id $_.BaseName })
+        $written.Count | Should -BeGreaterThan 5
+        foreach ($one in $written) { @($one.Query.SelectNodes("//Select[@Path='System']")).Count | Should -BeGreaterThan 0 -Because $one.Root.SubscriptionId }
+        $extra = @($written | ForEach-Object { $_.Query.SelectNodes("//Query[@Id='1000']") })
+        $extra | Should -Not -BeNullOrEmpty
+        # An error for the query itself would read as no event found.
+        Get-WinEvent -FilterXml "<QueryList>$($extra[0].OuterXml)</QueryList>" -ErrorAction SilentlyContinue -ErrorVariable said | Should -BeNullOrEmpty
+        $said[0].FullyQualifiedErrorId | Should -BeLike 'NoMatchingEventsFound*'
     }
 
     It 'splits the <Level> level into an urgent and a bulk subscription' -ForEach @(

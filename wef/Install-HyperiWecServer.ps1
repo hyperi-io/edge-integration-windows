@@ -230,6 +230,14 @@ function Get-QueryText {
     $document = New-Object Xml.XmlDocument
     $list = $document.CreateElement('QueryList')
     foreach ($query in $Queries) { [void]$list.AppendChild($document.ImportNode($query, $true)) }
+    # A host that can read none of a subscription's logs can't make it, and a Server 2025 collector then takes
+    # nothing at all from that host (error 2150859263). Every host has System, and this matches no event in it.
+    if (-not $list.SelectSingleNode("Query/Select[@Path='System']")) {
+        $extra = $document.CreateElement('Query')
+        $extra.SetAttribute('Id', '1000')
+        $extra.InnerXml = "<Select Path=`"System`">*[System[Provider[@Name='HyperI-None']]]</Select>"
+        [void]$list.AppendChild($extra)
+    }
     $text = $list.OuterXml
     if ($text.Contains(']]>')) { throw "A wef/ selection holds ]]>, which ends the subscription's CDATA section" }
     return $text

@@ -41,7 +41,7 @@ Domain controllers send `ad-ds` and `dns-server`, which have:
 - a database moved, created or detached, as a copy of the directory made with ntdsutil does
 - the DNS server's zones, records and plug-ins
 
-A host without the DNS Server role has no such logs and couldn't create the subscription (event 102), so only domain controllers and the hosts of your group send it.
+Only domain controllers and the hosts of your group send it, as a host without the DNS Server role has no such logs.
 
 A DNS server that isn't a domain controller can't hold AD-integrated zones, only file-backed ones. To include it:
 
@@ -61,7 +61,7 @@ Every level forwards AD CS starts, stops and changes to its settings, permission
 
 ## Web and SQL servers
 
-A host without a log the profile selects reports it unreadable (event 101 or 102), so each of these goes to an AD group alone.
+A host without a log the profile selects reports it unreadable (event 101), so each of these goes to an AD group alone.
 
 - `iis`: ASP.NET ViewState failures (1316) and unhandled exceptions (1309), IIS worker crashes and hangs, and IIS configuration changes (29). A 1316 whose reason is "Viewstate was invalid" can mean that a payload signed with the site's machine key got through, which takes a stolen key. Look at what the worker process did next. Windows ships the IIS-Configuration Operational log off and readable by Administrators alone. On each server, turn it on and let Event Log Readers read it, then restart WinRM:
 
