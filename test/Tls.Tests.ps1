@@ -402,6 +402,8 @@ Describe 'a run' {
         # Windows holds the account's user folder until a restart, which a test can't do.
         $folderLeft = Test-Path -LiteralPath "$env:SystemRoot\ServiceProfiles\HyperITlsCheck"
         if ($folderLeft -and "$warned" -notlike '*HyperITlsCheck stays until you run this again after a restart*') { throw 'Uninstall left a user folder and did not say so' }
+        $fileLeft = Test-Path -LiteralPath "$env:SystemRoot\System32\winevt\Logs\$($script:Log).evtx"
+        if ($fileLeft -and "$warned" -notlike "*$($script:Log).evtx stays until you run this again after a restart*") { throw 'Uninstall left the log file and did not say so' }
         $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
         if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
     }

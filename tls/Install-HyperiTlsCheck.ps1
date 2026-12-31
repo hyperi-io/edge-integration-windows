@@ -23,7 +23,7 @@ How often the check runs, up to an hour. The first run after 24 hours sends ever
 
 .PARAMETER Uninstall
 Remove the task, the service, the files, the saved results and the log with its records. Windows holds the account's user folder
-until a restart, so run it again after one to delete that too.
+and the empty log file until a restart, so run it again after one to delete those too.
 
 .EXAMPLE
 .\Install-HyperiTlsCheck.ps1
@@ -228,6 +228,15 @@ if ($Uninstall) {
     if ((Test-Path -LiteralPath $LogKey) -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
         Remove-EventLog -LogName $LogName
         $changes.Add("$LogName log")
+    }
+    # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
+    $logFile = @('Sysnative', 'System32' | ForEach-Object { Join-Path $env:SystemRoot "$_\winevt\Logs\$LogName.evtx" } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+    if ($logFile -and $PSCmdlet.ShouldProcess($logFile, 'Delete')) {
+        try {
+            [IO.File]::Delete($logFile)
+            $changes.Add('log file')
+        }
+        catch { Write-Warning "$logFile stays until you run this again after a restart, and holds no records: $($_.Exception.Message)" }
     }
     return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); LastResult = $null }
 }

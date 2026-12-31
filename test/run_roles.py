@@ -18,8 +18,11 @@ STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_sta
 ABSENT = [f"{name}=absent" for name in STATES]
 # In quotes, as the host's cmd.exe would end the command at the first ampersand.
 STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
-# The TLS check's account has a folder that Windows holds until a restart.
-HELD = r"file C:\Windows\ServiceProfiles\HyperITlsCheck"
+# Windows holds the TLS check's log and its account's folder until a restart.
+HELD = {
+    r"file C:\Windows\ServiceProfiles\HyperITlsCheck",
+    r"file C:\Windows\System32\winevt\Logs\HyperI-Compliance.evtx",
+}
 
 
 def inventory(given: argparse.Namespace, work: Path) -> str:
@@ -159,7 +162,7 @@ def main() -> None:
             changed = play(hosts, *arguments)
             if bool(changed) != changes:
                 wrong.append(f"The {name} changed {sorted(changed)}")
-        after = state(given, work) - {HELD}
+        after = state(given, work) - HELD
         if before != after:
             left = "\n".join(f"+ {line}" for line in sorted(after - before))
             gone = "\n".join(f"- {line}" for line in sorted(before - after))

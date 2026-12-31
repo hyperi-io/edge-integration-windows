@@ -166,7 +166,7 @@ Every part comes off again and, Sysmon aside, puts back what it changed. A setti
 
 A Linux collector's account goes with `New-HyperiCollectorIdentity.ps1 -Uninstall -CollectorFqdn <name>`.
 
-With Ansible, unlink the group policies and run this once. It does the rest on every host it reaches, and then you can take the hosts out of the inventory:
+With Ansible, unlink the group policies and run this once. It does the rest on every host it reaches. Where the TLS check was on, run it once more after a restart, as Windows holds the check's log file until then. Then take the hosts out of the inventory:
 
 ```console
 ansible-playbook -i inventories/production hyperi.windows.fleet -e hyperi_windows_state=absent -e hyperi_wec_server_state=absent -e hyperi_wef_gpo_state=absent
