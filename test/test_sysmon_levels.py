@@ -47,7 +47,13 @@ def found(root: ET.Element, event: str, onmatch: str = "include") -> list[str]:
 
 def test_a_new_program_logs_once_under_its_event_29_name() -> None:
     root = config(
-        include("FileCreate", ending(".ps1"), ending(".exe"), ending(".dll")),
+        include(
+            "FileCreate",
+            ending(".scr", T),
+            ending(".ps1"),
+            ending(".exe"),
+            ending(".dll"),
+        ),
         include(
             "FileExecutableDetected",
             image("winword.exe", T),
@@ -58,9 +64,10 @@ def test_a_new_program_logs_once_under_its_event_29_name() -> None:
     )
     sysmon_levels.log_programs_once(root)
     assert found(root, "FileCreate") == [
-        "end with .ps1",
+        f"end with .scr [{T}]",
         f"end with .pdf.exe [{T}]",
         f"image winword.exe && end with .exe [{T}]",
+        "end with .ps1",
         "end with .exe",
         "end with .dll",
     ]
@@ -92,6 +99,34 @@ def test_what_event_11_cannot_hold_stops_the_build(
 ) -> None:
     with pytest.raises(ValueError, match=said):
         sysmon_levels.log_programs_once(config(*filters))
+
+
+def test_a_level_that_logs_all_of_an_event_stops_the_build() -> None:
+    lower = config(exclude("ImageLoad", image("a")))
+    upper = config(include("ImageLoad", image("b")))
+    with pytest.raises(ValueError, match="only the lower level logs every ImageLoad"):
+        sysmon_levels.nest(lower, upper)
+
+
+@pytest.mark.parametrize(
+    ("known", "expected"),
+    [
+        pytest.param([image("a", T), image("b", T)], True, id="each half"),
+        pytest.param([image("a", T)], False, id="one half"),
+        pytest.param([image("a", T), image("b")], False, id="another name"),
+    ],
+)
+def test_an_either_or_rule_is_covered_only_by_both_halves(
+    known: Sequence[str], expected: bool
+) -> None:
+    rule = f'<Rule groupRelation="or">{image("a", T)}{image("b", T)}</Rule>'
+    (item,) = sysmon_levels.rules(
+        config(include("ImageLoad", rule)), "ImageLoad", "include"
+    )
+    rules = sysmon_levels.rules(
+        config(include("ImageLoad", *known)), "ImageLoad", "include"
+    )
+    assert sysmon_levels.covered(item, list(rules)) is expected
 
 
 def test_turn_off_leaves_a_filter_that_logs_nothing() -> None:

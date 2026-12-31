@@ -121,12 +121,18 @@ def log_programs_once(root: ET.Element) -> None:
         for rule in programs_made(block)
     ]
     for block in blocks(root, "FileCreate", "include"):
-        for at, item in enumerate(block):
-            if isinstance(item.tag, str) and tests_of(item) == [EXE]:
-                block[at:at] = made
-                for new in blocks(root, "FileExecutableDetected", "include"):
-                    leave_programs_to_event_11(new)
-                return
+        if [EXE] in [tests_of(item) for item in items(block)]:
+            # A rule with no name on a folder would match some of them first.
+            first = next(
+                item
+                for item in items(block)
+                if not name_of(item) or tests_of(item) == [EXE]
+            )
+            at = list(block).index(first)
+            block[at:at] = made
+            for new in blocks(root, "FileExecutableDetected", "include"):
+                leave_programs_to_event_11(new)
+            return
     raise ValueError("the config logs no .exe as a file made")
 
 
@@ -137,24 +143,39 @@ def turn_off(root: ET.Element, event: str) -> None:
     new_filter(root, event, "include")
 
 
-def covered(item: ET.Element, known: Sequence[tuple[set[Test], str]]) -> bool:
-    """Return whether a rule as wide or wider gives the event the same name."""
-    tests, name = set(tests_of(item)), name_of(item)
-    return any(wider <= tests and its == name for wider, its in known)
+def ways(item: ET.Element) -> list[set[Test]]:
+    """Return the sets of conditions that each make a rule match."""
+    tests = tests_of(item)
+    if item.tag == "Rule" and item.get("groupRelation") != "and":
+        return [{test} for test in tests]
+    return [set(tests)]
+
+
+def covered(item: ET.Element, known: Sequence[ET.Element]) -> bool:
+    """Return whether rules as wide or wider give the event the same name."""
+    wider = [
+        way for rule in known if name_of(rule) == name_of(item) for way in ways(rule)
+    ]
+    return all(any(other <= way for other in wider) for way in ways(item))
 
 
 def nest(lower: ET.Element, upper: ET.Element) -> None:
     """Make a level log all that the one below it does.
 
     The upper one gets the rules it lacks, and the lower one the exclusions.
+
+    Raises:
+        ValueError: If the lower one logs an event in full and the upper one doesn't.
     """
     events = {e.tag for e in lower.iter() if e.get("onmatch")}
     for event in sorted(events):
         wanted = list(rules(lower, event, "include"))
         if not wanted and blocks(lower, event, "include"):
             continue
+        if not wanted and blocks(upper, event, "include"):
+            raise ValueError(f"only the lower level logs every {event}")
         for block in blocks(upper, event, "include")[:1]:
-            known = [(set(tests_of(i)), name_of(i)) for i in items(block)]
+            known = items(block)
             lacks = [item for item in wanted if not covered(item, known)]
             # Ahead of the rules on any program or folder, which would match first.
             block[:0] = copy.deepcopy(lacks)

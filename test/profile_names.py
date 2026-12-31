@@ -9,9 +9,16 @@ PROFILES = Path(__file__).parent.parent / "shared" / "rules" / "profiles"
 
 
 def shared(kind: str) -> list[Mapping[str, Any]]:
-    """Return the shared profile names of one kind, `labels` or `services`."""
+    """Return the shared profile names of one kind, `labels` or `services`.
+
+    Raises:
+        ValueError: If the file has another format.
+    """
     path = PROFILES / f"{kind}.json"
-    return json.loads(path.read_text(encoding="utf-8"))[kind]
+    file = json.loads(path.read_text(encoding="utf-8"))
+    if file["format"] != 1:
+        raise ValueError(f"{path} has format {file['format']}, and this build reads 1")
+    return file[kind]
 
 
 def render(

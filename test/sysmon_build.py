@@ -389,7 +389,8 @@ def profiles() -> str:
     ]
     found = {name: [name] if name in have else [] for name in labels}
     for service in profile_names.shared("services"):
-        found[service["id"]] = [name for name in service["overlays"] if name in have]
+        here = have if "windows" in service["on"] else []
+        found[service["id"]] = [name for name in service["overlays"] if name in here]
     return profile_names.render("test/sysmon_build.py", LEVELS, found)
 
 
@@ -745,10 +746,15 @@ def write_all(folder: Path) -> list[Path]:
         The files written.
     """
     configs = built(folder)
+    with tempfile.TemporaryDirectory() as scratch:
+        # All of them first, so one that is wrong leaves the folder as it was.
+        for number, root in enumerate(configs.values()):
+            trial = Path(scratch, f"{number}.xml")
+            write(root, trial)
+            validate(trial)
     for path, root in configs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         write(root, path)
-        validate(path)
     names = folder / "hyperi-profiles.json"
     names.write_text(profiles(), encoding="utf-8", newline="\n")
     return [*configs, names]

@@ -713,6 +713,10 @@ Describe 'a run' {
         $changed.Changed | Should -Be 'profile.json', 'task'
         $summary = (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]
         $summary['profile']['name'], $summary['report']['interval_secs'] | Should -Be 'ours', 1800
+        $strict = & $script:Installer -TlsCheckProfile cnsa2-strict
+        $strict.Changed | Should -Be 'profile.json', 'task'
+        (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]['profile']['name'] | Should -BeExactly 'cnsa2-strict'
+        [void](& $script:Installer -TlsCheckProfilePath $own -IntervalMinutes 30)
         [IO.File]::WriteAllText($own, '[1]')
         { & $script:Installer -TlsCheckProfilePath $own } | Should -Throw '*ended with 1*'
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'

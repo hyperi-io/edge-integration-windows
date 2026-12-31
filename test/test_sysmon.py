@@ -242,10 +242,7 @@ def test_heavier_level_logs_what_the_lighter_does(
         assert included or sysmon_levels.blocks(heavy, event, "exclude"), (
             f"{heavier} has no {event} filter, and {lighter} has one"
         )
-        known = [
-            (set(sysmon_levels.tests_of(rule)), sysmon_levels.name_of(rule))
-            for rule in sysmon_levels.rules(heavy, event, "include")
-        ]
+        known = list(sysmon_levels.rules(heavy, event, "include"))
         for rule in wanted if included else []:
             assert sysmon_levels.covered(rule, known), (
                 f"{heavier} drops {event} {sysmon_levels.tests_of(rule)}"
@@ -1074,8 +1071,6 @@ AUTOMATIC = "DWORD (0x00000002)"
 TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
 TASKMGR = r"C:\Windows\System32\Taskmgr.exe"
 LSASS = r"C:\Windows\System32\lsass.exe"
-# Where a normal call trace starts.
-NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9f0f4"
 MININT = rf"{CONTROL}\Control\MiniNt"
 WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
 SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
@@ -1173,6 +1168,7 @@ TLS_CHECK = r"C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1"
 PACKAGES = r"C:\src\venv\Lib\site-packages"
 SSH_KEYS = r"C:\ProgramData\ssh\administrators_authorized_keys"
 BUILD = r"C:\src\a.exe"
+# Where a normal call trace starts.
 NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9d4c4"
 DROPPED = r"C:\Users\Public\a.exe"
 SAVED = r"C:\Users\a\Downloads\a"
@@ -2008,7 +2004,7 @@ def test_overlay_never_logs_less(
     for (event, onmatch), rules in before.items():
         if onmatch == "include" and (event, "include") in after:
             assert rules <= after[(event, "include")], f"{name} drops {event} includes"
-        if onmatch == "exclude" and name != "dns-lookups":
+        if onmatch == "exclude":
             assert after.get((event, "exclude"), set()) <= rules, (
                 f"{name} adds {event} exclusions"
             )

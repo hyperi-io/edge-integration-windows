@@ -25,7 +25,7 @@ param(
     [string]$OutputFolder = (Join-Path $PSScriptRoot 'out'),
     [string]$Prefix = 'HyperI',
     [string]$OrganizationalUnit = 'WEF test',
-    [string[]]$Only
+    [ValidateSet('gpmc-gpos', 'gpmc-linked', 'audit-force', 'audit-startup', 'client-manager', 'client-group', 'client-service', 'aduc-auditing', 'forwarding-log')][string[]]$Only
 )
 
 Set-StrictMode -Version 3.0

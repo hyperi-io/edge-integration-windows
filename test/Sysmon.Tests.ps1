@@ -23,6 +23,12 @@ BeforeDiscovery {
 
     # Trigger and Match get one argument: Marker, unique to the test, Level, and
     # ProcessId, the process that ran the trigger. Match gets the Event fields too.
+    $saveProgram = {
+        param($t)
+        $path = Join-Path $env:TEMP "$($t.Marker).exe"
+        Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
+        Remove-Item -LiteralPath $path
+    }
     $Detections = @(
         @{
             Name    = 'account discovery: whoami'
@@ -352,6 +358,16 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.QueryName -like "$($t.Marker).live.com" }
         }
         @{
+            Name    = 'DNS query by curl.exe, which low leaves to the dns-lookups overlay'
+            EventId = 22
+            Fires   = 'medium', 'high'
+            Trigger = {
+                param($t)
+                & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 5 "https://$($t.Marker).example.com/"
+            }
+            Match   = { param($t) $t.Event.QueryName -like "$($t.Marker)*" -and $t.Event.Image -like '*\curl.exe' }
+        }
+        @{
             Name    = 'network connection from PowerShell'
             EventId = 3
             Fires   = 'low', 'medium', 'high'
@@ -404,7 +420,7 @@ BeforeDiscovery {
             }
             Match   = {
                 param($t)
-                $t.Event.ImageLoaded -like '*\taskschd.dll' -and $t.Event.ProcessId -eq $t.TaskId -and $t.Event.RuleName -like '*T1053*'
+                $t.Event.ImageLoaded -like '*\taskschd.dll' -and $t.Event.ProcessId -eq $t.TaskId -and ($t.Level -ne 'high' -or $t.Event.RuleName -like '*T1053*')
             }
         }
         @{
@@ -488,25 +504,15 @@ BeforeDiscovery {
             Name    = 'program saved'
             EventId = 11
             Fires   = 'low', 'medium', 'high'
-            Trigger = {
-                param($t)
-                $path = Join-Path $env:TEMP "$($t.Marker).exe"
-                Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
-                Remove-Item -LiteralPath $path
-            }
+            Trigger = $saveProgram
             Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).exe" }
         }
         @{
             Name    = 'program saved, a second event with its hash'
             EventId = 29
             Fires   = @('high')
-            Trigger = {
-                param($t)
-                $path = Join-Path $env:TEMP "$($t.Marker).exe"
-                Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
-                Remove-Item -LiteralPath $path
-            }
-            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).exe" }
+            Trigger = $saveProgram
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).exe" -and $t.Event.Hashes -like '*SHA256=*' }
         }
         # High logs pipes with no include rule, so no rule names those events.
         @{
@@ -879,6 +885,7 @@ Describe 'Install-HyperiSysmon records what it loaded' {
         @{ List = 'another order'; Asked = @{ Profiles = 'mssql', 'dns-lookups', 'web', 'low' } }
         @{ List = 'one text, as powershell -File passes it'; Asked = @{ Profiles = 'Web, low,dns-lookups,database' } }
         @{ List = 'a longer list with the rest left out'; Asked = @{ Profiles = 'low', 'iis', 'dns-lookups', 'mssql', 'developer'; LeaveOut = 'developer' } }
+        @{ List = 'a list with one service of an overlay left out and another kept'; Asked = @{ Profiles = 'low', 'iis', 'apache', 'dns-lookups', 'mssql'; LeaveOut = 'apache' } }
     ) {
         (& $script:Installer @Asked -AttackLabels true -AcceptEula).Action | Should -Be 'Unchanged'
     }
@@ -984,8 +991,9 @@ Describe 'Install-HyperiSysmon -AttackLabels false' {
     It 'leaves the record alone where a config fails to load' {
         $newer = Join-Path $TestDrive 'newer.xml'
         New-NewerConfig -From $script:Low -To $newer
+        $before = "$(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon')"
         { & $script:Installer -ConfigPath $newer -AttackLabels true -AcceptEula } | Should -Throw
-        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'false'
+        "$(Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon')" | Should -Be $before
     }
 
     It 'reads a read-only config' {
@@ -1356,6 +1364,7 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
 
     AfterAll {
         & $script:Installer -Uninstall | Out-Null
+        Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart | Out-Null
     }
 
     It 'loads the config into it' {
@@ -1373,5 +1382,10 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
     It 'leaves it in place and installs no Sysinternals Sysmon' {
         (Get-CimInstance -ClassName Win32_Service -Filter "Name='Sysmon'").PathName | Should -BeLike '*\system32\sysmon.exe*'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
+    }
+
+    It 'leaves the feature on with -Uninstall, as somebody else turned it on' {
+        (& $script:Installer -Uninstall).Action | Should -Be 'Uninstalled'
+        (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State | Should -Be 'Enabled'
     }
 }

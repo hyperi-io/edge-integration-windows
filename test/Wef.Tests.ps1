@@ -1259,6 +1259,13 @@ Describe 'Collector on Windows Server 2019 and later' {
 
     It 'keeps its notes where Windows will not put a grant back' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        # A grant to WinRM alone is there before the setup, so there is one to put back.
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+            & netsh.exe http delete urlacl "url=$url" | Out-Null
+            & netsh.exe http add urlacl "url=$url" 'sddl=D:(A;;GX;;;S-1-5-80-569256582-2953403351-2909559716-1301513147-412116970)' | Out-Null
+        }
+        & $installer -Confirm:$false | Out-Null
         Set-Item -Path 'function:netsh.exe' -Value {
             if ($args[1] -eq 'add') { 'The parameter is incorrect.'; & cmd.exe /c exit 1 } else { & "$env:SystemRoot\System32\netsh.exe" @args }
         }
@@ -1977,7 +1984,7 @@ Describe 'Test-HyperiWefFlow' {
         $connects.Result | Should -Be 'Warn' -Because ($results | Out-String -Width 250)
         $connects.Detail | Should -BeLike '*Event 101: The subscription hyperi-wef is created'
         $written = ($results | Where-Object { $_.Step -eq 'Marker' }).Detail -replace '\A.*?: '
-        $written | Should -BeLike 'HyperI WEF flow test *'
+        $written | Should -BeLike 'HyperI WEF flow test *' -Because ($results | Out-String -Width 250)
         ($results | Where-Object { $_.Step -eq 'Collector' }).Detail | Should -BeLike "*Search for '$written' wherever the collector stores events.*"
         ($results | Where-Object { $_.Step -eq 'Restore pilot' }).Result | Should -Be 'Pass'
     }

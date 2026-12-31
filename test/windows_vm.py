@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from string import Template
 
@@ -100,9 +100,18 @@ GATEWAY = "10.99.0.1"
 
 
 def run(*command: str | Path) -> str:
-    """Run a command, stop on a failure and return what it printed."""
+    """Run a command and return what it printed.
+
+    Raises:
+        RuntimeError: If it fails, with what it said.
+    """
     line = [str(part) for part in command]
-    return subprocess.run(line, check=True, capture_output=True, text=True).stdout
+    done = subprocess.run(
+        line, capture_output=True, encoding="utf-8", errors="replace", check=False
+    )
+    if done.returncode:
+        raise RuntimeError(f"{line[0]} ended with {done.returncode}: {done.stderr}")
+    return done.stdout
 
 
 def windows_partition() -> str:
@@ -121,12 +130,16 @@ def windows_drive(disk: Path, mode: str = "rw") -> Generator[Path]:
         run("udevadm", "settle")
         run("partprobe", "/dev/nbd0")
         run("udevadm", "settle")
-        with tempfile.TemporaryDirectory() as mount:
+        # Never a TemporaryDirectory: after a failed umount it would empty the drive.
+        mount = Path(tempfile.mkdtemp())
+        try:
             run("mount", "-t", "ntfs-3g", "-o", mode, windows_partition(), mount)
             try:
-                yield Path(mount)
+                yield mount
             finally:
                 run("umount", mount)
+        finally:
+            mount.rmdir()
     finally:
         run("qemu-nbd", "--disconnect", "/dev/nbd0")
 
@@ -152,16 +165,28 @@ def crash(dump: Path) -> str:
     return f"stop code 0x{code:X}, {', '.join(f'0x{value:X}' for value in values)}"
 
 
+def power_off(disk: Path) -> None:
+    """End a VM's process, by force where it hasn't gone after a minute."""
+    running = disk.with_suffix(".pid")
+    if not running.exists():
+        return
+    process = int(running.read_text(encoding="ascii"))
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        with suppress(ProcessLookupError):
+            os.kill(process, how)
+        for _ in range(60):
+            if not Path(f"/proc/{process}").exists():
+                return
+            time.sleep(1)
+    raise RuntimeError(f"{disk.stem} is still running as process {process}")
+
+
 def keep_logs(disk: Path) -> None:
     """Power a VM off, copy its logs beside its disk and print the ends of them."""
-    running = disk.with_suffix(".pid")
-    if running.exists():
-        process = int(running.read_text(encoding="ascii"))
-        os.kill(process, signal.SIGTERM)
-        while Path(f"/proc/{process}").exists():
-            time.sleep(1)
-    kept = disk.with_name(f"{disk.stem}-logs")
-    kept.mkdir()
+    power_off(disk)
+    # It gets its last name once whole, so a copy that failed is made again.
+    kept = disk.with_name(f"{disk.stem}-part")
+    kept.mkdir(exist_ok=True)
     with windows_drive(disk, "ro") as drive:
         for pattern in LOGS:
             found = sorted(drive.glob(pattern))
@@ -177,6 +202,7 @@ def keep_logs(disk: Path) -> None:
         for dump in dumps:
             if dump.exists():
                 print(f"{disk.stem} {dump.name}: {crash(dump)}")
+    kept = kept.rename(disk.with_name(f"{disk.stem}-logs"))
     for log in sorted(kept.iterdir()):
         if log.suffix in (".log", ".txt", ".ini"):
             coded = "utf-16" if log.read_bytes()[:2] == b"\xff\xfe" else "utf-8"
@@ -249,15 +275,24 @@ def wait_for_ssh(address: str, key: Path, disk: Path, minutes: int) -> None:
         *(f"Administrator@{address}", "hostname"),
     ]
     began = time.monotonic()
+    said = ""
     while time.monotonic() - began < minutes * 60:
-        answer = subprocess.run(command, capture_output=True, text=True, check=False)
+        try:
+            # A VM that stops part-way through its start can hold a session open.
+            answer = subprocess.run(
+                command, capture_output=True, text=True, check=False, timeout=60
+            )
+        except subprocess.TimeoutExpired as late:
+            said = str(late)
+            continue
         if answer.returncode == 0:
             seconds = time.monotonic() - began
             print(f"{answer.stdout.strip()} answers after {seconds:.0f} s")
             return
+        said = answer.stderr
         time.sleep(5)
     keep_logs(disk)
-    raise SystemExit(f"No SSH on {address} after {minutes} minutes: {answer.stderr}")
+    raise SystemExit(f"No SSH on {address} after {minutes} minutes: {said}")
 
 
 def start_all(given: argparse.Namespace) -> None:
@@ -300,9 +335,16 @@ def main() -> None:
     if given.command == "start":
         start_all(given)
         return
+    failed = []
     for disk in sorted(given.folder.glob("*.qcow2")):
-        if not disk.with_name(f"{disk.stem}-logs").exists():
+        if disk.with_name(f"{disk.stem}-logs").exists():
+            continue
+        try:
             keep_logs(disk)
+        except (OSError, RuntimeError) as error:
+            failed.append(f"{disk.stem}: {error}")
+    if failed:
+        raise SystemExit("\n".join(failed))
 
 
 if __name__ == "__main__":

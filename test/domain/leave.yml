@@ -15,8 +15,8 @@
         error_action: stop
         script: |
           $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client') { Remove-GPLink -Name $name -Target $ou | Out-Null }
-          & C:\repo\wef\New-HyperiWefGpo.ps1 -RemoveFromHosts | Out-Null
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $ou | Out-Null }
+          & C:\repo\wef\New-HyperiWefGpo.ps1 -RemoveFromHosts -Purge | Out-Null
           New-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
 
 - name: Compare the member server with its state before
@@ -37,7 +37,7 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(5)
-          while (Test-Path -LiteralPath HKLM:\SOFTWARE\HyperI\WefHost) {
+          while ('WefHost', 'TlsCheck' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }
@@ -48,7 +48,9 @@
           # Windows adds logs of its own at any time.
           $line = '^log (.+?) (True|False) .*$'
           $logs = @($before -match $line -replace $line, '$1')
-          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' })
+          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
+                  # Windows holds the TLS check's log file and its account's folder until the restart after.
+                  Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
           $changed = @(Compare-Object -ReferenceObject $before -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
           if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
           "As before, by $($before.Count) lines"

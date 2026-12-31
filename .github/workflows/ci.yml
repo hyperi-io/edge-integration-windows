@@ -59,8 +59,7 @@ jobs:
       - name: ansible-lint
         # From GitHub, as a Galaxy outage would fail every lint.
         run: |
-          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
-          ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          ansible-galaxy collection install -r collections/requirements.yml
           python test/collection_build.py --folder ~/.ansible/collections/ansible_collections/hyperi/windows
           ansible-lint --offline
       - name: The collection's tarball

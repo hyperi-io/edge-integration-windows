@@ -60,6 +60,5 @@ jobs:
         run: |
           $repo = (& wsl.exe -d alpine -- wslpath -a ($PWD.Path -replace '\\', '/')).Trim()
           $key = (& wsl.exe -d alpine -- wslpath -a ("$env:RUNNER_TEMP/key" -replace '\\', '/')).Trim()
-          $version = ([regex]::Match((Get-Content -LiteralPath collections/requirements.yml -Raw), 'version: "(.+)"')).Groups[1].Value
-          & wsl.exe -d alpine -- sh -euc "cp -r '$repo' /root/repo && install -m 600 '$key' /root/key && ansible-galaxy collection install git+https://github.com/ansible-collections/ansible.windows.git,$version && python3 /root/repo/test/run_roles.py --user $env:USERNAME --key /root/key"
+          & wsl.exe -d alpine -- sh -euc "cp -r '$repo' /root/repo && install -m 600 '$key' /root/key && ansible-galaxy collection install -r /root/repo/collections/requirements.yml && python3 /root/repo/test/run_roles.py --user $env:USERNAME --key /root/key"
           exit $LASTEXITCODE

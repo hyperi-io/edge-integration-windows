@@ -20,7 +20,10 @@ ABSENT = [f"{name}=absent" for name in STATES]
 # In quotes, as the host's cmd.exe would end the command at the first ampersand.
 STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
 # What the inventory below asks of Sysmon.
-SYSMON = r"value HKEY_LOCAL_MACHINE\SOFTWARE\HyperI\Sysmon Profiles=low,web"
+SYSMON = {
+    r"value HKEY_LOCAL_MACHINE\SOFTWARE\HyperI\Sysmon Profiles=low,web",
+    r"value HKEY_LOCAL_MACHINE\SOFTWARE\HyperI\Sysmon AttackLabels=true",
+}
 # Windows holds the TLS check's empty log file and its account's folder until a restart.
 HELD = {
     r"file C:\Windows\ServiceProfiles\HyperITlsCheck",
@@ -52,6 +55,7 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
         "    hyperi_profiles_all: [low, tls-check]",
         "    hyperi_profiles_webservers: [web]",
         "    hyperi_windows_accept_eula: true",
+        "    hyperi_attack_labels: true",
         "    hyperi_ad_groups: {webservers: CORP\\HyperI web}",
         "    hyperi_wef_gpo_fill_ad_groups: true",
         "    hyperi_wef_gpo_collectors: [dc1.corp.example.com]",
@@ -175,8 +179,8 @@ def main() -> None:
     given = parser.parse_args()
     absent = [part for name in ABSENT for part in ("-e", name)]
     purge = ["-e", "hyperi_windows_purge=true"]
-    own = {"hyperi_tls_check_profile": {"name": "ours", "extends": "cnsa2"}}
-    ours = ["-e", json.dumps(own)]
+    profile = {"schema": 1, "name": "ours", "version": "1", "extends": "cnsa2"}
+    ours = ["-e", json.dumps({"hyperi_tls_check_profile": profile})]
     sysmon = "Install, update or uninstall Sysmon"
     tls = "Install, update or uninstall the TLS check"
     both = {sysmon, tls}
@@ -216,8 +220,8 @@ def main() -> None:
             if name == "install":
                 if not wait_for_records(given, work):
                     wrong.append("The TLS check wrote no record")
-                if SYSMON not in state(given, work):
-                    wrong.append(f"The host has no line {SYSMON}")
+                if lacks := SYSMON - state(given, work):
+                    wrong.append(f"The host has no line {sorted(lacks)}")
             if name == "removal" and not records_kept(state(given, work)):
                 wrong.append("The removal took the TLS check's records")
         after = state(given, work) - HELD

@@ -109,7 +109,7 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client') { New-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
 
 - name: Take the group policies
   hosts: member_servers
@@ -155,3 +155,13 @@
       ansible.windows.win_copy:
         src: ../arrival/Get-Arrived.ps1
         dest: C:\arrival\
+
+    - name: Wait for the TLS check's daily record and its summary
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          while (-not (Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance' } -MaxEvents 1 -ErrorAction SilentlyContinue)) {
+              if ((Get-Date) -gt $deadline) { throw 'The TLS check sent nothing' }
+              Start-Sleep -Seconds 5
+          }

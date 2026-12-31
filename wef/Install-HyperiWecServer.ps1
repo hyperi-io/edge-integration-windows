@@ -542,7 +542,8 @@ $remove = {
     $ours = @($all | Where-Object { $_ -like "$Prefix*" -and $recorded -contains $_ })
     if ($ours -and -not $Preview) { Start-Service -Name Wecsvc }
     $actions = [ordered]@{}
-    $winRmEnd = ''
+    # What can end the WinRM session that asks for this, so it runs once the results are back.
+    $last = New-Object Collections.Generic.List[string]
     foreach ($id in $ours) {
         if (-not $Preview) {
             $ErrorActionPreference = 'Continue'
@@ -556,7 +557,7 @@ $remove = {
 
     $failed = @($actions.Values | Where-Object { $_ -like 'Failed*' })
     if (-not $failed -and ($all.Count -eq $ours.Count) -and (Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -ErrorAction SilentlyContinue)) {
-        if (-not $Preview) { Remove-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' }
+        $last.Add("Remove-NetFirewallRule -Name 'HyperI-WEC-HTTP-In'")
         $actions['Firewall 5985'] = "${verb}Remove the rule this script added"
     }
 
@@ -624,22 +625,19 @@ $remove = {
                 $type, $status, $listened, $rulesOn = $before['WinRM']
                 # Rules somebody turned on since stay on.
                 $off = { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name -and (-not $after.ContainsKey('WinRM') -or $after.ContainsKey("Firewall rule $($_.Name)")) }
-                if (-not $Preview) {
-                    if ($listened -ne 'True') { Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' } | Remove-Item -Recurse }
-                    Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object $off | Disable-NetFirewallRule
-                }
+                if ($listened -ne 'True') { $last.Add("Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { `$_.PSChildName -like '*+HTTP' } | Remove-Item -Recurse") }
+                foreach ($rule in @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object $off)) { $last.Add("Disable-NetFirewallRule -Name '$($rule.Name)'") }
                 $now = (Get-Service -Name WinRM).StartType
                 if (& $changed 'WinRM' $now) { $actions['WinRM'] = "Unchanged. Somebody has changed it since, so it stays $now" }
                 else {
-                    if (-not $Preview) {
-                        Set-Service -Name WinRM -StartupType $type
-                        $winRmEnd = if ($status -eq 'Stopped') { 'Stop-Service' } elseif ($listened -ne 'True') { 'Restart-Service' }
-                    }
+                    if (-not $Preview) { Set-Service -Name WinRM -StartupType $type }
+                    if ($status -eq 'Stopped') { $last.Add('Stop-Service -Name WinRM -Force') }
+                    elseif ($listened -ne 'True') { $last.Add('Restart-Service -Name WinRM -Force') }
                     $actions['WinRM'] = "${verb}Set to $type and $status, as before"
                 }
             }
             if ($before.ContainsKey('WinRM firewall group')) {
-                if (-not $Preview) { Remove-NetFirewallRule -Name 'WINRM-HTTP-In-TCP', 'WINRM-HTTP-In-TCP-PUBLIC' -ErrorAction SilentlyContinue }
+                $last.Add("Remove-NetFirewallRule -Name 'WINRM-HTTP-In-TCP', 'WINRM-HTTP-In-TCP-PUBLIC' -ErrorAction SilentlyContinue")
                 $actions['WinRM firewall group'] = "${verb}Remove the rules this script added"
             }
             $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
@@ -662,7 +660,7 @@ $remove = {
     $kept = Get-WinEvent -ListLog ForwardedEvents
     if ($kept.RecordCount) { $actions['Forwarded events'] = "Unchanged, $($kept.RecordCount) stay in $([Environment]::ExpandEnvironmentVariables($kept.LogFilePath))" }
     foreach ($step in $actions.Keys) { [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $step; Action = $actions[$step] } }
-    if (-not $winRmEnd) { return }
+    if ($Preview -or -not $last.Count) { return }
     # WinRM ends the session it carries, with the session's child processes, so WMI starts this outside it.
     $id = $PID
     $carried = foreach ($step in 1..10) {
@@ -672,10 +670,9 @@ $remove = {
         $id = $process.ParentProcessId
     }
     if ($carried) {
-        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Start-Sleep -Seconds 5; $winRmEnd -Name WinRM -Force`"" } | Out-Null
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Start-Sleep -Seconds 5; $($last -join '; ')`"" } | Out-Null
     }
-    elseif ($winRmEnd -eq 'Stop-Service') { Stop-Service -Name WinRM -Force }
-    else { Restart-Service -Name WinRM -Force }
+    else { foreach ($command in $last) { & ([scriptblock]::Create($command)) } }
 }
 
 $pin = Join-Path $PSScriptRoot '..\shared\pin.json'

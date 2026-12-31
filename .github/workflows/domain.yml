@@ -35,8 +35,7 @@ jobs:
       - name: Install Ansible
         run: |
           uv sync --project test --locked --group ansible
-          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
-          uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          uv run --project test --no-sync ansible-galaxy collection install -r collections/requirements.yml
       - name: Download Microsoft's evaluation image, install QEMU and make room
         run: |
           df -h / /mnt

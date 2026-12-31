@@ -1,4 +1,6 @@
 ---
 collections:
-  - name: ansible.windows
+  # From its source, so no install depends on galaxy.ansible.com.
+  - name: https://github.com/ansible-collections/ansible.windows.git
+    type: git
     version: "3.10.0"
