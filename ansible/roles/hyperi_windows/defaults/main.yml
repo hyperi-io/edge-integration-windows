@@ -1,6 +1,8 @@
 ---
 # Present to set the host up, absent to remove what this role put there.
 hyperi_windows_state: present
+# With the TLS check's removal, removes its log and the records in it too.
+hyperi_windows_purge: false
 # Replaces the profiles that the host's groups bring.
 hyperi_windows_profiles: []
 # Whether this role looks after Sysmon. With false, Sysmon stays as it is.

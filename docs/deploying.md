@@ -159,14 +159,14 @@ if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyConti
 Every part comes off again and, Sysmon aside, puts back what it changed. A setting somebody has changed since stays, and the output names it. Take the parts off in this order:
 
 1. Unlink the group policies. Windows then takes their own settings off each host by itself.
-2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check.
+2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check. The TLS check's records stay unless you add `-Purge`.
 3. Once every host has restarted, unlink that one and run `New-HyperiWefGpo.ps1 -Uninstall`. It deletes the policies. Add `-AuditReplication`, `-AuditDirectoryChanges` and `-DomainControllerReaders` where you used them, and it undoes those in the domain.
-4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host. It takes Sysmon off altogether, one that was there before ours included. An earlier config or an earlier Sysinternals Sysmon isn't put back.
-5. Run `Install-HyperiWecServer.ps1 -Uninstall` on each collector. The events in ForwardedEvents stay. While another subscription is left, the collector's services and firewall rules stay too.
+4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host. It takes Sysmon off altogether, one that was there before ours included. An earlier config or an earlier Sysinternals Sysmon isn't put back. The file with Sysmon's events stays, and the output's `Kept` names it.
+5. Run `Install-HyperiWecServer.ps1 -Uninstall` on each collector. The events in ForwardedEvents stay, and the output says how many. While another subscription is left, the collector's services and firewall rules stay too.
 
 A Linux collector's account goes with `New-HyperiCollectorIdentity.ps1 -Uninstall -CollectorFqdn <name>`.
 
-With Ansible, unlink the group policies and run this once. It does the rest on every host it reaches. Where the TLS check was on, run it once more after a restart, as Windows holds the check's log file until then. Then take the hosts out of the inventory:
+With Ansible, unlink the group policies and run this once. It does the rest on every host it reaches. The TLS check's log stays with its records, and `-e hyperi_windows_purge=true` removes it. Where the check was on, run it once more after a restart, as Windows holds the folder of the check's account until then. Then take the hosts out of the inventory:
 
 ```console
 ansible-playbook -i inventories/production hyperi.windows.fleet -e hyperi_windows_state=absent -e hyperi_wec_server_state=absent -e hyperi_wef_gpo_state=absent

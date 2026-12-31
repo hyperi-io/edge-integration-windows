@@ -96,7 +96,10 @@ Also update a GPO that is linked, or that someone edited, to what this run asks 
 .PARAMETER RemoveFromHosts
 Make "<Prefix> removal" and nothing else. At startup it removes the TLS check and the Run key audit
 entries, and puts back each log, WinRM and Event Log Readers as they were. Link it once the other
-GPOs are unlinked, and take it away once every host has restarted.
+GPOs are unlinked, and take it away once every host has restarted. A host keeps the TLS check's records.
+
+.PARAMETER Purge
+With -RemoveFromHosts, remove the TLS check's log and its records too.
 
 .PARAMETER Uninstall
 Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
@@ -186,6 +189,9 @@ param(
 
     [Parameter(Mandatory, ParameterSetName = 'Hosts')]
     [switch]$RemoveFromHosts,
+
+    [Parameter(ParameterSetName = 'Hosts')]
+    [switch]$Purge,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch]$Uninstall
@@ -469,12 +475,13 @@ if ($TlsCheck) {
 }
 
 if ($RemoveFromHosts) {
-    $undone = 'tls\Install-HyperiTlsCheck.ps1', 'wef\Set-HyperiRunKeyAudit.ps1', 'wef\Set-HyperiWefHost.ps1'
+    $undone = [ordered]@{ 'tls\Install-HyperiTlsCheck.ps1' = "-Uninstall$(if ($Purge) { ' -Purge' })"; 'wef\Set-HyperiRunKeyAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiWefHost.ps1' = '-Uninstall' }
     $plans[$removalName] = @{
         Comment = 'Puts hosts back as they were before the other HyperI group policies.'
         Plan    = @(
-            foreach ($leaf in $undone) { [ordered]@{ Kind = 'File'; Path = "Scripts\Startup\$(Split-Path $leaf -Leaf)"; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $repo $leaf) -Raw } }
-            $lines = for ($i = 0; $i -lt $undone.Count; $i++) { "${i}CmdLine=$(Split-Path $undone[$i] -Leaf)"; "${i}Parameters=-Uninstall" }
+            foreach ($leaf in $undone.Keys) { [ordered]@{ Kind = 'File'; Path = "Scripts\Startup\$(Split-Path $leaf -Leaf)"; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $repo $leaf) -Raw } }
+            $i = 0
+            $lines = foreach ($leaf in $undone.Keys) { "${i}CmdLine=$(Split-Path $leaf -Leaf)"; "${i}Parameters=$($undone[$leaf])"; $i++ }
             [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n$($lines -join "`r`n")`r`n" }
         )
     }

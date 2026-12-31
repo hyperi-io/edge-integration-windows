@@ -42,7 +42,8 @@ already on. Its log appears after the next restart.
 
 .PARAMETER Uninstall
 Uninstall Sysmon and remove what this script recorded under
-HKLM\SOFTWARE\HyperI\Sysmon.
+HKLM\SOFTWARE\HyperI\Sysmon. The file with Sysmon's events stays, and the
+output's Kept names it.
 
 .PARAMETER AcceptEula
 Accept the Sysinternals licence terms on behalf of the organisation that runs
@@ -52,8 +53,8 @@ this host.
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
 now loaded, Profiles (the level, then each overlay), AttackLabels, and
-RestartNeeded, true while the Sysmon log is not there yet. -Uninstall returns Action, Version and
-ConfigHash alone.
+RestartNeeded, true while the Sysmon log is not there yet. -Uninstall returns Action, Version,
+ConfigHash and Kept alone.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
@@ -509,7 +510,9 @@ if ($Uninstall) {
     }
     if ($feature -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Turn off, as an install turned it on')) { $null = Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -WarningAction SilentlyContinue }
     if ((Get-Recorded -Name ConfigFileHash) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
-    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = '' }
+    # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
+    $events = 'Sysnative', 'System32' | ForEach-Object { "$env:SystemRoot\$_\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = ''; Kept = $events }
 }
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."

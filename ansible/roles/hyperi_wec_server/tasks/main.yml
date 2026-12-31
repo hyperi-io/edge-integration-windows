@@ -35,6 +35,14 @@
   register: hyperi_wec_server_ran
   changed_when: hyperi_wec_server_ran.changed or hyperi_wec_server_would | bool
 
+- name: Say what stays on the collector
+  ansible.builtin.debug:
+    msg: "{{ item.Step }}: {{ item.Action }}"
+  loop: "{{ hyperi_wec_server_ran.result | default([], true) | select('mapping') | list }}"
+  loop_control:
+    label: "{{ item.Step }}"
+  when: hyperi_wec_server_absent | bool and item.Action is match('Forgotten|Unchanged, (?!none)')
+
 - name: Check the collector
   ansible.windows.win_powershell:
     error_action: stop

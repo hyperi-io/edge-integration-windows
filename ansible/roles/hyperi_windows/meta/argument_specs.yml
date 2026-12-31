@@ -7,6 +7,10 @@ argument_specs:
         description: Present to set the host up, absent to remove what this role put there.
         choices: [present, absent]
         default: present
+      hyperi_windows_purge:
+        description: With the TLS check's removal, removes its log and the records in it too.
+        type: bool
+        default: false
       hyperi_windows_profiles:
         description: Replaces the profiles that the host's groups bring.
         type: raw

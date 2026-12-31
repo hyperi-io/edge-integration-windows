@@ -678,6 +678,8 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             (Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\$name`" -Uninstall -WhatIf" -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0 -Because $name
         }
         (& $script:GpoScript -RemoveFromHosts -Prefix 'Leaving').Action | Should -Be 'Unchanged'
+        (& $script:GpoScript -RemoveFromHosts -Purge -Prefix 'Leaving').Action | Should -Be 'Updated'
+        Get-Content -LiteralPath "$folder\psscripts.ini" | Should -Contain '0Parameters=-Uninstall -Purge'
         (& $script:GpoScript -Uninstall -Prefix 'Leaving').Action | Should -Be 'Deleted'
     }
 
@@ -1034,6 +1036,19 @@ Describe 'Collector on Windows Server 2019 and later' {
             Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy
             & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
         }
+    }
+
+    It 'leaves everything else where a subscription will not go' {
+        New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain -ErrorAction SilentlyContinue | Out-Null
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'ds') { & cmd.exe /c exit 5 } else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }
+        try { $steps = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Uninstall -Confirm:$false }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Failed: wecutil ds exited 5*'
+        $steps | Where-Object { $_.Step -notlike 'Subscription *' } | ForEach-Object { $_.Action } | Should -BeLike 'Unchanged, *'
+        Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' | Should -Not -BeNullOrEmpty
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' | Should -BeTrue
     }
 
     It 'removes what it made, and puts the rest back once no other subscription is left' {

@@ -520,7 +520,8 @@ $remove = {
     }
     if (-not $ours) { $actions['Subscriptions'] = 'Unchanged, none there' }
 
-    if (($all.Count -eq $ours.Count) -and (Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -ErrorAction SilentlyContinue)) {
+    $failed = @($actions.Values | Where-Object { $_ -like 'Failed*' })
+    if (-not $failed -and ($all.Count -eq $ours.Count) -and (Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -ErrorAction SilentlyContinue)) {
         if (-not $Preview) { Remove-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' }
         $actions['Firewall 5985'] = "${verb}Remove the rule this script added"
     }
@@ -534,7 +535,7 @@ $remove = {
             $notes.Dispose()
         }
         $others = $all.Count - $ours.Count
-        if (@($actions.Values | Where-Object { $_ -like 'Failed*' })) { $actions['Collector settings'] = 'Unchanged, as a subscription is left. Run this again.' }
+        if ($failed) { $actions['Collector settings'] = 'Unchanged, as a subscription is left. Run this again.' }
         elseif ($others -and $before.Count) { $actions['Collector settings'] = "Unchanged, as other subscriptions use them ($others left). Run this again once those are gone." }
         else {
             if ($before.ContainsKey('ForwardedEvents log')) {
@@ -601,6 +602,8 @@ $remove = {
         }
     }
     finally { $hklm.Dispose() }
+    $kept = Get-WinEvent -ListLog ForwardedEvents
+    if ($kept.RecordCount) { $actions['Forwarded events'] = "Unchanged, $($kept.RecordCount) stay in $([Environment]::ExpandEnvironmentVariables($kept.LogFilePath))" }
     foreach ($step in $actions.Keys) { [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $step; Action = $actions[$step] } }
 }
 

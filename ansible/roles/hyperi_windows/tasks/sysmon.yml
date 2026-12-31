@@ -26,6 +26,11 @@
   register: hyperi_windows_ran
   changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
 
+- name: Say which events stay
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} keeps Sysmon's events in {{ hyperi_windows_kept }}"
+  when: hyperi_windows_kept | length > 0
+
 - name: Say when a restart is due
   ansible.builtin.debug:
     msg: "{{ inventory_hostname }} has to restart before Windows' built-in Sysmon logs."

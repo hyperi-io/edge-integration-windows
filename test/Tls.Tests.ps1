@@ -398,14 +398,14 @@ Describe 'a run' {
     }
 
     AfterAll {
-        $removed = & $script:Installer -Uninstall -WarningVariable warned
+        $removed = & $script:Installer -Uninstall -Purge -WarningVariable warned
         # Windows holds the account's user folder until a restart, which a test can't do.
         $folderLeft = Test-Path -LiteralPath "$env:SystemRoot\ServiceProfiles\HyperITlsCheck"
         if ($folderLeft -and "$warned" -notlike '*HyperITlsCheck stays until you run this again after a restart*') { throw 'Uninstall left a user folder and did not say so' }
         $fileLeft = Test-Path -LiteralPath "$env:SystemRoot\System32\winevt\Logs\$($script:Log).evtx"
         if ($fileLeft -and "$warned" -notlike "*$($script:Log).evtx stays until you run this again after a restart*") { throw 'Uninstall left the log file and did not say so' }
         $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
-        if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
+        if ($removed.Action -ne 'Uninstalled' -or $removed.Kept -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
     }
 
     It 'installs once, and changes nothing the second time' {
@@ -766,8 +766,11 @@ Describe 'a run' {
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 
-    It 'clears a log it finds with no saved results' {
+    It 'clears a log others could write to, where it has no saved results' {
         Remove-Item "HKLM:\$StateKey" -Recurse
+        $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
+        $log.SecurityDescriptor += '(A;;0x3;;;IU)'
+        $log.SaveChanges()
         Write-EventLog -LogName $script:Log -Source $script:Log -EventId 2003 -Message 'planted'
         (Get-NewEvent -After 0)[-1].Properties[0].Value | Should -BeExactly 'planted'
         $again = & $script:Installer
@@ -800,5 +803,19 @@ Describe 'a run' {
         $again.Changed | Should -Be $(if ($Marked -eq 'installed') { $name, 'task' } else { $name })
         $again.LastResult | Should -Be 0
         Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the records where it is removed, and says how many' {
+        Disable-Schedule
+        $before = @(Get-NewEvent -After 0)
+        $removed = & $script:Installer -Uninstall -WarningAction SilentlyContinue
+        $removed.Action | Should -BeExactly 'Uninstalled'
+        $removed.Kept | Should -BeExactly "$($before.Count) records in the $($script:Log) log, which -Purge removes"
+        $again = & $script:Installer -Uninstall -WarningAction SilentlyContinue
+        $again.Kept | Should -BeExactly $removed.Kept
+        (& $script:Installer).LastResult | Should -Be 0
+        $after = @(Get-NewEvent -After 0)
+        $after[0].RecordId | Should -Be $before[0].RecordId
+        $after.Count | Should -BeGreaterThan $before.Count
     }
 }

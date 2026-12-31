@@ -22,8 +22,11 @@ A profile of your own as JSON, which takes the place of -TlsCheckProfile.
 How often the check runs, up to an hour. The first run after 24 hours sends every result, so a longer interval would send them late.
 
 .PARAMETER Uninstall
-Remove the task, the service, the files, the saved results and the log with its records. Windows holds the account's user folder
-and the empty log file until a restart, so run it again after one to delete those too.
+Remove the task, the service, the files and the saved results. The log stays while it has records, as it can hold the only copy, and
+the output's Kept says how many. Windows holds the account's user folder until a restart, so run it again after one to delete that too.
+
+.PARAMETER Purge
+With -Uninstall, remove the log and its records too. Windows holds the empty log file until a restart as well.
 
 .EXAMPLE
 .\Install-HyperiTlsCheck.ps1
@@ -47,7 +50,10 @@ param(
     [int]$IntervalMinutes = 60,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
-    [switch]$Uninstall
+    [switch]$Uninstall,
+
+    [Parameter(ParameterSetName = 'Uninstall')]
+    [switch]$Purge
 )
 
 Set-StrictMode -Version 3.0
@@ -155,14 +161,15 @@ function Set-LogAccess {
         }
     }
     try {
-        if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
+        $wasOurs = $log.SecurityDescriptor -eq $Access
+        if (-not $wasOurs -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
             $log.SecurityDescriptor = $Access
             $log.SaveChanges()
             $changes.Add("$LogName log")
         }
-        # With no saved results nothing there is the check's, and another account could write there until now. Clearing an empty log would send event 104, which reads as tampering.
+        # Another account could write there until now, and with no saved results nothing there is the check's. Clearing an empty log would send event 104, which reads as tampering.
         $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
-        if (-not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
+        if (-not $wasOurs -and -not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
             $session.ClearLog($LogName)
             $changes.Add("$LogName log")
         }
@@ -225,20 +232,24 @@ if ($Uninstall) {
         if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
         $changes.Add('saved results')
     }
-    if ((Test-Path -LiteralPath $LogKey) -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
-        Remove-EventLog -LogName $LogName
-        $changes.Add("$LogName log")
+    $records = 0
+    if (Test-Path -LiteralPath $LogKey) {
+        if (-not $Purge) { $records = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount }
+        if (-not $records -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
+            Remove-EventLog -LogName $LogName
+            $changes.Add("$LogName log")
+        }
     }
     # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
     $logFile = @('Sysnative', 'System32' | ForEach-Object { Join-Path $env:SystemRoot "$_\winevt\Logs\$LogName.evtx" } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
-    if ($logFile -and $PSCmdlet.ShouldProcess($logFile, 'Delete')) {
+    if ($logFile -and -not $records -and $PSCmdlet.ShouldProcess($logFile, 'Delete')) {
         try {
             [IO.File]::Delete($logFile)
             $changes.Add('log file')
         }
         catch { Write-Warning "$logFile stays until you run this again after a restart, and holds no records: $($_.Exception.Message)" }
     }
-    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); LastResult = $null }
+    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); Kept = $(if ($records) { "$records records in the $LogName log, which -Purge removes" }); LastResult = $null }
 }
 
 if (-not $System32.StartsWith('C:\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Windows is not on C:, where the check has its files.' }

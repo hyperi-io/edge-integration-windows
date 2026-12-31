@@ -45,7 +45,8 @@ It returns `Action` `Installed` and `LastResult` 0. The log then holds the first
 | `-TlsCheckProfile` | `cnsa2`, the default, or `cnsa2-strict` |
 | `-TlsCheckProfilePath` | A profile of your own, in place of `-TlsCheckProfile` |
 | `-IntervalMinutes` | How often it runs, 5 to 60. The default is 60 and the GPO always books that |
-| `-Uninstall` | Removes the task, its account, files, results and log |
+| `-Uninstall` | Removes everything but a log that has records |
+| `-Purge` | With `-Uninstall`, removes the log and its records too |
 | `-WhatIf` | Shows what it would do |
 
 For a domain, create a GPO that runs the installer at startup:
@@ -56,7 +57,7 @@ For a domain, create a GPO that runs the installer at startup:
 
 `-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run `Unblock-File` on the release's two `tls` scripts and `compliance.json`, then copy them over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
-To remove it, unlink the GPO first, as a startup puts the check back. The [removal GPO](deploying.md#removing-it) then takes it off each host. On one host, run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. Windows holds the account's user folder and the empty log file until a restart. Run the uninstall again after one to delete them.
+To remove it, unlink the GPO first, as a startup puts the check back. The [removal GPO](deploying.md#removing-it) then takes it off each host. On one host, run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. The log stays, as it can hold the only copy of the results, and a collector still gets what it hasn't sent. The output's `Kept` says how many records there are. Add `-Purge` to remove them too. Windows holds the account's user folder and a purged log's empty file until a restart. Run the uninstall again after one to delete them.
 
 To see every result for a host, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-TlsCheckProfile cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
 

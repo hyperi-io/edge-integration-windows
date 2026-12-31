@@ -18,7 +18,7 @@ STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_sta
 ABSENT = [f"{name}=absent" for name in STATES]
 # In quotes, as the host's cmd.exe would end the command at the first ampersand.
 STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
-# Windows holds the TLS check's log and its account's folder until a restart.
+# Windows holds the TLS check's empty log file and its account's folder until a restart.
 HELD = {
     r"file C:\Windows\ServiceProfiles\HyperITlsCheck",
     r"file C:\Windows\System32\winevt\Logs\HyperI-Compliance.evtx",
@@ -129,6 +129,11 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
     return set(result.stdout.splitlines())
 
 
+def records_kept(after: set[str]) -> bool:
+    """Return whether the TLS check's log is there."""
+    return any(line.startswith("log HyperI-Compliance ") for line in after)
+
+
 def left_behind(before: set[str], after: set[str]) -> set[str]:
     """Return the lines a removal left, without the logs Windows adds by itself."""
     log = re.compile(r"log (.+?) (?:True|False) ")
@@ -161,6 +166,7 @@ def main() -> None:
         ("removal", True, absent),
         ("second removal", False, absent),
         ("preview of a second removal", False, [*absent, "--check"]),
+        ("removal of the records", True, [*absent, "-e", "hyperi_windows_purge=true"]),
     ]
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -175,6 +181,8 @@ def main() -> None:
             changed = play(hosts, *arguments)
             if bool(changed) != changes:
                 wrong.append(f"The {name} changed {sorted(changed)}")
+            if name == "removal" and not records_kept(state(given, work)):
+                wrong.append("The removal took the TLS check's records")
         after = state(given, work) - HELD
         left, gone = left_behind(before, after), before - after
         if left or gone:

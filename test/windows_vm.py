@@ -91,8 +91,8 @@ HYPERV = (
     "hv-relaxed,hv-vapic,hv-spinlocks=0xfff,hv-vpindex,hv-runtime,hv-time,hv-synic,"
     "hv-stimer,hv-frequencies,hv-tlbflush,hv-ipi"
 )
-# Server 2025 turns Credential Guard on for a member server, whose next start then runs a
-# hypervisor of its own. That start fails here, as this host is a VM already.
+# Server 2025 turns Credential Guard on for a member server, and its next start then
+# runs a hypervisor of its own. That fails here, as this host is a VM already.
 NO_HYPERVISOR = "vmx=off,svm=off"
 OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"

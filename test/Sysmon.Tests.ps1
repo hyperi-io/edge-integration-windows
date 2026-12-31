@@ -1184,6 +1184,10 @@ Describe 'Install-HyperiSysmon -Uninstall' {
         Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
     }
 
+    It 'names the file that has the events' {
+        $script:Removed.Kept | Should -BeExactly "$env:SystemRoot\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx"
+    }
+
     It 'reports NotInstalled when run again' {
         (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
     }

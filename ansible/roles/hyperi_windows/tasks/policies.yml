@@ -20,3 +20,11 @@
     label: "{{ item.script }}"
   register: hyperi_windows_ran
   changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
+
+- name: Say what stays as it is
+  ansible.builtin.debug:
+    msg: "{{ item.Step }}: {{ item.Action }}. {{ item.Detail }}"
+  loop: "{{ hyperi_windows_ran.results | map(attribute='result', default=[]) | flatten | select('mapping') | selectattr('Detail', 'defined') }}"
+  loop_control:
+    label: "{{ item.Step }}"
+  when: item.Action is match('Forgotten|Unchanged')
