@@ -1,0 +1,33 @@
+---
+- name: Check what the host is to have
+  when: hyperi_windows_state == 'present'
+  block:
+    - name: Check that Sysmon's licence terms are accepted
+      ansible.builtin.assert:
+        that: hyperi_windows_accept_eula | bool or not hyperi_windows_sysmon | bool
+        quiet: true
+        fail_msg: >-
+          Sysmon is Microsoft's, under the licence terms at https://learn.microsoft.com/sysinternals/license-terms.
+          Read them, then set hyperi_windows_accept_eula to true to accept them for your organisation.
+
+    - name: Check the TLS check's settings
+      ansible.builtin.assert:
+        that:
+          - hyperi_windows_tls_check_minutes | int in range(5, 61)
+          - hyperi_tls_check_profile is string or hyperi_tls_check_profile is mapping
+        quiet: true
+        fail_msg: hyperi_windows_tls_check_minutes is 5 to 60, and hyperi_tls_check_profile is a name or a mapping.
+
+    - name: Join the profiles of the host's groups
+      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      vars:
+        hyperi_join_os: windows
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_own_name: hyperi_windows_profiles
+        hyperi_join_own: "{{ hyperi_windows_profiles }}"
+        hyperi_join_level: medium
+
+    - name: Say which setting does nothing here
+      ansible.builtin.debug:
+        msg: hyperi_receiver_address does nothing here, as hosts send to the collector that a group policy names.
+      when: hyperi_receiver_address | default('') != ''

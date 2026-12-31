@@ -1,0 +1,32 @@
+---
+- name: Check what the collector is to have
+  when: hyperi_wec_server_state == 'present'
+  block:
+    - name: Check the numbers and switches
+      ansible.builtin.assert:
+        that:
+          - hyperi_wec_server_log_size_gb | int in range(1, 1025)
+          - hyperi_script_blocks | string | lower in ['', 'true', 'false']
+        quiet: true
+        fail_msg: hyperi_wec_server_log_size_gb is 1 to 1024, and hyperi_script_blocks is true, false or empty.
+
+    - name: Check that each inventory group has hosts and profiles
+      vars:
+        hyperi_wec_server_list: "hyperi_profiles_{{ item | regex_replace('[^A-Za-z0-9_]', '_') }}"
+      ansible.builtin.assert:
+        that:
+          - groups[item] | default([]) | length > 0
+          - hostvars[groups[item] | first][hyperi_wec_server_list] is defined
+        quiet: true
+        fail_msg: hyperi_wec_server_ad_groups names {{ item }}, which has no host or no {{ hyperi_wec_server_list }} in the inventory.
+      loop: "{{ hyperi_wec_server_ad_groups | list }}"
+
+    - name: Join the profiles every host sends
+      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      vars:
+        hyperi_join_os: windows
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        # A collector's own groups say what it logs, and never what the others send.
+        hyperi_join_own_name: "{{ 'hyperi_wec_server_profiles' if hyperi_wec_server_profiles else 'hyperi_profiles_all' }}"
+        hyperi_join_own: "{{ hyperi_wec_server_profiles or hyperi_profiles_all | default(['medium']) }}"
+        hyperi_join_level: medium

@@ -8,3 +8,8 @@ exclude_paths:
   # Their YAML is build data.
   - sysmon/
   - test/
+skip_list:
+  # A setting all the endpoint repos share has one name, and no role's prefix.
+  - var-naming[no-role-prefix]
+  # CHANGELOG.md is the repo's, beside ansible/.
+  - galaxy[no-changelog]

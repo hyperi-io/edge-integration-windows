@@ -1,0 +1,66 @@
+---
+- name: Check the settings
+  ansible.builtin.include_tasks: check.yml
+
+- name: Copy the scripts and what they put in the group policies
+  ansible.windows.win_copy:
+    src: "{{ hyperi_wef_gpo_files }}/{{ item }}"
+    dest: "{{ hyperi_wef_gpo_dest }}\\{{ item | dirname }}\\"
+  loop:
+    - wef/New-HyperiWefGpo.ps1
+    - wef/Test-HyperiWefSetup.ps1
+    - wef/Set-HyperiRunKeyAudit.ps1
+    - wef/hyperi-profiles.json
+    - wef/hyperi-windows-audit-policy.csv
+    - wef/hyperi-windows-audit-policy-compliance.csv
+    - tls/Install-HyperiTlsCheck.ps1
+    - tls/Invoke-HyperiTlsCheck.ps1
+    - shared/compliance/compliance.json
+  register: hyperi_wef_gpo_copied
+  # A removal needs the script too, and copying it there is no change to the domain.
+  changed_when: not hyperi_wef_gpo_absent | bool and hyperi_wef_gpo_copied is changed
+
+- name: Copy your own TLS profile
+  ansible.windows.win_copy:
+    content: "{{ hyperi_tls_check_profile | to_nice_json }}"
+    dest: "{{ hyperi_wef_gpo_dest }}\\tls\\profile.json"
+  when: not hyperi_wef_gpo_absent | bool and hyperi_tls_check_profile is mapping
+
+- name: Make, update or delete the group policies
+  ansible.windows.win_powershell:
+    script: "{{ hyperi_wef_gpo_run }}"
+    parameters:
+      Path: "{{ hyperi_wef_gpo_dest }}\\wef\\New-HyperiWefGpo.ps1"
+      Settings: >-
+        {{ {'Uninstall': true, 'Prefix': hyperi_wef_gpo_prefix} if hyperi_wef_gpo_absent | bool else
+           hyperi_wef_gpo_settings | combine(hyperi_wef_gpo_blocks, hyperi_wef_gpo_lines, hyperi_wef_gpo_tls) }}
+  vars:
+    hyperi_wef_gpo_settings:
+      Prefix: "{{ hyperi_wef_gpo_prefix }}"
+      Profiles: "{{ hyperi_joined.profiles }}"
+      LeaveOut: "{{ hyperi_joined.leave_out }}"
+      SubscriptionManager: >-
+        {{ hyperi_wef_gpo_collectors
+           | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
+      SecurityLogSizeMB: "{{ hyperi_wef_gpo_security_log_size_mb | int }}"
+      PowerShellLogSizeMB: "{{ hyperi_wef_gpo_powershell_log_size_mb | int }}"
+      UpdateLinked: "{{ hyperi_wef_gpo_update_linked | bool }}"
+      SkipPreflight: "{{ hyperi_wef_gpo_skip_preflight | bool }}"
+      AuditReplication: "{{ hyperi_wef_gpo_audit_replication | bool }}"
+      AuditDirectoryChanges: "{{ hyperi_wef_gpo_audit_directory_changes | bool }}"
+      DomainControllerReaders: "{{ hyperi_wef_gpo_domain_controller_readers | bool }}"
+    hyperi_wef_gpo_blocks: "{{ {} if hyperi_script_blocks | string == '' else {'ScriptBlocks': hyperi_script_blocks | bool | string | lower} }}"
+    hyperi_wef_gpo_lines: "{{ {} if hyperi_wef_gpo_command_lines | string == '' else {'CommandLines': hyperi_wef_gpo_command_lines | bool | string | lower} }}"
+    hyperi_wef_gpo_tls: >-
+      {{ {} if 'tls-check' not in hyperi_joined.profiles
+         else {'TlsCheckProfilePath': hyperi_wef_gpo_dest ~ '\\tls\\profile.json'} if hyperi_tls_check_profile is mapping
+         else {'TlsCheckProfile': hyperi_tls_check_profile} }}
+  register: hyperi_wef_gpo_ran
+  changed_when: hyperi_wef_gpo_ran.changed or hyperi_wef_gpo_would | bool
+
+- name: Remove the scripts
+  ansible.windows.win_file:
+    path: "{{ hyperi_wef_gpo_dest }}"
+    state: absent
+  changed_when: false
+  when: hyperi_wef_gpo_absent | bool

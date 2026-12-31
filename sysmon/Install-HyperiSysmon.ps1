@@ -356,18 +356,12 @@ function Get-Recorded {
 
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash, [string[]]$Loaded, [string]$Labels)
+    param([Collections.IDictionary]$Record)
 
     $machine = Get-LocalMachine
     try {
         $key = $machine.CreateSubKey($StateKey)
-        try {
-            $key.SetValue('RulesHash', (Get-RulesHash))
-            $key.SetValue('ConfigFileHash', $ConfigFileHash)
-            $key.SetValue('Profiles', $Loaded -join ',')
-            $key.SetValue('AttackLabels', $Labels)
-        }
-        finally { $key.Dispose() }
+        try { foreach ($name in $Record.Keys) { $key.SetValue($name, $Record[$name]) } } finally { $key.Dispose() }
     }
     finally { $machine.Dispose() }
 }
@@ -573,9 +567,9 @@ try {
             throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
         }
     }
-    if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash -Loaded $loaded -Labels $AttackLabels
-    }
+    $record = [ordered]@{ RulesHash = "$(Get-RulesHash)"; ConfigFileHash = $configFileHash; Profiles = $loaded -join ','; AttackLabels = $AttackLabels }
+    $stale = @($record.Keys | Where-Object { $record[$_] -cne (Get-Recorded -Name $_) })
+    if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $stale -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) { Save-State -Record $record }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }

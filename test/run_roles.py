@@ -1,4 +1,4 @@
-"""Install and remove with each Ansible role, twice over, on a Windows host."""
+"""Install and remove with the Ansible collection, twice over, on a Windows host."""
 
 import argparse
 import os
@@ -8,24 +8,19 @@ import sys
 import tempfile
 from pathlib import Path
 
+import collection_build
+
 ROOT = Path(__file__).parent.parent
-ABSENT = [
-    "hyperi_sysmon_state=absent",
-    "hyperi_tls_check_state=absent",
-    "hyperi_wec_server_state=absent",
-    "hyperi_wef_gpo_state=absent",
-]
-# Windows can't start a subscription for a domain's computers outside a domain.
-NEEDS_DOMAIN = ("windows_collectors", "windows_gpo")
+STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_state")
+ABSENT = [f"{name}=absent" for name in STATES]
 
 
 def inventory(given: argparse.Namespace, work: Path) -> str:
-    """Return an inventory with one host in each group of site.yml it can test."""
-    groups = re.findall(
-        r"^  hosts: (\w+)$", (ROOT / "site.yml").read_text(encoding="utf-8"), re.M
-    )
-    if not given.domain:
-        groups = [group for group in groups if group not in NEEDS_DOMAIN]
+    """Return an inventory with one host in each group it can test."""
+    groups = ["windows", "webservers"]
+    if given.domain:
+        # Windows can't start a subscription for a domain's computers outside a domain.
+        groups += ["windows_collectors", "windows_gpo"]
     lines = ["all:", "  children:"]
     lines += [f"    {group}: {{hosts: {{target: {{}}}}}}" for group in groups]
     lines += [
@@ -39,10 +34,11 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
         "    ansible_ssh_common_args: >-",
         f"      -o UserKnownHostsFile={work}/known_hosts",
         "      -o StrictHostKeyChecking=accept-new",
-        "    hyperi_sysmon_accept_eula: true",
-        "    hyperi_wec_server_tls_check: true",
+        "    hyperi_profiles_all: [low, tls-check]",
+        "    hyperi_profiles_webservers: [web]",
+        "    hyperi_windows_accept_eula: true",
+        "    hyperi_wec_server_ad_groups: {webservers: CORP\\Domain Controllers}",
         "    hyperi_wef_gpo_collectors: [dc1.corp.example.com]",
-        "    hyperi_wef_gpo_tls_check: true",
         "    hyperi_wef_gpo_domain_controller_readers: true",
     ]
     if given.domain:
@@ -61,25 +57,27 @@ def changed_tasks(output: str) -> set[str]:
     task = ""
     changed = set()
     for line in output.splitlines():
-        if found := re.match(r"TASK \[(?:\w+ : )?(.+)\] \**$", line):
+        if found := re.match(r"TASK \[(?:[\w.]+ : )?(.+)\] \**$", line):
             task = found[1]
         elif re.match(r"changed: \[target\]", line):
             changed.add(task)
     return changed
 
 
-def play(hosts: Path, *settings: str) -> set[str]:
-    """Run site.yml and return the names of the tasks that changed something.
+def play(hosts: Path, *arguments: str) -> set[str]:
+    """Run the fleet play and return the names of the tasks that changed something.
 
     Raises:
         SystemExit: If the play failed.
     """
-    command = ["ansible-playbook", "-i", str(hosts), "site.yml", "-v"]
-    for setting in settings:
-        command += ["-e", setting]
-    environment = os.environ | {"ANSIBLE_ROLES_PATH": "roles", "ANSIBLE_NOCOLOR": "1"}
+    command = ["ansible-playbook", "-i", str(hosts), "hyperi.windows.fleet", "-v"]
+    paths = [str(hosts.parent), str(Path.home() / ".ansible" / "collections")]
+    environment = os.environ | {
+        "ANSIBLE_COLLECTIONS_PATH": os.pathsep.join(paths),
+        "ANSIBLE_NOCOLOR": "1",
+    }
     result = subprocess.run(
-        command,
+        [*command, *arguments],
         cwd=ROOT,
         env=environment,
         stdout=subprocess.PIPE,
@@ -96,7 +94,7 @@ def play(hosts: Path, *settings: str) -> set[str]:
 
 
 def main() -> None:
-    """Run the four plays and stop at the first that isn't what it should be."""
+    """Run the plays and stop at the first that isn't what it should be."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=22)
@@ -104,18 +102,28 @@ def main() -> None:
     parser.add_argument("--user", required=True)
     parser.add_argument("--key", required=True)
     given = parser.parse_args()
+    absent = [part for name in ABSENT for part in ("-e", name)]
+    # Each run, and whether it has anything to change.
+    runs = [
+        ("preview of an install", True, ["--check"]),
+        ("install", True, []),
+        ("second install", False, []),
+        ("preview of a second install", False, ["--check"]),
+        ("removal", True, absent),
+        ("second removal", False, absent),
+        ("preview of a second removal", False, [*absent, "--check"]),
+    ]
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
+        collection = work / "ansible_collections" / "hyperi" / "windows"
+        collection_build.lay_out(ROOT, collection)
         hosts = work / "hosts.yml"
         hosts.write_text(inventory(given, work), encoding="utf-8")
-        installed = play(hosts)
-        if not installed:
-            raise SystemExit("The first run changed nothing")
-        if again := play(hosts):
-            raise SystemExit(f"The second run changed {sorted(again)}")
-        play(hosts, *ABSENT)
-        if left := play(hosts, *ABSENT):
-            raise SystemExit(f"The second removal changed {sorted(left)}")
+        for name, changes, arguments in runs:
+            print(f"=== {name}", flush=True)
+            changed = play(hosts, *arguments)
+            if bool(changed) != changes:
+                raise SystemExit(f"The {name} changed {sorted(changed)}")
 
 
 if __name__ == "__main__":

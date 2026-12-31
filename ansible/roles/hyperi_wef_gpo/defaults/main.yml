@@ -1,0 +1,35 @@
+---
+# Present to make or update the group policies, absent to delete them once none is linked.
+hyperi_wef_gpo_state: present
+# The profiles the group policies are for. Empty takes hyperi_profiles_all.
+hyperi_wef_gpo_profiles: []
+# The collectors hosts send to, by full name, each on HTTP 5985. A value that starts Server= is used as it is.
+hyperi_wef_gpo_collectors: []
+# The start of each group policy's name.
+hyperi_wef_gpo_prefix: HyperI
+# The most each host's Security log may hold. 0 leaves each host's own size.
+hyperi_wef_gpo_security_log_size_mb: 192
+# The most PowerShell's log may hold where script blocks are on.
+hyperi_wef_gpo_powershell_log_size_mb: 64
+# true puts the command line in event 4688, and it can hold a password. false takes it out. Empty leaves a host as it is.
+hyperi_wef_gpo_command_lines: ""
+# Also changes a group policy that is linked or was edited by hand, whose hosts take the change at their next refresh.
+hyperi_wef_gpo_update_linked: false
+# Makes the group policies before a collector can be reached.
+hyperi_wef_gpo_skip_preflight: false
+# Audits directory replication rights on the domain at once.
+hyperi_wef_gpo_audit_replication: false
+# Audits changes to users, groups, computers and DNS records in the domain at once.
+hyperi_wef_gpo_audit_directory_changes: false
+# Lets domain controllers forward, by adding NETWORK SERVICE to the domain's Event Log Readers at once.
+hyperi_wef_gpo_domain_controller_readers: false
+# Where the scripts go. Only administrators can write under Program Files.
+hyperi_wef_gpo_dest: 'C:\Program Files\HyperI\WefGpo'
+# true records the text of every PowerShell script, which can hold a password, and false none. Empty records it with high and jump.
+hyperi_script_blocks: ""
+
+# Shared with the other endpoint integrations and hyperi-agent.
+# What tls-check compares the host's TLS settings with, a name or a mapping of your own.
+hyperi_tls_check_profile: cnsa2
+# Profiles and services to leave out, whichever group brings them.
+hyperi_leave_out: []

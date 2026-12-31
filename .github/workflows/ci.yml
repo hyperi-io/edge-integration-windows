@@ -45,6 +45,9 @@ jobs:
       - name: Event selections and audit policy well-formed, no binary tracked
         working-directory: test
         run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
+      - name: Ansible settings and each host's profiles, on the oldest and newest ansible-core
+        working-directory: test
+        run: uv run --locked --group lint pytest test_ansible.py --tb=short
       - name: Every file made from shared/ is current
         run: |
           scripts/regenerate-shared.sh
@@ -58,6 +61,7 @@ jobs:
         run: |
           version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
           ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          python test/collection_build.py --folder ~/.ansible/collections/ansible_collections/hyperi/windows
           ansible-lint --offline
       - name: actionlint
         run: actionlint

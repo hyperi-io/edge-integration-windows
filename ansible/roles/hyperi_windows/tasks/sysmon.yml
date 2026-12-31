@@ -1,0 +1,33 @@
+---
+- name: Copy the Sysmon installer and its rules
+  ansible.windows.win_copy:
+    src: "{{ hyperi_windows_files }}/{{ item }}"
+    dest: "{{ hyperi_windows_dest }}\\{{ item | dirname }}\\"
+  loop: >-
+    {{ ['sysmon/Install-HyperiSysmon.ps1'] + ([] if hyperi_windows_absent | bool else
+       ['sysmon/hyperi-profiles.json', 'sysmon/hyperi-sysmon-' ~ hyperi_windows_level ~ '.xml', 'sysmon/overlays/' ~ hyperi_windows_level]) }}
+  register: hyperi_windows_copied
+  changed_when: not hyperi_windows_absent | bool and hyperi_windows_copied is changed
+
+- name: Install, update or uninstall Sysmon
+  ansible.windows.win_powershell:
+    script: "{{ hyperi_windows_run }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}\\sysmon\\Install-HyperiSysmon.ps1"
+      Mark: HKLM:\SOFTWARE\HyperI\Sysmon
+      Settings: "{{ {'Uninstall': true} if hyperi_windows_absent | bool else hyperi_windows_sysmon_settings }}"
+  vars:
+    hyperi_windows_sysmon_settings:
+      Profiles: "{{ hyperi_joined.profiles }}"
+      LeaveOut: "{{ hyperi_joined.leave_out }}"
+      AttackLabels: "{{ hyperi_attack_labels | bool | string | lower }}"
+      SysmonSource: "{{ hyperi_windows_sysmon_source }}"
+      UseBuiltIn: "{{ hyperi_windows_use_builtin | bool }}"
+      AcceptEula: true
+  register: hyperi_windows_ran
+  changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
+
+- name: Say when a restart is due
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} has to restart before Windows' built-in Sysmon logs."
+  when: hyperi_windows_ran.result[0].RestartNeeded | default(false)

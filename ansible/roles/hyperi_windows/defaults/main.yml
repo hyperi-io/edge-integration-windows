@@ -1,0 +1,31 @@
+---
+# Present to set the host up, absent to remove what this role put there.
+hyperi_windows_state: present
+# Replaces the profiles that the host's groups bring.
+hyperi_windows_profiles: []
+# Whether this role looks after Sysmon. With false, Sysmon stays as it is.
+hyperi_windows_sysmon: true
+# Set it to true to accept Microsoft's licence terms for Sysmon for the organisation that runs the hosts.
+hyperi_windows_accept_eula: false
+# The HTTPS URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
+hyperi_windows_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
+# Uses the Sysmon that Windows 11 and Windows Server 2022 and 2025 have built in.
+hyperi_windows_use_builtin: false
+# How often the TLS check runs, 5 to 60.
+hyperi_windows_tls_check_minutes: 60
+# Ends the run with an error where the host doesn't forward its events yet. The group policies have to be linked first.
+hyperi_windows_check_forwarding: false
+# A task file of yours, run last on each host, which fails when its events didn't arrive.
+hyperi_windows_arrival_check: ""
+# Where the installers go. Only administrators can write under Program Files.
+hyperi_windows_dest: 'C:\Program Files\HyperI\Integration'
+
+# Shared with the other endpoint integrations and hyperi-agent.
+# Adds the MITRE ATT&CK techniques an event could be part of to Sysmon's events.
+hyperi_attack_labels: false
+# What tls-check compares the host's TLS settings with, a name or a mapping of your own.
+hyperi_tls_check_profile: cnsa2
+# Profiles and services to leave out, whichever group brings them.
+hyperi_leave_out: []
+# Whether this integration reports the TLS check. Set it to false where hyperi-agent on the same host does.
+hyperi_forward: true

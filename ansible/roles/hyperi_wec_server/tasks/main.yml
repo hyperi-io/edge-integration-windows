@@ -1,0 +1,56 @@
+---
+- name: Check the settings
+  ansible.builtin.include_tasks: check.yml
+
+- name: Copy the installer and its event lists
+  ansible.windows.win_copy:
+    src: "{{ hyperi_wec_server_files }}/{{ item }}"
+    dest: "{{ hyperi_wec_server_dest }}\\{{ item | dirname }}\\"
+  loop: >-
+    {{ ['wef/Install-HyperiWecServer.ps1', 'wef/Test-HyperiWefSetup.ps1', 'wef/hyperi-profiles.json', 'shared/pin.json']
+       + q('ansible.builtin.fileglob', hyperi_wec_server_files ~ '/wef/hyperi-wef-*.xml') | map('basename') | map('regex_replace', '^', 'wef/') | sort }}
+  register: hyperi_wec_server_copied
+  # A removal needs the installer too, and copying it there is no change to the collector.
+  changed_when: not hyperi_wec_server_absent | bool and hyperi_wec_server_copied is changed
+
+- name: Set up, update or remove the subscriptions
+  ansible.windows.win_powershell:
+    script: "{{ hyperi_wec_server_run }}"
+    parameters:
+      Path: "{{ hyperi_wec_server_dest }}\\wef\\Install-HyperiWecServer.ps1"
+      Mark: HKLM:\SOFTWARE\HyperI\Wec
+      Settings: "{{ {'Uninstall': true} if hyperi_wec_server_absent | bool else hyperi_wec_server_settings | combine(hyperi_wec_server_blocks) }}"
+  vars:
+    hyperi_wec_server_settings:
+      Profiles: "{{ hyperi_joined.profiles }}"
+      ProfileGroups: "{{ hyperi_wec_server_pairs }}"
+      LeaveOut: "{{ hyperi_joined.leave_out }}"
+      NoiseFilter: "{{ hyperi_noise_filter | bool | string | lower }}"
+      NoiseFilterExcept: "{{ hyperi_noise_filter_except }}"
+      DeliveryMode: "{{ hyperi_wec_server_delivery_mode }}"
+      ContentFormat: "{{ hyperi_wec_server_content_format }}"
+      LogSizeGB: "{{ hyperi_wec_server_log_size_gb | int }}"
+      ReadExistingEvents: "{{ hyperi_wec_server_read_existing_events | bool }}"
+    hyperi_wec_server_blocks: "{{ {} if hyperi_script_blocks | string == '' else {'ScriptBlocks': hyperi_script_blocks | bool | string | lower} }}"
+  register: hyperi_wec_server_ran
+  changed_when: hyperi_wec_server_ran.changed or hyperi_wec_server_would | bool
+
+- name: Check the collector
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Path)
+      $Ansible.Changed = $false
+      $checks = @(& $Path -Stage Collector)
+      $Ansible.Result = @($checks | ForEach-Object { "$($_.Result) $($_.Check): $($_.Detail)" })
+      $failed = @($checks | Where-Object { $_.Result -eq 'Fail' } | ForEach-Object { "$($_.Check): $($_.Detail)" })
+      if ($failed) { throw ($failed -join "`n") }
+    parameters:
+      Path: "{{ hyperi_wec_server_dest }}\\wef\\Test-HyperiWefSetup.ps1"
+  when: not hyperi_wec_server_absent | bool and not ansible_check_mode
+
+- name: Remove the installer
+  ansible.windows.win_file:
+    path: "{{ hyperi_wec_server_dest }}"
+    state: absent
+  changed_when: false
+  when: hyperi_wec_server_absent | bool

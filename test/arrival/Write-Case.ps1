@@ -26,8 +26,7 @@ function Invoke-Program {
 Invoke-Program eventcreate.exe '/L APPLICATION /T INFORMATION /ID 900 /SO HyperI-WEF-Test', "/D $Marker"
 Invoke-Program whoami.exe $Marker
 
-$password = ConvertTo-SecureString -String "Aa1-$([guid]::NewGuid())" -AsPlainText -Force
-New-LocalUser -Name $Marker -Password $password | Out-Null
+New-LocalUser -Name $Marker -NoPassword -Disabled | Out-Null
 Remove-LocalUser -Name $Marker
 
 $action = New-ScheduledTaskAction -Execute whoami.exe

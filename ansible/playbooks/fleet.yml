@@ -1,0 +1,98 @@
+---
+# Checks every host's settings, then sets up the collectors, the group policies and the hosts, in growing batches.
+# windows, windows_collectors and windows_gpo are the inventory's groups. -e hyperi_hosts=canary picks other hosts than windows.
+
+- name: Check that there is a host
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    ansible_become: false
+  tasks:
+    - name: Stop when no host matches
+      ansible.builtin.assert:
+        that: q('ansible.builtin.inventory_hostnames', (hyperi_hosts | default('windows')) ~ ':windows_collectors:windows_gpo') | length > 0
+        quiet: true
+        fail_msg: No host is in the groups {{ hyperi_hosts | default('windows') }}, windows_collectors and windows_gpo.
+
+- name: Check the settings of every host
+  hosts: "{{ hyperi_hosts | default('windows') }}"
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Check the host's settings
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_windows
+        tasks_from: check
+
+- name: Check the settings of every collector
+  hosts: windows_collectors
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Check the collector's settings
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_wec_server
+        tasks_from: check
+
+- name: Check the settings of the group policies
+  hosts: windows_gpo
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Check the group policies' settings
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_wef_gpo
+        tasks_from: check
+
+- name: Find who answers
+  hosts: "{{ hyperi_hosts | default('windows') }}:windows_collectors:windows_gpo"
+  gather_facts: false
+  tasks:
+    - name: Call the host
+      ansible.windows.win_ping:
+      register: hyperi_fleet_call
+      ignore_unreachable: true
+
+    - name: Say who doesn't answer
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} doesn't answer and is left out of this run"
+      when: hyperi_fleet_call is unreachable
+
+    - name: Group the hosts that answer
+      ansible.builtin.group_by:
+        key: "hyperi_fleet_{{ 'silent' if hyperi_fleet_call is unreachable else 'answers' }}"
+      changed_when: false
+
+- name: Set up the collectors
+  hosts: windows_collectors:&hyperi_fleet_answers
+  gather_facts: false
+  serial: 1
+  max_fail_percentage: 0
+  roles:
+    - role: hyperi.windows.hyperi_wec_server
+
+- name: Make the group policies
+  hosts: windows_gpo:&hyperi_fleet_answers
+  gather_facts: false
+  roles:
+    - role: hyperi.windows.hyperi_wef_gpo
+
+- name: Set up the hosts
+  hosts: "{{ hyperi_hosts | default('windows') }}:&hyperi_fleet_answers"
+  gather_facts: false
+  serial: [1, "10%", "50%", "100%"]
+  max_fail_percentage: 0
+  roles:
+    - role: hyperi.windows.hyperi_windows
+
+- name: End with an error when a host didn't answer
+  hosts: "{{ hyperi_hosts | default('windows') }}:windows_collectors:windows_gpo"
+  gather_facts: false
+  tasks:
+    - name: List the hosts that didn't answer
+      ansible.builtin.fail:
+        msg: "These hosts didn't answer and are as they were: {{ groups.hyperi_fleet_silent | join(', ') }}"
+      run_once: true
+      when: groups.hyperi_fleet_silent | default([]) | length > 0

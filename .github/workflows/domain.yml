@@ -25,7 +25,6 @@ jobs:
         test: [policies, roles, arrival]
     env:
       IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
-      ANSIBLE_ROLES_PATH: roles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

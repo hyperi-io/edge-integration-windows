@@ -1,0 +1,243 @@
+"""Tests for the Ansible roles' settings and the profiles each host gets."""
+
+import base64
+import json
+import os
+import re
+import subprocess
+from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+import collection_build
+
+ROOT = Path(__file__).parent.parent
+ROLES = ROOT / "ansible" / "roles"
+NAMES = sorted(path.name for path in ROLES.iterdir())
+SHARED = ROOT / "shared" / "ansible"
+CASES = json.loads((SHARED / "cases.json").read_text(encoding="utf-8"))["cases"]
+SETTINGS = json.loads((SHARED / "settings.json").read_text(encoding="utf-8"))
+# Each ansible-core release, and a Python its control node runs on.
+CORES = {"2.16.20": "3.12", "2.22.1": "3.14"}
+LISTS = ("profiles", "leave_out", "taken_off", "skipped", "replaced")
+ALL = {"hyperi_windows_accept_eula": True, "hyperi_wef_gpo_collectors": ["wec1"]}
+
+
+def case(name: str, role: str, **parts: Any) -> dict[str, Any]:
+    """Return a case of this repo's own, in the shared ones' form."""
+    return {"name": name, "role": role, "os": "windows", **parts}
+
+
+WEC = "hyperi_wec_server"
+GPO = "hyperi_wef_gpo"
+OWN = [
+    case(
+        "no licence",
+        "hyperi_windows",
+        host={"hyperi_windows_accept_eula": False},
+        error="set hyperi_windows_accept_eula to true",
+    ),
+    case(
+        "no licence and no Sysmon",
+        "hyperi_windows",
+        host={"hyperi_windows_accept_eula": False, "hyperi_windows_sysmon": False},
+        profiles=["medium"],
+    ),
+    case(
+        "nothing to check on a host to remove",
+        "hyperi_windows",
+        host={"hyperi_windows_state": "absent", "hyperi_windows_accept_eula": False},
+    ),
+    case(
+        "a TLS check every two hours",
+        "hyperi_windows",
+        host={"hyperi_windows_tls_check_minutes": 120},
+        error="hyperi_windows_tls_check_minutes is 5 to 60",
+    ),
+    case(
+        "a collector takes what every host has, not its own groups' lists",
+        WEC,
+        groups={
+            "all": {"hyperi_profiles_all": ["low", "tls-check"]},
+            "tier0": {"hyperi_profiles_tier0": ["high"]},
+        },
+        profiles=["low", "tls-check"],
+        replaced=["high", "low", "tls-check"],
+    ),
+    case("a collector with nothing set", WEC, profiles=["medium"]),
+    case(
+        "an AD group for an inventory group",
+        WEC,
+        groups={"web-servers": {"hyperi_profiles_web_servers": ["web", "high"]}},
+        host={
+            "hyperi_wec_server_ad_groups": {"web-servers": r"CORP\Web servers"},
+            "hyperi_wec_server_profile_groups": {
+                "no-sysmon": [r"CORP\Kiosks", r"CORP\Tills"]
+            },
+        },
+        profiles=["medium"],
+        ad_groups=[
+            r"no-sysmon=CORP\Kiosks",
+            r"no-sysmon=CORP\Tills",
+            r"web=CORP\Web servers",
+            r"high=CORP\Web servers",
+        ],
+    ),
+    case(
+        "an AD group for no inventory group",
+        WEC,
+        host={"hyperi_wec_server_ad_groups": {"webservers": r"CORP\Web servers"}},
+        error="names webservers, which has no host or no hyperi_profiles_webservers",
+    ),
+    case(
+        "script blocks that are neither true nor false",
+        WEC,
+        host={"hyperi_script_blocks": "some"},
+        error="hyperi_script_blocks is true, false or empty",
+    ),
+    case(
+        "no collector",
+        GPO,
+        host={"hyperi_wef_gpo_collectors": []},
+        error="Name the collectors hosts send to",
+    ),
+    case(
+        "group policies for every host",
+        GPO,
+        groups={"all": {"hyperi_profiles_all": ["low", "compliance"]}},
+        profiles=["low", "compliance"],
+    ),
+]
+EVERY = [{"role": "hyperi_windows", **shared} for shared in CASES] + OWN
+
+
+def play(role: str) -> list[dict[str, Any]]:
+    """Return a play that runs a role's check and prints what it worked out."""
+    check = {"name": f"hyperi.windows.{role}", "tasks_from": "check"}
+    shown = "{'joined': hyperi_joined | default({}), 'ad_groups': GROUPS}"
+    shown = shown.replace("GROUPS", "hyperi_wec_server_pairs" if role == WEC else "[]")
+    tasks = [
+        {"ansible.builtin.include_role": {**check, "public": True}},
+        {
+            "ansible.builtin.debug": {
+                "msg": f"JOINED {{{{ {shown} | to_json | b64encode }}}} END"
+            }
+        },
+    ]
+    return [{"hosts": "host1", "gather_facts": False, "tasks": tasks}]
+
+
+def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
+    """Run one case, and return the exit code and the output."""
+    folder = work / re.sub(r"\W+", "-", given["name"])
+    folder.mkdir()
+    groups = dict(given.get("groups", {}))
+    top = {
+        "hosts": {"host1": given.get("host", {})},
+        "vars": {**ALL, **groups.pop("all", {})},
+        "children": {
+            name: {"hosts": {"host1": None}, "vars": held}
+            for name, held in {**groups, given["os"]: {}}.items()
+        },
+    }
+    if "own" in given:
+        top["vars"]["hyperi_windows_profiles"] = given["own"]
+    (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
+    (folder / "hosts.yml").write_text(json.dumps({"all": top}), encoding="utf-8")
+    command = [
+        *("uv", "tool", "run", "--python", CORES[core]),
+        *("--from", f"ansible-core=={core}", "ansible-playbook"),
+        *("-i", "hosts.yml", "play.yml"),
+        # The shared cases are about every OS, and this role about one.
+        *("-e", f"hyperi_join_os={given['os']}"),
+    ]
+    done = subprocess.run(
+        command,
+        cwd=folder,
+        env={
+            **os.environ,
+            "ANSIBLE_COLLECTIONS_PATH": str(work),
+            "ANSIBLE_NOCOLOR": "1",
+            "ANSIBLE_HOME": str(folder / "home"),
+        },
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        check=False,
+    )
+    return done.returncode, done.stdout + done.stderr
+
+
+@pytest.fixture(scope="module", params=CORES)
+def results(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> dict[str, tuple[int, str]]:
+    """Return every case's run on one ansible-core release, by the case's name."""
+    work = tmp_path_factory.mktemp("ansible")
+    collection_build.lay_out(ROOT, work / "ansible_collections" / "hyperi" / "windows")
+    # The first alone, so that the others find ansible-core in uv's cache.
+    first = run(EVERY[0], request.param, work)
+    with ThreadPoolExecutor(3) as pool:
+        rest = pool.map(lambda given: run(given, request.param, work), EVERY[1:])
+        names = [given["name"] for given in EVERY]
+        return dict(zip(names, [first, *rest], strict=True))
+
+
+@pytest.mark.parametrize("given", EVERY, ids=lambda given: given["name"])
+def test_a_host_gets_its_profiles_or_stops(
+    given: dict[str, Any], results: dict[str, tuple[int, str]]
+) -> None:
+    code, output = results[given["name"]]
+    if "error" in given:
+        assert code == 2, output
+        # Ansible wraps a long message.
+        assert given["error"] in " ".join(output.split())
+        return
+    assert code == 0, output
+    shown = re.search(r"JOINED (\S+) END", output)
+    assert shown, output
+    found = json.loads(base64.b64decode(shown[1]))
+    wanted = {name: given[name] for name in LISTS if name in given}
+    # A role of this repo adds the level it takes where a host names none.
+    if "profiles" in wanted and not {"low", "medium", "high"} & {*wanted["profiles"]}:
+        wanted["profiles"] = ["medium", *wanted["profiles"]]
+    assert {name: found["joined"][name] for name in wanted} == wanted
+    if "ad_groups" in given:
+        assert found["ad_groups"] == given["ad_groups"]
+
+
+def options(role: str) -> dict[str, dict[str, Any]]:
+    """Return a role's declared settings.
+
+    Both ways into the role have to take the same ones.
+    """
+    path = ROLES / role / "meta" / "argument_specs.yml"
+    specs = yaml.safe_load(path.read_text(encoding="utf-8"))["argument_specs"]
+    assert specs["main"] == specs["check"]
+    return specs["main"]["options"]
+
+
+@pytest.mark.parametrize("role", NAMES)
+def test_the_specs_declare_every_default(role: str) -> None:
+    text = (ROLES / role / "defaults" / "main.yml").read_text(encoding="utf-8")
+    held = {name: option["default"] for name, option in options(role).items()}
+    assert yaml.safe_load(text) == held
+
+
+@pytest.mark.parametrize("role", NAMES)
+def test_a_shared_setting_is_as_agreed(role: str) -> None:
+    for name, option in options(role).items():
+        if name in SETTINGS:
+            spec = {key: held for key, held in option.items() if key != "description"}
+            assert {"type": "str", **spec} == SETTINGS[name], name
+
+
+def test_the_roles_take_every_shared_setting_between_them() -> None:
+    taken = {name for role in NAMES for name in options(role)}
+    # Hosts send to the collector a group policy names, so there is no receiver.
+    assert SETTINGS.keys() - taken == {"hyperi_receiver_address"}

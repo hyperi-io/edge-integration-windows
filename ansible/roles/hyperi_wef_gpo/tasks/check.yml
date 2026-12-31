@@ -1,0 +1,24 @@
+---
+- name: Check what the group policies are to hold
+  when: hyperi_wef_gpo_state == 'present'
+  block:
+    - name: Check the collectors and switches
+      ansible.builtin.assert:
+        that:
+          - hyperi_wef_gpo_collectors | length > 0
+          - hyperi_script_blocks | string | lower in ['', 'true', 'false']
+          - hyperi_wef_gpo_command_lines | string | lower in ['', 'true', 'false']
+          - hyperi_tls_check_profile is string or hyperi_tls_check_profile is mapping
+        quiet: true
+        fail_msg: >-
+          Name the collectors hosts send to in hyperi_wef_gpo_collectors. hyperi_script_blocks and hyperi_wef_gpo_command_lines are
+          true, false or empty, and hyperi_tls_check_profile is a name or a mapping.
+
+    - name: Join the profiles the group policies are for
+      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      vars:
+        hyperi_join_os: windows
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_own_name: "{{ 'hyperi_wef_gpo_profiles' if hyperi_wef_gpo_profiles else 'hyperi_profiles_all' }}"
+        hyperi_join_own: "{{ hyperi_wef_gpo_profiles or hyperi_profiles_all | default(['medium']) }}"
+        hyperi_join_level: medium
