@@ -185,6 +185,7 @@ param(
 
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
+    [Parameter(ParameterSetName = 'Hosts')]
     [switch]$UpdateLinked,
 
     [Parameter(Mandatory, ParameterSetName = 'Hosts')]

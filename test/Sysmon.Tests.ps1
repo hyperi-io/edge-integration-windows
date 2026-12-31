@@ -665,7 +665,7 @@ Describe 'the hourly TLS check' {
         & $script:TlsInstaller | Out-Null
     }
 
-    AfterAll { & $script:TlsInstaller -Uninstall | Out-Null }
+    AfterAll { & $script:TlsInstaller -Uninstall -Purge | Out-Null }
 
     It 'saves its results unlogged, and an administrator changes them logged' {
         $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -1074,6 +1074,15 @@ Describe 'Install-HyperiSysmon when a step fails' {
         Test-Path -LiteralPath $record | Should -BeTrue
     }
 
+    It 'keeps the note that it turned the optional feature on until all of it goes' {
+        Save-State -Record @{ FeatureTurnedOn = 'true'; ConfigFileHash = 'x' }
+        Remove-State
+        Get-Recorded -Name FeatureTurnedOn | Should -Be 'true'
+        Get-Recorded -Name ConfigFileHash | Should -BeNullOrEmpty
+        Remove-State -All
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
+    }
+
     It 'installs the new one while a PowerShell session has read its events' {
         $new = Join-Path $script:Work 'new'
         New-Item -ItemType Directory -Path $new | Out-Null
@@ -1185,7 +1194,8 @@ Describe 'Install-HyperiSysmon -Uninstall' {
     }
 
     It 'names the file that has the events' {
-        $script:Removed.Kept | Should -BeExactly "$env:SystemRoot\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx"
+        Test-Path -LiteralPath $script:Removed.Kept | Should -BeTrue
+        $script:Removed.Kept | Should -Be "$env:SystemRoot\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx"
     }
 
     It 'reports NotInstalled when run again' {

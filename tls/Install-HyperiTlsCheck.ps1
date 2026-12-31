@@ -94,7 +94,19 @@ function Get-JobTask {
     # The booked task, or nothing.
     param($Scheduler)
     try { return $Scheduler.GetFolder($TaskFolder).GetTask($TaskName) }
-    catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { Write-Warning "The task $TaskFolder\$TaskName is there and can't be read: $($_.Exception.Message)" } }
+    catch {
+        if ($_.Exception.GetBaseException().HResult -in $NotThere) { return }
+        $problem = "The task $TaskFolder\$TaskName is there and can't be read: $($_.Exception.Message)"
+        if ($Uninstall) { throw "Nothing was removed. $problem Delete $System32\Tasks$TaskFolder and run this again." }
+        Write-Warning $problem
+    }
+}
+
+function Get-RecordCount {
+    # How many records a log or a log's file has, none where Windows has no such log.
+    param([string]$Path, [Diagnostics.Eventing.Reader.PathType]$Kind)
+    try { return [long][Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($Path, $Kind).RecordCount }
+    catch [Diagnostics.Eventing.Reader.EventLogNotFoundException] { return 0 }
 }
 
 function Get-AccessText {
@@ -161,17 +173,19 @@ function Set-LogAccess {
         }
     }
     try {
-        $wasOurs = $log.SecurityDescriptor -eq $Access
-        if (-not $wasOurs -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
-            $log.SecurityDescriptor = $Access
-            $log.SaveChanges()
-            $changes.Add("$LogName log")
-        }
+        $was = $log.SecurityDescriptor
+        if ($was -eq $Access -or -not $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it, and clear it where there are no saved results')) { return }
+        $log.SecurityDescriptor = $Access
+        $log.SaveChanges()
+        $changes.Add("$LogName log")
         # Another account could write there until now, and with no saved results nothing there is the check's. Clearing an empty log would send event 104, which reads as tampering.
-        $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
-        if (-not $wasOurs -and -not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
-            $session.ClearLog($LogName)
-            $changes.Add("$LogName log")
+        if ($machine.OpenSubKey($StateKey) -or -not (Get-RecordCount -Path $LogName -Kind LogName)) { return }
+        try { [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.ClearLog($LogName) }
+        catch {
+            # So that the next install tries again.
+            $log.SecurityDescriptor = $was
+            $log.SaveChanges()
+            throw
         }
     }
     finally { $log.Dispose() }
@@ -197,16 +211,17 @@ $scheduler.Connect()
 
 if ($Uninstall) {
     $task = Get-JobTask -Scheduler $scheduler
+    # First, as the check still runs where this fails.
+    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
+        Invoke-ServiceControl -Arguments 'delete', $ServiceName
+        $changes.Add('service')
+    }
     if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
         $task.Stop(0)
         $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)
         # Other HyperI tasks keep the folder.
         try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
         $changes.Add('task')
-    }
-    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
-        Invoke-ServiceControl -Arguments 'delete', $ServiceName
-        $changes.Add('service')
     }
     # Windows made the account a user folder at its first run, and holds it until a restart.
     $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "LocalPath LIKE '%$ServiceName'" | Where-Object { $_.LocalPath -eq (Join-Path $env:SystemRoot "ServiceProfiles\$ServiceName") }
@@ -233,8 +248,9 @@ if ($Uninstall) {
         $changes.Add('saved results')
     }
     $records = 0
+    $place = "the $LogName log"
     if (Test-Path -LiteralPath $LogKey) {
-        if (-not $Purge) { $records = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount }
+        if (-not $Purge) { $records = Get-RecordCount -Path $LogName -Kind LogName }
         if (-not $records -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
             Remove-EventLog -LogName $LogName
             $changes.Add("$LogName log")
@@ -242,6 +258,11 @@ if ($Uninstall) {
     }
     # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
     $logFile = @('Sysnative', 'System32' | ForEach-Object { Join-Path $env:SystemRoot "$_\winevt\Logs\$LogName.evtx" } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+    if ($logFile -and -not $records -and -not $Purge) {
+        # A log somebody deleted by hand can leave its records in the file.
+        $place = $logFile
+        try { $records = Get-RecordCount -Path $logFile -Kind FilePath } catch { $records = "unread, $($_.Exception.Message)" }
+    }
     if ($logFile -and -not $records -and $PSCmdlet.ShouldProcess($logFile, 'Delete')) {
         try {
             [IO.File]::Delete($logFile)
@@ -249,7 +270,7 @@ if ($Uninstall) {
         }
         catch { Write-Warning "$logFile stays until you run this again after a restart, and holds no records: $($_.Exception.Message)" }
     }
-    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); Kept = $(if ($records) { "$records records in the $LogName log, which -Purge removes" }); LastResult = $null }
+    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); Kept = $(if ($records) { "$place, which -Purge removes. Records: $records" }); LastResult = $null }
 }
 
 if (-not $System32.StartsWith('C:\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Windows is not on C:, where the check has its files.' }

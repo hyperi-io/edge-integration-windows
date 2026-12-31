@@ -130,8 +130,8 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
 
 
 def records_kept(after: set[str]) -> bool:
-    """Return whether the TLS check's log is there."""
-    return any(line.startswith("log HyperI-Compliance ") for line in after)
+    """Return whether the TLS check's log has records."""
+    return any(re.match(r"records HyperI-Compliance [1-9]", line) for line in after)
 
 
 def left_behind(before: set[str], after: set[str]) -> set[str]:
@@ -157,6 +157,7 @@ def main() -> None:
     parser.add_argument("--key", required=True)
     given = parser.parse_args()
     absent = [part for name in ABSENT for part in ("-e", name)]
+    purge = ["-e", "hyperi_windows_purge=true"]
     # Each run, and whether it has anything to change.
     runs = [
         ("preview of an install", True, ["--check"]),
@@ -166,7 +167,8 @@ def main() -> None:
         ("removal", True, absent),
         ("second removal", False, absent),
         ("preview of a second removal", False, [*absent, "--check"]),
-        ("removal of the records", True, [*absent, "-e", "hyperi_windows_purge=true"]),
+        ("preview of a purge", True, [*absent, *purge, "--check"]),
+        ("purge", True, [*absent, *purge]),
     ]
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)

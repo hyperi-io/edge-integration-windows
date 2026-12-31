@@ -14,6 +14,7 @@ Get-CimInstance -ClassName Win32_Service | Where-Object { $_.Name -notmatch '_[0
 Get-Service -Name Wecsvc, WinRM | ForEach-Object { "running $($_.Name) $($_.Status)" }
 & schtasks.exe /query /fo csv /nh | ConvertFrom-Csv -Header Name, Next, Status | Where-Object { $_.Name -like '\*' -and $_.Name -notlike '\Microsoft\*' } | ForEach-Object { "task $($_.Name)" }
 Get-WinEvent -ListLog * -ErrorAction SilentlyContinue | ForEach-Object { "log $($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
+Get-WinEvent -ListLog HyperI-Compliance -ErrorAction SilentlyContinue | ForEach-Object { "records $($_.LogName) $($_.RecordCount)" }
 foreach ($group in 'Event Log Readers', 'Administrators') { & net.exe localgroup $group 2>$null | Where-Object { $_ -match '\S' } | ForEach-Object { "member $group $_" } }
 Get-NetFirewallRule | Where-Object { $_.Name -match 'HyperI|WINRM' } | ForEach-Object { "firewall $($_.Name) $($_.Enabled)" }
 & auditpol.exe /get /category:* /r | Where-Object { $_ } | ConvertFrom-Csv | ForEach-Object { "audit $($_.Subcategory) $($_.'Inclusion Setting')" }

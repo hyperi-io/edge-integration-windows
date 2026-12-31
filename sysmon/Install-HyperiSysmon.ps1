@@ -377,8 +377,10 @@ function Save-State {
 
 function Remove-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param()
+    # Without -All, the note that an install turned the optional feature on stays, for -Uninstall to turn it off.
+    param([switch]$All)
 
+    $feature = Get-Recorded -Name FeatureTurnedOn
     $machine = Get-LocalMachine
     try {
         $machine.DeleteSubKeyTree($StateKey, $false)
@@ -389,6 +391,7 @@ function Remove-State {
         if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
     }
     finally { $machine.Dispose() }
+    if ($feature -eq 'true' -and -not $All) { Save-State -Record @{ FeatureTurnedOn = $feature } }
 }
 
 function Remove-ServiceKey {
@@ -499,6 +502,8 @@ if ($Uninstall) {
     $installed = Get-InstalledSysmon
     $action = 'NotInstalled'
     $feature = (Get-Recorded -Name FeatureTurnedOn) -eq 'true'
+    $log = Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue
+    $events = if ($log) { [Environment]::ExpandEnvironmentVariables($log.LogFilePath) } else { "$env:SystemRoot\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx" }
     if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
         Assert-MicrosoftSigned -Path $installed.Path
         try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
@@ -509,10 +514,10 @@ if ($Uninstall) {
         $action = 'Uninstalled'
     }
     if ($feature -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Turn off, as an install turned it on')) { $null = Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -WarningAction SilentlyContinue }
-    if ((Get-Recorded -Name ConfigFileHash) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
+    if (($feature -or (Get-Recorded -Name ConfigFileHash)) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State -All }
     # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
-    $events = 'Sysnative', 'System32' | ForEach-Object { "$env:SystemRoot\$_\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = ''; Kept = $events }
+    $there = @($events, ($events -replace '\\System32\\', '\Sysnative\') | Where-Object { Test-Path -LiteralPath $_ })
+    return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = ''; Kept = $(if ($there) { $events }) }
 }
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
@@ -546,6 +551,8 @@ try {
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
         catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
         $feature = 'true'
+        # Noted now, as a restart can come before the end of the install.
+        Save-State -Record @{ FeatureTurnedOn = $feature }
         $builtIn = Get-BuiltInSysmonPath
         if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }

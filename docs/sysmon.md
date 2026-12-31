@@ -48,7 +48,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-AttackLabels` | `true` or `false`, see [ATT&CK labels](#attck-labels) |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it |
 | `-AcceptEula` | Accepts the Sysinternals licence terms. Needed to install |
-| `-Uninstall` | Uninstalls Sysmon and removes what the script recorded |
+| `-Uninstall` | Uninstalls Sysmon. The file with its events stays |
 | `-WhatIf` | Shows what it would do |
 
 Windows won't run a downloaded script by default. `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` allows it for that one window, unless a group policy sets it.
@@ -63,7 +63,7 @@ It can run on a schedule. Absent, it installs. Older than the binary it was give
 
 Sysmon 15.31 can run without its rules for a few seconds after it loads a config. Process starts are then logged with no rule name, and file events are missed. On test hosts that started processes nonstop, 4 of 960 loads did this and each lasted under 4 seconds.
 
-The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `Profiles`, `RestartNeeded` and `AttackLabels`. `-Uninstall` returns the first two and `ConfigHash`. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `Profiles`, `RestartNeeded` and `AttackLabels`. `-Uninstall` returns the first two, `ConfigHash` and `Kept`, the file with the events it left. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## Profiles
 

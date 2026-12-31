@@ -678,8 +678,9 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             (Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\$name`" -Uninstall -WhatIf" -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0 -Because $name
         }
         (& $script:GpoScript -RemoveFromHosts -Prefix 'Leaving').Action | Should -Be 'Unchanged'
-        (& $script:GpoScript -RemoveFromHosts -Purge -Prefix 'Leaving').Action | Should -Be 'Updated'
-        Get-Content -LiteralPath "$folder\psscripts.ini" | Should -Contain '0Parameters=-Uninstall -Purge'
+        (& $script:GpoScript -RemoveFromHosts -Purge -UpdateLinked -Prefix 'Leaving').Action | Should -Be 'Updated'
+        $lines[1] += ' -Purge'
+        Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -match '\A\d' } | Should -Be $lines
         (& $script:GpoScript -Uninstall -Prefix 'Leaving').Action | Should -Be 'Deleted'
     }
 
@@ -1043,8 +1044,10 @@ Describe 'Collector on Windows Server 2019 and later' {
         Set-Item -Path 'function:wecutil.exe' -Value {
             if ($args[0] -eq 'ds') { & cmd.exe /c exit 5 } else { & "$env:SystemRoot\System32\wecutil.exe" @args }
         }
+        Set-Item -Path 'function:Get-WinEvent' -Value { [pscustomobject]@{ RecordCount = 3; LogFilePath = '%SystemRoot%\ForwardedEvents.evtx' } }
         try { $steps = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Uninstall -Confirm:$false }
-        finally { Remove-Item -Path 'function:wecutil.exe' }
+        finally { Remove-Item -Path 'function:wecutil.exe', 'function:Get-WinEvent' }
+        ($steps | Where-Object { $_.Step -eq 'Forwarded events' }).Action | Should -Be "Unchanged, 3 stay in $env:SystemRoot\ForwardedEvents.evtx"
         ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Failed: wecutil ds exited 5*'
         $steps | Where-Object { $_.Step -notlike 'Subscription *' } | ForEach-Object { $_.Action } | Should -BeLike 'Unchanged, *'
         Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' | Should -Not -BeNullOrEmpty
@@ -1078,7 +1081,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             & $of $steps 'Firewall 5985' | Should -Be 'Remove the rule this script added'
             Get-CollectorState | Should -Be $script:Was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
-            (& $installer -Uninstall -Confirm:$false).Action | Should -Be 'Unchanged, none there'
+            & $of (& $installer -Uninstall -Confirm:$false) 'Subscriptions' | Should -Be 'Unchanged, none there'
         }
         finally {
             & cmd.exe /c 'wecutil.exe ds site-own 2>nul'

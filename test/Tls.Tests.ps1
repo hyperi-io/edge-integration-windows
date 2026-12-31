@@ -493,10 +493,13 @@ Describe 'a run' {
     It 'puts right a log that others can write to' {
         $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
         $ours = $log.SecurityDescriptor
+        $first = (Get-NewEvent -After 0)[0].RecordId
         $log.SecurityDescriptor = "$ours(A;;0x3;;;IU)"
         $log.SaveChanges()
         (& $script:Installer).Changed | Should -Contain "$($script:Log) log"
         (Get-WinEvent -ListLog $script:Log).SecurityDescriptor | Should -BeExactly $ours
+        # It has saved results, so its records stay.
+        (Get-NewEvent -After 0)[0].RecordId | Should -Be $first
         Disable-Schedule
     }
 
@@ -805,12 +808,23 @@ Describe 'a run' {
         Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
     }
 
+    It 'leaves the check booked where its service will not go' {
+        $broken = Join-Path $TestDrive 'broken.ps1'
+        $text = [IO.File]::ReadAllText($script:Installer)
+        $delete = "'delete', `$ServiceName"
+        $text.Contains($delete) | Should -BeTrue
+        [IO.File]::WriteAllText($broken, $text.Replace($delete, "'delete', 'HyperINotThere'"))
+        { & $broken -Uninstall } | Should -Throw 'sc.exe delete failed with 1060*'
+        $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Enabled | Should -BeTrue
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
     It 'keeps the records where it is removed, and says how many' {
         Disable-Schedule
         $before = @(Get-NewEvent -After 0)
         $removed = & $script:Installer -Uninstall -WarningAction SilentlyContinue
         $removed.Action | Should -BeExactly 'Uninstalled'
-        $removed.Kept | Should -BeExactly "$($before.Count) records in the $($script:Log) log, which -Purge removes"
+        $removed.Kept | Should -BeExactly "the $($script:Log) log, which -Purge removes. Records: $($before.Count)"
         $again = & $script:Installer -Uninstall -WarningAction SilentlyContinue
         $again.Kept | Should -BeExactly $removed.Kept
         (& $script:Installer).LastResult | Should -Be 0

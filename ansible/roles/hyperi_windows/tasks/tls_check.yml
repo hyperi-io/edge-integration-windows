@@ -9,12 +9,18 @@
     - C:\Windows\System32\winevt\Logs\HyperI-Compliance.evtx
   register: hyperi_windows_tls_check_there
 
+- name: Look for the TLS check's log
+  ansible.windows.win_reg_stat:
+    path: "{{ hyperi_windows_tls_check_log }}"
+  register: hyperi_windows_tls_check_logs
+
 # Windows holds the account's folder and an empty log file until a restart, and a run after one deletes them.
 - name: Set up or remove the TLS check
   when: >-
     hyperi_windows_tls_check_on | bool or hyperi_windows_tls_check_there.results[0].stat.exists
+    or (hyperi_windows_purge | bool and hyperi_windows_tls_check_logs.exists)
     or (not ansible_check_mode and (hyperi_windows_tls_check_there.results[1].stat.exists
-    or (hyperi_windows_purge | bool and hyperi_windows_tls_check_there.results[2].stat.exists)))
+    or (hyperi_windows_tls_check_there.results[2].stat.exists and not hyperi_windows_tls_check_logs.exists)))
   block:
     - name: Copy the TLS check and its lists
       ansible.windows.win_copy:
@@ -37,7 +43,7 @@
         script: "{{ hyperi_windows_run }}"
         parameters:
           Path: "{{ hyperi_windows_dest }}\\tls\\Install-HyperiTlsCheck.ps1"
-          Mark: C:\Program Files\HyperI\TlsCheck
+          Mark: "{{ hyperi_windows_tls_check_log if hyperi_windows_purge | bool and hyperi_windows_tls_check_logs.exists else hyperi_windows_tls_check_there.results[0].item }}"
           Settings: >-
             {{ {'Uninstall': true, 'Purge': hyperi_windows_purge | bool} if not hyperi_windows_tls_check_on | bool else
                {'IntervalMinutes': hyperi_windows_tls_check_minutes | int}
