@@ -497,22 +497,30 @@ def unlabelled(root: ET.Element) -> Iterator[ET.Element]:
                     yield part
 
 
-def technique_on_rule(root: ET.Element) -> None:
-    """Put the technique of a named "and" rule's condition on the rule.
+def name_last(root: ET.Element) -> None:
+    """Put an "and" rule's name on its last condition.
 
-    Sysmon names the event after the rule where it has a name.
+    Sysmon names an event after a condition that matched though the rest of its
+    rule didn't, unless a rule that did match has a name. The merge tool gives a
+    group's name to each rule with none, so that name moves first.
 
     Args:
         root: A module, changed in place.
     """
+    for group in root.iter("RuleGroup"):
+        shared = group.get("name", "")
+        for rule in group.iterfind("*/*") if shared else ():
+            if isinstance(rule.tag, str) and not rule.get("name"):
+                rule.set("name", shared)
+        group.attrib.pop("name", None)
     for rule in root.iter("Rule"):
-        name = rule.get("name", "")
-        if rule.get("groupRelation") != "and" or not name or TECHNIQUE.search(name):
+        parts = [part for part in rule if isinstance(part.tag, str)]
+        if rule.get("groupRelation") != "and" or not parts:
             continue
-        for part in rule:
-            if TECHNIQUE.search(part.get("name", "")):
-                rule.set("name", part.get("name", ""))
-                break
+        names = [n for e in (rule, *parts) if (n := e.attrib.pop("name", ""))]
+        if names:
+            name = next((n for n in names if TECHNIQUE.search(n)), names[0])
+            parts[-1].set("name", name)
 
 
 def current_name(name: str) -> str:
@@ -627,7 +635,7 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 module, changed = read_module(path, source)
                 before = ET.tostring(module)
                 label(path, module)
-                technique_on_rule(module)
+                name_last(module)
                 for rule in module.iter():
                     if "technique_id=" in rule.get("name", ""):
                         rule.set("name", full_name(rule.get("name", ""), path))

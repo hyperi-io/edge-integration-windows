@@ -126,20 +126,35 @@ def test_current_name() -> None:
 @pytest.mark.parametrize(
     ("relation", "name", "inside", "found"),
     [
-        ("and", "Fltmc", "technique_id=T1685,technique_name=a", "technique_id=T1685"),
-        ("and", "Fltmc", "a", "Fltmc"),
-        ("and", "technique_id=T1", "technique_id=T1685", "technique_id=T1"),
-        # The condition that matched names the event here, so the rule keeps its name.
-        ("or", "Fltmc", "technique_id=T1685", "Fltmc"),
+        ("and", "Fltmc", "technique_id=T1685,a=b", ["", "", "technique_id=T1685"]),
+        ("and", "Fltmc", "a", ["", "", "Fltmc"]),
+        ("and", "technique_id=T1", "technique_id=T2", ["", "", "technique_id=T1"]),
+        ("and", "", "", ["", "", ""]),
+        # Any one condition is a match here, so each keeps its name.
+        ("or", "Fltmc", "technique_id=T1685", ["Fltmc", "technique_id=T1685", ""]),
     ],
 )
-def test_technique_on_rule(relation: str, name: str, inside: str, found: str) -> None:
+def test_name_last(relation: str, name: str, inside: str, found: list[str]) -> None:
     root = ET.fromstring(
         f'<Sysmon><Rule groupRelation="{relation}" name="{name}">'
-        f'<Image>a</Image><Image name="{inside}">b</Image></Rule></Sysmon>'
+        f'<Image name="{inside}">a</Image><Image>b</Image></Rule></Sysmon>'
     )
-    sysmon_build.technique_on_rule(root)
-    assert root[0].get("name", "").split(",")[0] == found
+    sysmon_build.name_last(root)
+    names = [e.get("name", "").split(",")[0] for e in root[0].iter()]
+    assert names == found
+
+
+def test_name_last_takes_the_group_name_and_skips_comments() -> None:
+    root = ET.fromstring(
+        '<Sysmon><RuleGroup name="shared"><ProcessCreate onmatch="include">'
+        '<Rule groupRelation="and"><Image>a</Image><Image>b</Image><!--c--></Rule>'
+        '<Image>c</Image><Image name="own">d</Image>'
+        "</ProcessCreate></RuleGroup></Sysmon>",
+        ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)),
+    )
+    sysmon_build.name_last(root)
+    named = [(e.text, e.get("name")) for e in root.iter() if e.get("name")]
+    assert named == [("b", "shared"), ("c", "shared"), ("d", "own")]
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -713,12 +728,24 @@ def test_an_image_load_exclusion_names_the_file_loaded() -> None:
     assert loose_exclusions(root) != []
 
 
+CONFIGS = [
+    *(sysmon_build.reference(level) for level in sysmon_build.LEVELS),
+    *(sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()),
+]
+
+
 @pytest.mark.parametrize(
     "config",
-    [sysmon_build.reference(level) for level in sysmon_build.LEVELS]
-    + [sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()],
+    [*CONFIGS, *map(sysmon_build.dns_reference, TIERS)],
     ids=lambda config: config.stem,
 )
+def test_a_half_matched_rule_names_no_event(config: Path) -> None:
+    rules = ET.parse(config).getroot().iterfind(".//Rule[@groupRelation='and']")
+    early = [e.get("name") for rule in rules for e in (rule, *rule[:-1])]
+    assert not any(early)
+
+
+@pytest.mark.parametrize("config", CONFIGS, ids=lambda config: config.stem)
 def test_image_load_rules_test_paths_alone(config: Path) -> None:
     fields = {
         node.tag

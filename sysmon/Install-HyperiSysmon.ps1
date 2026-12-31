@@ -535,7 +535,8 @@ try {
     $labels = if ($AttackLabels) { $AttackLabels } else { Get-Recorded -Name AttackLabels }
     $labels = if ($labels -eq 'on') { 'on' } else { 'off' }
     if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
-    foreach ($name in $Overlay) { Add-Overlay -ConfigFile $config -Name $name }
+    # In one order, so -Overlay dc,sql and sql,dc load the same config.
+    foreach ($name in @($Overlay) | Where-Object { $_ } | Sort-Object -Unique) { Add-Overlay -ConfigFile $config -Name $name }
     if ($labels -eq 'off') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()

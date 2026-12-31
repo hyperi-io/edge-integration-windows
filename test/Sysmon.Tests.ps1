@@ -192,6 +192,20 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).hta" }
         }
         @{
+            # It meets the first condition of the browser extension rule and none of its others.
+            Name    = 'file in a browser folder, without the extension tag'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $folder = "$env:SystemDrive\$($t.Marker)\Google\Chrome\User Data"
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $folder "$($t.Marker).rtf") -Value 'probe'
+                Remove-Item -LiteralPath "$env:SystemDrive\$($t.Marker)" -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).rtf" -and $t.Event.RuleName -notlike '*technique_id=*' }
+        }
+        @{
             Name    = 'alternate data stream written'
             EventId = 15
             Fires   = 'low', 'medium', 'high'
@@ -750,19 +764,25 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
 Describe 'Install-HyperiSysmon records what it loaded' {
     It 'writes ConfigFileHash, DnsTier, Overlay and AttackLabels for deployment tools' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AttackLabels on -AcceptEula | Out-Null
+        & $script:Installer -ConfigPath $config -DnsTier full -Overlay webserver, sql -AttackLabels on -AcceptEula | Out-Null
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
         $state.DnsTier | Should -Be 'full'
-        $state.Overlay | Should -Be 'dc,sql'
+        $state.Overlay | Should -Be 'sql,webserver'
         $state.AttackLabels | Should -Be 'on'
+    }
+
+    It 'loads the same config with the overlays in another order' {
+        # Both add rules to the same two events. -WhatIf would return Unchanged either way.
+        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula).Action | Should -Be 'Unchanged'
     }
 
     It 'leaves the record alone under -WhatIf' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
         Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
-        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
         (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
     }
 }
