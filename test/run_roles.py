@@ -215,7 +215,7 @@ def main() -> None:
         for name, changes, arguments in runs:
             print(f"=== {name}", flush=True)
             changed = play(hosts, *arguments)
-            if not changes <= changed or bool(changed) != bool(changes):
+            if changed & both != changes or bool(changed) != bool(changes):
                 wrong.append(f"The {name} changed {sorted(changed)}")
             if name == "install":
                 if not wait_for_records(given, work):

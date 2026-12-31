@@ -161,6 +161,8 @@ def crash(dump: Path) -> str:
     """Return a crash dump's stop code and its four parameters."""
     with dump.open("rb") as file:
         start = file.read(0x60)
+    if len(start) < 0x60:
+        return "it was cut short"
     code, *values = struct.unpack_from("<I4x4Q", start, 0x38)
     return f"stop code 0x{code:X}, {', '.join(f'0x{value:X}' for value in values)}"
 

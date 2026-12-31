@@ -338,6 +338,8 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'a contact before the restart and a subscription since'; Log = @(104, 'http://a', 'old'), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
         @{ What = 'another collector''s answer since'; Log = @(100, 'hyperi-wef', 5), @(104, 'http://b', 4); Expected = 'Warn' }
+        @{ What = 'another collector''s answer, then a subscription'; Log = @(104, 'http://b', 6), @(100, 'hyperi-wef', 5); Expected = 'Warn' }
+        @{ What = 'a contact, and only a subscription it could not make'; Log = @(104, 'http://a', 4), @(102, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'a certificate it lacked, then a subscription'; Log = @(107, 'none', 6), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
     ) {
         $now = Get-Date
@@ -359,7 +361,7 @@ Describe 'Test-HyperiWefSetup' {
         finally { Remove-Item -LiteralPath $policy -Force }
         $forwarding = $result | Where-Object { $_.Check -eq 'Forwarding' }
         $forwarding.Result | Should -Be $Expected -Because $forwarding.Detail
-        @($result | Where-Object { $_.Check -eq 'Subscription' }).Count | Should -Be ([int]($What -eq 'one the host has left since'))
+        @($result | Where-Object { $_.Check -eq 'Subscription' }).Count | Should -Be ([int]($What -match 'has left since|could not make'))
         if ($What -like 'a certificate*') { ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' }
     }
 
@@ -488,6 +490,12 @@ Describe 'Set-HyperiRunKeyAudit' {
         try {
             & auditpol.exe /clear /y | Out-Null
             Set-ItemProperty -LiteralPath $lsa -Name SCENoApplyLegacyAuditPolicy -Value 1 -Type DWord
+            # The second of its two settings fails, and the next run does both.
+            Set-Item -Path 'function:auditpol.exe' -Value {
+                if ($args[0] -eq '/set' -and $args[2] -eq '/success:enable' -and $args[3] -eq '/failure:enable') { & cmd.exe /c exit 87 } else { & "$env:SystemRoot\System32\auditpol.exe" @args }
+            }
+            try { { & $run -Uninstall } | Should -Throw 'auditpol.exe /set exited 87*' }
+            finally { Remove-Item -Path 'function:auditpol.exe' }
             $done = @(& $run -Uninstall)
             ($done | Where-Object { $_.Key -eq 'Audit policy' }).Action | Should -Be 'Restored'
             $now = @{}
@@ -497,6 +505,12 @@ Describe 'Set-HyperiRunKeyAudit' {
             foreach ($name in 'Logon', 'System Integrity', 'Other System Events', 'Network Policy Server') { $now[$name] | Should -Be 'Success and Failure' -Because $name }
             foreach ($name in 'Logoff', 'Special Logon', 'Account Lockout', 'User Account Management', 'Security Group Management', 'Security State Change', 'Audit Policy Change', 'Authentication Policy Change') { $now[$name] | Should -Be 'Success' -Because $name }
             (Get-Item -LiteralPath $lsa).GetValue('SCENoApplyLegacyAuditPolicy') | Should -BeNullOrEmpty
+            # A host whose policy went before its first restart has that policy's own mark alone.
+            & auditpol.exe /clear /y | Out-Null
+            (& $run -Uninstall).Action | Should -Be 'NotInstalled'
+            New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | Out-Null
+            (& $run -Uninstall).Action | Should -Be 'Restored'
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\AuditPolicy' | Should -BeFalse
         }
         finally {
             & auditpol.exe /restore "/file:$saved" | Out-Null
@@ -584,7 +598,7 @@ Describe 'Install-HyperiWecServer' {
     It 'sends each query once, to every group whose list has it: <Case>' -ForEach @(
         @{ Case = 'nothing named'; Asked = @{}; Sent = @{ 'ad-ds' = 'DD'; 'dns-server' = 'DD' }; Level = 'medium' }
         @{ Case = 'services and a level'; Level = 'low'; Asked = @{ Profiles = 'low,tls-check'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'file=S-1-5-21-1-2-3-3', 'high=S-1-5-21-1-2-3-4', 'no-sysmon=S-1-5-21-1-2-3-5', 'dns-server=S-1-5-21-1-2-3-6', 'mssql=S-1-5-21-1-2-3-7' }
-            Sent = @{ 'tls-check' = 'DC', 'DD'; 'ad-ds' = 'DD'; 'dns-server' = 'DD', 'S-1-5-21-1-2-3-6'; iis = 'S-1-5-21-1-2-3-1'; sshd = 'S-1-5-21-1-2-3-2'; 'file-server' = 'S-1-5-21-1-2-3-3'; high = 'S-1-5-21-1-2-3-4'; 'no-sysmon-high' = 'S-1-5-21-1-2-3-5'; mssql = 'S-1-5-21-1-2-3-7' } }
+            Sent = @{ 'tls-check' = 'DC', 'DD'; 'ad-ds' = 'DD'; 'dns-server' = 'DD', 'S-1-5-21-1-2-3-6'; iis = 'S-1-5-21-1-2-3-1'; sshd = 'S-1-5-21-1-2-3-2'; 'file-server' = 'S-1-5-21-1-2-3-3'; high = 'S-1-5-21-1-2-3-4'; 'no-sysmon-low' = 'S-1-5-21-1-2-3-5'; 'no-sysmon-high' = 'S-1-5-21-1-2-3-5'; mssql = 'S-1-5-21-1-2-3-7' } }
         @{ Case = 'the highest level for every host'; Level = 'high'; Asked = @{ Profiles = 'high', 'low'; ProfileGroups = 'file=S-1-5-21-1-2-3-3'; LeaveOut = 'dns' }
             Sent = @{ 'ad-ds' = 'DD'; 'file-server' = 'S-1-5-21-1-2-3-3' } }
     ) {
@@ -1224,6 +1238,69 @@ Describe 'Collector on Windows Server 2019 and later' {
             @(& wecutil.exe es) | Should -Contain 'hyperi-wef-urgent'
         }
         finally { & $installer -Confirm:$false | Out-Null }
+    }
+
+    It 'keeps a subscription whole while the one that takes queries from it <What>' -ForEach @(
+        @{ What = 'fails'; Code = 5 }
+        @{ What = 'is not active'; Code = 15080 }
+    ) {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -DeliveryMode Normal -Confirm:$false | Out-Null
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef') { 'Subscription: hyperi-wef'; 'RunTimeStatus: Active' }
+            elseif ($args[0] -eq 'cs') { & cmd.exe /c exit $Code }
+            else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }.GetNewClosure()
+        try { $steps = & $installer -Confirm:$false }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        try {
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Unchanged, as a new one failed or is not active*' -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (& wecutil.exe gs hyperi-wef /f:xml) -join "`n" | Should -Match '<!-- urgent -->'
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+    }
+
+    It 'puts everything back after <What>' -ForEach @(
+        @{ What = 'a setup that failed half-way'; Fails = $true }
+        @{ What = 'a second setup with WinRM stopped'; Fails = $false }
+    ) {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        $was = Get-CollectorState
+        if ($Fails) { Set-Item -Path 'function:Set-WSManQuickConfig' -Value { Microsoft.WSMan.Management\Set-WSManQuickConfig @args; throw 'It broke' } }
+        try {
+            $steps = & $installer -Confirm:$false
+            if ($Fails) { ($steps | Where-Object { $_.Step -eq 'Connect or configure' }).Action | Should -Be 'Failed: It broke' }
+            else {
+                Stop-Service -Name WinRM -Force
+                & $installer -Confirm:$false | Out-Null
+            }
+            $steps = & $installer -Uninstall -Confirm:$false
+            $why = $steps | Format-Table Step, Action -AutoSize | Out-String -Width 250
+            Get-CollectorState | Should -Be $was -Because $why
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse -Because $why
+        }
+        finally {
+            Remove-Item -Path 'function:Set-WSManQuickConfig' -ErrorAction SilentlyContinue
+            & $installer -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'leaves the ForwardedEvents log off where somebody has turned it off since' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        $was = Get-WinEvent -ListLog ForwardedEvents
+        & $installer -Confirm:$false | Out-Null
+        try {
+            & wevtutil.exe set-log ForwardedEvents /enabled:false
+            $steps = & $installer -Uninstall -Confirm:$false
+            ($steps | Where-Object { $_.Step -eq 'ForwardedEvents log' }).Action | Should -Be 'Unchanged. Somebody has changed it since, so it stays 4096 MB, turned off'
+            (Get-WinEvent -ListLog ForwardedEvents).IsEnabled | Should -BeFalse
+        }
+        finally {
+            & wevtutil.exe set-log ForwardedEvents "/enabled:$($was.IsEnabled)" "/maxsize:$($was.MaximumSizeInBytes)"
+            & $installer -Confirm:$false | Out-Null
+        }
     }
 
     It 'removes what it made, and puts the rest back once no other subscription is left' {

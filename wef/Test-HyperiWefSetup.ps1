@@ -277,8 +277,8 @@ function Test-Endpoint {
         $newest = & $eventsOf $collector | Select-Object -First 1
         # Windows doesn't write a 104 for every contact, and a subscription can only be the one collector's.
         $created = if ($collectors.Count -eq 1 -and -not ($newest -and $newest.TimeCreated -gt $boot)) { $joined | Select-Object -First 1 }
-        # Another collector's answer after it says the policy has changed since.
-        if ($created -and $contact -and $contact[0].TimeCreated -gt $created.TimeCreated) { $created = $null }
+        # A contact since the restart is then another collector's, which can have made it.
+        if ($created -and @($contact | Where-Object { $_.TimeCreated -gt $boot })) { $created = $null }
         if ($created) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($created.TimeCreated)" }
         elseif (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
         else {
@@ -303,7 +303,10 @@ function Test-Endpoint {
     }
 
     if ($collectors.Count -and -not $made) { New-Check 'Subscription' Warn 'The log has no event 100 to 103, so nothing shows that a collector gave this host a subscription.' }
-    elseif ($collectors.Count -and -not @($made | Group-Object { $_.Properties[0].Value } | Where-Object { $_.Group[0].Id -ne 103 })) { New-Check 'Subscription' Warn 'This host has left every subscription it had (event 103), so it sends nothing.' }
+    elseif ($collectors.Count -and -not @($made | Group-Object { $_.Properties[0].Value } | Where-Object {
+                # With several collectors a 102 can be about one, and another's works.
+                $_.Group[0].Id -in 100, 101 -or ($_.Group[0].Id -eq 102 -and $collectors.Count -gt 1 -and @($_.Group | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot }))
+            })) { New-Check 'Subscription' Warn 'This host has left every subscription it had (event 103) or could not make it (event 102), so it sends nothing.' }
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]

@@ -980,12 +980,14 @@ Describe 'Install-HyperiSysmon -AttackLabels false' {
         $loaded | Should -Not -Match 'technique_'
     }
 
-    It 'loads a config with no technique as it is' {
+    It 'loads a config with no technique as it is, with the installer in a folder by itself' {
         $own = Join-Path $TestDrive 'no-technique.xml'
         $text = (Get-Content -LiteralPath $script:Low -Raw) -replace 'technique_id=[^"]*?,rule=', 'rule=' -replace '\r?\n', "`r`n"
         ([xml]$text).SelectNodes("//*[contains(@name, 'technique_')]").Count | Should -Be 0
         [IO.File]::WriteAllText($own, $text)
-        $result = & $script:Installer -ConfigPath $own -Profiles low -AcceptEula
+        $alone = Join-Path $TestDrive 'Install-HyperiSysmon.ps1'
+        Copy-Item -LiteralPath $script:Installer -Destination $alone
+        $result = & $alone -ConfigPath $own -AcceptEula
         $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $own -Algorithm SHA256).Hash
     }
 

@@ -42,7 +42,7 @@ argument_specs:
         description: A task file of yours, run last on each host, which fails when its events didn't arrive.
         default: ""
       hyperi_windows_dest:
-        description: Where the installers go. A folder for this role alone, as a removal deletes what is in it. Only administrators can write under Program Files.
+        description: Where the installers go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\Integration'
       hyperi_attack_labels:
         description: Adds the MITRE ATT&CK techniques an event could be part of to Sysmon's events.

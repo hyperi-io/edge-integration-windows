@@ -536,7 +536,8 @@ if ($Uninstall) {
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
-$loaded = @(Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut))
+# A config of the site's own with no overlay needs no other file of this folder.
+$loaded = @(if ($ConfigPath -and -not $Profiles) { 'custom' } else { Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut) })
 $overlayFiles = @($loaded | Select-Object -Skip 1 | ForEach-Object { Join-Path $PSScriptRoot "overlays\$($loaded[0])\hyperi-overlay-$_.xml" })
 if ($ConfigPath) { $loaded[0] = 'custom' } else { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
 

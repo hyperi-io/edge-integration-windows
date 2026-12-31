@@ -109,13 +109,16 @@ foreach ($account in $listed.Values) {
 # By the matching rule that follows a group in a group.
 $inside = "(memberOf:1.2.840.113556.1.4.1941:=$(Format-Filter $found.DistinguishedName))"
 $direct = @(Get-ADComputer -Server $server -LDAPFilter "(memberOf=$(Format-Filter $found.DistinguishedName))" | ForEach-Object { $_.DistinguishedName })
+$removed = @()
 $others = @(Get-ADComputer -Server $server -LDAPFilter $inside | Where-Object { -not $listed.ContainsKey($_.DistinguishedName) })
 foreach ($account in $others) {
     if ($direct -notcontains $account.DistinguishedName) { Format-Step $account.Name "It is in through another group and isn't in the list"; continue }
     if (-not $Fill -or $unknown) { Format-Step $account.Name "It is in the group and isn't in the list"; continue }
     if ($PSCmdlet.ShouldProcess($account.Name, "Take out of $Group")) {
         Remove-ADGroupMember -Server $server -Identity $found.SID -Members $account -Confirm:$false
+        $removed += $account.DistinguishedName
         Format-Step $account.Name "It isn't in the list" 'Removed'
     }
 }
+if ($removed) { Get-ADComputer -Server $server -LDAPFilter $inside | Where-Object { $removed -contains $_.DistinguishedName } | ForEach-Object { Format-Step $_.Name "It is still in through another group and isn't in the list" } }
 if ($same) { Format-Step '' "$same of the list's computers are in the group" }

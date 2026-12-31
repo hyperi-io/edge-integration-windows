@@ -16,7 +16,7 @@ before goes in HKLM\SOFTWARE\HyperI\RunKeyAudit.
 Put the keys' audit entries back as they were. Where somebody has changed them since, only this
 script's own entry goes. A host audits nothing once the policy that set its audit settings is
 gone, so where no setting is on it also sets the ones Windows ships with. It changes nothing on
-a host this script never ran on.
+a host that never had that policy.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
@@ -27,6 +27,8 @@ $ErrorActionPreference = 'Stop'
 
 $Keys = 'Run', 'RunOnce'
 $StateKey = 'SOFTWARE\HyperI\RunKeyAudit'
+# The audit policy GPO sets it, as a host audits by that policy before this script first runs.
+$PolicyKey = 'SOFTWARE\HyperI\AuditPolicy'
 $AuthenticatedUsers = New-Object Security.Principal.SecurityIdentifier('S-1-5-11')
 $Rights = [Security.AccessControl.RegistryRights]'SetValue, CreateSubKey'
 $Inheritance = [Security.AccessControl.InheritanceFlags]::ContainerInherit
@@ -65,8 +67,17 @@ function Reset-AuditPolicy {
     if (Test-Auditing) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
     if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
     $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
-    Invoke-AuditPol '/set', "/subcategory:$((@($Success) + @(if ($server) { $ServerSuccess })) -join ',')", '/success:enable', '/failure:disable'
-    Invoke-AuditPol '/set', "/subcategory:$($Both -join ',')", '/success:enable', '/failure:enable'
+    $one = @($Success) + @(if ($server) { $ServerSuccess })
+    try {
+        Invoke-AuditPol '/set', "/subcategory:$($one -join ',')", '/success:enable', '/failure:disable'
+        Invoke-AuditPol '/set', "/subcategory:$($Both -join ',')", '/success:enable', '/failure:enable'
+    }
+    catch {
+        # Back to nothing audited, so the next run does all of it again.
+        $why = $_
+        Invoke-AuditPol '/set', "/subcategory:$(($one + $Both) -join ',')", '/success:disable', '/failure:disable'
+        throw $why
+    }
     # The audit policy GPO's security setting, which Windows leaves behind.
     $lsa = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Lsa', $true)
     try { $lsa.DeleteValue('SCENoApplyLegacyAuditPolicy', $false) }
@@ -75,10 +86,11 @@ function Reset-AuditPolicy {
 }
 
 if ($Uninstall) {
+    if (-not ($StateKey, $PolicyKey | Where-Object { Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\$_" })) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
+    $left = 0
     $notes = $machine.OpenSubKey($StateKey, $true)
-    if (-not $notes) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
     try {
-        foreach ($name in $notes.GetValueNames()) {
+        foreach ($name in @(if ($notes) { $notes.GetValueNames() })) {
             $path = "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\$name"
             if (-not $PSCmdlet.ShouldProcess($path, 'Put its audit entries back')) { continue }
             $before, $after = $notes.GetValue($name)
@@ -94,12 +106,12 @@ if ($Uninstall) {
             else { [pscustomobject]@{ Key = $name; Action = 'Forgotten'; Step = $name; Detail = 'Somebody has changed its audit entries since, so they stay' } }
             $notes.DeleteValue($name)
         }
-        $left = $notes.ValueCount
+        if ($notes) { $left = $notes.ValueCount }
     }
-    finally { $notes.Dispose() }
+    finally { if ($notes) { $notes.Dispose() } }
     Reset-AuditPolicy
     if (-not $left -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
-        $machine.DeleteSubKeyTree($StateKey)
+        foreach ($key in $StateKey, $PolicyKey) { $machine.DeleteSubKeyTree($key, $false) }
         # The HyperI key goes with the last thing in it.
         $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
         $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)

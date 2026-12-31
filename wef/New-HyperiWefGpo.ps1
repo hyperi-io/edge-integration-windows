@@ -444,7 +444,8 @@ if ($Uninstall) {
 
 $plans = [ordered]@{}
 if ($wef) {
-    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
+    # The second value marks a host that audits by this policy, which Set-HyperiRunKeyAudit.ps1 looks for on its way out.
+    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1'
     $plans[$auditName] = @{
         Comment = 'Advanced audit policy for Windows Event Forwarding.'
         Plan    = @(

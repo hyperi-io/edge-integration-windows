@@ -23,6 +23,15 @@ hyperi_wec_server_open_lines: |-
   {{ name }}
   {% endif %}
   {% endfor %}
+# The names in hyperi_ad_groups that stand for one AD group. Windows takes them in any case, and a domain in front or none.
+hyperi_wec_server_twice: "{{ hyperi_wec_server_twice_lines | default('', true) | split('\n') | select | sort | list }}"
+hyperi_wec_server_twice_lines: |-
+  {% for one in hyperi_ad_groups.values() %}
+  {% for other in hyperi_ad_groups.values() if other != one and other | lower | split('\\') | last == one | lower | split('\\') | last
+      and (other | lower == one | lower or '\\' not in one or '\\' not in other) %}
+  {{ one }}
+  {% endfor %}
+  {% endfor %}
 # The inventory groups of this OS with events of their own and no AD group to send them by.
 hyperi_wec_server_unsent: "{{ hyperi_wec_server_unsent_lines | default('', true) | split('\n') | select | list }}"
 hyperi_wec_server_unsent_lines: |-
@@ -30,7 +39,8 @@ hyperi_wec_server_unsent_lines: |-
   {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
   {% set asked = groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | select('defined') | flatten | unique %}
   {% set more = asked | difference(hyperi_joined.profiles) %}
-  {% if more | intersect(hyperi_wec_server_levels) or more | difference(hyperi_wec_server_levels) | map('extract', hyperi_wec_server_known) | select('defined') | flatten %}
+  {% set levels = more | intersect(hyperi_wec_server_levels) %}
+  {% if levels or more | difference(levels) | map('extract', hyperi_wec_server_known) | select('defined') | flatten %}
   {{ name }}
   {% endif %}
   {% endfor %}

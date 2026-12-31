@@ -20,7 +20,7 @@ argument_specs:
         description: The start of each group policy's name.
         default: HyperI
       hyperi_wef_gpo_security_log_size_mb:
-        description: The most each host's Security log may hold. 0 leaves each host's own size.
+        description: The least each host's Security log holds. A larger one stays, and 0 leaves each host's own size.
         type: int
         default: 192
       hyperi_wef_gpo_powershell_log_size_mb:
@@ -56,7 +56,7 @@ argument_specs:
         type: bool
         default: false
       hyperi_wef_gpo_dest:
-        description: Where the scripts go. A folder for this role alone, as a removal deletes what is in it. Only administrators can write under Program Files.
+        description: Where the scripts go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\WefGpo'
       hyperi_ad_groups:
         description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.

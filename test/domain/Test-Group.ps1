@@ -53,6 +53,12 @@ Assert-Same 'Preview of a removal' (Get-Row (& $script -Group $group -Computer w
 Assert-Same 'Two taken out' (Get-Row (& $script -Group $group -Computer web01 -Fill)) '=Unchanged web02=Removed web-with-a-long=Removed'
 Assert-Same 'Who is left' (Get-Inside) 'web01'
 
+New-ADGroup -Name 'Web hosts' -SamAccountName 'Web hosts' -GroupScope Global
+Add-ADGroupMember -Identity 'Web hosts' -Members 'web02$'
+Add-ADGroupMember -Identity 'HyperI web' -Members 'Web hosts', 'web02$'
+Assert-Same 'Taken out, and still in through another' (Get-Row (& $script -Group $group -Computer web01 -Fill)) '=Unchanged web02=Removed web02=Unchanged'
+Remove-ADGroup -Identity 'Web hosts' -Confirm:$false
+
 New-ADGroup -Name 'Site (web)' -SamAccountName 'Site (web)' -GroupScope Global
 $own = Get-ADGroup -Identity 'Site (web)'
 Add-ADGroupMember -Identity $own -Members 'HyperI web'

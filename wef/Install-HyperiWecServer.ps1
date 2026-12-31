@@ -181,7 +181,8 @@ function Add-Audience {
 foreach ($list in 'ad-ds', 'dns-server') { Add-Audience $list '(A;;GA;;;DD)' }
 $top = @($levels | Where-Object { $_ -eq $level -or $groupedNames -contains $_ }) | Select-Object -Last 1
 foreach ($entry in $grouped) {
-    $lists = if ($levels -contains $entry.Profile) { $entry.Profile } elseif ($entry.Profile -eq 'no-sysmon') { "no-sysmon-$top" } else { $brings[$entry.Profile] }
+    # A host without Sysmon can have every host's level or the highest one, and each one's list leaves out what that level sends.
+    $lists = if ($levels -contains $entry.Profile) { $entry.Profile } elseif ($entry.Profile -eq 'no-sysmon') { "no-sysmon-$level", "no-sysmon-$top" | Select-Object -Unique } else { $brings[$entry.Profile] }
     if (-not $lists) { Write-Warning "$($entry.Profile) has no events to forward here, so its group is skipped." }
     foreach ($list in $lists) { Add-Audience $list $entry.Ace }
 }
@@ -358,8 +359,12 @@ $configure = {
     $made = Get-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue
     if (-not $Preview -and -not ($made -and ($made.SubKeyCount -or $made.GetValueNames() -contains 'SubscriptionWasCreated'))) { Save-Note Before 'First subscription' 'None' }
 
-    # Read first, as wecutil's quick config turns this log on.
     $log = Get-WinEvent -ListLog ForwardedEvents
+    if (-not $Preview) {
+        # Noted before wecutil's quick config, which changes both, so a run that stops after it can be undone.
+        foreach ($url in $granted.Keys) { if ($granted[$url] -notmatch 'S-1-5-80-4059739203') { Save-Note Before "URL ACL $url" $(if ($granted[$url]) { $granted[$url] } else { 'None' }) } }
+        if ($log.MaximumSizeInBytes -ne $Bytes -or -not $log.IsEnabled) { Save-Note Before 'ForwardedEvents log' "$($log.IsEnabled)", "$($log.MaximumSizeInBytes)" }
+    }
     $wecsvc = Get-Service -Name Wecsvc
     if ($wecsvc.Status -eq 'Running' -and $wecsvc.StartType -eq 'Automatic') { Format-Step 'Collector service' 'Unchanged' }
     else {
@@ -376,7 +381,10 @@ $configure = {
     else {
         if (-not $Preview) {
             $rulesOn = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' } | ForEach-Object { $_.Name })
-            Save-Note Before 'WinRM' (@("$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)") + $rulesOn)
+            Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
+            # A listener an earlier run made stays noted as this script's.
+            $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
+            $mine = @(if ($notes) { $notes.GetValue('WinRM listener') })
             # Quick config also sets LocalAccountTokenFilterPolicy to 1, giving local admins full rights remotely, so it is put back.
             $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
             $system = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
@@ -388,10 +396,11 @@ $configure = {
                 else { $system.SetValue('LocalAccountTokenFilterPolicy', $filter, 'DWord') }
                 $system.Dispose()
                 $machine.Dispose()
+                # Here, as a quick config that fails can have done some of it.
+                Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
+                Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
+                Save-Note After 'WinRM listener' @(Get-HttpListener | Where-Object { $listener -notcontains $_ -or $mine -contains $_ })
             }
-            Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
-            Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
-            Save-Note After 'WinRM listener' @(Get-HttpListener | Where-Object { $listener -notcontains $_ })
         }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
@@ -424,7 +433,6 @@ $configure = {
         $given = (Get-UrlGrant $url) -match 'S-1-5-80-4059739203'
         if ($given -and $granted[$url] -match 'S-1-5-80-4059739203') { Format-Step "URL ACL $url" 'Unchanged'; continue }
         if (-not $Preview) {
-            Save-Note Before "URL ACL $url" $(if ($granted[$url]) { $granted[$url] } else { 'None' })
             if (-not $given) {
                 # It fails where there is none to delete.
                 $ErrorActionPreference = 'Continue'
@@ -440,9 +448,9 @@ $configure = {
     if ($log.MaximumSizeInBytes -eq $Bytes -and $log.IsEnabled) { Format-Step 'ForwardedEvents log' 'Unchanged' }
     else {
         if (-not $Preview) {
-            Save-Note Before 'ForwardedEvents log' "$($log.IsEnabled)", "$($log.MaximumSizeInBytes)"
             Invoke-Native wevtutil.exe 'set-log', 'ForwardedEvents', '/enabled:true', "/maxsize:$Bytes" | Out-Null
-            Save-Note After 'ForwardedEvents log' "$((Get-WinEvent -ListLog ForwardedEvents).MaximumSizeInBytes)"
+            $log = Get-WinEvent -ListLog ForwardedEvents
+            Save-Note After 'ForwardedEvents log' "$($log.MaximumSizeInBytes) $($log.IsEnabled)"
         }
         Format-Step 'ForwardedEvents log' "${verb}Set to $([math]::Round($Bytes / 1GB)) GB"
     }
@@ -462,7 +470,9 @@ $configure = {
         $present = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') } else { @() }
         $failed = $false
         $idle = $false
-        for ($i = 0; $i -lt $Ids.Count; $i++) {
+        $unmade = ''
+        # New ones first, as one that is there gives up a query only once another one has it.
+        foreach ($i in 0..($Ids.Count - 1) | Sort-Object { [int]($present -contains $Ids[$_]) }, { $_ }) {
             $id = $Ids[$i]
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
             $recorded = if ($state) { $state.GetValue($id) } else { $null }
@@ -482,6 +492,11 @@ $configure = {
                 }
                 continue
             }
+            if ($existing -and ($unmade -eq 'failed' -or ($unmade -and (Test-Active $id)))) {
+                $failed = $true
+                Format-Step "Subscription $id" 'Unchanged, as a new one failed or is not active. Run this again.'
+                continue
+            }
             $note = ''
             if (-not $Preview) {
                 $file = [IO.Path]::GetTempFileName()
@@ -496,6 +511,7 @@ $configure = {
                         # 15080: saved, and Windows couldn't start it. The next run retries it.
                         if ($LASTEXITCODE -ne 15080) { throw }
                         $idle = $true
+                        if (-not $existing -and -not $unmade) { $unmade = 'idle' }
                         $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
                     }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -505,6 +521,7 @@ $configure = {
                 catch {
                     # One subscription failing leaves the others to be made.
                     $failed = $true
+                    if (-not $existing) { $unmade = 'failed' }
                     Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
                     continue
                 }
@@ -604,7 +621,7 @@ $remove = {
             if ($before.ContainsKey('ForwardedEvents log')) {
                 $enabled, $bytes = $before['ForwardedEvents log']
                 $log = Get-WinEvent -ListLog ForwardedEvents
-                if (& $changed 'ForwardedEvents log' $log.MaximumSizeInBytes $bytes) { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB" }
+                if (& $changed 'ForwardedEvents log' "$($log.MaximumSizeInBytes) $($log.IsEnabled)" "$bytes $enabled") { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB$(if (-not $log.IsEnabled) { ', turned off' })" }
                 # Windows makes a log's file no smaller until somebody clears it.
                 elseif ($log.FileSize -gt [long]$bytes + 64KB) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
                 else {
@@ -648,13 +665,13 @@ $remove = {
                 Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -Name SubscriptionWasCreated -ErrorAction SilentlyContinue
             }
             if ($before.ContainsKey('WinRM')) {
-                $type, $status, $listened, $rulesOn = $before['WinRM']
-                # Rules somebody turned on since stay on.
-                $off = { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name -and (-not $after.ContainsKey('WinRM') -or $after.ContainsKey("Firewall rule $($_.Name)")) }
+                $type, $status, $listened = $before['WinRM']
+                # Only what a setup noted as its own, as somebody can have added the rest.
+                $off = { "$($_.Enabled)" -eq 'True' -and $after.ContainsKey("Firewall rule $($_.Name)") }
                 $kept = @()
                 foreach ($line in Get-HttpListener) {
-                    if ($after.ContainsKey('WinRM listener') -and $after['WinRM listener'] -notcontains $line) { $kept += $line }
-                    elseif ($listened -ne 'True') { $last.Add("Remove-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener\$(($line -split ' ')[0])' -Recurse") }
+                    if ($after['WinRM listener'] -notcontains $line) { $kept += $line }
+                    else { $last.Add("Remove-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener\$(($line -split ' ')[0])' -Recurse") }
                 }
                 if ($kept -and $listened -ne 'True') { $actions['WinRM listener'] = "Unchanged. Somebody has added or changed it since, so it stays: $($kept -join ', ')" }
                 foreach ($rule in @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object $off)) { $last.Add("Disable-NetFirewallRule -Name '$($rule.Name)'") }
@@ -698,6 +715,7 @@ $remove = {
     if ($carried -and $last.Count -gt 1) {
         $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"`$ErrorActionPreference = 'Stop'; Start-Sleep -Seconds 5; $($last -join '; ')`"" }
         if ($started.ReturnValue) { throw "Windows didn't start the last steps, error $($started.ReturnValue). Run this again." }
+        [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'This WinRM session'; Action = 'Ends in 5 seconds, for the WinRM and firewall steps. Run this again after that, and it says if anything is left' }
     }
     else { foreach ($command in $last) { & ([scriptblock]::Create($command)) } }
 }

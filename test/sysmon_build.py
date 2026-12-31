@@ -752,11 +752,12 @@ def write_all(folder: Path) -> list[Path]:
             trial = Path(scratch, f"{number}.xml")
             write(root, trial)
             validate(trial)
+    known = profiles()
     for path, root in configs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         write(root, path)
     names = folder / "hyperi-profiles.json"
-    names.write_text(profiles(), encoding="utf-8", newline="\n")
+    names.write_text(known, encoding="utf-8", newline="\n")
     return [*configs, names]
 
 

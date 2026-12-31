@@ -11,6 +11,15 @@ hyperi_wef_gpo_tls_names: >-
 hyperi_wef_gpo_managers: >-
   {{ [hyperi_wef_gpo_collectors] | flatten | select
      | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
+# The names in hyperi_ad_groups that stand for one AD group. Windows takes them in any case, and a domain in front or none.
+hyperi_wef_gpo_twice: "{{ hyperi_wef_gpo_twice_lines | default('', true) | split('\n') | select | sort | list }}"
+hyperi_wef_gpo_twice_lines: |-
+  {% for one in hyperi_ad_groups.values() %}
+  {% for other in hyperi_ad_groups.values() if other != one and other | lower | split('\\') | last == one | lower | split('\\') | last
+      and (other | lower == one | lower or '\\' not in one or '\\' not in other) %}
+  {{ one }}
+  {% endfor %}
+  {% endfor %}
 # These send every script block, so a group policy has PowerShell write them.
 hyperi_wef_gpo_scripts: [high, jump, rd-gateway, sshd]
 hyperi_wef_gpo_needs: >-
@@ -19,11 +28,15 @@ hyperi_wef_gpo_needs: >-
 # The inventory groups whose own profiles need a group policy that neither these nor the play's other sets are.
 hyperi_wef_gpo_short: "{{ hyperi_wef_gpo_short_lines | default('', true) | split('\n') | select | list }}"
 hyperi_wef_gpo_short_lines: |-
-  {% set made = ansible_play_hosts_all | map('extract', hostvars, 'hyperi_wef_gpo_profiles') | select('defined') | flatten %}
+  {% set sets = namespace(made=[]) %}
+  {% for one in ansible_play_hosts_all | map('extract', hostvars) if one.hyperi_wef_gpo_state | default('present') == 'present' %}
+  {% set own = one.hyperi_wef_gpo_profiles | default([], true) or one.hyperi_profiles_all | default([], true) %}
+  {% set sets.made = sets.made + own | difference(one.hyperi_leave_out | default([])) %}
+  {% endfor %}
   {% for name in groups | difference(['all']) | sort %}
   {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
   {% set asked = groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | select('defined') | flatten | unique %}
-  {% if asked | difference(hyperi_joined.profiles + made) | intersect(hyperi_wef_gpo_needs) %}
+  {% if asked | difference(hyperi_joined.profiles + sets.made) | intersect(hyperi_wef_gpo_needs) %}
   {{ name }}
   {% endif %}
   {% endfor %}

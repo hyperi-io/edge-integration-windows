@@ -185,6 +185,31 @@ OWN = [
         error="names webservers, which needs a host and one hyperi_profiles_webservers",
     ),
     case(
+        "an inventory group with one host that has no list",
+        WEC,
+        groups={"web": {}},
+        host={"hyperi_ad_groups": {"web": r"CORP\Web"}},
+        error="names web, which needs a host and one hyperi_profiles_web",
+    ),
+    *(
+        case(
+            f"one AD group as {one} and {other} for {role}",
+            role,
+            groups={
+                "web": {"hyperi_profiles_web": ["iis"]},
+                "shop": {"hyperi_profiles_shop": ["iis"]},
+            },
+            host={"hyperi_ad_groups": {"web": one, "shop": other}},
+            **outcome,
+        )
+        for role in (WEC, GPO)
+        for one, other, outcome in (
+            ("Web", r"CORP\Web", {"error": "one AD group under two names"}),
+            (r"CORP\Web", r"corp\web", {"error": "one AD group under two names"}),
+            (r"EU\Web", r"CORP\Web", {"profiles": ["medium"]}),
+        )
+    ),
+    case(
         "two inventory groups with one AD group and other profiles",
         WEC,
         groups={
@@ -317,6 +342,27 @@ OWN = [
         GPO,
         groups={"bank": {"hyperi_profiles_bank": ["compliance"]}},
         beside={"hyperi_wef_gpo_profiles": ["compliance"]},
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
+    ),
+    case(
+        "a second set of group policies that is being deleted",
+        GPO,
+        groups={"bank": {"hyperi_profiles_bank": ["compliance"]}},
+        beside={
+            "hyperi_wef_gpo_profiles": ["compliance"],
+            "hyperi_wef_gpo_state": "absent",
+        },
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": ["bank"]},
+    ),
+    case(
+        "a second set of group policies that takes what every host has",
+        GPO,
+        groups={
+            "all": {"hyperi_profiles_all": ["high"]},
+            "tier0": {"hyperi_profiles_tier0": ["high"]},
+        },
+        host={"hyperi_wef_gpo_profiles": ["compliance"]},
+        beside={},
         policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
     ),
     case(
@@ -479,12 +525,15 @@ AnsibleModule({}).exit_json(ping="pong")
 BREAKS = {"breaks": True}
 DROPS_OFF = {"drops_off": True}
 SILENT = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_port": 1}
+# It answers, and every module it is sent fails.
+USELESS = {"ansible_python_interpreter": "/bin/false"}
 LENIENT = ("-e", "hyperi_max_fail_percentage=50")
 # The batches are a, b, then c and d, then e. w is a collector and p a policy host.
 # Each row: who goes wrong, the arguments, whether the run succeeds, who it reaches.
 ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]] = {
     "every host answers": ({}, (), True, "wpabcde"),
     "a silent host": ({"b": SILENT}, (), False, "wpacde"),
+    "a host that runs no module": ({"b": USELESS}, (), False, "wpacde"),
     "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
     "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
     "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),

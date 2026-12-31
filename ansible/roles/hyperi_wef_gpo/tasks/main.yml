@@ -57,6 +57,14 @@
     msg: "{{ item }}"
   loop: "{{ hyperi_wef_gpo_ran.result | default([], true) | select('string') | list }}"
 
+- name: Say which group policies stay
+  ansible.builtin.debug:
+    msg: "{{ item.DisplayName }}: {{ item.Action }}"
+  loop: "{{ hyperi_wef_gpo_ran.result | default([], true) | select('mapping') | list }}"
+  loop_control:
+    label: "{{ item.DisplayName }}"
+  when: hyperi_wef_gpo_absent | bool and item.Action is match('Unchanged[.]')
+
 - name: Remove the scripts
   ansible.windows.win_powershell:
     error_action: stop

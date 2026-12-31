@@ -120,6 +120,12 @@
         cmd: gpupdate.exe /target:computer /force
       changed_when: true
 
+    # A host whose policies go before it restarts has no other trace of them.
+    - name: Check that the audit policy left its mark
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: if ((Get-Item -LiteralPath HKLM:\SOFTWARE\HyperI\AuditPolicy).GetValue('Applied') -ne 1) { throw 'It has another value' }
+
     - name: Restart, so the forwarding client can read the Security log
       ansible.windows.win_reboot:
         reboot_timeout: 900
@@ -199,7 +205,8 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
-          while (-not (Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance' } -MaxEvents 1 -ErrorAction SilentlyContinue)) {
-              if ((Get-Date) -gt $deadline) { throw 'The TLS check sent nothing' }
+          # The record for each part of Windows and the summary, by their event ids.
+          while ($missing = @(2003, 6002 | Where-Object { -not (Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance'; Id = $_ } -MaxEvents 1 -ErrorAction SilentlyContinue) })) {
+              if ((Get-Date) -gt $deadline) { throw "The TLS check sent no event $($missing -join ' and no ')" }
               Start-Sleep -Seconds 5
           }

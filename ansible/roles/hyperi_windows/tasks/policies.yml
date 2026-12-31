@@ -5,7 +5,7 @@
     error_action: stop
     script: |
       $Ansible.Changed = $false
-      $ours = 'HKLM:\SOFTWARE\HyperI\RunKeyAudit', 'HKLM:\SOFTWARE\HyperI\WefHost' | Where-Object { Test-Path -LiteralPath $_ }
+      $ours = 'AuditPolicy', 'RunKeyAudit', 'WefHost' | ForEach-Object { "HKLM:\SOFTWARE\HyperI\$_" } | Where-Object { Test-Path -LiteralPath $_ }
       if (-not $ours -or -not (Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain) { return }
       # It can ask whether to restart.
       $said = 'n' | & gpupdate.exe /target:computer /force
@@ -23,11 +23,11 @@
     script: "{{ hyperi_windows_run }}"
     parameters:
       Path: "{{ hyperi_windows_dest }}\\wef\\{{ item.script }}"
-      Mark: ["HKLM:\\SOFTWARE\\HyperI\\{{ item.mark }}"]
+      Mark: "{{ item.marks }}"
       Settings: { Uninstall: true }
   loop:
-    - { script: Set-HyperiRunKeyAudit.ps1, mark: RunKeyAudit }
-    - { script: Set-HyperiWefHost.ps1, mark: WefHost }
+    - { script: Set-HyperiRunKeyAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\AuditPolicy', 'HKLM:\SOFTWARE\HyperI\RunKeyAudit'] }
+    - { script: Set-HyperiWefHost.ps1, marks: ['HKLM:\SOFTWARE\HyperI\WefHost'] }
   loop_control:
     label: "{{ item.script }}"
   register: hyperi_windows_ran

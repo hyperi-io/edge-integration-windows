@@ -65,15 +65,17 @@
       ansible.windows.win_ping:
       register: hyperi_fleet_call
       ignore_unreachable: true
+      # A host that can't run a module is no more use than one that is off.
+      failed_when: false
 
     - name: Say who doesn't answer
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }} doesn't answer and is left out of this run"
-      when: hyperi_fleet_call is unreachable
+      when: hyperi_fleet_call.ping is not defined
 
     - name: Group the hosts that answer
       ansible.builtin.group_by:
-        key: "hyperi_fleet_{{ 'silent' if hyperi_fleet_call is unreachable else 'answers' }}"
+        key: "hyperi_fleet_{{ 'answers' if hyperi_fleet_call.ping is defined else 'silent' }}"
       changed_when: false
 
 - name: Compare or fill the AD groups, which the collectors read
