@@ -1258,16 +1258,16 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         catch { $script:Failure = $_.Exception.Message }
         finally { Remove-Item -LiteralPath $newer }
         $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").State
-        $script:Recorded = Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $script:Recorded = (Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').Property
         $script:Second = & $script:Installer -Profiles high -UseBuiltIn -AcceptEula
     }
 
     AfterAll { & $script:Installer -Uninstall | Out-Null }
 
-    It 'goes back when neither can read the config, and keeps no record' {
+    It 'goes back when neither can read the config, and records only that it turned the feature on' {
         $script:Failure | Should -BeLike "*is back, running Sysmon's default config*"
         $script:Running | Should -Be 'Running'
-        $script:Recorded | Should -BeFalse
+        $script:Recorded | Should -Be 'FeatureTurnedOn' -Because '-Uninstall turns the feature off again'
     }
 
     It 'changes to the built-in one with this config' {
