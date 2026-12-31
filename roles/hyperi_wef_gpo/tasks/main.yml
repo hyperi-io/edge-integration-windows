@@ -1,0 +1,80 @@
+---
+- name: Check the role variables
+  ansible.builtin.assert:
+    that:
+      - hyperi_wef_gpo_state in ['present', 'absent']
+      - hyperi_wef_gpo_state == 'absent' or hyperi_wef_gpo_collectors | length > 0
+    fail_msg: Name the collectors hosts send to in hyperi_wef_gpo_collectors, and set hyperi_wef_gpo_state to present or absent.
+    quiet: true
+
+- name: Copy the scripts and what they put in the GPOs
+  ansible.windows.win_copy:
+    src: "{{ hyperi_wef_gpo_package }}/{{ item }}"
+    dest: "{{ hyperi_wef_gpo_dest }}\\{{ item | dirname }}\\"
+  loop:
+    - wef/New-HyperiWefGpo.ps1
+    - wef/Test-HyperiWefSetup.ps1
+    - wef/Set-HyperiRunKeyAudit.ps1
+    - wef/hyperi-windows-audit-policy.csv
+    - tls/Install-HyperiTlsCheck.ps1
+    - tls/Invoke-HyperiTlsCheck.ps1
+    - shared/compliance/compliance.json
+  register: hyperi_wef_gpo_copied
+  # A removal needs the script too, and copying it there is no change to the domain.
+  changed_when: hyperi_wef_gpo_state == 'present' and hyperi_wef_gpo_copied is changed
+
+- name: Copy your own profile
+  ansible.windows.win_copy:
+    src: "{{ hyperi_wef_gpo_tls_profile_file }}"
+    dest: "{{ hyperi_wef_gpo_dest }}\\profile.json"
+  when:
+    - hyperi_wef_gpo_tls_profile_file | length > 0
+    - hyperi_wef_gpo_state == 'present'
+
+- name: Make, update or delete the GPOs
+  ansible.windows.win_powershell:
+    script: |
+      param(
+          [string]$Path, [string[]]$Collectors, [string]$Prefix, [int]$SecurityLogSizeMB,
+          [string]$TlsProfileName, [bool]$OwnProfile, [bool]$TlsCheck, [hashtable]$Switches, [bool]$Absent
+      )
+
+      $script = Join-Path $Path 'wef\New-HyperiWefGpo.ps1'
+      if ($Absent) { $done = @(& $script -Uninstall -Prefix $Prefix -Confirm:$false) }
+      else {
+          $arguments = @{ Prefix = $Prefix }
+          $arguments.SubscriptionManager = @(foreach ($name in $Collectors) {
+                  if ($name -like 'Server=*') { $name } else { "Server=http://${name}:5985/wsman/SubscriptionManager/WEC,Refresh=60" }
+              })
+          if ($SecurityLogSizeMB) { $arguments.SecurityLogSizeMB = $SecurityLogSizeMB }
+          if ($TlsCheck) {
+              $arguments.TlsCheck = $true
+              if ($OwnProfile) { $arguments.TlsProfilePath = Join-Path $Path 'profile.json' } else { $arguments.TlsProfileName = $TlsProfileName }
+          }
+          foreach ($name in $Switches.Keys) { if ($Switches[$name]) { $arguments[$name] = $true } }
+          $done = @(& $script @arguments -Confirm:$false)
+      }
+      $Ansible.Result = @($done | ForEach-Object { @{ Name = $_.DisplayName; Action = $_.Action } })
+      $Ansible.Changed = [bool]@($done | Where-Object { $_.Action -ne 'Unchanged' }).Count
+    parameters:
+      Path: "{{ hyperi_wef_gpo_dest }}"
+      Collectors: "{{ hyperi_wef_gpo_collectors }}"
+      Prefix: "{{ hyperi_wef_gpo_prefix }}"
+      SecurityLogSizeMB: "{{ hyperi_wef_gpo_security_log_size_mb | int }}"
+      TlsProfileName: "{{ hyperi_wef_gpo_tls_profile }}"
+      OwnProfile: "{{ hyperi_wef_gpo_tls_profile_file | length > 0 }}"
+      TlsCheck: "{{ hyperi_wef_gpo_tls_check | bool }}"
+      Switches:
+        UpdateLinked: "{{ hyperi_wef_gpo_update_linked | bool }}"
+        SkipPreflight: "{{ hyperi_wef_gpo_skip_preflight | bool }}"
+        AuditReplication: "{{ hyperi_wef_gpo_audit_replication | bool }}"
+        AuditDirectoryChanges: "{{ hyperi_wef_gpo_audit_directory_changes | bool }}"
+        DomainControllerReaders: "{{ hyperi_wef_gpo_domain_controller_readers | bool }}"
+      Absent: "{{ hyperi_wef_gpo_state == 'absent' }}"
+
+- name: Remove the scripts after a removal
+  ansible.windows.win_file:
+    path: "{{ hyperi_wef_gpo_dest }}"
+    state: absent
+  changed_when: false
+  when: hyperi_wef_gpo_state == 'absent'

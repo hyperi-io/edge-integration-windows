@@ -71,6 +71,15 @@ if ($said -notlike "Nothing was deleted:*is linked to $ou*") { throw "Removal wh
 'Removal while linked: stopped'
 foreach ($gpo in $made) { Remove-GPLink -Guid $gpo.Id -Target $ou | Out-Null }
 
+$root = 'AD:\DC=corp,DC=example,DC=com'
+$before = (Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit')
+$switches = @{ AuditReplication = $true; AuditDirectoryChanges = $true; WarningAction = 'SilentlyContinue' }
+Assert-Same 'Domain switches' (((& $script @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Updated'
+Assert-Same 'Domain switches again' (((& $script @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Unchanged'
+Assert-Same 'Taken away' (((& $script @switches -RemoveDomainAudit).Action | Sort-Object -Unique) -join ' ') 'Updated'
+if ((Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') -ne $before) { throw 'The domain root has other audit entries than before' }
+'Audit entries on the domain root: as before'
+
 $own = New-GPO -Name 'Site audit policy' -Comment 'Ours'
 $said = Get-Text { & $script -SubscriptionManager $one -SkipPreflight -Prefix 'Site' }
 if ($said -notlike "*'Site audit policy' wasn't made by this script*") { throw "A site's own GPO: $said" }

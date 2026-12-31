@@ -438,7 +438,9 @@ $remove = {
     $actions = [ordered]@{}
     foreach ($id in $ours) {
         if (-not $Preview) {
-            $output = & wecutil.exe ds $id
+            $ErrorActionPreference = 'Continue'
+            $output = & wecutil.exe ds $id 2>&1 | ForEach-Object { "$_" }
+            $ErrorActionPreference = 'Stop'
             if ($LASTEXITCODE) { $actions["Subscription $id"] = "Failed: wecutil ds exited $LASTEXITCODE. $output"; continue }
         }
         $actions["Subscription $id"] = "${verb}Remove"

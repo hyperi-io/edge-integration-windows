@@ -26,20 +26,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Make room and install QEMU
+      - name: Download Microsoft's evaluation image, install QEMU and make room
         run: |
           df -h / /mnt
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
           sudo mkdir -p /vm
           sudo chown "$USER" /vm
-          df -h /
-      - name: Download Microsoft's evaluation image
-        run: |
-          curl -fsSL --retry 3 -o /vm/server.vhdx "$IMAGE"
-          sha256sum /vm/server.vhdx
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup &
+          curl -fsSL --retry 3 -o /vm/server.vhdx "$IMAGE" &
+          download=$!
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
+          wait "$download"
           qemu-img info /vm/server.vhdx
+          df -h /
       - name: Start a domain controller's VM
         run: |
           VM_PASSWORD="Aa1-$(openssl rand -hex 12)"

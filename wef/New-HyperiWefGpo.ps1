@@ -242,7 +242,9 @@ function Edit-DomainAudit {
     $acl = Get-Acl -Path $Path -Audit
     $before = $acl.GetSecurityDescriptorSddlForm('Audit')
     foreach ($rule in $Rules) { if ($RemoveDomainAudit) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
-    if ($acl.GetSecurityDescriptorSddlForm('Audit') -ne $before) { Set-Acl -Path $Path -AclObject $acl }
+    $same = $acl.GetSecurityDescriptorSddlForm('Audit') -eq $before
+    if (-not $same) { Set-Acl -Path $Path -AclObject $acl }
+    [pscustomobject]@{ DisplayName = "Audit entries on $($Path -replace '\AAD:\\')"; Id = $null; GpoStatus = $null; Action = $(if ($same) { 'Unchanged' } else { 'Updated' }) }
     if (-not $RemoveDomainAudit) { return }
     $left = @(foreach ($entry in $acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])) {
             $Rules | Where-Object {
@@ -462,7 +464,9 @@ if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedNam
 if ($DomainControllerReaders -and $PSCmdlet.ShouldProcess("Event Log Readers in $($domain.DNSRoot)", 'Add NETWORK SERVICE')) {
     # By SID, so it works in every language. Adding S-1-5-20 creates its foreign security principal.
     $readers = [ADSI]"LDAP://$server/<SID=S-1-5-32-573>"
-    if (-not @($readers.Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' })) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
+    $there = [bool]@($readers.Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' }).Count
+    if (-not $there) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
+    [pscustomobject]@{ DisplayName = "NETWORK SERVICE in Event Log Readers of $($domain.DNSRoot)"; Id = $null; GpoStatus = $null; Action = $(if ($there) { 'Unchanged' } else { 'Updated' }) }
 }
 
 $done

@@ -13,9 +13,10 @@ ABSENT = [
     "hyperi_sysmon_state=absent",
     "hyperi_tls_check_state=absent",
     "hyperi_wec_server_state=absent",
+    "hyperi_wef_gpo_state=absent",
 ]
 # Windows can't start a subscription for a domain's computers outside a domain.
-NEEDS_DOMAIN = "windows_collectors"
+NEEDS_DOMAIN = ("windows_collectors", "windows_gpo")
 
 
 def inventory(given: argparse.Namespace, work: Path) -> str:
@@ -24,7 +25,7 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
         r"^  hosts: (\w+)$", (ROOT / "site.yml").read_text(encoding="utf-8"), re.M
     )
     if not given.domain:
-        groups.remove(NEEDS_DOMAIN)
+        groups = [group for group in groups if group not in NEEDS_DOMAIN]
     lines = ["all:", "  children:"]
     lines += [f"    {group}: {{hosts: {{target: {{}}}}}}" for group in groups]
     lines += [
@@ -40,7 +41,18 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
         "      -o StrictHostKeyChecking=accept-new",
         "    hyperi_sysmon_accept_eula: true",
         "    hyperi_wec_server_tls_check: true",
+        "    hyperi_wef_gpo_collectors: [dc1.corp.example.com]",
+        "    hyperi_wef_gpo_tls_check: true",
+        "    hyperi_wef_gpo_domain_controller_readers: true",
     ]
+    if given.domain:
+        # A key gives a session no credentials of its own to reach the directory with.
+        lines += [
+            "    ansible_become: true",
+            "    ansible_become_method: runas",
+            f"    ansible_become_user: {given.user}",
+            "    ansible_become_password: \"{{ lookup('env', 'VM_PASSWORD') }}\"",
+        ]
     return "\n".join(lines) + "\n"
 
 

@@ -541,7 +541,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $GpoStandIn.Shared = $true
         $commands = @{
             'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = 'localhost'; DistinguishedName = 'DC=example,DC=com' } }
-            'Get-GPO'                  = { $GpoStandIn.Made[$args[3]] }
+            'Get-GPO'                  = { if ($GpoStandIn.Made.ContainsKey($args[3])) { $GpoStandIn.Made[$args[3]] } }
             'New-GPO'                  = {
                 $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled'; Description = $args[5] }
                 $GpoStandIn.Made[$args[3]] = $made
@@ -550,8 +550,8 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $made
             }
             'Remove-GPO'               = { foreach ($name in @($GpoStandIn.Made.Keys)) { if ($GpoStandIn.Made[$name].Id -eq $args[3]) { $GpoStandIn.Made.Remove($name) } } }
-            'Remove-GPRegistryValue'   = { $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') *" }) }
-            'Remove-GPPrefRegistryValue' = { $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne ($args[7] -replace '\A.*\\Channels\\') }) }
+            'Remove-GPRegistryValue'   = { $key = $args[5] -replace '\A.*\\Windows\\(?=EventLog)'; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key *" }) }
+            'Remove-GPPrefRegistryValue' = { $log = $args[7] -replace '\A.*\\Channels\\'; $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne $log }) }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
                 if ($args -contains '-LDAPFilter') {
@@ -763,11 +763,11 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         (& $rules $zones).Count | Should -Be 2
 
         $writes = $GpoStandIn.AuditWrites
-        & $script:GpoScript -AuditReplication -AuditDirectoryChanges -WarningAction SilentlyContinue
+        (& $script:GpoScript -AuditReplication -AuditDirectoryChanges -WarningAction SilentlyContinue).Action | Sort-Object -Unique | Should -Be 'Unchanged'
         $GpoStandIn.AuditWrites | Should -Be $writes -Because 'every entry is there already'
 
         $made = $GpoStandIn.Made.Count
-        & $script:GpoScript -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges -WarningVariable undone -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        & $script:GpoScript -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges -WarningVariable undone -WarningAction SilentlyContinue | ForEach-Object { $_.Action } | Sort-Object -Unique | Should -Be 'Updated'
         (Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') | Should -Be $before
         (& $rules $zones).Count | Should -Be 0
         $undone | Should -BeNullOrEmpty
@@ -777,7 +777,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
     It 'changes the domain''s auditing with no collector and no GPO' {
         $GpoStandIn.Audit = @{}
         $made = $GpoStandIn.Made.Count
-        & $script:GpoScript -AuditReplication -WarningAction SilentlyContinue | Should -BeNullOrEmpty
+        (& $script:GpoScript -AuditReplication -WarningAction SilentlyContinue).DisplayName | Should -Be 'Audit entries on DC=example,DC=com'
         $added = @((Get-Acl -Path 'AD:\DC=example,DC=com' -Audit).GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier]))
         @($added.ObjectType.Guid | Sort-Object) | Should -Be '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2', '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2', '89e95b76-444d-4c62-991a-0facbeda640c'
         @($added | ForEach-Object { "$($_.ActiveDirectoryRights) $($_.AuditFlags)" } | Sort-Object -Unique) | Should -Be 'ExtendedRight Success'
@@ -789,7 +789,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $wider = New-Object DirectoryServices.ActiveDirectorySecurity
         $wider.AddAuditRule((New-Object DirectoryServices.ActiveDirectoryAuditRule((New-Object Security.Principal.SecurityIdentifier('S-1-1-0')), [DirectoryServices.ActiveDirectoryRights]::GenericAll, [Security.AccessControl.AuditFlags]::Success, [DirectoryServices.ActiveDirectorySecurityInheritance]::Descendents, $GpoStandIn.Classes.user)))
         $GpoStandIn.Audit = @{ $root = $wider.GetSecurityDescriptorBinaryForm() }
-        & $script:GpoScript -RemoveDomainAudit -AuditDirectoryChanges -WarningVariable left -WarningAction SilentlyContinue
+        & $script:GpoScript -RemoveDomainAudit -AuditDirectoryChanges -WarningVariable left -WarningAction SilentlyContinue | Out-Null
         "$left" | Should -BeLike 'Left on *: 1 audit entries*'
         (Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') | Should -Be $wider.GetSecurityDescriptorSddlForm('Audit')
     }
@@ -939,7 +939,8 @@ Describe 'Collector on Windows Server 2019 and later' {
         $folder = Join-Path $TestDrive 'written'
         & $installer -SubscriptionPath $folder | Out-Null
         [IO.File]::WriteAllText($other, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>site-own<'))
-        & wecutil.exe cs $other 2>$null
+        # Saved, and not started, as this runner has no domain.
+        & cmd.exe /c "wecutil.exe cs `"$other`" 2>nul"
         New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain -ErrorAction SilentlyContinue | Out-Null
         try {
             $before = @(& wecutil.exe es)
@@ -957,7 +958,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
         }
         finally {
-            & wecutil.exe ds site-own 2>$null
+            & cmd.exe /c 'wecutil.exe ds site-own 2>nul'
             & $installer -Confirm:$false | Out-Null
         }
     }
