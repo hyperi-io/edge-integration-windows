@@ -136,6 +136,9 @@ def start(disk: Path, number: int, memory: int, cores: int) -> None:
     code = OVMF / "OVMF_CODE_4M.fd"
     run(
         *("qemu-system-x86_64", "-machine", "q35,accel=kvm"),
+        # Windows puts an idle host with no sign-in to sleep where it can.
+        *("-global", "ICH9-LPC.disable_s3=1"),
+        *("-global", "ICH9-LPC.disable_s4=1"),
         *("-cpu", "host", "-smp", str(cores), "-m", f"{memory}G"),
         *("-drive", f"if=pflash,format=raw,readonly=on,file={code}"),
         *("-drive", f"if=pflash,format=raw,file={variables}"),
@@ -173,34 +176,34 @@ def wait_for_ssh(address: str, key: Path, minutes: int) -> None:
 
 
 def main() -> None:
-    """Prepare and start one VM, then wait for it."""
+    """Prepare and start each VM, then wait for them all."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("name")
+    parser.add_argument("vms", nargs="+", help="name:number, its address's end")
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True, help="the private key")
-    parser.add_argument("--number", type=int, required=True, help="its address's end")
     parser.add_argument("--dns", required=True, help="the domain controller's address")
     parser.add_argument("--memory", type=int, default=5)
     parser.add_argument("--cores", type=int, default=2)
     given = parser.parse_args()
-    address = f"10.99.0.{given.number}"
-    disk = given.folder / f"{given.name}.qcow2"
-    first = FIRST_START.substitute(
-        address=address,
-        gateway=GATEWAY,
-        dns=given.dns,
-        key=given.key.with_suffix(".pub").read_text(encoding="utf-8").strip(),
-    )
-    answers = UNATTEND.substitute(name=given.name, password=os.environ["VM_PASSWORD"])
-    files = {
-        "Windows/Panther/unattend.xml": answers,
-        "Windows/Setup/Scripts/first.ps1": first,
-        "Windows/Setup/Scripts/SetupComplete.cmd": SETUP_COMPLETE,
-    }
-    prepare(disk, given.image, files)
-    start(disk, given.number, given.memory, given.cores)
-    wait_for_ssh(address, given.key, minutes=20)
+    public_key = given.key.with_suffix(".pub").read_text(encoding="utf-8").strip()
+    addresses = []
+    for name, number in (vm.split(":") for vm in given.vms):
+        addresses.append(f"10.99.0.{number}")
+        first = FIRST_START.substitute(
+            address=addresses[-1], gateway=GATEWAY, dns=given.dns, key=public_key
+        )
+        answers = UNATTEND.substitute(name=name, password=os.environ["VM_PASSWORD"])
+        files = {
+            "Windows/Panther/unattend.xml": answers,
+            "Windows/Setup/Scripts/first.ps1": first,
+            "Windows/Setup/Scripts/SetupComplete.cmd": SETUP_COMPLETE,
+        }
+        disk = given.folder / f"{name}.qcow2"
+        prepare(disk, given.image, files)
+        start(disk, int(number), given.memory, given.cores)
+    for address in addresses:
+        wait_for_ssh(address, given.key, minutes=20)
 
 
 if __name__ == "__main__":

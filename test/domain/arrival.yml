@@ -17,6 +17,11 @@
   hosts: domain_controllers
   gather_facts: false
   tasks:
+    - name: Make a folder for the script
+      ansible.windows.win_file:
+        path: C:\repo
+        state: directory
+
     - name: Copy the script
       ansible.windows.win_copy:
         src: ../../wef/New-HyperiCollectorIdentity.ps1
