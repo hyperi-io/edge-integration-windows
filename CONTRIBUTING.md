@@ -102,7 +102,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | Don't | Do | Why |
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
-| Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
+| Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK label |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
 | Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
 | Take a new query and stop there | List each audited Security event it selects in `test/audit_subcategories.yaml` and check `wef/hyperi-windows-audit-policy.csv` turns its subcategory on | Windows never writes an audited event our policy leaves off |

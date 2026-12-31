@@ -12,7 +12,7 @@ hyperi_windows_accept_eula: false
 # The HTTPS URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
 hyperi_windows_sysmon_source: https://download.sysinternals.com/files/Sysmon.zip
 # Uses the Sysmon that Windows 11 and Windows Server 2022 and 2025 have built in.
-hyperi_windows_use_builtin: false
+hyperi_windows_use_built_in: false
 # How often the TLS check runs, 5 to 60.
 hyperi_windows_tls_check_minutes: 60
 # Ends the run with an error where the host doesn't forward its events yet. The group policies have to be linked first.

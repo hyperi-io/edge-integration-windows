@@ -51,7 +51,7 @@ flowchart LR
 | Level configs | The generated low, medium and high configs and the overlays | [Sysmon](sysmon.md) |
 | Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
 | GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
-| TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
+| TLS check | Compares the host's TLS settings with a profile, hourly | [TLS check](tls.md) |
 | Shared rules | The event queries, noise filter, technique labels, ATT&CK data and TLS profiles, copied from hyperi-agent into `shared/` | [Shared rules](#shared-rules) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
 
@@ -96,8 +96,8 @@ The names of the levels, overlays, services and settings are the same in hyperi-
 
 - Figure 1, L3 Components -- edge-integration-windows (this page)
   - L4 Detail -- Sysmon config on a host, in [Sysmon](sysmon.md)
-  - L4 Detail -- TLS check on a host, in [TLS compliance](tls.md)
+  - L4 Detail -- TLS check on a host, in [TLS check](tls.md)
 
 ## What's next
 
-Settings are in [Sysmon](sysmon.md), [WEF](wef.md) and [TLS compliance](tls.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).
+Settings are in [Sysmon](sysmon.md), [WEF](wef.md) and [TLS check](tls.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).

@@ -26,7 +26,7 @@ argument_specs:
       hyperi_windows_sysmon_source:
         description: The HTTPS URL of Sysmon.zip, or a path on the host to Sysmon.zip, the executable or its folder.
         default: https://download.sysinternals.com/files/Sysmon.zip
-      hyperi_windows_use_builtin:
+      hyperi_windows_use_built_in:
         description: Uses the Sysmon that Windows 11 and Windows Server 2022 and 2025 have built in.
         type: bool
         default: false

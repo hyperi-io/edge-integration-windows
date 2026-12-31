@@ -58,7 +58,7 @@ The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.window
 | `hyperi_sysmon_attack_labels` | `hyperi_attack_labels` |
 | `hyperi_sysmon_accept_eula` | `hyperi_windows_accept_eula` |
 | `hyperi_sysmon_source` | `hyperi_windows_sysmon_source` |
-| `hyperi_sysmon_use_builtin` | `hyperi_windows_use_builtin` |
+| `hyperi_sysmon_use_builtin` | `hyperi_windows_use_built_in` |
 | `hyperi_sysmon_state`, `_dest` | `hyperi_windows_state`, `_dest` |
 
 Two things work differently as well:

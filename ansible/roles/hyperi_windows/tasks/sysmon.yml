@@ -21,7 +21,7 @@
       LeaveOut: "{{ hyperi_joined.leave_out }}"
       AttackLabels: "{{ hyperi_attack_labels | bool | string | lower }}"
       SysmonSource: "{{ hyperi_windows_sysmon_source }}"
-      UseBuiltIn: "{{ hyperi_windows_use_builtin | bool }}"
+      UseBuiltIn: "{{ hyperi_windows_use_built_in | bool }}"
       AcceptEula: true
   register: hyperi_windows_ran
   changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool

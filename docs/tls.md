@@ -1,4 +1,4 @@
-# TLS compliance
+# TLS check
 
 A scheduled task compares the TLS settings Windows gives its applications with a profile, at start and hourly. It writes the results to an event log that Windows Event Forwarding (WEF) collects. It needs no agent and changes no setting. It's off until you install it.
 
