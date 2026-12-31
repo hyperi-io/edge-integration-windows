@@ -79,6 +79,11 @@ last list, and an empty list clears it.
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
 
+.PARAMETER Uninstall
+Remove the HyperI subscriptions and this script's saved settings, and its firewall rule once no
+subscription is left. Everything else stays, as other subscriptions use it: the collector service,
+WinRM and its listener, the URL grants, and the ForwardedEvents log with its size and events.
+
 .EXAMPLE
 .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -LogSizeGB 8
 
@@ -119,7 +124,9 @@ param(
 
     [string[]]$NoiseFilterExcept,
 
-    [string]$SubscriptionPath
+    [string]$SubscriptionPath,
+
+    [switch]$Uninstall
 )
 
 Set-StrictMode -Version 3.0
@@ -417,17 +424,57 @@ $configure = {
         $hklm.Dispose()
     }
 }
+
+$remove = {
+    param([string]$Prefix, [bool]$Preview)
+    Set-StrictMode -Version 3.0
+    $ErrorActionPreference = 'Stop'
+    $verb = if ($Preview) { 'Would ' } else { '' }
+
+    # Read from the registry, as wecutil only answers once the collector service runs.
+    $all = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
+    $ours = @($all | Where-Object { $_ -like "$Prefix*" })
+    if ($ours -and -not $Preview) { Start-Service -Name Wecsvc }
+    $actions = [ordered]@{}
+    foreach ($id in $ours) {
+        if (-not $Preview) {
+            $output = & wecutil.exe ds $id
+            if ($LASTEXITCODE) { $actions["Subscription $id"] = "Failed: wecutil ds exited $LASTEXITCODE. $output"; continue }
+        }
+        $actions["Subscription $id"] = "${verb}Remove"
+    }
+    if (-not $ours) { $actions['Subscriptions'] = 'Unchanged, none there' }
+
+    if (($all.Count -eq $ours.Count) -and (Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -ErrorAction SilentlyContinue)) {
+        if (-not $Preview) { Remove-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' }
+        $actions['Firewall 5985'] = "${verb}Remove the rule this script added"
+    }
+
+    $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    try {
+        $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
+        if ($state) {
+            $state.Dispose()
+            if (-not $Preview) { $hklm.DeleteSubKeyTree('SOFTWARE\HyperI\Wec') }
+            $actions['Saved settings'] = "${verb}Remove"
+        }
+    }
+    finally { $hklm.Dispose() }
+    foreach ($step in $actions.Keys) { [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $step; Action = $actions[$step] } }
+}
+
 $pin = Join-Path $PSScriptRoot '..\shared\pin.json'
 $rules = if (Test-Path -LiteralPath $pin) { (Get-Content -LiteralPath $pin -Raw -Encoding UTF8 | ConvertFrom-Json).version }
 $targets = if ($ComputerName) { $ComputerName } else { @($env:COMPUTERNAME) }
 $preview = [bool]$WhatIfPreference
 foreach ($target in $targets) {
-    if (-not $preview -and -not $PSCmdlet.ShouldProcess($target, 'Configure the Windows Event Collector')) { continue }
+    if (-not $preview -and -not $PSCmdlet.ShouldProcess($target, $(if ($Uninstall) { 'Remove the HyperI subscriptions' } else { 'Configure the Windows Event Collector' }))) { continue }
     # Every HyperI subscription starts hyperi-wef, so switching selection or mode removes the old ones.
-    $arguments = @([string[]]@($subscriptions.Keys), [string[]]@($subscriptions.Values), 'hyperi-wef', ([int64]$LogSizeGB * 1GB), $preview, $NoiseFilter, $NoiseFilterExcept, $PSBoundParameters.ContainsKey('NoiseFilterExcept'), $removeNoise.ToString(), $rules)
+    $run = if ($Uninstall) { $remove } else { $configure }
+    $arguments = if ($Uninstall) { @('hyperi-wef', $preview) } else { @([string[]]@($subscriptions.Keys), [string[]]@($subscriptions.Values), 'hyperi-wef', ([int64]$LogSizeGB * 1GB), $preview, $NoiseFilter, $NoiseFilterExcept, $PSBoundParameters.ContainsKey('NoiseFilterExcept'), $removeNoise.ToString(), $rules) }
     try {
-        if ($ComputerName) { Invoke-Command -ComputerName $target -ScriptBlock $configure -ArgumentList $arguments | Select-Object Server, Step, Action }
-        else { & $configure @arguments }
+        if ($ComputerName) { Invoke-Command -ComputerName $target -ScriptBlock $run -ArgumentList $arguments | Select-Object Server, Step, Action }
+        else { & $run @arguments }
     }
     catch { [pscustomobject]@{ Server = $target; Step = 'Connect or configure'; Action = "Failed: $($_.Exception.Message)" } }
 }

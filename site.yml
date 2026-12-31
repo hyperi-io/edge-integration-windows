@@ -3,3 +3,13 @@
   hosts: windows
   roles:
     - role: hyperi_sysmon
+
+- name: Book the hourly TLS check
+  hosts: windows_tls_check
+  roles:
+    - role: hyperi_tls_check
+
+- name: Set up the Windows Event Collector servers
+  hosts: windows_collectors
+  roles:
+    - role: hyperi_wec_server

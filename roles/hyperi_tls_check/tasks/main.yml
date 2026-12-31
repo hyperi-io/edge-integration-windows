@@ -1,0 +1,59 @@
+---
+- name: Check the role variables
+  ansible.builtin.assert:
+    that:
+      - hyperi_tls_check_state in ['present', 'absent']
+      - hyperi_tls_check_interval_minutes | int in range(5, 61)
+    quiet: true
+
+- name: Copy the installer, the check and its lists
+  ansible.windows.win_copy:
+    src: "{{ hyperi_tls_check_package }}/{{ item }}"
+    dest: "{{ hyperi_tls_check_dest }}\\"
+  loop:
+    - tls/Install-HyperiTlsCheck.ps1
+    - tls/Invoke-HyperiTlsCheck.ps1
+    - shared/compliance/compliance.json
+  register: hyperi_tls_check_copied
+  # A removal needs the installer too, and copying it there is no change to the host.
+  changed_when: hyperi_tls_check_state == 'present' and hyperi_tls_check_copied is changed
+
+- name: Copy your own profile
+  ansible.windows.win_copy:
+    src: "{{ hyperi_tls_check_profile_file }}"
+    dest: "{{ hyperi_tls_check_dest }}\\profile.json"
+  when:
+    - hyperi_tls_check_profile_file | length > 0
+    - hyperi_tls_check_state == 'present'
+
+- name: Install, update or uninstall the TLS check
+  ansible.windows.win_powershell:
+    script: |
+      param([string]$Path, [string]$ProfileName, [int]$IntervalMinutes, [bool]$OwnProfile, [bool]$Absent)
+
+      $installer = Join-Path $Path 'Install-HyperiTlsCheck.ps1'
+      if ($Absent) {
+          $result = & $installer -Uninstall
+          $Ansible.Changed = $result.Action -eq 'Uninstalled'
+      }
+      else {
+          $arguments = @{ IntervalMinutes = $IntervalMinutes }
+          if ($OwnProfile) { $arguments.ProfilePath = Join-Path $Path 'profile.json' }
+          else { $arguments.ProfileName = $ProfileName }
+          $result = & $installer @arguments
+          $Ansible.Changed = $result.Action -ne 'Unchanged'
+      }
+      $Ansible.Result = $result
+    parameters:
+      Path: "{{ hyperi_tls_check_dest }}"
+      ProfileName: "{{ hyperi_tls_check_profile }}"
+      IntervalMinutes: "{{ hyperi_tls_check_interval_minutes | int }}"
+      OwnProfile: "{{ hyperi_tls_check_profile_file | length > 0 }}"
+      Absent: "{{ hyperi_tls_check_state == 'absent' }}"
+
+- name: Remove the installer after an uninstall
+  ansible.windows.win_file:
+    path: "{{ hyperi_tls_check_dest }}"
+    state: absent
+  changed_when: false
+  when: hyperi_tls_check_state == 'absent'

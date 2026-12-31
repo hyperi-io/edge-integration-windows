@@ -28,6 +28,9 @@
     - hyperi-sysmon-{{ hyperi_sysmon_level }}.xml
     - dns
     - overlays
+  register: hyperi_sysmon_copied
+  # A removal needs the installer too, and copying it there is no change to the host.
+  changed_when: hyperi_sysmon_state == 'present' and hyperi_sysmon_copied is changed
 
 - name: Install, update or uninstall Sysmon
   ansible.windows.win_powershell:
@@ -64,4 +67,5 @@
   ansible.windows.win_file:
     path: "{{ hyperi_sysmon_dest }}"
     state: absent
+  changed_when: false
   when: hyperi_sysmon_state == 'absent'

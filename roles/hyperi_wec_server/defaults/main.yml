@@ -1,0 +1,27 @@
+---
+# low, medium or high: wef/hyperi-wef-<level>.xml.
+hyperi_wec_server_level: medium
+# The most the ForwardedEvents log may hold.
+hyperi_wec_server_log_size_gb: 4
+# Split sends urgent events every 5 minutes and the rest every 2 hours, MinLatency all within 30 seconds, Normal every 15 minutes.
+hyperi_wec_server_delivery_mode: Split
+# Events is about 60% of RenderedText's size and has no message text.
+hyperi_wec_server_content_format: RenderedText
+# true has each host send the events it already holds too.
+hyperi_wec_server_read_existing_events: false
+# AD groups, by name or SID, of the hosts each overlay is for. Empty leaves the overlay out.
+hyperi_wec_server_dns_group: ""
+hyperi_wec_server_web_group: ""
+hyperi_wec_server_sql_group: ""
+# true takes the TLS check's results, which hyperi_tls_check makes.
+hyperi_wec_server_tls_check: false
+# on or off. Empty keeps a collector's last choice, and is on where it never had one.
+hyperi_wec_server_noise_filter: ""
+# Ids of noise rules to leave out of the filter. null keeps a collector's last list, and [] clears it.
+hyperi_wec_server_noise_filter_except: null
+# present sets the collector up or updates it, absent removes the HyperI subscriptions.
+hyperi_wec_server_state: present
+# Only administrators can write under Program Files, so nothing unelevated can swap the installer.
+hyperi_wec_server_dest: 'C:\Program Files\HyperI\WecServer'
+# This repo.
+hyperi_wec_server_package: "{{ role_path }}/../.."
