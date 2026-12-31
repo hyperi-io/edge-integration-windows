@@ -32,9 +32,10 @@ jobs:
           sudo mkdir -p /vm
           sudo chown "$USER" /vm
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup &
-          curl -fsSL --retry 3 -o /vm/server.vhdx "$IMAGE" &
-          download=$!
           sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends aria2
+          aria2c -q -x 16 -s 16 -k 20M --file-allocation=none -d /vm -o server.vhdx "$IMAGE" &
+          download=$!
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
           wait "$download"
           qemu-img info /vm/server.vhdx
@@ -45,7 +46,7 @@ jobs:
           echo "::add-mask::$VM_PASSWORD"
           echo "VM_PASSWORD=$VM_PASSWORD" >> "$GITHUB_ENV"
           ssh-keygen -q -t ed25519 -N '' -f /vm/key
-          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py dc1 --image /vm/server.vhdx --folder /vm --key /vm/key --number 10
+          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py dc1 --image /vm/server.vhdx --folder /vm --key /vm/key --number 10 --dns 10.99.0.10
       - name: Picture the screen where the VM did not answer
         if: failure()
         run: |
@@ -64,4 +65,4 @@ jobs:
           uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
           uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
       - name: Install and remove with each role
-        run: uv run --project test --no-sync test/run_roles.py --port 2210 --user Administrator --key /vm/key --domain
+        run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain

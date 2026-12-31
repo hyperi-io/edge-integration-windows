@@ -1,8 +1,8 @@
 """Boot throwaway Windows Server VMs under KVM from Microsoft's evaluation disk image.
 
 Each VM is an overlay on the image, so it needs only the space it writes. Its first
-start sets the name and the Administrator password and opens OpenSSH to one key. The
-VMs share a network of their own beside the one with the internet.
+start sets the name, the address and the Administrator password and opens OpenSSH to
+one key. The VMs share a bridge with this host, 10.99.0.1, which routes them out.
 """
 
 import argparse
@@ -49,11 +49,10 @@ UNATTEND = Template("""<?xml version="1.0" encoding="utf-8"?>
 """)
 FIRST_START = Template("""$$ErrorActionPreference = 'Stop'
 Start-Transcript -Path C:\\first-start.log
-$$lan = Get-NetAdapter | Where-Object { ($$_.MacAddress -replace '-', ':') -eq '$mac' }
-New-NetIPAddress -InterfaceIndex $$lan.ifIndex -IPAddress $address -PrefixLength 24
-if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) {
-    Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
-}
+$$card = (Get-NetAdapter).ifIndex
+New-NetIPAddress -InterfaceIndex $$card -IPAddress $address -PrefixLength 24 `
+    -DefaultGateway $gateway
+Set-DnsClientServerAddress -InterfaceIndex $$card -ServerAddresses $dns
 New-Item -ItemType Directory -Path C:\\ProgramData\\ssh -Force
 $$keys = 'C:\\ProgramData\\ssh\\administrators_authorized_keys'
 Set-Content -LiteralPath $$keys -Value '$key' -Encoding ASCII
@@ -68,6 +67,8 @@ SETUP_COMPLETE = (
     " -File C:\\Windows\\Setup\\Scripts\\first.ps1\r\n"
 )
 OVMF = Path("/usr/share/OVMF")
+BRIDGE = "winbr0"
+GATEWAY = "10.99.0.1"
 
 
 def run(*command: str | Path) -> str:
@@ -108,8 +109,28 @@ def prepare(disk: Path, image: Path, files: dict[str, str]) -> None:
         run("qemu-nbd", "--disconnect", "/dev/nbd0")
 
 
-def start(disk: Path, mac: str, port: int, memory: int, cores: int) -> None:
-    """Start the VM in the background, with SSH on a port of this host."""
+def connect(tap: str) -> None:
+    """Make the VM's end of the bridge, and the bridge where there is none."""
+    if not Path(f"/sys/class/net/{BRIDGE}").exists():
+        run("ip", "link", "add", BRIDGE, "type", "bridge")
+        run("ip", "address", "add", f"{GATEWAY}/24", "dev", BRIDGE)
+        run("ip", "link", "set", BRIDGE, "up")
+        run("sysctl", "-qw", "net.ipv4.ip_forward=1")
+        # Docker drops what is forwarded unless a rule before its own lets it through.
+        run("iptables", "-I", "FORWARD", "-i", BRIDGE, "-j", "ACCEPT")
+        run("iptables", "-I", "FORWARD", "-o", BRIDGE, "-j", "ACCEPT")
+        run(
+            *("iptables", "-t", "nat", "-A", "POSTROUTING", "-s", f"{GATEWAY}/24"),
+            *("!", "-o", BRIDGE, "-j", "MASQUERADE"),
+        )
+    run("ip", "tuntap", "add", tap, "mode", "tap")
+    run("ip", "link", "set", tap, "master", BRIDGE, "up")
+
+
+def start(disk: Path, number: int, memory: int, cores: int) -> None:
+    """Start the VM in the background."""
+    tap = f"wintap{number}"
+    connect(tap)
     variables = disk.with_suffix(".vars.fd")
     variables.write_bytes((OVMF / "OVMF_VARS_4M.fd").read_bytes())
     code = OVMF / "OVMF_CODE_4M.fd"
@@ -121,26 +142,24 @@ def start(disk: Path, mac: str, port: int, memory: int, cores: int) -> None:
         *("-device", "ich9-ahci,id=ahci"),
         *("-drive", f"id=disk,if=none,format=qcow2,cache=unsafe,file={disk}"),
         *("-device", "ide-hd,drive=disk,bus=ahci.0"),
-        *("-netdev", f"user,id=wan,hostfwd=tcp:127.0.0.1:{port}-:22"),
-        *("-device", "e1000e,netdev=wan"),
-        *("-netdev", "socket,id=lan,mcast=230.0.0.1:12340"),
-        *("-device", f"e1000e,netdev=lan,mac={mac}"),
+        *("-netdev", f"tap,id=lan,ifname={tap},script=no,downscript=no"),
+        *("-device", f"e1000e,netdev=lan,mac=52:54:00:00:00:{number:02X}"),
         *("-display", "none", "-vga", "std", "-daemonize"),
         *("-monitor", f"unix:{disk.with_suffix('.sock')},server,nowait"),
     )
 
 
-def wait_for_ssh(port: int, key: Path, minutes: int) -> None:
+def wait_for_ssh(address: str, key: Path, minutes: int) -> None:
     """Wait until the VM runs a command over SSH.
 
     Raises:
         SystemExit: If it doesn't in time.
     """
     command = [
-        *("ssh", "-i", str(key), "-p", str(port)),
-        *("-o", "BatchMode=yes", "-o", "ConnectTimeout=5"),
-        *("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null"),
-        *("Administrator@127.0.0.1", "hostname"),
+        *("ssh", "-i", str(key), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"),
+        *("-o", "StrictHostKeyChecking=accept-new"),
+        *("-o", f"UserKnownHostsFile={key.with_name('known_hosts')}"),
+        *(f"Administrator@{address}", "hostname"),
     ]
     began = time.monotonic()
     while time.monotonic() - began < minutes * 60:
@@ -150,7 +169,7 @@ def wait_for_ssh(port: int, key: Path, minutes: int) -> None:
             print(f"{answer.stdout.strip()} answers after {seconds:.0f} s")
             return
         time.sleep(5)
-    raise SystemExit(f"No SSH on port {port} after {minutes} minutes: {answer.stderr}")
+    raise SystemExit(f"No SSH on {address} after {minutes} minutes: {answer.stderr}")
 
 
 def main() -> None:
@@ -161,15 +180,16 @@ def main() -> None:
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True, help="the private key")
     parser.add_argument("--number", type=int, required=True, help="its address's end")
+    parser.add_argument("--dns", required=True, help="the domain controller's address")
     parser.add_argument("--memory", type=int, default=5)
     parser.add_argument("--cores", type=int, default=2)
     given = parser.parse_args()
-    mac = f"52:54:00:00:00:{given.number:02X}"
-    port = 2200 + given.number
+    address = f"10.99.0.{given.number}"
     disk = given.folder / f"{given.name}.qcow2"
     first = FIRST_START.substitute(
-        mac=mac,
-        address=f"10.99.0.{given.number}",
+        address=address,
+        gateway=GATEWAY,
+        dns=given.dns,
         key=given.key.with_suffix(".pub").read_text(encoding="utf-8").strip(),
     )
     answers = UNATTEND.substitute(name=given.name, password=os.environ["VM_PASSWORD"])
@@ -179,8 +199,8 @@ def main() -> None:
         "Windows/Setup/Scripts/SetupComplete.cmd": SETUP_COMPLETE,
     }
     prepare(disk, given.image, files)
-    start(disk, mac, port, given.memory, given.cores)
-    wait_for_ssh(port, given.key, minutes=20)
+    start(disk, given.number, given.memory, given.cores)
+    wait_for_ssh(address, given.key, minutes=20)
 
 
 if __name__ == "__main__":
