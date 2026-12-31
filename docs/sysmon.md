@@ -51,6 +51,8 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-Uninstall` | Uninstalls Sysmon and removes what the script recorded |
 | `-WhatIf` | Shows what it would do |
 
+Windows won't run a downloaded script by default. `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` allows it for that one window, unless a group policy sets it.
+
 Overlays still go on a config of your own. `-AcceptEula` accepts the terms for the organisation that runs the host. `-UseBuiltIn` uninstalls a Sysinternals Sysmon first.
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`: an HTTPS URL, or a path to `Sysmon.zip`, the executable or a folder holding it. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
