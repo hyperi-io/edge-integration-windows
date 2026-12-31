@@ -33,6 +33,11 @@ def lay_out(source: Path, target: Path) -> None:
     shutil.copytree(source / "shared" / "ansible", target / "shared")
     shutil.copytree(source / "LICENSES", target / "LICENSES")
     shutil.copy(source / "LICENSE", target)
+    shutil.copy(source / "NOTICE", target)
+    # MITRE's terms go with each copy of its technique ids.
+    terms = Path("shared", "attack", "LICENSE-MITRE.txt")
+    (target / terms).parent.mkdir()
+    shutil.copy(source / terms, target / terms)
     for folder, patterns in FILES.items():
         for pattern in patterns:
             found = sorted((source / folder).glob(pattern))

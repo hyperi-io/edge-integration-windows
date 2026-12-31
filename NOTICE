@@ -1,0 +1,35 @@
+edge-integration-windows
+Copyright 2026 HYPERI PTY LIMITED
+
+Third-party components
+
+sysmon-modular (https://github.com/olafhartong/sysmon-modular), MIT, modified
+  By Olaf Hartong and contributors. Its licence text names no copyright holder.
+  The module framework, the merge tool and most modules, some adapted. A copy in sysmon/modules/ names the module it adapts. The build adapts the image load rules that test OriginalFileName, makes the changes in sysmon/corrections.yaml and names rules from sysmon/attack.csv.
+  Files: sysmon
+  Licence: LICENSES/sysmon-modular-MIT.txt
+
+windows-itpro-docs, MIT, modified
+  Copyright (c) Microsoft Corporation. The event queries are built on the two sample subscriptions in Microsoft's "Use Windows Event Forwarding to help with intrusion detection" (https://learn.microsoft.com/en-us/windows/security/operating-system-security/device-management/use-windows-event-forwarding-to-assist-in-intrusion-detection). The page's source was published in MicrosoftDocs/windows-itpro-docs, with its code under MIT.
+  Files: wef, shared/rules/collect/windows.json
+  Licence: LICENSES/windows-itpro-docs-MIT.txt
+
+windows_event_logging (https://github.com/AustralianCyberSecurityCentre/windows_event_logging), BSD-3-Clause, modified
+  By the Australian Cyber Security Centre. The rules in each include_acsc_*.xml module, and the configs built from them.
+  Files: sysmon
+  Licence: LICENSES/windows_event_logging-BSD-3-Clause.txt
+
+sysmon-config (https://github.com/NextronSystems/sysmon-config), CC-BY-4.0, modified
+  By Florian Roth and Nextron Systems, forked from SwiftOnSecurity's sysmon-config. Its header states the licence. The rules in each include_nextron_*.xml module, and the configs built from them.
+  Files: sysmon
+  Licence: LICENSES/sysmon-config-CC-BY-4.0.txt
+
+MITRE ATT&CK (https://attack.mitre.org/), ATT&CK terms of use
+  (c) 2026 The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation.
+  Technique names and ids in shared/attack/attack.json, and in the files below that name a technique.
+  Files: shared/attack/attack.json, shared/rules/labels/windows.json, sysmon, wef/hyperi-wef-attack.csv
+  Licence: shared/attack/LICENSE-MITRE.txt
+
+sysmon/sources.yaml pins each source by commit, bar MITRE ATT&CK, and has the sha256 of the merge tool and of the Nextron and ACSC configs. shared/pin.json has the hash of the ATT&CK copy. sysmon/ledger.csv records the decision on every Nextron and ACSC rule.
+
+A test reads LOLBAS (https://github.com/LOLBAS-Project/LOLBAS), GPL-3.0, at a pinned commit. Nothing of it is copied in.

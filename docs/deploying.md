@@ -156,12 +156,12 @@ if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyConti
 
 ## Removing it
 
-Every part comes off again and puts back what it changed. A setting somebody has changed since stays, and the output names it. Take the parts off in this order:
+Every part comes off again and, Sysmon aside, puts back what it changed. A setting somebody has changed since stays, and the output names it. Take the parts off in this order:
 
 1. Unlink the group policies. Windows then takes their own settings off each host by itself.
 2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check.
 3. Once every host has restarted, unlink that one and run `New-HyperiWefGpo.ps1 -Uninstall`. It deletes the policies. Add `-AuditReplication`, `-AuditDirectoryChanges` and `-DomainControllerReaders` where you used them, and it undoes those in the domain.
-4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host.
+4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host. It takes Sysmon off altogether, one that was there before ours included. An earlier config or an earlier Sysinternals Sysmon isn't put back.
 5. Run `Install-HyperiWecServer.ps1 -Uninstall` on each collector. The events in ForwardedEvents stay. While another subscription is left, the collector's services and firewall rules stay too.
 
 A Linux collector's account goes with `New-HyperiCollectorIdentity.ps1 -Uninstall -CollectorFqdn <name>`.
