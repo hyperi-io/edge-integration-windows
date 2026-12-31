@@ -1,0 +1,88 @@
+<#
+.SYNOPSIS
+Run New-HyperiWefGpo.ps1 against a real directory, on a throwaway domain controller.
+
+.DESCRIPTION
+Creates the GPOs, runs again, updates, links, takes one by gpupdate and removes them, and
+returns a line for each check. It throws at the first that isn't as it should be.
+#>
+#Requires -Version 5.1
+#Requires -RunAsAdministrator
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+
+$script = Join-Path $PSScriptRoot 'wef\New-HyperiWefGpo.ps1'
+$one = 'Server=http://dc1.corp.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
+$two = 'Server=http://wec2.corp.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
+$ou = 'OU=Domain Controllers,DC=corp,DC=example,DC=com'
+$forwarding = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+
+function Assert-Same {
+    param([string]$What, $Got, $Want)
+    if ("$Got" -ne "$Want") { throw "$What`: got '$Got', wanted '$Want'" }
+    "$What`: $Got"
+}
+
+function Get-Text {
+    # What a run throws, or nothing.
+    param([scriptblock]$Run)
+    try { & $Run | Out-Null } catch { return "$_" }
+}
+
+$made = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+Assert-Same 'First run' $made.Action 'Created Created Created'
+$again = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+Assert-Same 'Second run' $again.Action 'Unchanged Unchanged Unchanged'
+Assert-Same 'Same GPOs' $again.Id $made.Id
+
+$changed = & $script -SubscriptionManager $two, $one -SkipPreflight -TlsCheck -SecurityLogSizeMB 300
+Assert-Same 'Another collector, not linked' $changed.Action 'Unchanged Updated Unchanged'
+$back = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+Assert-Same 'Back to one' $back.Action 'Unchanged Updated Unchanged'
+$values = @(Get-GPRegistryValue -Guid $made[1].Id -Key $forwarding)
+Assert-Same 'Collectors left' $values.Count 1
+$items = @(Get-GPPrefRegistryValue -Guid $made[1].Id -Context Computer -Key 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-LSA/Operational')
+Assert-Same 'Items for one log after three runs' $items.Count 1
+
+foreach ($gpo in $made) { New-GPLink -Guid $gpo.Id -Target $ou | Out-Null }
+$linked = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+Assert-Same 'Linked and the same' $linked.Action 'Unchanged Unchanged Unchanged'
+$said = Get-Text { & $script -SubscriptionManager $two -SkipPreflight -TlsCheck }
+if ($said -notlike "*'HyperI WEF client' holds other settings and is linked to $ou*") { throw "Linked and another collector: $said" }
+'Linked and another collector: stopped'
+$forced = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck -SecurityLogSizeMB 300 -UpdateLinked
+Assert-Same 'With -UpdateLinked' $forced.Action 'Unchanged Updated Unchanged'
+
+& gpupdate.exe /target:computer /force | Out-Null
+$applied = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+Assert-Same 'Collector on the host' $applied.1 $one
+Assert-Same 'Security log on the host' (Get-WinEvent -ListLog Security).MaximumSizeInBytes 300MB
+$policy = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy.csv') | Where-Object { $_.'Subcategory GUID' })
+$live = @(& auditpol.exe /get /category:* /r | Where-Object { $_ } | ConvertFrom-Csv)
+$wrong = @(foreach ($row in $policy) {
+        $host1 = $live | Where-Object { $_.'Subcategory GUID' -eq $row.'Subcategory GUID' }
+        if ($host1.'Inclusion Setting' -ne $row.'Inclusion Setting') { "$($row.Subcategory): $($host1.'Inclusion Setting') for $($row.'Inclusion Setting')" }
+    })
+if ($wrong) { throw "Audit policy on the host: $($wrong -join '; ')" }
+"Audit policy on the host: $($policy.Count) settings as in the file"
+
+$said = Get-Text { & $script -Uninstall }
+if ($said -notlike "Nothing was deleted:*is linked to $ou*") { throw "Removal while linked: $said" }
+'Removal while linked: stopped'
+foreach ($gpo in $made) { Remove-GPLink -Guid $gpo.Id -Target $ou | Out-Null }
+
+$own = New-GPO -Name 'Site audit policy' -Comment 'Ours'
+$said = Get-Text { & $script -SubscriptionManager $one -SkipPreflight -Prefix 'Site' }
+if ($said -notlike "*'Site audit policy' wasn't made by this script*") { throw "A site's own GPO: $said" }
+"A site's own GPO: left alone"
+Remove-GPO -Guid $own.Id
+
+$client = Get-GPO -Name 'HyperI WEF client'
+Set-GPRegistryValue -Guid $client.Id -Key 'HKLM\Software\Policies\Example' -ValueName Test -Type DWord -Value 1 | Out-Null
+$said = Get-Text { & $script -SubscriptionManager $one -SkipPreflight -SecurityLogSizeMB 300 }
+if ($said -notlike "*'HyperI WEF client' wasn't made by this script, or was edited since*") { throw "Edited by hand: $said" }
+'Edited by hand: left alone'
+
+Assert-Same 'Removal' (& $script -Uninstall).Action 'Deleted Deleted Deleted'
+Assert-Same 'GPOs left' @(Get-GPO -All | Where-Object { $_.DisplayName -like 'HyperI *' }).Count 0
+Assert-Same 'Second removal' @(& $script -Uninstall).Count 0

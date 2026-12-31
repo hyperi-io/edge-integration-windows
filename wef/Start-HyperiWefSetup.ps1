@@ -414,12 +414,12 @@ function Get-DomainTarget {
 }
 
 function Get-DeployedGpo {
-    # GPOs already named like ours, so the Group policy tab can say so before New-HyperiWefGpo.ps1 refuses to overwrite them.
+    # GPOs already named like ours, so the Group policy tab says what a run does to them.
     param([string]$Prefix)
     try {
         Import-Module GroupPolicy -ErrorAction Stop
         $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite one it was asked to create." }
+        if ($found) { return "Already in AD: $($found -join ', '). A run updates one that isn't linked, and stops at one that is or that it didn't make." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }

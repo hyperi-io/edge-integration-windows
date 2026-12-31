@@ -1,0 +1,64 @@
+---
+- name: Make a domain
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Install the domain controller role
+      ansible.windows.win_feature:
+        name: [AD-Domain-Services, GPMC]
+        include_management_tools: true
+
+    - name: Make this host the first domain controller
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Password)
+          if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -ge 4) { $Ansible.Changed = $false; return }
+          $secure = ConvertTo-SecureString -String $Password -AsPlainText -Force
+          Install-ADDSForest -DomainName corp.example.com -DomainNetbiosName CORP -SafeModeAdministratorPassword $secure -InstallDns -NoRebootOnCompletion -Force
+        parameters:
+          Password: "{{ ansible_become_password }}"
+      become: true
+      register: domain_made
+      no_log: true
+
+    - name: Restart into the domain
+      ansible.windows.win_reboot:
+        reboot_timeout: 1200
+      when: domain_made is changed
+
+    - name: Wait for the directory and SYSVOL
+      ansible.windows.win_powershell:
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          while ($true) {
+              try { $domain = Get-ADDomain -ErrorAction Stop; if (Test-Path "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies") { break } } catch { Write-Verbose "$_" }
+              if ((Get-Date) -gt $deadline) { throw 'No directory after 10 minutes' }
+              Start-Sleep -Seconds 5
+          }
+          $Ansible.Changed = $false
+      become: true
+
+- name: Test the group policies
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Copy the scripts
+      ansible.windows.win_copy:
+        src: "{{ playbook_dir }}/../../{{ item }}"
+        dest: C:\repo\
+      loop: [wef, tls, shared]
+
+    - name: Copy the test
+      ansible.windows.win_copy:
+        src: Test-Gpo.ps1
+        dest: C:\repo\Test-Gpo.ps1
+
+    - name: Create, run again, change, link, update and remove
+      ansible.windows.win_powershell:
+        path: C:\repo\Test-Gpo.ps1
+      become: true
+      register: domain_tested
+
+    - name: Show each check
+      ansible.builtin.debug:
+        var: domain_tested.output

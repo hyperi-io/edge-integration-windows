@@ -534,7 +534,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Object = $null; Shared = $false; Logs = @(); Values = @(); Audit = @{}; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
+        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Logs = @(); Values = @(); Audit = @{}; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -543,21 +543,29 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             'Get-ADDomain'             = { [pscustomobject]@{ PDCEmulator = $env:COMPUTERNAME; DNSRoot = 'localhost'; DistinguishedName = 'DC=example,DC=com' } }
             'Get-GPO'                  = { $GpoStandIn.Made[$args[3]] }
             'New-GPO'                  = {
-                $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled' }
+                $made = [pscustomobject]@{ DisplayName = $args[3]; Id = [guid]::NewGuid(); GpoStatus = 'AllSettingsEnabled'; Description = $args[5] }
                 $GpoStandIn.Made[$args[3]] = $made
                 $GpoStandIn.Object = [pscustomobject]@{ gPCMachineExtensionNames = ''; versionNumber = 0 }
+                $GpoStandIn.Objects["$($made.Id)"] = $GpoStandIn.Object
                 $made
             }
+            'Remove-GPO'               = { foreach ($name in @($GpoStandIn.Made.Keys)) { if ($GpoStandIn.Made[$name].Id -eq $args[3]) { $GpoStandIn.Made.Remove($name) } } }
+            'Remove-GPRegistryValue'   = { $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') *" }) }
+            'Remove-GPPrefRegistryValue' = { $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne ($args[7] -replace '\A.*\\Channels\\') }) }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
-                # Nothing has an SPN.
-                if ($args -contains '-LDAPFilter') { return }
+                if ($args -contains '-LDAPFilter') {
+                    # A GPO's links by the id in the filter. Nothing has an SPN.
+                    if ("$args" -match 'gPLink=\*\{(.+)\}' -and "$args" -notmatch 'CN=Sites' -and $GpoStandIn.Links.ContainsKey($Matches[1])) { [pscustomobject]@{ DistinguishedName = $GpoStandIn.Links[$Matches[1]] } }
+                    return
+                }
                 $filter = if ($args -contains '-Filter') { "$($args[[array]::IndexOf($args, '-Filter') + 1])" } else { '' }
                 if ($filter -match "\AlDAPDisplayName -eq '(.+)'\z") { if ($GpoStandIn.Classes.ContainsKey($Matches[1])) { [pscustomobject]@{ schemaIDGUID = $GpoStandIn.Classes[$Matches[1]].ToByteArray() } } }
                 elseif ($filter) { $true }
+                elseif ("$args" -match 'CN=\{(.+?)\}') { $GpoStandIn.Objects[$Matches[1]] }
                 else { $GpoStandIn.Object }
             }
-            'Get-ADRootDSE'            = { [pscustomobject]@{ schemaNamingContext = 'CN=Schema,CN=Configuration,DC=example,DC=com'; namingContexts = 'DC=example,DC=com', 'DC=DomainDnsZones,DC=example,DC=com' } }
+            'Get-ADRootDSE'            = { [pscustomobject]@{ schemaNamingContext = 'CN=Schema,CN=Configuration,DC=example,DC=com'; configurationNamingContext = 'CN=Configuration,DC=example,DC=com'; namingContexts = 'DC=example,DC=com', 'DC=DomainDnsZones,DC=example,DC=com' } }
             # Each object's security as the directory holds it, in bytes.
             'Get-Acl'                  = {
                 if ($args -notcontains '-Audit') { throw 'Get-Acl gives no audit entries without -Audit' }
@@ -568,7 +576,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             'Set-Acl'                  = { $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
             'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[9]) $($args[11])" }
             'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
-            'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $GpoStandIn.Object.$name = $args[5][$name] } }
+            'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $args[3].$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
         $script:GpoScript = Join-Path $script:Wef 'New-HyperiWefGpo.ps1'
@@ -630,6 +638,79 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $given = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60', 'Server=https://wec2.example.com:5986/wsman/SubscriptionManager/WEC,Refresh=60'
         & $script:GpoScript -SubscriptionManager $given -SkipPreflight -Prefix 'Several' | Out-Null
         @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 String $($given[0])", "EventLog\EventForwarding\SubscriptionManager 2 String $($given[1])"
+    }
+
+    Context 'on a second run' {
+        BeforeAll {
+            $script:One = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
+            $script:Two = 'Server=http://wec2.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
+            $script:MakeAgain = { param([hashtable]$Given = @{}) $all = @{ SubscriptionManager = $script:One } + @{}; foreach ($key in $Given.Keys) { $all[$key] = $Given[$key] }; & $script:GpoScript -SkipPreflight -TlsCheck -Prefix 'Again' @all }
+        }
+
+        BeforeEach {
+            $GpoStandIn.Values = @()
+            $GpoStandIn.Logs = @()
+            foreach ($name in @($GpoStandIn.Made.Keys | Where-Object { $_ -like 'Again *' })) { $GpoStandIn.Made.Remove($name) }
+            $script:First = & $script:MakeAgain
+            $script:Client = $GpoStandIn.Made['Again WEF client']
+        }
+
+        AfterEach { $GpoStandIn.Links = @{} }
+
+        It 'changes nothing where they hold what it would put there' {
+            $script:First.Action | Should -Be 'Created', 'Created', 'Created'
+            $before = $GpoStandIn.Objects["$($script:Client.Id)"].versionNumber
+            $GpoStandIn.Links["$($script:Client.Id)"] = 'OU=Servers,DC=example,DC=com'
+            $again = & $script:MakeAgain
+            $again.Action | Should -Be 'Unchanged', 'Unchanged', 'Unchanged'
+            $again.Id | Should -Be $script:First.Id
+            $GpoStandIn.Objects["$($script:Client.Id)"].versionNumber | Should -Be $before
+        }
+
+        It 'updates one that is not linked, and leaves nothing of the old settings' {
+            & $script:MakeAgain @{ SubscriptionManager = $script:Two, $script:One; SecurityLogSizeMB = 300 } | Out-Null
+            $logs = $GpoStandIn.Logs.Count
+            $again = & $script:MakeAgain @{ SubscriptionManager = $script:Two }
+            $again.Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
+            $again.Id | Should -Be $script:First.Id
+            @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 String $($script:Two)"
+            $GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' } | Should -BeNullOrEmpty
+            $GpoStandIn.Logs.Count | Should -Be $logs
+        }
+
+        It 'finishes one that a run left halfway' {
+            $script:Client.Description = $script:Client.Description -replace ' Contents .*'
+            (& $script:MakeAgain).Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
+        }
+
+        It 'leaves one alone that <What>, until told to' -ForEach @(
+            @{ What = 'is linked'; Do = { $GpoStandIn.Links["$($script:Client.Id)"] = 'OU=Servers,DC=example,DC=com' }; Said = '*is linked to OU=Servers,DC=example,DC=com*-UpdateLinked*' }
+            @{ What = 'was edited'; Do = { $GpoStandIn.Objects["$($script:Client.Id)"].versionNumber += 1 }; Said = '*was edited since*' }
+            @{ What = 'it did not make'; Do = { $script:Client.Description = 'Ours' }; Said = "*wasn't made by this script*" }
+        ) {
+            & $Do
+            $held = $script:Client.Description
+            $values = $GpoStandIn.Values
+            { & $script:MakeAgain @{ SubscriptionManager = $script:Two } } | Should -Throw "Nothing was changed:*'Again WEF client'$Said"
+            $script:Client.Description | Should -Be $held
+            $GpoStandIn.Values | Should -Be $values
+            (& $script:MakeAgain @{ SubscriptionManager = $script:Two; UpdateLinked = $true }).Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
+        }
+
+        It 'deletes what it made, and nothing while one is linked or not its own' {
+            $made = $GpoStandIn.Made.Count
+            $GpoStandIn.Links["$($script:Client.Id)"] = 'OU=Servers,DC=example,DC=com'
+            { & $script:GpoScript -Uninstall -Prefix 'Again' } | Should -Throw 'Nothing was deleted:*linked to OU=Servers*'
+            $GpoStandIn.Links = @{}
+            $kept = $script:Client.Description
+            $script:Client.Description = 'Ours'
+            { & $script:GpoScript -Uninstall -Prefix 'Again' } | Should -Throw "Nothing was deleted:*wasn't made by this script*"
+            $GpoStandIn.Made.Count | Should -Be $made
+            $script:Client.Description = $kept
+            (& $script:GpoScript -Uninstall -Prefix 'Again').Action | Should -Be 'Deleted', 'Deleted', 'Deleted'
+            $GpoStandIn.Made.Count | Should -Be ($made - 3)
+            & $script:GpoScript -Uninstall -Prefix 'Again' | Should -BeNullOrEmpty
+        }
     }
 
     It 'checks every collector first, and <What>' -ForEach @(
@@ -845,6 +926,35 @@ Describe 'Collector on Windows Server 2019 and later' {
         finally {
             Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy
             & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilterExcept @() -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'removes its subscriptions, rule and settings, and nothing else' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        $other = Join-Path $TestDrive 'other.xml'
+        $folder = Join-Path $TestDrive 'written'
+        & $installer -SubscriptionPath $folder | Out-Null
+        [IO.File]::WriteAllText($other, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>site-own<'))
+        & wecutil.exe cs $other 2>$null
+        New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain -ErrorAction SilentlyContinue | Out-Null
+        try {
+            $before = @(& wecutil.exe es)
+            $before | Should -Contain 'site-own'
+            (& $installer -Uninstall -WhatIf).Action | Sort-Object -Unique | Should -Be 'Would Remove'
+            @(& wecutil.exe es) | Should -Be $before
+            (& $installer -Uninstall -Confirm:$false).Action | Sort-Object -Unique | Should -Be 'Remove'
+            @(& wecutil.exe es) | Should -Be 'site-own'
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
+            # Another subscription still needs the port.
+            Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' | Should -Not -BeNullOrEmpty
+            & wecutil.exe ds site-own
+            (& $installer -Uninstall -Confirm:$false).Action | Should -Be 'Unchanged, none there', 'Remove the rule this script added'
+            (& $installer -Uninstall -Confirm:$false).Action | Should -Be 'Unchanged, none there'
+            (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
+        }
+        finally {
+            & wecutil.exe ds site-own 2>$null
+            & $installer -Confirm:$false | Out-Null
         }
     }
 

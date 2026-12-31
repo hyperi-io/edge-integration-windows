@@ -1,0 +1,66 @@
+name: domain
+
+# Tests what needs a real domain, on Windows Server VMs under KVM.
+
+on:
+  push:
+    branches: ["test/domain-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  domain:
+    name: domain (Windows Server 2025)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Make room and install QEMU
+        run: |
+          df -h / /mnt
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
+          sudo mkdir -p /vm
+          sudo chown "$USER" /vm
+          df -h /
+      - name: Download Microsoft's evaluation image
+        run: |
+          curl -fsSL --retry 3 -o /vm/server.vhdx "$IMAGE"
+          sha256sum /vm/server.vhdx
+          qemu-img info /vm/server.vhdx
+      - name: Start a domain controller's VM
+        run: |
+          VM_PASSWORD="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$VM_PASSWORD"
+          echo "VM_PASSWORD=$VM_PASSWORD" >> "$GITHUB_ENV"
+          ssh-keygen -q -t ed25519 -N '' -f /vm/key
+          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py dc1 --image /vm/server.vhdx --folder /vm --key /vm/key --number 10
+      - name: Picture the screen where the VM did not answer
+        if: failure()
+        run: |
+          echo "screendump /vm/screen.ppm" | sudo socat - UNIX-CONNECT:/vm/dc1.sock || true
+          ls -la /vm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: screen
+          path: /vm/screen.ppm
+          if-no-files-found: ignore
+      - name: Make the domain and test the group policies
+        run: |
+          uv sync --project test --locked --group lint
+          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
+          uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
