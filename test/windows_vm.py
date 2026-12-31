@@ -78,6 +78,9 @@ LOGS = (
     "Windows/Setup/State/State.ini",
     "Windows/System32/LogFiles/Srt/*.txt",
     "Windows/System32/winevt/Logs/System.evtx",
+    "Windows/System32/winevt/Logs/Application.evtx",
+    "Windows/System32/winevt/Logs/Microsoft-Windows-LSA%4Operational.evtx",
+    "ProgramData/Microsoft/Windows/WER/Report*/*/Report.wer",
     "Windows/System32/winevt/Logs/Microsoft-Windows-GroupPolicy%4Operational.evtx",
     "Windows/System32/winevt/Logs/Microsoft-Windows-Sysmon%4Operational.evtx",
     "Windows/Minidump/*.dmp",
@@ -158,17 +161,12 @@ def keep_logs(disk: Path) -> None:
     kept.mkdir()
     with windows_drive(disk, "ro") as drive:
         for pattern in LOGS:
-            folder = drive / Path(pattern).parent
-            found = sorted(folder.glob(Path(pattern).name))
+            found = sorted(drive.glob(pattern))
             for log in found:
                 name = str(log.relative_to(drive)).replace("/", "-")
                 shutil.copyfile(log, kept / name)
             if not found:
-                absent = [
-                    part for part in (folder, *folder.parents) if not part.exists()
-                ]
-                missing = absent[-1].relative_to(drive) if absent else pattern
-                print(f"{disk.stem} has no {missing}")
+                print(f"{disk.stem} has no {pattern}")
         dumps = [
             drive / "Windows/MEMORY.DMP",
             *(drive / "Windows/Minidump").glob("*.dmp"),
