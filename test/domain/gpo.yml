@@ -17,6 +17,7 @@
     - name: Create, run again, change, link, update and remove
       ansible.windows.win_powershell:
         path: C:\repo\Test-Gpo.ps1
+        remote_src: true
       register: domain_tested
 
     - name: Show each check

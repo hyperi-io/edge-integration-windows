@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [roles, arrival]
+        test: [policies, roles, arrival]
     env:
       IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
       ANSIBLE_ROLES_PATH: roles
@@ -68,7 +68,7 @@ jobs:
       - name: Make the domain
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
       - name: Test the group policies
-        if: matrix.test == 'roles'
+        if: matrix.test == 'policies'
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/gpo.yml
       - name: Install and remove with each role
         if: matrix.test == 'roles'
