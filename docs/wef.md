@@ -24,7 +24,7 @@ Roll out in stages: a few test hosts, then servers, then workstations, then doma
    .\Test-HyperiWefSetup.ps1 -Stage Collector
    ```
 
-   Run the check on each collector, see [Windows Server 2019 and later](#windows-server-2019-and-later).
+   Run the check on each collector, see [Windows Server 2019 and later](#windows-server-2019-and-later). `-ReadExistingEvents` has each host send the matching events it already holds. Leave it off a large rollout, as every host sends its backlog at once.
 
    For a Linux collector, create its [Kerberos identity](wef-sign-in.md) instead, in an elevated session. Give the keytab to its admin and delete your copy:
 
@@ -38,7 +38,7 @@ Roll out in stages: a few test hosts, then servers, then workstations, then doma
    .\Test-HyperiWefFlow.ps1 -PilotHost localhost -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
    ```
 
-2. Create the GPOs, pointing the client GPO at the collector. The last three switches [change the domain itself](#domain-changes), whatever is linked:
+2. Create the GPOs, pointing the client GPO at the collector. The script checks the collector's address first, and `-SkipPreflight` leaves that out where the collector isn't up yet. The last three switches [change the domain itself](#domain-changes), whatever is linked:
 
    ```powershell
    .\New-HyperiWefGpo.ps1 -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -AuditReplication -AuditDirectoryChanges -DomainControllerReaders

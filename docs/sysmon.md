@@ -77,7 +77,7 @@ The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchange
 | `dns-lookups` | The high level's DNS lookups |
 
 - Name an overlay by a service in it too, such as `iis` for `web` or `mssql` for `database`. `sysmon/hyperi-profiles.json` has every name.
-- A name with no Sysmon rules, such as `tls-check`, is skipped with a line. The same list therefore works for each installer here.
+- A name with no Sysmon rules, such as `tls-check`, is skipped with a line, so a host can keep one list. The collector needs an AD group for a server's profile, given in [`-ProfileGroups`](wef-servers.md).
 - `connections` and `dns-lookups` are for networks with no flow or DNS server logs. Both can be busy.
 
 An overlay never takes any logging away. `test_overlay_never_logs_less` checks every level with every overlay. Each overlay's modules are listed in `sysmon/overlays.yaml`.
