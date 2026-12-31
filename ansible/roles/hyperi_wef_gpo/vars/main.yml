@@ -2,7 +2,8 @@
 hyperi_wef_gpo_files: "{{ role_path }}/../../files"
 hyperi_wef_gpo_run: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/run.ps1') }}"
 # In check mode a script says what it would change on its console alone.
-hyperi_wef_gpo_would: "{{ ansible_check_mode and hyperi_wef_gpo_ran.host_out | default('') | trim != '' }}"
+# PowerShell announces the aliases of each module it loads in a preview.
+hyperi_wef_gpo_would: '{{ ansible_check_mode and hyperi_wef_gpo_ran.host_out | default("") is search("(?m)^What if: (?!Performing the operation .Set Alias)") }}'
 hyperi_wef_gpo_absent: "{{ hyperi_wef_gpo_state == 'absent' }}"
 # One line for each host that is or was in AD and not in the inventory, or the other way round.
 hyperi_wef_gpo_differ: |-

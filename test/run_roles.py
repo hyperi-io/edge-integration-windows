@@ -127,7 +127,7 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
 
 
 def main() -> None:
-    """Run the plays and stop at the first that isn't what it should be."""
+    """Run every play, then say which weren't what they should be."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=22)
@@ -153,16 +153,19 @@ def main() -> None:
         hosts = work / "hosts.yml"
         hosts.write_text(inventory(given, work), encoding="utf-8")
         before = state(given, work)
+        wrong = []
         for name, changes, arguments in runs:
             print(f"=== {name}", flush=True)
             changed = play(hosts, *arguments)
             if bool(changed) != changes:
-                raise SystemExit(f"The {name} changed {sorted(changed)}")
+                wrong.append(f"The {name} changed {sorted(changed)}")
         after = state(given, work) - {HELD}
         if before != after:
             left = "\n".join(f"+ {line}" for line in sorted(after - before))
             gone = "\n".join(f"- {line}" for line in sorted(before - after))
-            raise SystemExit(f"The removal left the host changed:\n{left}\n{gone}")
+            wrong.append(f"The removal left the host changed:\n{left}\n{gone}")
+        if wrong:
+            raise SystemExit("\n".join(wrong))
         print(f"The host is as it was, by {len(before)} lines of its state")
 
 
