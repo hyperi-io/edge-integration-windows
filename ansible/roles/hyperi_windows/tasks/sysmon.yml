@@ -1,11 +1,9 @@
 ---
 - name: Copy the Sysmon installer and its rules
   ansible.windows.win_copy:
-    src: "{{ hyperi_windows_files }}/{{ item }}"
-    dest: "{{ hyperi_windows_dest }}\\{{ item | dirname }}\\"
-  loop: >-
-    {{ ['sysmon/Install-HyperiSysmon.ps1'] + ([] if hyperi_windows_absent | bool else
-       ['sysmon/hyperi-profiles.json', 'sysmon/hyperi-sysmon-' ~ hyperi_windows_level ~ '.xml', 'sysmon/overlays/' ~ hyperi_windows_level]) }}
+    # A folder goes as one zip, where each file by itself takes several connections.
+    src: "{{ hyperi_windows_files }}/sysmon/{{ 'Install-HyperiSysmon.ps1' if hyperi_windows_absent | bool else '' }}"
+    dest: "{{ hyperi_windows_dest }}\\sysmon\\"
   register: hyperi_windows_copied
   changed_when: not hyperi_windows_absent | bool and hyperi_windows_copied is changed
 

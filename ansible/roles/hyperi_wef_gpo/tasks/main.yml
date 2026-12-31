@@ -4,19 +4,10 @@
 
 - name: Copy the scripts and what they put in the group policies
   ansible.windows.win_copy:
-    src: "{{ hyperi_wef_gpo_files }}/{{ item }}"
-    dest: "{{ hyperi_wef_gpo_dest }}\\{{ item | dirname }}\\"
-  loop:
-    - wef/New-HyperiWefGpo.ps1
-    - wef/Test-HyperiWefSetup.ps1
-    - wef/Set-HyperiRunKeyAudit.ps1
-    - wef/Set-HyperiWefHost.ps1
-    - wef/hyperi-profiles.json
-    - wef/hyperi-windows-audit-policy.csv
-    - wef/hyperi-windows-audit-policy-compliance.csv
-    - tls/Install-HyperiTlsCheck.ps1
-    - tls/Invoke-HyperiTlsCheck.ps1
-    - shared/compliance/compliance.json
+    # A folder goes as one zip, where each file by itself takes several connections.
+    src: "{{ hyperi_wef_gpo_files }}/{{ item }}/"
+    dest: "{{ hyperi_wef_gpo_dest }}\\{{ item }}\\"
+  loop: [wef, tls, shared]
   register: hyperi_wef_gpo_copied
   # A removal needs the script too, and copying it there is no change to the domain.
   changed_when: not hyperi_wef_gpo_absent | bool and hyperi_wef_gpo_copied is changed

@@ -7,5 +7,4 @@ hyperi_windows_would: >-
   {{ ansible_check_mode and hyperi_windows_ran.host_out | default('')
   is search('(?m)^What if: (?!Performing the operation .Set Alias)') }}
 hyperi_windows_absent: "{{ hyperi_windows_state == 'absent' }}"
-hyperi_windows_level: "{{ '' if hyperi_windows_absent | bool else hyperi_joined.profiles | first }}"
 hyperi_windows_tls_check_on: "{{ not hyperi_windows_absent | bool and hyperi_forward | bool and 'tls-check' in hyperi_joined.profiles }}"

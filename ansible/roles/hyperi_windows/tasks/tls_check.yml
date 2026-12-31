@@ -16,12 +16,10 @@
   block:
     - name: Copy the TLS check and its lists
       ansible.windows.win_copy:
-        src: "{{ hyperi_windows_files }}/{{ item }}"
-        dest: "{{ hyperi_windows_dest }}\\{{ item | dirname }}\\"
-      loop:
-        - tls/Install-HyperiTlsCheck.ps1
-        - tls/Invoke-HyperiTlsCheck.ps1
-        - shared/compliance/compliance.json
+        # A folder goes as one zip, where each file by itself takes several connections.
+        src: "{{ hyperi_windows_files }}/{{ item }}/"
+        dest: "{{ hyperi_windows_dest }}\\{{ item }}\\"
+      loop: [tls, shared]
       register: hyperi_windows_copied
       changed_when: hyperi_windows_tls_check_on | bool and hyperi_windows_copied is changed
 

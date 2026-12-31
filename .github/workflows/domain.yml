@@ -70,9 +70,11 @@ jobs:
         if: matrix.test == 'policies'
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/gpo.yml
       - name: Install and remove with each role
+        timeout-minutes: 35
         if: matrix.test == 'roles'
         run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain
       - name: Set up a collector, dfe-receiver and a sender
+        timeout-minutes: 30
         if: matrix.test == 'arrival'
         run: |
           mkdir /vm/receiver

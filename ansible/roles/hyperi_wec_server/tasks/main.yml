@@ -4,11 +4,10 @@
 
 - name: Copy the installer and its event lists
   ansible.windows.win_copy:
-    src: "{{ hyperi_wec_server_files }}/{{ item }}"
-    dest: "{{ hyperi_wec_server_dest }}\\{{ item | dirname }}\\"
-  loop: >-
-    {{ ['wef/Install-HyperiWecServer.ps1', 'wef/Test-HyperiWefSetup.ps1', 'wef/hyperi-profiles.json', 'shared/pin.json']
-       + q('ansible.builtin.fileglob', hyperi_wec_server_files ~ '/wef/hyperi-wef-*.xml') | map('basename') | map('regex_replace', '^', 'wef/') | sort }}
+    # A folder goes as one zip, where each file by itself takes several connections.
+    src: "{{ hyperi_wec_server_files }}/{{ item }}/"
+    dest: "{{ hyperi_wec_server_dest }}\\{{ item }}\\"
+  loop: [wef, shared]
   register: hyperi_wec_server_copied
   # A removal needs the installer too, and copying it there is no change to the collector.
   changed_when: not hyperi_wec_server_absent | bool and hyperi_wec_server_copied is changed
