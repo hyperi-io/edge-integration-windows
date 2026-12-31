@@ -498,7 +498,8 @@ Describe 'Install-HyperiWecServer' {
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-script-blocks.xml') -Raw
         $found = @(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { Get-Written -Folder $folder -Id $_.BaseName } | Where-Object { $_.Ids -contains $source.QueryList.Query.Id })
         $found.Count | Should -Be ([int]($Setting -eq 'true'))
-        "$($found | ForEach-Object { [regex]::Matches($_.Root.AllowedSourceDomainComputers, 'GA;;;([^)]+)\)') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)" | Should -Be $Open
+        $who = @($found | ForEach-Object { [regex]::Matches($_.Root.AllowedSourceDomainComputers, 'GA;;;([^)]+)\)') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        "$who" | Should -Be $Open
     }
 
     It 'writes the same subscriptions for the same profiles in any order' {
