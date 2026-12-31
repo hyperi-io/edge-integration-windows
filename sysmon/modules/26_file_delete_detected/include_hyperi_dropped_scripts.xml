@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- JavaScript files deleted where a download or a dropper puts them. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
+          <TargetFilename condition="end with">.jse</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1070.004,technique_name=File Deletion">
+          <TargetFilename condition="end with">.js</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+      </FileDeleteDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

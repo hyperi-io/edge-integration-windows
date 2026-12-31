@@ -34,6 +34,7 @@
     "dhcp-server": [],
     "directory": ["ad-ds", "ad-fs"],
     "dns": ["dns-server"],
+    "dns-lookups": [],
     "dns-server": ["dns-server"],
     "dnsmasq": [],
     "docker": [],

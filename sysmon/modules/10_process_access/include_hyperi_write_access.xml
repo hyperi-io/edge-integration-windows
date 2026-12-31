@@ -1,0 +1,23 @@
+<Sysmon schemaversion="4.50">
+  <!-- One program opening another with rights to write into it, from code with no file behind it or from a folder a user can write. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <CallTrace condition="contains">unknown</CallTrace>
+          <GrantedAccess condition="is any">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <SourceImage condition="contains">\AppData\</SourceImage>
+          <GrantedAccess condition="is any">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+        </Rule>
+        <!-- 0x1fffff is every right, which Windows asks for too each time a program starts another. Only an administrator can write Chocolatey's folder. -->
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;C:\PerfLogs\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
+          <SourceImage condition="not begin with">C:\ProgramData\chocolatey\</SourceImage>
+          <GrantedAccess condition="is any">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

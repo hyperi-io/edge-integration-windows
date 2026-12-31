@@ -1,7 +1,9 @@
 """Build the Sysmon configs from sysmon/selection.csv.
 
 Each level is one merge of the modules its column selects: sysmon-modular's at
-the commit pinned in sysmon/sources.yaml, and ours in sysmon/modules/. Image load
+the commit pinned in sysmon/sources.yaml, and ours in sysmon/modules/. A level
+leaves out the single rules sysmon/narrowed.yaml lists, and sysmon_levels.py
+makes each level hold the one below. Image load
 rules on a file's stored name become rules on its path. The merge tool comes from
 the same upstream release and is checked against its pinned sha256 before every run.
 
@@ -9,6 +11,7 @@ the same upstream release and is checked against its pinned sha256 before every 
 """
 
 import argparse
+import copy
 import csv
 import functools
 import hashlib
@@ -28,6 +31,9 @@ from typing import Any, NamedTuple
 
 import yaml
 
+import profile_names
+import sysmon_levels
+
 HERE = Path(__file__).parent
 SYSMON = HERE.parent / "sysmon"
 ATTACK = HERE.parent / "shared" / "attack"
@@ -35,8 +41,6 @@ CACHE = HERE / ".cache"
 LEVELS = ("low", "medium", "high")
 UPSTREAM = "sysmon-modular"
 OURS = "hyperi"
-# Chosen per DNS tier in sysmon/dns_tiers.yaml, never per level.
-DNS_DIR = "22_dns_query/"
 # Include modules so broad that their rules match before narrower ones with a
 # technique. They merge last, in this order.
 CATCH_ALL = (
@@ -46,7 +50,6 @@ CATCH_ALL = (
     "11_file_create/include_downloaded_files.xml",
     "11_file_create/include_executables.xml",
     "15_file_create_stream_hash/include_suspicious_locations.xml",
-    "17_18_pipe_event/include_all.xml",
     "1_process_creation/include_hyperi_encoded_commands.xml",
     "1_process_creation/include_shells.xml",
     "1_process_creation/include_powershell_7.xml",
@@ -61,6 +64,7 @@ FIRST = frozenset(
     {
         "10_process_access/include_acsc_lsass_winlogon.xml",
         "10_process_access/include_nextron_access_patterns.xml",
+        "11_file_create/include_hyperi_start_files.xml",
         "11_file_create/include_hyperi_tls_check.xml",
         "11_file_create/include_startup_items.xml",
         "12_13_14_registry_event/include_bypass_uac.xml",
@@ -73,6 +77,7 @@ FIRST = frozenset(
         "12_13_14_registry_event/include_windows_disabling_security_services.xml",
         "12_13_14_registry_event/include_windows_store_tampering.xml",
         "1_process_creation/include_hyperi_exact_techniques.xml",
+        "1_process_creation/include_hyperi_remote_tools.xml",
         "1_process_creation/include_registry_hive_dump.xml",
         "26_file_delete_detected/include_hyperi_tls_check.xml",
     }
@@ -325,34 +330,14 @@ def ledger() -> list[Decision]:
         ]
 
 
-def dns_tiers() -> dict[str, Any]:
-    """Return sysmon/dns_tiers.yaml: each tier's modules and each level's default."""
-    return load("dns_tiers.yaml")
-
-
-def dns_modules(tier: str) -> list[tuple[str, Path]]:
-    """Return (path, file) for a DNS tier's modules, ours first, then upstream's."""
-    found = []
-    for path in dns_tiers()["tiers"][tier]:
-        ours = SYSMON / "modules" / path
-        found.append((path, ours if ours.is_file() else upstream() / path))
-    return found
-
-
-def level_modules(level: str, dns: str | None = None) -> list[tuple[str, Path]]:
-    """Return (path, file) for every module a level merges, with its DNS tier."""
+def level_modules(level: str) -> list[tuple[str, Path]]:
+    """Return (path, file) for every module a level merges."""
     roots = {UPSTREAM: upstream(), OURS: SYSMON / "modules"}
-    found = [
+    return [
         (module.path, roots[module.source] / module.path)
         for module in selection()
-        if level in module.levels and not module.path.startswith(DNS_DIR)
+        if level in module.levels
     ]
-    return found + dns_modules(dns or dns_tiers()["defaults"][level])
-
-
-def render(level: str, output: Path, dns: str | None = None) -> None:
-    """Merge the modules selected for a level into one Sysmon config."""
-    merge(level_modules(level, dns), output)
 
 
 def overlays() -> dict[str, list[str]]:
@@ -360,57 +345,86 @@ def overlays() -> dict[str, list[str]]:
     return load("overlays.yaml")["overlays"]
 
 
-def render_overlay(name: str, output: Path) -> None:
-    """Merge an overlay's modules, all ours, into a config holding only its filters."""
-    modules = [(path, SYSMON / "modules" / path) for path in overlays()[name]]
-    merge(modules, output)
+def overlay_modules(name: str) -> list[tuple[str, Path]]:
+    """Return (path, file) for an overlay's modules, ours first, then upstream's."""
+    found = []
+    for path in overlays()[name]:
+        ours = SYSMON / "modules" / path
+        found.append((path, ours if ours.is_file() else upstream() / path))
+    return found
+
+
+def overlay_reference(name: str, level: str) -> Path:
+    """Return an overlay's committed filters, as they go on a level."""
+    return SYSMON / "overlays" / level / f"hyperi-overlay-{name}.xml"
+
+
+def parse(config: Path) -> ET.Element:
+    """Return a config with its comments."""
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    return ET.fromstring(config.read_text(encoding="utf-8"), parser)
+
+
+def write(root: ET.Element, output: Path) -> None:
+    """Write a config, indented, with a line feed at the end."""
+    ET.indent(root)
+    text = ET.tostring(root, encoding="unicode")
+    output.write_text(f"{text}\n", encoding="utf-8", newline="\n")
 
 
 def compose(config: Path, overlay: Path, output: Path) -> None:
-    """Write a level config with an overlay applied, as the installer applies it.
+    """Write a level config with an overlay applied, as the installer applies it."""
+    root = parse(config)
+    sysmon_levels.add_overlay(root, parse(overlay))
+    write(root, output)
 
-    An overlay include joins the level's include filter for that event, ahead of
-    its rules so the overlay's name wins. It joins only where the level has one,
-    because a new include filter would narrow an event the level logs in full.
-    An overlay's empty exclude logs the event in full, so it removes the level's
-    include filter.
+
+def profiles() -> str:
+    """Return hyperi-profiles.json: each shared name and the overlays it brings."""
+    have = overlays()
+    labels = [
+        label["overlay"]
+        for label in profile_names.shared("labels")
+        if "overlay" in label
+    ]
+    found = {name: [name] if name in have else [] for name in labels}
+    for service in profile_names.shared("services"):
+        found[service["id"]] = [name for name in service["overlays"] if name in have]
+    return profile_names.render("test/sysmon_build.py", LEVELS, found)
+
+
+@functools.cache
+def narrowed() -> dict[str, list[tuple[frozenset[str], str]]]:
+    """Return each module's (levels, rule) rows from sysmon/narrowed.yaml."""
+    found: dict[str, list[tuple[frozenset[str], str]]] = defaultdict(list)
+    for row in load("narrowed.yaml")["left_out"]:
+        for rule in row["rules"]:
+            found[row["module"]].append((frozenset(row["levels"]), rule))
+    return found
+
+
+def leave_out(module: str, root: ET.Element, level: str) -> None:
+    """Take the rules sysmon/narrowed.yaml lists for a level out of a module.
+
+    Args:
+        module: The module's path.
+        root: The module, changed in place.
+        level: The level it is merged for.
 
     Raises:
-        ValueError: If the overlay carries an exclusion rule.
+        ValueError: If the module has no such rule.
     """
-    tree = ET.parse(config)
-    filtering = tree.getroot().find("EventFiltering")
-    if filtering is None:
-        raise ValueError(f"{config} has no EventFiltering")
-    groups = {
-        (child.tag, child.get("onmatch")): (group, child)
-        for group in filtering
-        for child in group
-    }
-    for group in ET.parse(overlay).getroot().iter("RuleGroup"):
-        for child in group:
-            onmatch = child.get("onmatch")
-            if onmatch == "exclude":
-                if len(child):
-                    raise ValueError(f"{overlay} excludes {child.tag} events")
-                found = groups.get((child.tag, "include"))
-                if found:
-                    filtering.remove(found[0])
-                if (child.tag, "exclude") not in groups:
-                    filtering.append(group)
-            elif (child.tag, "include") in groups:
-                groups[(child.tag, "include")][1][:0] = list(child)
-    tree.write(output, encoding="unicode")
-
-
-def overlay_reference(name: str) -> Path:
-    """Return the committed filters of an overlay."""
-    return SYSMON / "overlays" / f"hyperi-overlay-{name}.xml"
-
-
-def render_dns(tier: str, output: Path) -> None:
-    """Merge a DNS tier's modules into a config holding only DNS filters."""
-    merge(dns_modules(tier), output)
+    for rule in (r for levels, r in narrowed().get(module, []) if level in levels):
+        found = [
+            (block, item)
+            for block in root.iterfind(".//*[@onmatch]")
+            for item in sysmon_levels.items(block)
+            if condition_text(item) == rule
+        ]
+        if not found:
+            raise ValueError(f"{module} no longer has {rule}: see narrowed.yaml")
+        for block, item in found:
+            block.remove(item)
 
 
 def name_by_path(module: str) -> str:
@@ -613,7 +627,7 @@ def priority(path: str) -> int:
     return int(path in FIRST)
 
 
-def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
+def merge(modules: Sequence[tuple[str, Path]], output: Path, level: str = "") -> None:
     """Merge module files, each at its path under one tree, into a Sysmon config.
 
     A rule named after its ATT&CK technique has its module file in its name too.
@@ -622,6 +636,7 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
     Args:
         modules: Each module's path in the tree, and its file.
         output: The config to write.
+        level: The level it is for, whose rules in sysmon/narrowed.yaml stay out.
     """
     with tempfile.TemporaryDirectory() as scratch:
         tree = Path(scratch)
@@ -634,6 +649,7 @@ def merge(modules: Sequence[tuple[str, Path]], output: Path) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 module, changed = read_module(path, source)
                 before = ET.tostring(module)
+                leave_out(path, module, level)
                 label(path, module)
                 name_last(module)
                 for rule in module.iter():
@@ -692,13 +708,35 @@ def reference(level: str) -> Path:
     return SYSMON / f"hyperi-sysmon-{level}.xml"
 
 
-def dns_reference(tier: str) -> Path:
-    """Return the committed DNS filters of a tier."""
-    return SYSMON / "dns" / f"hyperi-dns-{tier}.xml"
+def merged(modules: Sequence[tuple[str, Path]], level: str = "") -> ET.Element:
+    """Return modules merged into one config."""
+    with tempfile.TemporaryDirectory() as scratch:
+        output = Path(scratch) / "merged.xml"
+        merge(modules, output, level)
+        return parse(output)
+
+
+def built(folder: Path) -> dict[Path, ET.Element]:
+    """Return every config, by the file it goes to.
+
+    Args:
+        folder: Where the files go.
+    """
+    off = load("narrowed.yaml")["never_logged"]
+    levels = {level: merged(level_modules(level), level) for level in LEVELS}
+    sysmon_levels.fit(levels, off)
+    found = {reference(level): root for level, root in levels.items()}
+    for name in overlays():
+        plain = merged(overlay_modules(name))
+        for level in LEVELS:
+            root = copy.deepcopy(plain)
+            sysmon_levels.fit_overlay(root, level, list(off.get(level, [])))
+            found[overlay_reference(name, level)] = root
+    return {folder / path.relative_to(SYSMON): root for path, root in found.items()}
 
 
 def write_all(folder: Path) -> list[Path]:
-    """Write every level, DNS tier and overlay to a folder.
+    """Write every level and overlay, and the profile names, to a folder.
 
     Args:
         folder: Where they go, sysmon/ for the ones in the repo.
@@ -706,24 +744,18 @@ def write_all(folder: Path) -> list[Path]:
     Returns:
         The files written.
     """
-    written = []
-
-    def place(reference: Path) -> Path:
-        written.append(folder / reference.relative_to(SYSMON))
-        written[-1].parent.mkdir(parents=True, exist_ok=True)
-        return written[-1]
-
-    for level in LEVELS:
-        render(level, place(reference(level)))
-    for tier in dns_tiers()["tiers"]:
-        render_dns(tier, place(dns_reference(tier)))
-    for name in overlays():
-        render_overlay(name, place(overlay_reference(name)))
-    return written
+    configs = built(folder)
+    for path, root in configs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write(root, path)
+        validate(path)
+    names = folder / "hyperi-profiles.json"
+    names.write_text(profiles(), encoding="utf-8", newline="\n")
+    return [*configs, names]
 
 
 def main() -> None:
-    """Rewrite the committed configs: every level, DNS tier and overlay."""
+    """Rewrite the committed configs: every level and overlay."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["render"])
     parser.parse_args()

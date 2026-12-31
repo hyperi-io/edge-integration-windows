@@ -15,6 +15,7 @@ module,match,technique_id
 11_file_create/include_acsc_dangerous_types.xml,].msc,T1218.014
 11_file_create/include_acsc_dangerous_types.xml,].sdb,T1546.011
 11_file_create/include_acsc_dangerous_types.xml,,
+11_file_create/include_developer_files.xml,,
 11_file_create/include_ai_agent_configuration.xml,,
 11_file_create/include_ai_agent_instructions.xml,,
 11_file_create/include_ai_skill_files.xml,,
@@ -203,6 +204,7 @@ module,match,technique_id
 15_file_create_stream_hash/include_dll_files.xml,,
 15_file_create_stream_hash/include_exe_files.xml,,
 15_file_create_stream_hash/include_hta_scripts.xml,,
+15_file_create_stream_hash/include_hyperi_marks_and_streams.xml,,
 15_file_create_stream_hash/include_lnk_shortcuts.xml,,
 15_file_create_stream_hash/include_nextron_streams.xml,startup,T1547.001
 15_file_create_stream_hash/include_nextron_streams.xml,:newads,T1564.004
@@ -212,13 +214,13 @@ module,match,technique_id
 15_file_create_stream_hash/include_suspicious_locations.xml,,
 15_file_create_stream_hash/include_visual_basic_scripts.xml,,
 17_18_pipe_event/include_Havoc_C2.xml,,T1090.001
-17_18_pipe_event/include_all.xml,,
 17_18_pipe_event/include_nextron_pipe_sources.xml,\startup\,T1547.001
 17_18_pipe_event/include_nextron_pipe_sources.xml,\scrcons.exe,T1546.003
 17_18_pipe_event/include_nextron_pipe_sources.xml,\tsql\query,T1005
 17_18_pipe_event/include_nextron_pipe_sources.xml,,
 17_18_pipe_event/include_tsvcpipe.xml,,T1021.001
 1_process_creation/include_ai_agent_execution.xml,,
+1_process_creation/include_developer_starts.xml,,
 1_process_creation/include_every_process.xml,,
 1_process_creation/include_hyperi_system_tools.xml,,
 12_13_14_registry_event/include_hyperi_exact_techniques.xml,scriptblocklogging,

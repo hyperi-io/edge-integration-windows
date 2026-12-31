@@ -1,0 +1,13 @@
+<Sysmon schemaversion="4.50">
+  <!-- What Windows PowerShell itself writes each time it starts, to learn whether a policy limits scripts. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

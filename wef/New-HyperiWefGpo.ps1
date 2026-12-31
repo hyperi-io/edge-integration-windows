@@ -196,6 +196,7 @@ $ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-
 # Logs the subscription reads that Event Log Readers can't read by default: Windows' access list plus read for that group.
 $ChannelAccess = [ordered]@{
     'Microsoft-Windows-SMBClient/Operational' = 'O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)'
+    'Microsoft-Windows-SMBServer/Audit' = 'O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)'
     'Microsoft-Windows-CAPI2/Operational'     = 'O:BAG:SYD:(A;;0x7;;;BA)(A;;0x2;;;AU)(A;;0x1;;;S-1-5-32-573)'
 }
 # Object classes whose changes Defender for Identity audits. A class the schema lacks is skipped.

@@ -8,10 +8,6 @@
   <EventFiltering>
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="exclude">
-        <QueryName condition="end with">.arpa.</QueryName>
-        <!--Design decision to not log reverse DNS lookups. You will need to decide.-->
-        <QueryName condition="end with">.arpa</QueryName>
-        <!--Design decision to not log reverse DNS lookups. You will need to decide.-->
         <QueryName condition="end with">.msftncsi.com</QueryName>
         <!--Microsoft proxy detection | Microsoft default exclusion-->
         <QueryName condition="end with">.localmachine</QueryName>
@@ -43,16 +39,6 @@
         <QueryName condition="is">crl.verisign.com</QueryName>
         <Image condition="is">C:\Program Files\Windows Defender Advanced Threat Protection\MsSense.exe</Image>
         <!--Generates a lot of redundant queries to the originial requestor-->
-        <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
-        <Image condition="is any">C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
-        <Rule groupRelation="and">
-          <Image condition="begin with">C:\Program Files\SentinelOne\Sentinel Agent</Image>
-          <Image condition="end with">\SentinelAgent.exe</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="begin with">C:\Windows\SystemApps\Microsoft.Windows.Search</Image>
-          <Image condition="end with">\SearchApp.exe</Image>
-        </Rule>
       </DnsQuery>
     </RuleGroup>
   </EventFiltering>

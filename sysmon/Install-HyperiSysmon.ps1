@@ -13,32 +13,26 @@ from Microsoft, or taken from a copy you name with -SysmonSource. Using Sysmon
 accepts the Sysinternals licence terms, so the script stops unless you pass
 -AcceptEula: https://learn.microsoft.com/sysinternals/license-terms
 
+.PARAMETER Profiles
+What to log: a level (low, medium or high, and medium with none named) and overlays
+for what the host does, such as web or directory, or the name of a service, such as
+iis. The list adds up in any order, and the highest level counts. A name with no
+Sysmon rules is skipped with a line. hyperi-profiles.json beside this script has the names.
+
+.PARAMETER LeaveOut
+Overlays or services to leave out of -Profiles.
+
 .PARAMETER ConfigPath
-The Sysmon config XML to load.
+A Sysmon config of your own to load in place of the level's. Overlays still go on it.
 
 .PARAMETER SysmonSource
 The HTTPS URL of Sysmon.zip, or a path to Sysmon.zip, to the Sysmon executable,
 or to a folder that holds it. The default is Microsoft's download URL.
 
-.PARAMETER DnsTier
-DNS query logging to use in place of the level's own: targeted (lookups by
-suspicious processes and of tunnelling and paste services), full (every lookup
-except those by Defender for Endpoint, and those of OCSP and CRL
-hosts, the local machine and Windows' connectivity check) or standard (as full,
-without reverse lookups and those by Chrome, Firefox, SentinelOne and Windows Search at their
-install paths). The filters come from dns\hyperi-dns-<tier>.xml beside this script.
-
-.PARAMETER Overlay
-Logging to add for what the host does, from overlays\hyperi-overlay-<name>.xml
-beside this script: dc for a domain controller, webserver for IIS, Apache, nginx,
-PHP or Tomcat, sql for SQL Server. An overlay only adds logging.
-
 .PARAMETER AttackLabels
-on puts the MITRE ATT&CK technique of the rule that matched in each event's
-RuleName, ahead of the name of the rule's file. off leaves the file's name alone.
+true puts the MITRE ATT&CK technique of the rule that matched in each event's
+RuleName, ahead of the name of the rule's file. false leaves the file's name alone.
 A rule that fits no technique has no name, or one of its own, either way.
-Left out, a host keeps its last choice, and one that never had the parameter
-is off.
 
 .PARAMETER UseBuiltIn
 Turn on Windows' built-in Sysmon (Windows 11 and Windows Server 2022 and 2025) and use
@@ -57,41 +51,39 @@ this host.
 .OUTPUTS
 An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, DnsTier, Overlay, AttackLabels, on or off, and RestartNeeded, true
-while the Sysmon log is not there yet. -Uninstall returns Action, Version and
+now loaded, Profiles (the level, then each overlay), AttackLabels, and
+RestartNeeded, true while the Sysmon log is not there yet. -Uninstall returns Action, Version and
 ConfigHash alone.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
-ConfigFileHash (the SHA256 of -ConfigPath), DnsTier, Overlay and AttackLabels,
+ConfigFileHash (the SHA256 of the level's config file), Profiles and AttackLabels,
 for deployment tools to detect the install by.
 
 .EXAMPLE
-.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
+.\Install-HyperiSysmon.ps1 -AcceptEula
 
 .EXAMPLE
-.\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -SysmonSource \\files\tools\Sysmon -AcceptEula
+.\Install-HyperiSysmon.ps1 -Profiles medium, iis -SysmonSource \\files\tools\Sysmon -AcceptEula
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
 param(
-    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [Parameter(ParameterSetName = 'Install')]
+    [string[]]$Profiles = @(),
+
+    [Parameter(ParameterSetName = 'Install')]
+    [string[]]$LeaveOut = @(),
+
+    [Parameter(ParameterSetName = 'Install')]
     [string]$ConfigPath,
 
     [Parameter(ParameterSetName = 'Install')]
     [string]$SysmonSource = 'https://download.sysinternals.com/files/Sysmon.zip',
 
     [Parameter(ParameterSetName = 'Install')]
-    [ValidateSet('targeted', 'standard', 'full')]
-    [string]$DnsTier,
-
-    [Parameter(ParameterSetName = 'Install')]
-    [ValidateSet('dc', 'webserver', 'sql')]
-    [string[]]$Overlay,
-
-    [Parameter(ParameterSetName = 'Install')]
-    [ValidateSet('on', 'off')]
-    [string]$AttackLabels,
+    [ValidateSet('true', 'false')]
+    [string]$AttackLabels = 'false',
 
     [Parameter(ParameterSetName = 'Install')]
     [switch]$UseBuiltIn,
@@ -180,37 +172,40 @@ function Copy-SysmonSource {
     return $target
 }
 
-function Set-DnsTier {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
-    # Replaces the config's DNS filters with the tier's, one RuleGroup per filter as the build writes them.
-    param([string]$ConfigFile, [string]$Tier)
+function Get-Name {
+    # powershell -File passes a,b as one text.
+    param([string[]]$Value)
+    @($Value -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+}
 
-    $fragmentPath = Join-Path $PSScriptRoot "dns\hyperi-dns-$Tier.xml"
-    if (-not (Test-Path -LiteralPath $fragmentPath)) {
-        throw "DNS tier file not found: $fragmentPath"
+function Resolve-Profile {
+    # Returns the level, then each overlay by name, so any order of the list loads the same config.
+    param([string[]]$Asked, [string[]]$Left)
+
+    $known = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-profiles.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $brings = @{}
+    foreach ($property in $known.profiles.PSObject.Properties) { $brings[$property.Name] = @($property.Value) }
+    foreach ($name in $Asked + $Left) {
+        if ($known.levels -notcontains $name -and -not $brings.ContainsKey($name)) { throw "$name is no profile. hyperi-profiles.json has the names." }
     }
-    $document = New-Object Xml.XmlDocument
-    $document.PreserveWhitespace = $true
-    $document.Load($ConfigFile)
-    $fragment = New-Object Xml.XmlDocument
-    $fragment.Load($fragmentPath)
-    $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
-    foreach ($group in @($filtering.SelectNodes('RuleGroup[DnsQuery]'))) {
-        [void]$filtering.RemoveChild($group)
-    }
-    foreach ($group in @($fragment.SelectNodes('/Sysmon/EventFiltering/RuleGroup[DnsQuery]'))) {
-        [void]$filtering.AppendChild($document.ImportNode($group, $true))
-    }
-    $document.Save($ConfigFile)
+    foreach ($name in $Left) { if ($known.levels -contains $name) { throw '-LeaveOut takes no level. Name a lower one in -Profiles.' } }
+    $level = @($known.levels | Where-Object { $Asked -contains $_ }) | Select-Object -Last 1
+    if (-not $level) { $level = 'medium' }
+    $overlays = @(foreach ($name in $Asked | Where-Object { $known.levels -notcontains $_ -and $Left -notcontains $_ }) {
+            if (-not $brings[$name]) { Write-Warning "$name has no Sysmon rules, so it is skipped." }
+            $brings[$name] | Where-Object { $Left -notcontains $_ }
+        })
+    return @($level) + @($overlays | Sort-Object -Unique)
 }
 
 function Add-Overlay {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Edits only the staged copy of the config.')]
     # An overlay include joins the level's include filter for that event, only where one exists, so it never
-    # narrows an event the level logs in full. An overlay's empty exclude logs the event in full.
-    param([string]$ConfigFile, [string]$Name)
+    # narrows an event the level logs in full. An overlay's empty exclude logs the event in full, and one with
+    # rules replaces the level's filters.
+    param([string]$ConfigFile, [string]$Level, [string]$Name)
 
-    $overlayPath = Join-Path $PSScriptRoot "overlays\hyperi-overlay-$Name.xml"
+    $overlayPath = Join-Path $PSScriptRoot "overlays\$Level\hyperi-overlay-$Name.xml"
     if (-not (Test-Path -LiteralPath $overlayPath)) {
         throw "Overlay file not found: $overlayPath"
     }
@@ -220,23 +215,24 @@ function Add-Overlay {
     $overlay = New-Object Xml.XmlDocument
     $overlay.Load($overlayPath)
     $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
-    foreach ($group in @($overlay.SelectNodes('/Sysmon/EventFiltering/RuleGroup'))) {
-        foreach ($filter in @($group.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })) {
-            $eventName = $filter.LocalName
-            $levelInclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='include']")
-            if ($filter.GetAttribute('onmatch') -eq 'exclude') {
-                if ($filter.SelectNodes('*').Count -gt 0) { throw "$overlayPath excludes $eventName events." }
-                if ($levelInclude) { [void]$filtering.RemoveChild($levelInclude.ParentNode) }
-                if (-not $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='exclude']")) {
-                    [void]$filtering.AppendChild($document.ImportNode($group, $true))
-                }
-            }
-            elseif ($levelInclude) {
-                # Ahead of the level's rules, as Sysmon names an event after the first that matches.
-                $first = $levelInclude.FirstChild
-                foreach ($rule in @($filter.SelectNodes('*'))) {
-                    [void]$levelInclude.InsertBefore($document.ImportNode($rule, $true), $first)
-                }
+    foreach ($filter in @($overlay.SelectNodes('/Sysmon/EventFiltering/RuleGroup/*'))) {
+        $eventName = $filter.LocalName
+        $levelInclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='include']")
+        $rules = @($filter.SelectNodes('*'))
+        if ($filter.GetAttribute('onmatch') -eq 'exclude') {
+            if ($levelInclude) { [void]$filtering.RemoveChild($levelInclude.ParentNode) }
+            $levelExclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='exclude']")
+            if ($levelExclude -and $rules) { [void]$filtering.RemoveChild($levelExclude.ParentNode) }
+            if (-not $levelExclude -or $rules) { [void]$filtering.AppendChild($document.ImportNode($filter.ParentNode, $true)) }
+        }
+        elseif ($levelInclude) {
+            # A rule with a technique goes ahead of the level's, as Sysmon names an event after the first that matches.
+            # One without goes last, so it hides no technique.
+            $first = $levelInclude.FirstChild
+            foreach ($rule in $rules) {
+                $new = $document.ImportNode($rule, $true)
+                if ($rule.SelectSingleNode("descendant-or-self::*[contains(@name, 'technique_id=')]")) { [void]$levelInclude.InsertBefore($new, $first) }
+                else { [void]$levelInclude.AppendChild($new) }
             }
         }
     }
@@ -358,21 +354,9 @@ function Get-Recorded {
     finally { $machine.Dispose() }
 }
 
-function Save-Label {
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$Labels)
-
-    $machine = Get-LocalMachine
-    try {
-        $key = $machine.CreateSubKey($StateKey)
-        try { $key.SetValue('AttackLabels', $Labels) } finally { $key.Dispose() }
-    }
-    finally { $machine.Dispose() }
-}
-
 function Save-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([string]$ConfigFileHash, [string]$Labels)
+    param([string]$ConfigFileHash, [string[]]$Loaded, [string]$Labels)
 
     $machine = Get-LocalMachine
     try {
@@ -380,9 +364,8 @@ function Save-State {
         try {
             $key.SetValue('RulesHash', (Get-RulesHash))
             $key.SetValue('ConfigFileHash', $ConfigFileHash)
+            $key.SetValue('Profiles', $Loaded -join ',')
             $key.SetValue('AttackLabels', $Labels)
-            $key.SetValue('DnsTier', [string]$DnsTier)
-            $key.SetValue('Overlay', ((@($Overlay) | Where-Object { $_ } | Sort-Object -Unique) -join ','))
         }
         finally { $key.Dispose() }
     }
@@ -391,12 +374,10 @@ function Save-State {
 
 function Remove-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    param([switch]$KeepLabels)
+    param()
 
-    $labels = if ($KeepLabels) { Get-Recorded -Name AttackLabels }
     $machine = Get-LocalMachine
     try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
-    if ($labels) { Save-Label -Labels $labels }
 }
 
 function Remove-ServiceKey {
@@ -473,8 +454,7 @@ function Switch-Sysmon {
         try { [IO.File]::Move($Installed, $Installed) }
         catch { throw "Another program holds $Installed open, so Sysmon was left as it was. Close it and run again.`n$($_.Exception.Message)" }
         # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
-        # The labels stay, as the next run asks for what the host had.
-        Remove-State -KeepLabels
+        Remove-State
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
@@ -522,6 +502,8 @@ if ($Uninstall) {
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
+$loaded = @(Resolve-Profile -Asked (Get-Name $Profiles) -Left (Get-Name $LeaveOut))
+if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
 
 $staging = New-StagingDirectory
 $locks = @()
@@ -532,12 +514,8 @@ try {
     # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
     [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
     $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
-    $labels = if ($AttackLabels) { $AttackLabels } else { Get-Recorded -Name AttackLabels }
-    $labels = if ($labels -eq 'on') { 'on' } else { 'off' }
-    if ($DnsTier) { Set-DnsTier -ConfigFile $config -Tier $DnsTier }
-    # In one order, so -Overlay dc,sql and sql,dc load the same config.
-    foreach ($name in @($Overlay) | Where-Object { $_ } | Sort-Object -Unique) { Add-Overlay -ConfigFile $config -Name $name }
-    if ($labels -eq 'off') { Remove-AttackLabel -ConfigFile $config }
+    foreach ($name in $loaded | Select-Object -Skip 1) { Add-Overlay -ConfigFile $config -Level $loaded[0] -Name $name }
+    if ($AttackLabels -eq 'false') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
     $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
 
@@ -596,16 +574,15 @@ try {
         }
     }
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
-        Save-State -ConfigFileHash $configFileHash -Labels $labels
+        Save-State -ConfigFileHash $configFileHash -Loaded $loaded -Labels $AttackLabels
     }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
         BuiltIn    = [bool]($now -and $now.BuiltIn)
         ConfigHash = Get-LoadedConfigHash
-        DnsTier    = $DnsTier
-        Overlay    = $Overlay
-        AttackLabels = $labels
+        Profiles   = $loaded
+        AttackLabels = $AttackLabels
         # Windows registers the built-in Sysmon's log at boot.
         RestartNeeded = [bool]($now -and -not (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue))
     }

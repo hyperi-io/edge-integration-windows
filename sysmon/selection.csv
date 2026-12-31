@@ -30,15 +30,15 @@ module,source,low,medium,high,reviewed,reason
 10_process_access/exclude_vmware_workstation.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
 10_process_access/exclude_winzip.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
 10_process_access/include_debugging.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/include_desktop.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/include_desktop.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: any program on the desktop opening another, which a shortcut does all day"
 10_process_access/include_dumphashes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/include_hook_check.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/include_lsass_access.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/include_office_process_injection.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/include_possible_dll_injection.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/include_possible_dll_injection.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: 0x1fffff is also what Windows asks for each time one program starts another, 150 of 218 events. 10_process_access/include_hyperi_write_access.xml has the rights that write"
 10_process_access/include_process_discovery.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/include_process_suspend_resume.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-10_process_access/include_suspicious_locations.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+10_process_access/include_suspicious_locations.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium, where 10_process_access/include_hyperi_write_access.xml asks for rights that write as well"
 10_process_access/include_suspicious_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 10_process_access/include_syscalls.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/exclude_dell_process.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
@@ -71,16 +71,16 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/include_cve_2021_40444.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_dangerous_attachment_extensions.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_default_profile_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/include_desktop.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_desktop.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: every file saved to the desktop. Scripts and programs still log by their ending
 11_file_create/include_dotnet.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/include_downloaded_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_downloaded_files.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: files of any kind in Downloads. Scripts and programs still log by their ending
 11_file_create/include_drivers_added.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_electron_app_injection.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_executables.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_group_policy_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_hta_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_iso.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/include_javascript.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_javascript.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: one npm install saved 5,300 of them with the Python files. 11_file_create/include_hyperi_dropped_scripts.xml logs them in drop folders"
 11_file_create/include_kirbi.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_links.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_lsass_dump_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -95,7 +95,7 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/include_overlooked_extensions.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_powershell_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_powershell_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/include_python_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_python_scripts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: one npm install saved 5,300 of them with the JavaScript files. 11_file_create/include_hyperi_dropped_scripts.xml logs them in drop folders, and include_hyperi_start_files.xml where Python runs them at each start"
 11_file_create/include_remote_access_credentials.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_remote_desktop_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_rundll32.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -103,7 +103,7 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/include_security_configuration_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_start_menu_items.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_startup_items.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-11_file_create/include_system_drive.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+11_file_create/include_system_drive.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: every file under C:\Windows and ProgramData. Programs, scripts, tasks, drivers and named config files still log"
 11_file_create/include_system_driver_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_taskmanager_lsass.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 11_file_create/include_url.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -171,7 +171,7 @@ module,source,low,medium,high,reviewed,reason
 12_13_14_registry_event/include_scheduled_tasks_path.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 12_13_14_registry_event/include_security_support_provider.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 12_13_14_registry_event/include_sensitive_hive_registry_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-12_13_14_registry_event/include_services.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+12_13_14_registry_event/include_services.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: every value a service writes to its own key, 271 events in 18 everyday jobs. A service's program, start type, library and failure command still log"
 12_13_14_registry_event/include_sip_trust_provider_hijacking.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 12_13_14_registry_event/include_sysinternals.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 12_13_14_registry_event/include_sysmon.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -201,19 +201,19 @@ module,source,low,medium,high,reviewed,reason
 12_13_14_registry_event/include_winsock.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 12_13_14_registry_event/include_wmi_implant.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 15_file_create_stream_hash/include_7zip_extractions.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_batch_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_bin_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_dll_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_exe_files.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_batch_scripts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
+15_file_create_stream_hash/include_bin_files.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
+15_file_create_stream_hash/include_dll_files.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
+15_file_create_stream_hash/include_exe_files.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
 15_file_create_stream_hash/include_general_commment.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_hta_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_hta_scripts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
 15_file_create_stream_hash/include_html_smuggling.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_lnk_shortcuts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_lnk_shortcuts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
 15_file_create_stream_hash/include_outlook_attachments.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_powershell_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_registry_file.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_suspicious_locations.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-15_file_create_stream_hash/include_visual_basic_scripts.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+15_file_create_stream_hash/include_powershell_scripts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
+15_file_create_stream_hash/include_registry_file.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
+15_file_create_stream_hash/include_suspicious_locations.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: every stream in a profile, ProgramData or Temp, the internet mark on each file of a zip among them. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the ones that matter"
+15_file_create_stream_hash/include_visual_basic_scripts.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: Sysmon hashes the file as if it were a stream, and event 11 has logged that file. 15_file_create_stream_hash/include_hyperi_marks_and_streams.xml has the streams"
 17_18_pipe_event/exclude_MSSQL.xml,sysmon-modular,n,n,n,y,"Dropped: excludes pipes by name alone, and any process can create a pipe with that name"
 17_18_pipe_event/exclude_adobe.xml,sysmon-modular,n,n,n,y,Replaced by 17_18_pipe_event/exclude_adobe_pinned.xml
 17_18_pipe_event/exclude_azure_sentinel_agent.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
@@ -233,13 +233,13 @@ module,source,low,medium,high,reviewed,reason
 17_18_pipe_event/exclude_trend_micro.xml,sysmon-modular,n,n,n,y,Replaced by 17_18_pipe_event/exclude_trend_micro_pinned.xml
 17_18_pipe_event/exclude_windows_generic.xml,sysmon-modular,n,n,n,y,"Dropped: excludes srvsvc, wkssvc, lsass, winreg, spoolss and similar pipes by name, which hides remote discovery and lateral movement over them"
 17_18_pipe_event/include_Havoc_C2.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
-17_18_pipe_event/include_all.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
+17_18_pipe_event/include_all.xml,sysmon-modular,n,n,n,y,"Off at high, which logs every named pipe bar exclusions. Off at low and medium too: every pipe. Pipes of known attack tools still log by name"
 17_18_pipe_event/include_atsvc.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_cobaltstrike.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_covenant.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_crackmapexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_metasploit.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
-17_18_pipe_event/include_powershell.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
+17_18_pipe_event/include_powershell.xml,sysmon-modular,n,n,n,y,"Off at high, which logs every named pipe bar exclusions. Off at low and medium too: every pipe PowerShell opens, one each time it starts"
 17_18_pipe_event/include_psexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_srvsvc.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
 17_18_pipe_event/include_tsvcpipe.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every named pipe bar exclusions"
@@ -252,7 +252,7 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_adobe_supporting_processes.xml,sysmon-modular,n,n,n,y,Replaced by 1_process_creation/exclude_adobe_supporting_processes_pinned.xml
 1_process_creation/exclude_azure_sentinel_agent.xml,sysmon-modular,n,n,n,y,"Dropped: hides everything the monitoring agent launches, and it runs scripts and commands it is sent"
 1_process_creation/exclude_cisco_anyconnect.xml,sysmon-modular,n,n,n,y,"Dropped: hides every process the VPN client launches, matched by parent alone"
-1_process_creation/exclude_desktop_central.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
+1_process_creation/exclude_desktop_central.xml,sysmon-modular,n,n,n,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition. Dropped: anyone who gets into a remote management tool starts programs from its folders"
 1_process_creation/exclude_dotnet-3-or-4.xml,sysmon-modular,n,n,n,y,Replaced by 1_process_creation/exclude_dotnet-3-or-4_pinned.xml
 1_process_creation/exclude_drivers.xml,sysmon-modular,n,n,n,y,"Dropped: hides every process an audio service launches, matched by parent alone"
 1_process_creation/exclude_dropbox.xml,sysmon-modular,n,n,n,y,"Dropped: hides an updater and everything it launches, and updaters run what they download"
@@ -283,7 +283,7 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/include_disable_windows_auditing.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_disabling_windows_defender.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_dosfuscation.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
-1_process_creation/include_explorer.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
+1_process_creation/include_explorer.xml,sysmon-modular,n,y,y,y,sysmon-modular balanced default. Tags the process creations it matches at every level. Off at low: every program a person starts from the desktop or the Start menu
 1_process_creation/include_firewall_disable_commands.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_fltmc.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
 1_process_creation/include_group_membership_changes.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default. Tags the process creations it matches at every level
@@ -315,12 +315,12 @@ module,source,low,medium,high,reviewed,reason
 22_dns_query/exclude_ads.xml,sysmon-modular,n,n,n,y,"Dropped: ad network names, excluded by query alone. Lookups by an unexpected process are worth seeing, and volume is the bench's call"
 22_dns_query/exclude_browser_updates.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_cdn_networks.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
-22_dns_query/exclude_local_machine.xml,sysmon-modular,n,n,n,y,"Kept: localhost and the Windows connectivity check, which cannot carry attacker traffic, and reverse lookups, for their volume. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
+22_dns_query/exclude_local_machine.xml,sysmon-modular,n,y,n,y,"Kept: localhost and the Windows connectivity check, which cannot carry attacker traffic, and reverse lookups, for their volume.. At high the reverse lookups log"
 22_dns_query/exclude_logitech.xml,sysmon-modular,n,n,n,y,"Dropped: trusts a binary under ProgramData, which users can write"
-22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,n,n,n,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
+22_dns_query/exclude_microsoft_defender_atp.xml,sysmon-modular,n,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition.. Lookups by Defender for Endpoint (MsSense.exe)"
 22_dns_query/exclude_microsoft_domains.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_o365_azure.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
-22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,n,n,n,y,"Kept: certificate status hosts of the public CAs. Their zones belong to the CA, so they cannot carry attacker traffic. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
+22_dns_query/exclude_ocsp_domains.xml,sysmon-modular,n,y,y,y,"Kept: certificate status hosts of the public CAs. Their zones belong to the CA, so they cannot carry attacker traffic."
 22_dns_query/exclude_sentinelone.xml,sysmon-modular,n,n,n,y,Replaced by 22_dns_query/exclude_sentinelone_pinned.xml
 22_dns_query/exclude_spotify.xml,sysmon-modular,n,n,n,y,"Dropped: excludes DNS names by query alone, and attackers use these services for command and control or to move data, so a malicious process querying them would go unlogged"
 22_dns_query/exclude_windows_search.xml,sysmon-modular,n,n,n,y,Replaced by 22_dns_query/exclude_windows_search_pinned.xml
@@ -394,14 +394,14 @@ module,source,low,medium,high,reviewed,reason
 3_network_connection_initiated/include_mavinject.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_native_windows_tools.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_outbound_smb_connections.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
-3_network_connection_initiated/include_ports_proxies.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
+3_network_connection_initiated/include_ports_proxies.xml,sysmon-modular,n,n,n,y,"Off at high, which logs every network connection bar exclusions. Off at low and medium too: ports 1080, 3128 and 8080, which staff behind a proxy use all day"
 3_network_connection_initiated/include_ports_suspicious.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_psexec.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_relaying.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_suspicious_sources.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_syncappvpublishingserver.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
 3_network_connection_initiated/include_tor.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
-3_network_connection_initiated/include_windows_remote_management.xml,sysmon-modular,y,y,n,n,"Off at high, which logs every network connection bar exclusions"
+3_network_connection_initiated/include_windows_remote_management.xml,sysmon-modular,n,n,n,y,"Off at high, which logs every network connection bar exclusions. Replaced by 3_network_connection_initiated/include_hyperi_winrm.xml, which leaves out event forwarding's own connections"
 5_process_ended/include_security_process_termination.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 5_process_ended/include_users_and_temp_folders.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 6_driver_loaded_into_kernel/exclude_intel_drivers.xml,sysmon-modular,n,n,n,y,"Dropped: excludes every validly signed Intel driver, which hides a vulnerable signed driver brought in to attack the kernel"
@@ -411,14 +411,14 @@ module,source,low,medium,high,reviewed,reason
 7_image_load/exclude_office_vsto_plugins.xml,sysmon-modular,n,n,n,y,"Dropped: VSTOInstaller.exe matched by name with any DLL under C:\Windows\, so a tool renamed VSTOInstaller.exe gets the exclusion"
 7_image_load/exclude_onedrive.xml,sysmon-modular,n,n,n,y,Dropped: trusts a per-user OneDrive install in a user-writable folder
 7_image_load/exclude_very_verbose.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
-7_image_load/include_amsi_loaded_not_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_amsi_loaded_not_powershell.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: ordinary programs load it, 456 libraries in 18 everyday jobs. 7_image_load/include_hyperi_odd_libraries.xml logs it where it doesn't belong"
 7_image_load/include_bginfo_abuse.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_bitsproxy.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_dotnet_load.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_dotnet_load.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: ordinary programs load it, 456 libraries in 18 everyday jobs. 7_image_load/include_hyperi_odd_libraries.xml logs it where it doesn't belong"
 7_image_load/include_general_warning.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_living_off_the_land.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_macros.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_minidumpwritedump.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_minidumpwritedump.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: ordinary programs load dbghelp.dll and dbgcore.dll
 7_image_load/include_mshta_amsi_bypass.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_office_addins.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_office_com_load.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
@@ -426,15 +426,15 @@ module,source,low,medium,high,reviewed,reason
 7_image_load/include_office_vb_load.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_office_vsto_plugins.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_office_wmi_load.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_powershell.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_powershell.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: ordinary programs load it, 456 libraries in 18 everyday jobs. 7_image_load/include_hyperi_odd_libraries.xml logs it where it doesn't belong"
 7_image_load/include_printer_drivers.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_regsvc.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
 7_image_load/include_rundll32_minidump.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_scheduledtask.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_scheduledtask.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: ordinary programs load taskschd.dll
 7_image_load/include_squiblydoo.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_suspicious_location.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_urlmonitor.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
-7_image_load/include_wmi.xml,sysmon-modular,y,y,y,n,sysmon-modular balanced default
+7_image_load/include_suspicious_location.xml,sysmon-modular,n,n,y,y,"sysmon-modular balanced default. Off at low and medium: ordinary programs load it, 456 libraries in 18 everyday jobs. 7_image_load/include_hyperi_odd_libraries.xml logs it where it doesn't belong"
+7_image_load/include_urlmonitor.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: ordinary programs load urlmon.dll
+7_image_load/include_wmi.xml,sysmon-modular,n,n,y,y,sysmon-modular balanced default. Off at low and medium: ordinary programs load wmiutils.dll
 8_create_remote_thread/exclude_generic_windows_processes.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
 8_create_remote_thread/exclude_google_chrome.xml,sysmon-modular,n,n,n,y,Replaced by 8_create_remote_thread/exclude_google_chrome_pinned.xml
 8_create_remote_thread/exclude_wmi.xml,sysmon-modular,y,y,y,y,"Kept: every rule names an image under an administrator-only folder with is or begin with, a query-only access mask, or pairs one of those with a narrower condition"
@@ -464,8 +464,8 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/exclude_adobe_supporting_processes_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_adobe_supporting_processes.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 1_process_creation/exclude_dotnet-3-or-4_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_dotnet-3-or-4.xml without ngen.exe, which LOLBAS lists for downloads, and with no parent trusted, as a process can choose its parent"
 1_process_creation/exclude_svchost_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_svchost.xml with svchost.exe at its install path, excluded only when services.exe starts it"
-22_dns_query/exclude_sentinelone_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_sentinelone.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
-22_dns_query/exclude_windows_search_pinned.xml,hyperi,n,n,n,y,"sysmon-modular exclude_windows_search.xml with images anchored to administrator-only folders and attacker-chosen fields removed. Merged per DNS tier in sysmon/dns_tiers.yaml, not per level"
+22_dns_query/exclude_sentinelone_pinned.xml,hyperi,n,y,n,y,sysmon-modular exclude_sentinelone.xml with images anchored to administrator-only folders and attacker-chosen fields removed.
+22_dns_query/exclude_windows_search_pinned.xml,hyperi,n,y,n,y,sysmon-modular exclude_windows_search.xml with images anchored to administrator-only folders and attacker-chosen fields removed.
 3_network_connection_initiated/exclude_owncloud_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_owncloud.xml with images anchored to administrator-only folders and attacker-chosen fields removed
 8_create_remote_thread/exclude_google_chrome_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_google_chrome.xml with Chrome at its install paths, excluded only when the thread comes from Chrome itself"
 1_process_creation/exclude_adobe_acrobat_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_adobe_acrobat.xml with each image at its install path. AGSService.exe's children and AcroRd32.exe are logged
@@ -481,10 +481,10 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/exclude_psscriptpolicytest_pinned.xml,hyperi,y,y,y,y,sysmon-modular exclude_psscriptpolicytest.xml for the policy test SYSTEM's PowerShell writes
 12_13_14_registry_event/exclude_noise_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_noise.xml without {CAFEEFAC- CLSIDs, which a COM hijack can register, or the keys that work empty: MiniNt, AMSI, credential and pre-logon providers, browser helper objects, explorer bars and shell handlers"
 12_13_14_registry_event/exclude_windows_misc_pinned.xml,hyperi,y,y,y,y,"sysmon-modular exclude_windows_misc.xml without exclusions that match the end of a path alone, or that hide ETW autologger, event publisher, certificate Disallowed store, WinTrust provider and AppX protocol handler tampering, writes by images under C:\$WINDOWS.~BT, or LSASS writing service keys"
-22_dns_query/include_suspicious_processes.xml,hyperi,n,n,n,y,Targeted DNS tier: lookups by the processes sysmon-modular's network includes flag
-22_dns_query/include_tunnel_and_paste_services.xml,hyperi,n,n,n,y,"Targeted DNS tier: lookups of tunnelling, dynamic DNS, file-drop and paste services"
-22_dns_query/exclude_local_names.xml,hyperi,n,n,n,y,"Full DNS tier: sysmon-modular exclude_local_machine.xml without its reverse lookups, so tunnelling through a reverse zone is logged"
-22_dns_query/exclude_pinned_browsers.xml,hyperi,n,n,n,y,Standard DNS tier: lookups by Chrome and Firefox at their install paths. Edge is not excluded because LOLBAS lists msedge.exe
+22_dns_query/include_suspicious_processes.xml,hyperi,y,n,n,y,Low logs these alone: lookups by the processes sysmon-modular's network includes flag
+22_dns_query/include_tunnel_and_paste_services.xml,hyperi,y,n,n,y,"Low logs these alone: lookups of tunnelling, dynamic DNS, file-drop and paste services"
+22_dns_query/exclude_local_names.xml,hyperi,n,n,y,y,"High and the dns-lookups overlay: sysmon-modular exclude_local_machine.xml without its reverse lookups, so tunnelling through a reverse zone is logged"
+22_dns_query/exclude_pinned_browsers.xml,hyperi,n,y,n,y,"Medium: lookups by Chrome, Firefox and Edge at their install paths, for their volume, bar those of tunnel and paste sites. LOLBAS lists msedge.exe, for downloads and for running a command, which log as a program started"
 17_18_pipe_event/include_nextron_named_pipes.xml,hyperi,y,y,n,y,"Pipe names of known attack tools and malware families from Nextron (CC BY 4.0), minus names Windows itself creates. Off at high, which logs every named pipe"
 3_network_connection_initiated/include_nextron_tools_and_paths.xml,hyperi,y,y,n,y,"Network use by attack tools, LOLBins and binaries in odd folders from Nextron (CC BY 4.0), minus Office and updaters. Off at high, which logs every connection"
 29_file_executable_detected/include_nextron_executable_drops.xml,hyperi,y,y,y,y,"Executables written by document apps, into odd folders, or with a double extension, from Nextron (CC BY 4.0)"
@@ -501,12 +501,12 @@ module,source,low,medium,high,reviewed,reason
 6_driver_loaded_into_kernel/exclude_none.xml,hyperi,y,y,y,y,"An explicit empty exclude filter, so every driver load is logged with hashes. LOLDrivers hashes are matched downstream"
 29_file_executable_detected/include_driver_files.xml,hyperi,y,y,y,y,"Every .sys file written, with hashes, so a vulnerable driver brought in is seen before it loads"
 9_raw_access_read/exclude_none.xml,hyperi,n,n,y,y,"High logs every raw disk read, which copying NTDS.dit or the SAM hive past file locks needs"
-11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Domain controller overlay only (sysmon/overlays.yaml): writes to the NTDS folder, ntds.dit copies and SYSVOL"
-1_process_creation/include_webserver_children.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
-11_file_create/include_webserver_scripts.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
-29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web server overlay only (sysmon/overlays.yaml)
-1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.yaml)
-29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,SQL Server overlay only (sysmon/overlays.yaml)
+11_file_create/include_dc_ntds_sysvol.xml,hyperi,n,n,n,y,"Directory overlay only (sysmon/overlays.yaml): writes to the NTDS folder, ntds.dit copies and SYSVOL"
+1_process_creation/include_webserver_children.xml,hyperi,n,n,n,y,Web overlay only (sysmon/overlays.yaml)
+11_file_create/include_webserver_scripts.xml,hyperi,n,n,n,y,Web overlay only (sysmon/overlays.yaml)
+29_file_executable_detected/include_webserver_writes.xml,hyperi,n,n,n,y,Web overlay only (sysmon/overlays.yaml)
+1_process_creation/include_sql_children.xml,hyperi,n,n,n,y,Database overlay only (sysmon/overlays.yaml)
+29_file_executable_detected/include_sql_writes.xml,hyperi,n,n,n,y,Database overlay only (sysmon/overlays.yaml)
 11_file_create/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's script, lists or profile, which administrators alone can make"
 12_13_14_registry_event/include_hyperi_port_proxy.xml,hyperi,y,y,y,y,"Port forwards, which Nextron's rule on the key itself does not match"
 12_13_14_registry_event/include_hyperi_tls_check.xml,hyperi,y,y,y,y,"Changes to the HyperI TLS check's saved results by another account"
@@ -517,3 +517,18 @@ module,source,low,medium,high,reviewed,reason
 1_process_creation/include_hyperi_system_tools.xml,hyperi,y,y,y,y,WMIC and other Windows tools an attacker uses
 1_process_creation/include_hyperi_encoded_commands.xml,hyperi,y,y,y,y,"Encoded text on a command line, or compressed text a script unpacks"
 12_13_14_registry_event/include_hyperi_exact_techniques.xml,hyperi,y,y,y,y,"Credential Guard, PowerShell logging or System Restore turned off, the Startup folder moved, a logon script or a .NET profiler set, the windir variable changed, or the Run box's history cleared"
+1_process_creation/include_hyperi_remote_tools.xml,hyperi,y,y,y,y,"Remote support tools, tunnels and sync tools, in most of the 2026 ransomware reports read, and a browser started with remote debugging on, which is how stealers get past cookie encryption"
+7_image_load/include_hyperi_odd_libraries.xml,hyperi,y,y,y,y,"Libraries with no good signature in odd folders or on a share, and PowerShell or .NET where it doesn't belong: 5 events in 18 everyday jobs, from 456"
+10_process_access/include_hyperi_write_access.xml,hyperi,y,y,y,y,"One program opening another with rights to write into it: 3 events in 18 everyday jobs, from 218"
+11_file_create/include_hyperi_dropped_scripts.xml,hyperi,y,y,y,y,JavaScript and Python files in drop folders
+11_file_create/include_hyperi_start_files.xml,hyperi,y,y,y,y,"Files Python runs at each start, and administrators' SSH keys"
+26_file_delete_detected/include_hyperi_dropped_scripts.xml,hyperi,y,y,y,y,JavaScript files deleted from drop folders. Elsewhere npm deletes thousands
+15_file_create_stream_hash/include_hyperi_marks_and_streams.xml,hyperi,y,y,y,y,"The internet mark on what can run, and hidden streams"
+12_13_14_registry_event/include_hyperi_narrowed_keys.xml,hyperi,y,y,y,y,"The parts of three broad keys worth having: a service's failure command, the program picked for a file type, and the account database written by anything but lsass.exe"
+3_network_connection_initiated/include_hyperi_winrm.xml,hyperi,y,y,n,y,"Connections to WinRM, bar event forwarding's own. Off at high, which logs every connection"
+11_file_create/exclude_hyperi_powershell_test.xml,hyperi,y,y,n,y,"The test file Windows PowerShell writes each time it starts, by full path and name. High logs it"
+26_file_delete_detected/exclude_hyperi_powershell_test.xml,hyperi,y,y,n,y,"The test file Windows PowerShell deletes each time it starts, by full path and name. High logs it"
+17_18_pipe_event/exclude_hyperi_powershell_pipe.xml,hyperi,y,y,n,y,"The pipe each Windows PowerShell opens for itself, by full path and name. High logs it"
+11_file_create/include_developer_files.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): editor extensions and tasks, agent settings and git hooks"
+1_process_creation/include_developer_starts.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): what installs, editors and agents start"
+3_network_connection_initiated/exclude_none.xml,hyperi,n,n,n,y,Connections overlay only (sysmon/overlays.yaml)

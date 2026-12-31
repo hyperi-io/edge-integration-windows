@@ -1,0 +1,25 @@
+<Sysmon schemaversion="4.50">
+  <!-- JavaScript and Python files where a download or a dropper puts them. Elsewhere npm and pip write thousands. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1059.006,technique_name=Python">
+          <TargetFilename condition="end with">.pyw</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1059.006,technique_name=Python">
+          <TargetFilename condition="end with">.py</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1059.007,technique_name=JavaScript">
+          <TargetFilename condition="end with">.jse</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1059.007,technique_name=JavaScript">
+          <TargetFilename condition="end with">.js</TargetFilename>
+          <TargetFilename condition="contains any">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

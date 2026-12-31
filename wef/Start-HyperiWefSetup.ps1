@@ -37,15 +37,11 @@ $Tabs = @(
         Intro  = 'Configures the ticked servers over WinRM, or this computer when none is ticked. Needs administrator rights on each.'
         Fields = @(
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'Tick servers, or type more names separated by commas' }
-            @{ Name = 'Level'; Kind = 'Choice'; Label = 'Event level'; Default = 'medium'
-                Options = [ordered]@{ low = 'Low'; medium = 'Medium'; high = 'High' }
-            }
+            @{ Name = 'Profiles'; Kind = 'Text'; Label = 'Every host sends'; Default = 'medium'; Hint = 'low, medium or high, and tls-check for the hourly TLS check''s results' }
+            @{ Name = 'ProfileGroups'; Kind = 'Text'; Label = 'AD groups that send more'; Hint = 'iis=CORP\Web servers, mssql=CORP\SQL servers, no-sysmon=CORP\Kiosks' }
+            @{ Name = 'LeaveOut'; Kind = 'Text'; Label = 'Leave out'; Hint = 'ad-ds or dns-server, which domain controllers get by themselves' }
             @{ Name = 'LogSizeGB'; Kind = 'Number'; Label = 'ForwardedEvents log size (GB)'; Default = 4; Minimum = 1; Maximum = 1024 }
             @{ Name = 'ReadExistingEvents'; Kind = 'Switch'; Label = 'Hosts also send the matching events they already hold' }
-            @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'DNS servers that are not domain controllers' }
-            @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group' }
-            @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group' }
-            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Collect the hourly TLS check''s results' }
         )
     }
     @{

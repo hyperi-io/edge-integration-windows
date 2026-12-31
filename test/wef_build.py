@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape, quoteattr
 
+import profile_names
+
 ROOT = Path(__file__).parent.parent
 SHARED = ROOT / "shared"
 WEF = ROOT / "wef"
@@ -81,12 +83,6 @@ def queries() -> list[Rule]:
     return sorted([*rules("collect"), TLS_QUERY], key=lambda rule: rule["query_id"])
 
 
-def profiles(kind: str) -> list[Rule]:
-    """Return the shared profile names of one kind, `labels` or `services`."""
-    path = SHARED / "rules" / "profiles" / f"{kind}.json"
-    return json.loads(path.read_text(encoding="utf-8"))[kind]
-
-
 def lists() -> dict[str, list[Rule]]:
     """Return the queries of each list, by the end of its file's name."""
     found = queries()
@@ -95,7 +91,7 @@ def lists() -> dict[str, list[Rule]]:
         held = [rule for rule in found if {*LEVELS[: at + 1]} & {*rule["collect"]}]
         files[level] = [rule for rule in held if "without" not in rule]
         files[f"no-sysmon-{level}"] = [rule for rule in held if "without" in rule]
-    for service in profiles("services"):
+    for service in profile_names.shared("services"):
         if "windows" in service["on"]:
             mine = {service["id"], *service["overlays"]}
             files[service["id"]] = [rule for rule in found if mine & {*rule["collect"]}]
@@ -107,30 +103,15 @@ def names() -> str:
     """Return hyperi-profiles.json: each shared name and the lists it brings here."""
     have = lists()
     found: dict[str, list[str]] = {}
-    for label in profiles("labels"):
+    for label in profile_names.shared("labels"):
         if overlay := label.get("overlay"):
             found[overlay] = [overlay] if overlay in have else []
-    for service in profiles("services"):
+    for service in profile_names.shared("services"):
         mine = [service["id"]] if service["id"] in have else []
         found[service["id"]] = mine
         for overlay in service["overlays"]:
             found[overlay] += mine
-    lines = [
-        f"    {json.dumps(name)}: {json.dumps(brought)}"
-        for name, brought in sorted(found.items())
-    ]
-    return "\n".join(
-        [
-            "{",
-            '  "about": "Written by test/wef_build.py from shared/rules/profiles.",',
-            f'  "levels": {json.dumps(LEVELS)},',
-            '  "profiles": {',
-            ",\n".join(lines),
-            "  }",
-            "}",
-            "",
-        ]
-    )
+    return profile_names.render("test/wef_build.py", LEVELS, found)
 
 
 def drops() -> list[Rule]:

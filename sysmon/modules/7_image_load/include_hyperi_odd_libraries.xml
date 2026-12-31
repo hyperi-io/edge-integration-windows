@@ -1,0 +1,29 @@
+<Sysmon schemaversion="4.50">
+  <!-- Libraries with no good signature from folders a user can write or from a share, and PowerShell or .NET in a program that has no use for it. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1055,technique_name=Process Injection">
+          <ImageLoaded condition="end with">\clr.dll</ImageLoaded>
+          <Image condition="contains any">\mshta.exe;\wscript.exe;\cscript.exe;\regsvr32.exe;\rundll32.exe;\wmic.exe;\notepad.exe;\svchost.exe;\spoolsv.exe;\cmstp.exe</Image>
+        </Rule>
+        <!-- The programs left out are in folders only an administrator can write. -->
+        <Rule groupRelation="and" name="technique_id=T1059.001,technique_name=PowerShell">
+          <ImageLoaded condition="contains">System.Management.Automation.</ImageLoaded>
+          <Image condition="excludes any">C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\;C:\Program Files\PowerShell\;C:\Windows\System32\wsmprovhost.exe</Image>
+        </Rule>
+        <!-- A share is in no folder list, and WebDAV has the same form. -->
+        <Rule groupRelation="and" name="technique_id=T1574.001,technique_name=DLL">
+          <ImageLoaded condition="begin with">\\</ImageLoaded>
+          <SignatureStatus condition="is not">Valid</SignatureStatus>
+        </Rule>
+        <!-- Python's own modules end in .pyd, 55 of them in one import of pandas. -->
+        <Rule groupRelation="and" name="technique_id=T1574.001,technique_name=DLL">
+          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;C:\PerfLogs\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
+          <ImageLoaded condition="not end with">.pyd</ImageLoaded>
+          <SignatureStatus condition="is not">Valid</SignatureStatus>
+        </Rule>
+      </ImageLoad>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

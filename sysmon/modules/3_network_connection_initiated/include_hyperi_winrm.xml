@@ -1,0 +1,14 @@
+<Sysmon schemaversion="4.50">
+  <!-- Connections to WinRM, bar those Windows' own service hosts and event forwarding make. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1021.006,technique_name=Windows Remote Management">
+          <DestinationPort condition="is any">5985;5986</DestinationPort>
+          <Image condition="is not">C:\Windows\System32\svchost.exe</Image>
+          <Image condition="is not">System</Image>
+        </Rule>
+      </NetworkConnect>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

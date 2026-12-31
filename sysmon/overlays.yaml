@@ -1,21 +1,38 @@
 # Overlays add logging for what a host does, on top of any level, through
-# Install-HyperiSysmon.ps1 -Overlay. An overlay adds includes, or logs an event
-# in full with an empty exclude. It never adds an exclusion.
+# Install-HyperiSysmon.ps1 -Profiles. An overlay adds includes, or logs an event
+# in full with an empty exclude. Exclusions in one replace the level's own.
+# Modules are under sysmon/modules/ or, failing that, the pinned sysmon-modular.
 
 overlays:
   # Domain controllers: every raw disk read, NTDS.dit and SYSVOL writes.
-  dc:
+  directory:
     - "9_raw_access_read/exclude_none.xml"
     - "11_file_create/include_dc_ntds_sysvol.xml"
 
   # Web servers (IIS, Apache, nginx, PHP, Tomcat): processes they start,
   # executables they write, and page types the base config does not list.
-  webserver:
+  web:
     - "1_process_creation/include_webserver_children.xml"
     - "11_file_create/include_webserver_scripts.xml"
     - "29_file_executable_detected/include_webserver_writes.xml"
 
   # SQL Server: processes the engine and SQL Agent start, executables they write.
-  sql:
+  database:
     - "1_process_creation/include_sql_children.xml"
     - "29_file_executable_detected/include_sql_writes.xml"
+
+  # Development machines: what installs, editors and agents start, and the files
+  # that make them run something.
+  developer:
+    - "1_process_creation/include_developer_starts.xml"
+    - "11_file_create/include_developer_files.xml"
+
+  # Every connection, for hosts with no flow logs.
+  connections:
+    - "3_network_connection_initiated/exclude_none.xml"
+
+  # Every lookup bar names that cannot carry attacker traffic and those by Defender for Endpoint (MsSense.exe).
+  dns-lookups:
+    - "22_dns_query/exclude_local_names.xml"
+    - "22_dns_query/exclude_ocsp_domains.xml"
+    - "22_dns_query/exclude_microsoft_defender_atp.xml"

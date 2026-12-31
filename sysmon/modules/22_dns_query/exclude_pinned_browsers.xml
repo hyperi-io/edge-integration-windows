@@ -1,10 +1,20 @@
 <Sysmon schemaversion="4.50">
-  <!-- Lookups by Chrome and Firefox at their install paths. Edge stays logged: LOLBAS lists msedge.exe. -->
+  <!-- Lookups by Chrome, Firefox and Edge at their install paths, bar those of the tunnel and paste sites in include_tunnel_and_paste_services.xml. LOLBAS lists msedge.exe, for downloads and for running a command, which log as a program started. -->
   <EventFiltering>
     <RuleGroup name="" groupRelation="or">
       <DnsQuery onmatch="exclude">
-        <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
-        <Image condition="is any">C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
+          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
+          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe;C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
+          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
+        </Rule>
       </DnsQuery>
     </RuleGroup>
   </EventFiltering>

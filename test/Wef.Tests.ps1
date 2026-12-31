@@ -453,7 +453,7 @@ Describe 'Install-HyperiWecServer' {
     ) {
         $folder = Join-Path $TestDrive "single-$Mode"
         & $script:Installer -DeliveryMode $Mode -ContentFormat Events -SubscriptionPath $folder | Out-Null
-        (Get-ChildItem -LiteralPath $folder -Filter *.xml).BaseName | Should -Be 'hyperi-wef', 'hyperi-wef-ad-ds', 'hyperi-wef-dns-server'
+        (Get-ChildItem -LiteralPath $folder -Filter *.xml).BaseName | Sort-Object | Should -Be 'hyperi-wef', 'hyperi-wef-ad-ds', 'hyperi-wef-dns-server'
         $written = Get-Written -Folder $folder -Id 'hyperi-wef'
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-medium.xml') -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count

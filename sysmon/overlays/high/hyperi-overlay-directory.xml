@@ -7,7 +7,7 @@
   <ArchiveDirectory>Sysmon</ArchiveDirectory>
   <EventFiltering>
     <RuleGroup groupRelation="or" name="">
-      <RawAccessRead onmatch="exclude"/>
+      <RawAccessRead onmatch="exclude" />
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <FileCreate onmatch="include">

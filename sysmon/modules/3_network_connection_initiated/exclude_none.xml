@@ -1,0 +1,8 @@
+<Sysmon schemaversion="4.50">
+  <!-- An empty exclude filter logs every connection the level's own exclusions don't name. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="exclude"/>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

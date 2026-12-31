@@ -128,7 +128,7 @@ BeforeDiscovery {
         @{
             Name    = 'file deleted beside the TLS check'
             EventId = 26
-            Fires   = 'low', 'medium', 'high'
+            Fires   = 'medium', 'high'
             Trigger = {
                 param($t)
                 $folder = 'C:\Program Files\HyperI\TlsCheck'
@@ -155,7 +155,7 @@ BeforeDiscovery {
         @{
             Name    = 'driver file written'
             EventId = 29
-            Fires   = 'low', 'medium', 'high'
+            Fires   = 'medium', 'high'
             Trigger = {
                 param($t)
                 $path = Join-Path $env:TEMP "$($t.Marker).sys"
@@ -393,7 +393,7 @@ BeforeDiscovery {
         @{
             Name    = 'task scheduler library loaded, with its ATT&CK tag'
             EventId = 7
-            Fires   = 'low', 'medium', 'high'
+            Fires   = @('high')
             Trigger = {
                 param($t)
                 $task = Start-Process -FilePath "$env:SystemRoot\System32\schtasks.exe" -ArgumentList '/query', '/tn', $t.Marker -WindowStyle Hidden -Wait -PassThru
@@ -415,8 +415,8 @@ BeforeDiscovery {
                     $shell = Start-Process -FilePath "$env:SystemRoot\$folder\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList '-NoProfile', '-Command', 'exit' -WindowStyle Hidden -Wait -PassThru
                     $shell.Id
                 }
-                # PowerShell loads its own library, which is logged, after the runtime. Once that event is here, so is any the exclusion missed.
-                foreach ($id in $t.ShellIds) {
+                # PowerShell loads its own library, which high logs, after the runtime. Once that event is here, so is any the exclusion missed.
+                foreach ($id in $t.ShellIds | Where-Object { $t.Level -eq 'high' }) {
                     $match = { param($s) $s.Event.ProcessId -eq $s.ShellId -and $s.Event.ImageLoaded -match '\\System\.Management\.Automation(\.ni)?\.dll$' }
                     $loaded = Get-SysmonEvent -Id 7 -Since $since -Match $match -Test @{ ShellId = $id } -WaitSeconds 20
                     if (-not $loaded) { throw "Sysmon logged no load of PowerShell's own library by process $id" }
@@ -427,6 +427,69 @@ BeforeDiscovery {
                 $t.Event.ProcessId -in $t.ShellIds -and
                 ($t.Event.RuleName -like '*T1055*' -or $t.Event.ImageLoaded -match '\\(mscoree|mscoreeis?|clr|clrjit|mscorlib(\.ni)?)\.dll$')
             }
+        }
+        @{
+            Name    = 'remote support tool, by its file name'
+            EventId = 1
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker)\AnyDesk.exe"
+                New-Item -ItemType Directory -Path (Split-Path -Parent $path) | Out-Null
+                Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
+                & $path /? | Out-Null
+                Remove-Item -LiteralPath (Split-Path -Parent $path) -Recurse
+            }
+            Match   = { param($t) $t.Event.Image -like "*\$($t.Marker)\AnyDesk.exe" -and $t.Event.RuleName -like '*T1219.002*' }
+        }
+        @{
+            Name    = 'JavaScript file in a temp folder'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).js"
+                Set-Content -LiteralPath $path -Value '1'
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).js" }
+        }
+        @{
+            Name    = 'JavaScript file anywhere else'
+            EventId = 11
+            Fires   = @('high')
+            Trigger = {
+                param($t)
+                $folder = "$env:SystemDrive\$($t.Marker)"
+                New-Item -ItemType Directory -Path $folder | Out-Null
+                Set-Content -LiteralPath (Join-Path $folder "$($t.Marker).js") -Value '1'
+                Remove-Item -LiteralPath $folder -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).js" }
+        }
+        @{
+            Name    = 'program saved'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).exe"
+                Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).exe" }
+        }
+        @{
+            Name    = 'program saved, a second event with its hash'
+            EventId = 29
+            Fires   = @('high')
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).exe"
+                Copy-Item -LiteralPath "$env:SystemRoot\System32\label.exe" -Destination $path
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).exe" }
         }
         # High logs pipes with no include rule, so no rule names those events.
         @{
@@ -535,7 +598,7 @@ BeforeAll {
 
 Describe 'Install-HyperiSysmon' {
     It 'stops without -AcceptEula' {
-        { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') } |
+        { & $script:Installer -Profiles low } |
             Should -Throw '*-AcceptEula*'
     }
 
@@ -545,7 +608,7 @@ Describe 'Install-HyperiSysmon' {
         $temp = Join-Path $env:SystemRoot 'Temp'
         $before = @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count
         $service = [bool](Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'")
-        $result = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Overlay dc -AttackLabels on -AcceptEula -WhatIf
+        $result = & $script:Installer -Profiles low, directory -AttackLabels true -AcceptEula -WhatIf
         $result.Action | Should -Be 'Unchanged'
         "$(Get-ItemProperty -LiteralPath $record -ErrorAction SilentlyContinue)" | Should -Be $recorded
         @(Get-ChildItem -LiteralPath $temp -Filter 'hyperi-sysmon-*' -Directory).Count | Should -Be $before
@@ -557,7 +620,7 @@ Describe 'level <_>' -ForEach $Levels {
     BeforeAll {
         $script:Level = $_
         $script:Config = Join-Path $script:Sysmon "hyperi-sysmon-$_.xml"
-        $script:Applied = Install-Sysmon @{ ConfigPath = $script:Config; AttackLabels = 'on' }
+        $script:Applied = Install-Sysmon @{ Profiles = $_; AttackLabels = 'true' }
     }
 
     It 'loads the config' {
@@ -565,10 +628,11 @@ Describe 'level <_>' -ForEach $Levels {
         $script:Applied.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Config -Algorithm SHA256).Hash
     }
 
-    It 'changes nothing on a second run, and keeps the labels the host has' {
-        $again = & $script:Installer -ConfigPath $script:Config -AcceptEula
+    It 'changes nothing on a second run' {
+        $again = & $script:Installer -Profiles $script:Level -AttackLabels true -AcceptEula
         $again.Action | Should -Be 'Unchanged'
-        $again.AttackLabels | Should -Be 'on'
+        $again.AttackLabels | Should -Be 'true'
+        $again.Profiles | Should -Be $script:Level
     }
 
     It 'lets Event Log Readers read the Sysmon channel, so WEF can forward it' {
@@ -597,7 +661,7 @@ Describe 'the hourly TLS check' {
     BeforeAll {
         $script:TlsInstaller = Join-Path $PSScriptRoot '..\tls\Install-HyperiTlsCheck.ps1'
         $script:Key = 'HKLM:\SOFTWARE\HyperI\TlsCheck'
-        Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-high.xml') } | Out-Null
+        Install-Sysmon @{ Profiles = 'high' } | Out-Null
         & $script:TlsInstaller | Out-Null
     }
 
@@ -623,43 +687,65 @@ Describe 'the hourly TLS check' {
     }
 }
 
-Describe 'DNS tier <_> at medium' -ForEach 'targeted', 'standard', 'full' {
-    BeforeAll {
-        $script:Tier = $_
-        $applied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml'); DnsTier = $_; AttackLabels = 'on' }
-        $script:TierApplied = $applied
-    }
+Describe 'dns-lookups overlay at low' {
+    BeforeAll { $script:Applied = Install-Sysmon @{ Profiles = 'low', 'dns-lookups'; AttackLabels = 'true' } }
 
-    It 'loads the composed config' {
-        $script:TierApplied.DnsTier | Should -Be $script:Tier
-        $script:TierApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
-    }
-
-    It 'logs or skips a lookup by curl.exe' {
+    It 'logs a lookup by curl.exe, which low alone skips' {
+        $script:Applied.Profiles | Should -Be 'low', 'dns-lookups'
         $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
         $since = (Get-Date).AddSeconds(-1)
         & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 5 "https://$marker.example.com/"
         $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" -and $t.Event.Image -like '*\curl.exe' }
-        $found = Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 15
-        if ($script:Tier -eq 'targeted') { $found | Should -BeNullOrEmpty } else { $found | Should -Not -BeNullOrEmpty }
-    }
-
-    It 'logs a lookup by PowerShell' {
-        $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
-        $since = (Get-Date).AddSeconds(-1)
-        Resolve-DnsName -Name "$marker.example.com" -ErrorAction SilentlyContinue | Out-Null
-        $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" }
         Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
     }
 }
 
-Describe 'domain controller overlay at low' {
+Describe 'connections overlay at low' {
+    BeforeAll { $script:Applied = Install-Sysmon @{ Profiles = 'low', 'connections'; AttackLabels = 'true' } }
+
+    It 'logs a connection by curl.exe, which low alone skips' {
+        $script:Applied.Profiles | Should -Be 'low', 'connections'
+        $since = (Get-Date).AddSeconds(-1)
+        $curl = Start-Process -FilePath "$env:SystemRoot\System32\curl.exe" -ArgumentList '-s', '-o', 'NUL', '-m', '10', 'https://1.1.1.1/' -NoNewWindow -Wait -PassThru
+        $match = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
+        Get-SysmonEvent -Id 3 -Since $since -Match $match -Test @{ CurlId = $curl.Id } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+}
+
+Describe 'developer overlay at low' {
     BeforeAll {
-        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = 'dc'; AttackLabels = 'on' }
+        $script:Applied = Install-Sysmon @{ Profiles = 'low', 'developer'; AttackLabels = 'true' }
+        # A copy of cmd.exe under Node's name stands in for it.
+        $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+        New-Item -ItemType Directory -Path (Join-Path $script:Folder '.vscode') | Out-Null
+        Copy-Item -LiteralPath "$env:SystemRoot\System32\cmd.exe" -Destination (Join-Path $script:Folder 'node.exe')
+    }
+
+    AfterAll { Remove-Item -LiteralPath $script:Folder -Recurse -Force }
+
+    It 'logs what node.exe starts, under its technique where a rule has one' {
+        $since = (Get-Date).AddSeconds(-1)
+        & (Join-Path $script:Folder 'node.exe') /c "$env:SystemRoot\System32\label.exe /? & $env:SystemRoot\System32\whoami.exe" | Out-Null
+        $match = { param($t) $t.Event.Image -like "*\$($t.Name)" -and $t.Event.ParentImage -like "$($t.Folder)\*" }
+        (Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ Name = 'label.exe'; Folder = $script:Folder } -WaitSeconds 20).RuleName | Should -Be 'rule=developer_starts'
+        (Get-SysmonEvent -Id 1 -Since $since -Match $match -Test @{ Name = 'whoami.exe'; Folder = $script:Folder } -WaitSeconds 20).RuleName | Should -BeLike '*T1033*'
+    }
+
+    It 'logs an editor task written' {
+        $since = (Get-Date).AddSeconds(-1)
+        Set-Content -LiteralPath (Join-Path $script:Folder '.vscode\tasks.json') -Value '{}'
+        $match = { param($t) $t.Event.TargetFilename -eq "$($t.Folder)\.vscode\tasks.json" }
+        Get-SysmonEvent -Id 11 -Since $since -Match $match -Test @{ Folder = $script:Folder } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
+    }
+}
+
+Describe 'directory overlay at low' {
+    BeforeAll {
+        $script:OverlayApplied = Install-Sysmon @{ Profiles = 'low', 'ad-ds'; AttackLabels = 'true' }
     }
 
     It 'loads the composed config' {
-        $script:OverlayApplied.Overlay | Should -Be 'dc'
+        $script:OverlayApplied.Profiles | Should -Be 'low', 'directory'
         $script:OverlayApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
     }
 
@@ -683,11 +769,11 @@ Describe 'domain controller overlay at low' {
 }
 
 Describe '<Name> overlay at low' -ForEach @(
-    @{ Name = 'webserver'; Parent = 'w3wp.exe'; Technique = 'T1505.003' }
-    @{ Name = 'sql'; Parent = 'sqlservr.exe'; Technique = 'T1505.001' }
+    @{ Name = 'web'; Parent = 'w3wp.exe'; Technique = 'T1505.003' }
+    @{ Name = 'database'; Parent = 'sqlservr.exe'; Technique = 'T1505.001' }
 ) {
     BeforeAll {
-        $script:OverlayApplied = Install-Sysmon @{ ConfigPath = (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'); Overlay = $Name; AttackLabels = 'on' }
+        $script:OverlayApplied = Install-Sysmon @{ Profiles = "low,$Name"; AttackLabels = 'true' }
         # A copy of cmd.exe under the server's image name stands in for the server.
         $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path $script:Folder | Out-Null
@@ -698,7 +784,7 @@ Describe '<Name> overlay at low' -ForEach @(
     AfterAll { Remove-Item -LiteralPath $script:Folder -Recurse -Force }
 
     It 'loads the composed config' {
-        $script:OverlayApplied.Overlay | Should -Be $Name
+        $script:OverlayApplied.Profiles | Should -Be 'low', $Name
         $script:OverlayApplied.Action | Should -BeIn 'Installed', 'ConfigUpdated'
     }
 
@@ -717,12 +803,12 @@ Describe '<Name> overlay at low' -ForEach @(
         $found.RuleName | Should -BeLike "technique_id=$Technique,*"
     }
 
-    It 'logs an executable <Parent> writes' {
+    It 'logs an executable <Parent> writes, with its technique' {
         $target = Join-Path $script:Folder ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.exe')
         $since = (Get-Date).AddSeconds(-1)
         $copied = & $script:Server /c copy /y "$env:SystemRoot\System32\label.exe" $target
-        $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server }
-        $found = Get-SysmonEvent -Id 29 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server } -WaitSeconds 20
+        $match = { param($t) $t.Event.TargetFilename -eq $t.Target -and $t.Event.Image -eq $t.Server -and $t.Event.RuleName -like "*$($t.Technique)*" }
+        $found = Get-SysmonEvent -Id 11 -Since $since -Match $match -Test @{ Target = $target; Server = $script:Server; Technique = $Technique } -WaitSeconds 20
         # 255 is Sysmon's own error report. wevtutil reads in its own process, so this one holds no part of Sysmon.
         $logged = if (-not $found) { @(& wevtutil.exe qe $script:Log '/q:*[System[(EventID=11 or EventID=29 or EventID=255) and TimeCreated[timediff(@SystemTime) <= 60000]]]' /f:xml) -join "`n" }
         $found | Should -Not -BeNullOrEmpty -Because "copy said $copied, the file is there: $(Test-Path -LiteralPath $target), and Sysmon logged:`n$logged"
@@ -732,11 +818,10 @@ Describe '<Name> overlay at low' -ForEach @(
 Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
     BeforeAll {
         $script:Parameters = 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv\Parameters'
-        $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
-        & $script:Installer -ConfigPath $low -AttackLabels on -AcceptEula | Out-Null
+        & $script:Installer -Profiles low -AttackLabels true -AcceptEula | Out-Null
         $script:LowRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
-        & $script:Installer -ConfigPath $script:High -AcceptEula | Out-Null
+        & $script:Installer -Profiles high -AttackLabels true -AcceptEula | Out-Null
         $script:HighRules = (Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
         Set-ItemProperty -LiteralPath $script:Parameters -Name Rules -Value ([byte[]]$script:LowRules) -Type Binary
     }
@@ -747,59 +832,72 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
     }
 
     It 'reloads the config on the next run' {
-        (& $script:Installer -ConfigPath $script:High -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        (& $script:Installer -Profiles high -AttackLabels true -AcceptEula).Action | Should -Be 'ConfigUpdated'
         $now = [byte[]](Get-ItemProperty -LiteralPath $script:Parameters -Name Rules).Rules
         [Convert]::ToBase64String($now) | Should -Be ([Convert]::ToBase64String([byte[]]$script:HighRules))
     }
 
-    It 'keeps the labels when the edit took them out' {
+    It 'reloads it where the edit left no rules' {
         Set-ItemProperty -LiteralPath $script:Parameters -Name Rules -Value ([byte[]](0..63)) -Type Binary
-        $repaired = & $script:Installer -ConfigPath $script:High -AcceptEula
+        $repaired = & $script:Installer -Profiles high -AttackLabels true -AcceptEula
         $repaired.Action | Should -Be 'ConfigUpdated'
-        $repaired.AttackLabels | Should -Be 'on'
         $repaired.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
     }
 }
 
 Describe 'Install-HyperiSysmon records what it loaded' {
-    It 'writes ConfigFileHash, DnsTier, Overlay and AttackLabels for deployment tools' {
-        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        & $script:Installer -ConfigPath $config -DnsTier full -Overlay webserver, sql -AttackLabels on -AcceptEula | Out-Null
+    It 'writes ConfigFileHash, Profiles and AttackLabels for deployment tools' {
+        & $script:Installer -Profiles low, web, dns-lookups, mssql -AttackLabels true -AcceptEula | Out-Null
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
-        $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
-        $state.DnsTier | Should -Be 'full'
-        $state.Overlay | Should -Be 'sql,webserver'
-        $state.AttackLabels | Should -Be 'on'
+        $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Algorithm SHA256).Hash
+        $state.Profiles | Should -Be 'low,database,dns-lookups,web'
+        $state.AttackLabels | Should -Be 'true'
     }
 
-    It 'loads the same config with the overlays in another order' {
-        # Both add rules to the same two events. -WhatIf would return Unchanged either way.
-        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula).Action | Should -Be 'Unchanged'
+    It 'loads the same config from <List>' -ForEach @(
+        # Two of them add rules to the same events. -WhatIf would return Unchanged either way.
+        @{ List = 'another order'; Asked = @{ Profiles = 'mssql', 'dns-lookups', 'web', 'low' } }
+        @{ List = 'one text, as powershell -File passes it'; Asked = @{ Profiles = 'Web, low,dns-lookups,database' } }
+        @{ List = 'a longer list with the rest left out'; Asked = @{ Profiles = 'low', 'iis', 'dns-lookups', 'mssql', 'developer'; LeaveOut = 'developer' } }
+    ) {
+        (& $script:Installer @Asked -AttackLabels true -AcceptEula).Action | Should -Be 'Unchanged'
     }
 
     It 'leaves the record alone under -WhatIf' {
-        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
         Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
-        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (& $script:Installer -Profiles low, web, dns-lookups, mssql -AttackLabels true -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
         (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
+    }
+
+    It 'stops at <What>' -ForEach @(
+        @{ What = 'a name that is no profile'; Asked = @{ Profiles = 'webserver' }; Said = 'webserver is no profile*' }
+        @{ What = 'a level left out'; Asked = @{ LeaveOut = 'medium' }; Said = '-LeaveOut takes no level*' }
+    ) {
+        { & $script:Installer @Asked -AcceptEula } | Should -Throw $Said
+    }
+
+    It 'gives medium with no level named, and says which profile has no Sysmon rules' {
+        $said = $null
+        $result = & $script:Installer -Profiles tls-check -AcceptEula -WhatIf -WarningVariable said -WarningAction SilentlyContinue
+        $result.Profiles | Should -Be 'medium'
+        "$said" | Should -Be 'tls-check has no Sysmon rules, so it is skipped.'
     }
 }
 
-Describe 'Install-HyperiSysmon -AttackLabels off' {
+Describe 'Install-HyperiSysmon -AttackLabels false' {
     BeforeAll {
         $script:Low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        $script:Off = Install-Sysmon @{ ConfigPath = $script:Low; DnsTier = 'full'; Overlay = 'webserver'; AttackLabels = 'off' }
+        $script:Off = Install-Sysmon @{ Profiles = 'low', 'dns-lookups', 'web' }
     }
 
-    It 'takes the DNS tier and the overlay without labels too' {
+    It 'takes the overlays without labels too' {
         $names = Get-LoadedText
         $names | Should -Match 'rule=include_'
         $names | Should -Not -Match 'technique_id='
         $marker = 'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
         $since = (Get-Date).AddSeconds(-1)
-        # Low's own tier skips a lookup by curl.exe.
+        # Low alone skips a lookup by curl.exe.
         & "$env:SystemRoot\System32\curl.exe" -s -o NUL -m 5 "https://$marker.example.com/"
         $match = { param($t) $t.Event.QueryName -like "$($t.Marker)*" -and $t.Event.Image -like '*\curl.exe' }
         Get-SysmonEvent -Id 22 -Since $since -Match $match -Test @{ Marker = $marker } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
@@ -807,9 +905,9 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
 
     It 'loads the config without labels and records the file it was given' {
         $script:Off.Action | Should -BeIn 'Installed', 'ConfigUpdated'
-        $script:Off.AttackLabels | Should -Be 'off'
+        $script:Off.AttackLabels | Should -Be 'false'
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
-        $state.AttackLabels | Should -Be 'off'
+        $state.AttackLabels | Should -Be 'false'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 
@@ -822,22 +920,14 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $found.RuleName | Should -Not -BeLike '*technique*'
     }
 
-    It 'stays off on a run that does not say' {
-        $again = & $script:Installer -ConfigPath $script:Low -DnsTier full -Overlay webserver -AcceptEula
-        $again.Action | Should -Be 'Unchanged'
-        $again.AttackLabels | Should -Be 'off'
-    }
-
     It 'takes the technique off the names of an edited config, and changes nothing on a second run' {
         $own = Join-Path $TestDrive 'own.xml'
         (Get-Content -LiteralPath $script:Low -Raw).Replace('>whoami.exe<', '>whoami2.exe<') | Set-Content -LiteralPath $own -NoNewline
-        (& $script:Installer -ConfigPath $own -Overlay webserver -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        (& $script:Installer -ConfigPath $own -Profiles low, web -AcceptEula).Action | Should -Be 'ConfigUpdated'
         $loaded = Get-LoadedText
         $loaded | Should -Match 'whoami2\.exe'
         $loaded | Should -Not -Match 'technique_id='
-        $again = & $script:Installer -ConfigPath $own -Overlay webserver -AcceptEula
-        $again.Action | Should -Be 'Unchanged'
-        $again.AttackLabels | Should -Be 'off'
+        (& $script:Installer -ConfigPath $own -Profiles low, web -AcceptEula).Action | Should -Be 'Unchanged'
     }
 
     It 'takes a technique written with spaces off, and a name that is a technique alone' {
@@ -847,7 +937,7 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $text | Should -Match ([regex]::Escape($name))
         $text = $text.Replace($name, 'name="rule=site_watch, technique_id=T1033, technique_name=System Owner/User Discovery">whoami.exe<')
         ([regex]'(name="technique_id=[^"]*?),rule=[^"]*"').Replace($text, '$1"', 1) | Set-Content -LiteralPath $own -NoNewline
-        (& $script:Installer -ConfigPath $own -AttackLabels off -AcceptEula).Action | Should -Be 'ConfigUpdated'
+        (& $script:Installer -ConfigPath $own -Profiles low -AcceptEula).Action | Should -Be 'ConfigUpdated'
         $loaded = Get-LoadedText
         $loaded | Should -Match 'rule=site_watch'
         $loaded | Should -Not -Match 'technique_'
@@ -858,35 +948,28 @@ Describe 'Install-HyperiSysmon -AttackLabels off' {
         $text = (Get-Content -LiteralPath $script:Low -Raw) -replace 'technique_id=[^"]*?,rule=', 'rule=' -replace '\r?\n', "`r`n"
         ([xml]$text).SelectNodes("//*[contains(@name, 'technique_')]").Count | Should -Be 0
         [IO.File]::WriteAllText($own, $text)
-        $result = & $script:Installer -ConfigPath $own -AcceptEula
-        $result.AttackLabels | Should -Be 'off'
+        $result = & $script:Installer -ConfigPath $own -Profiles low -AcceptEula
         $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $own -Algorithm SHA256).Hash
     }
 
-    It 'takes a record it does not know as off' {
-        Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' -Name AttackLabels -Value 'true'
-        (& $script:Installer -ConfigPath $script:Low -AcceptEula).AttackLabels | Should -Be 'off'
-        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
-    }
-
-    It 'keeps the last choice where a change of it fails to load' {
+    It 'leaves the record alone where a config fails to load' {
         $newer = Join-Path $TestDrive 'newer.xml'
         New-NewerConfig -From $script:Low -To $newer
-        { & $script:Installer -ConfigPath $newer -AttackLabels on -AcceptEula } | Should -Throw
-        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'off'
+        { & $script:Installer -ConfigPath $newer -AttackLabels true -AcceptEula } | Should -Throw
+        (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').AttackLabels | Should -Be 'false'
     }
 
     It 'reads a read-only config' {
         $given = Join-Path $TestDrive 'read-only.xml'
         Copy-Item -LiteralPath $script:Low -Destination $given
         [IO.File]::SetAttributes($given, [IO.FileAttributes]::ReadOnly)
-        try { (& $script:Installer -ConfigPath $given -Overlay sql -AcceptEula).Action | Should -Be 'ConfigUpdated' }
+        try { (& $script:Installer -ConfigPath $given -Profiles low, database -AcceptEula).Action | Should -Be 'ConfigUpdated' }
         finally { [IO.File]::SetAttributes($given, [IO.FileAttributes]::Normal) }
     }
 
     It 'turns back on' {
-        $result = & $script:Installer -ConfigPath $script:Low -AttackLabels on -AcceptEula
-        $result.AttackLabels | Should -Be 'on'
+        $result = & $script:Installer -Profiles low -AttackLabels true -AcceptEula
+        $result.AttackLabels | Should -Be 'true'
         $result.ConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 }
@@ -910,13 +993,13 @@ Describe 'Install-HyperiSysmon when a step fails' {
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
         $script:Broken = Join-Path $script:Work 'broken.cmd'
         Set-Content -LiteralPath $script:Broken -Value '@>>"%~dpn0.log" echo %*', '@echo the driver is blocked', '@exit /b 5'
-        & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
+        & $script:Installer -Profiles low -AcceptEula | Out-Null
         $script:Before = Get-InstalledSysmon
     }
 
     AfterAll {
         Remove-Item -LiteralPath $script:Work -Recurse -Force
-        & $script:Installer -ConfigPath $script:Low -AcceptEula | Out-Null
+        & $script:Installer -Profiles low -AcceptEula | Out-Null
     }
 
     It 'reads the built-in Sysmon by a path a 32-bit PowerShell can open' {
@@ -1007,8 +1090,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
         Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:Low -Algorithm SHA256).Hash
     }
 
-    It 'says so when neither goes back, and keeps the host''s labels for the next run' {
-        Save-Label -Labels 'on'
+    It 'says so when neither goes back, and keeps no record' {
         # A folder where the program goes stops the old one going back.
         $blocker = Join-Path $script:Work 'blocker.cmd'
         Set-Content -LiteralPath $blocker -Value "@mkdir `"$($script:Before.Path)`" 2>nul", '@echo the driver is blocked', '@exit /b 5'
@@ -1019,7 +1101,6 @@ Describe 'Install-HyperiSysmon when a step fails' {
         # Where Sysmon's own uninstall crashes, no folder is there to remove, and an error here would hide the crash.
         finally { Remove-Item -LiteralPath $script:Before.Path -Recurse -Force -ErrorAction SilentlyContinue }
         Get-InstalledSysmon | Should -BeNullOrEmpty
-        Get-Recorded -Name AttackLabels | Should -Be 'on'
         Get-Recorded -Name ConfigFileHash | Should -BeNullOrEmpty
     }
 
@@ -1108,7 +1189,7 @@ Describe 'Install-HyperiSysmon -Uninstall' {
     }
 
     It 'records nothing when an install fails' {
-        { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AttackLabels on -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
+        { & $script:Installer -Profiles low -SysmonSource 'C:\none' -AcceptEula } | Should -Throw '*source not found*'
         Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
     }
 }
@@ -1121,7 +1202,7 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
         Invoke-WebRequest -Uri 'https://download.sysinternals.com/files/Sysmon.zip' -OutFile $zip -UseBasicParsing
         Expand-Archive -LiteralPath $zip -DestinationPath $script:Source
         Remove-Item -LiteralPath $zip
-        $script:FromFolder = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -SysmonSource $script:Source -AcceptEula
+        $script:FromFolder = & $script:Installer -Profiles low -SysmonSource $script:Source -AcceptEula
     }
 
     AfterAll {
@@ -1131,7 +1212,7 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
 
     It 'installs Sysmon from the folder' {
         $script:FromFolder.Action | Should -Be 'Installed'
-        $script:FromFolder.AttackLabels | Should -Be 'off'
+        $script:FromFolder.AttackLabels | Should -Be 'false'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -Not -BeNullOrEmpty
     }
 
@@ -1140,7 +1221,7 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
         New-Item -ItemType Directory -Path $impostor | Out-Null
         try {
             Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Destination (Join-Path $impostor "$script:Program.exe")
-            { & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-medium.xml') -SysmonSource $impostor -AcceptEula } | Should -Throw '*not Sysinternals Sysmon*'
+            { & $script:Installer -Profiles medium -SysmonSource $impostor -AcceptEula } | Should -Throw '*not Sysinternals Sysmon*'
             (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").PathName | Should -BeLike "*\$script:Program.exe*"
         }
         finally { Remove-Item -LiteralPath $impostor -Recurse -Force }
@@ -1153,9 +1234,9 @@ BeforeDiscovery {
 
 Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip:(-not $HasBuiltInSysmon) {
     BeforeAll {
-        $script:First = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
+        $script:First = & $script:Installer -Profiles low -AcceptEula
         $script:High = Join-Path $script:Sysmon 'hyperi-sysmon-high.xml'
-        $script:Preview = @(& $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula -WhatIf)
+        $script:Preview = @(& $script:Installer -Profiles high -UseBuiltIn -AcceptEula -WhatIf)
         $script:AfterPreview = (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State, (Get-Service -Name $script:Program).Status
         $newer = Join-Path $env:SystemRoot ('Temp\hp' + [guid]::NewGuid().ToString('N').Substring(0, 12) + '.xml')
         New-NewerConfig -From $script:High -To $newer
@@ -1163,16 +1244,16 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         catch { $script:Failure = $_.Exception.Message }
         finally { Remove-Item -LiteralPath $newer }
         $script:Running = (Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'").State
-        $script:Recorded = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
-        $script:Second = & $script:Installer -ConfigPath $script:High -UseBuiltIn -AcceptEula
+        $script:Recorded = Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
+        $script:Second = & $script:Installer -Profiles high -UseBuiltIn -AcceptEula
     }
 
     AfterAll { & $script:Installer -Uninstall | Out-Null }
 
-    It 'goes back when neither can read the config, and records its labels alone' {
+    It 'goes back when neither can read the config, and keeps no record' {
         $script:Failure | Should -BeLike "*is back, running Sysmon's default config*"
         $script:Running | Should -Be 'Running'
-        @($script:Recorded.PSObject.Properties.Name | Where-Object { $_ -notlike 'PS*' }) | Should -Be 'AttackLabels'
+        $script:Recorded | Should -BeFalse
     }
 
     It 'changes to the built-in one with this config' {
@@ -1181,8 +1262,6 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         "$($script:AfterPreview)" | Should -Be 'Disabled Running'
         $script:Second.BuiltIn | Should -BeTrue
         $script:Second.Action | Should -Be 'Installed'
-        # The host's recorded choice.
-        $script:Second.AttackLabels | Should -Be 'off'
         (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
     }
@@ -1194,7 +1273,7 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
         Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart | Out-Null
         $ErrorActionPreference = 'Continue'
         & "$env:SystemRoot\System32\sysmon.exe" -accepteula -i 2>&1 | Out-Null
-        $script:OnBuiltIn = & $script:Installer -ConfigPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -AcceptEula
+        $script:OnBuiltIn = & $script:Installer -Profiles low -AcceptEula
     }
 
     AfterAll {
@@ -1207,8 +1286,7 @@ Describe "Install-HyperiSysmon where Windows' built-in Sysmon runs" -Skip:(-not 
     }
 
     It 'finds it from a 32-bit PowerShell' {
-        $low = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& '$($script:Installer)' -ConfigPath '$low' -AcceptEula | ConvertTo-Json"
+        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "& '$($script:Installer)' -Profiles low -AcceptEula | ConvertTo-Json"
         $again = $said -join "`n" | ConvertFrom-Json
         $again.BuiltIn | Should -BeTrue
         $again.Action | Should -Be 'Unchanged'
