@@ -108,7 +108,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon names an event after the first rule that matches. A catch-all merged earlier hides the ATT&CK label of each narrower rule after it |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
 | Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
-| Take a new query and stop there | List each audited Security event it selects in `test/audit_subcategories.yaml` and check `wef/hyperi-windows-audit-policy.csv` turns its subcategory on | Windows never writes an audited event our policy leaves off |
+| Take a new query and stop there | Check `wef/hyperi-windows-audit-policy.csv` turns on the subcategory `shared/rules/windows-audit.json` gives each Security event it selects | Windows never writes an audited event our policy leaves off |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |

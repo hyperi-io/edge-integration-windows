@@ -1,7 +1,7 @@
 {
   "from": "hyperi-io/hyperi-agent",
-  "version": "v0.6.5+7",
-  "commit": "d4a71eb34a7b09d7c84c58d2f95b63fb242306c9",
+  "version": "v0.6.5+10",
+  "commit": "b1e5d40a8dbeaafc60c3b29408a2bfe527325c8c",
   "hold": [],
   "folders": [
     "compliance/cases",
@@ -193,11 +193,12 @@
     "rules/profiles/services.json": "9b0eb83fd4693763d91b4331d0f20b29f77e4e8a835269f12ea8510c8c0757cb",
     "rules/profiles/standards.json": "fc9b5410ec22ef1698ea1860797696f8e23e4dad72725083c09c60104ba437c9",
     "rules/samples/windows.json": "df77df4eb1c301f4fb6fa762f73f91074062ca90f3a66d5a09e162bc78e5e851",
-    "rules/schema.json": "39d4f1712a010312eb876404a23f43b3d3bcc86b63722c26cee500d665e46702",
+    "rules/schema.json": "b7cf2beaa900784bc273eb0f71184c1a068cdfbbd5ceaba6177a4f7964446c54",
     "rules/settings.json": "ef6d34620e45964271e5053fff86123f006676ed1f73a73c9fbaabe374f333ea",
     "rules/settings.schema.json": "f66d42daaadac9da3c61acf2a5c03697f7c8eb1dff37835b16761d15f064acb8",
+    "rules/windows-audit.json": "9e7ea90c98823183d8e34a1d0120fe1280ac94d6cbd0c26f13f8e8befb876f40",
     "rules/workflow/shared-files.yml": "a690ab45b78267c910c0f8ec77a8dc791b21130a90b47fa96e90adc69e864cde",
-    "scripts/rules.py": "e09565100250394b263590a4ae024f7cf306660f60eda7195657b2aaec1f318e",
+    "scripts/rules.py": "41add7f5e064ab4dee69019273e0e73839cb4098bc7d0f3a699202ed065a46d9",
     "scripts/settings.py": "38a77f61b489ddd2f206991b46e2b0819a087c6e360a0bc8301f6a1ade2c1e05",
     "scripts/shared_files.py": "e469ecfe0fe15190c6db23b52d062e901a0e501f7470b609d58002d7d4bf359b",
     "scripts/web.py": "0e700dc16d4ef51fb39d875d949eb929de6201d84a9b7fd7c35072944ecae491"

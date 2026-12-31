@@ -39,7 +39,7 @@ TLS_QUERY: Rule = {
 # A key that isn't here changes what a rule does, so the build stops on it.
 KEYS = {
     "collect": {
-        *("id", "query_id", "collect", "urgent", "needs", "select", "suppress"),
+        *("id", "query_id", "collect", "urgent", "select", "suppress"),
         *("without", "why", "ref"),
     },
     "noise": {

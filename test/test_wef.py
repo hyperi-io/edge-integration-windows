@@ -11,9 +11,7 @@ import json
 import re
 import shutil
 import xml.etree.ElementTree as ET
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -403,50 +401,41 @@ def selected_filters() -> list[tuple[str, str]]:
     return [(s["channel"], s["xpath"]) for rule in found for s in rule["select"]]
 
 
-def unaudited(rule: Mapping[str, Any], audited: Mapping[str, str]) -> list[str]:
-    """Return the audit settings a rule needs that the audit policy leaves off."""
-    return [
-        f"{need['subcategory']} {result}"
-        for need in rule.get("needs", ())
-        for result in ("success", "failure")
-        if need[result]
-        and result.capitalize()
-        not in audited.get(need["subcategory"].removeprefix("Audit "), "")
-    ]
-
-
-def test_a_rule_that_needs_an_audit_setting_we_leave_off_is_found() -> None:
-    need = {"subcategory": "Audit Logon", "success": True, "failure": True}
-    audited = {"Logon": "Success"}
-    assert unaudited({"needs": [need]}, audited) == ["Audit Logon failure"]
-    assert unaudited({"needs": [{**need, "failure": False}]}, audited) == []
-    assert unaudited({}, audited) == []
+# Refused access to shares and to the directory is far more frequent than any other
+# audit failure, so only `compliance` turns it on.
+UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
 
 
 def test_every_security_event_selected_is_audited() -> None:
     # Group policy clears a host's own audit settings before it applies ours, so an
     # event whose subcategory has no row here is never written.
-    table = yaml.safe_load(
-        Path(__file__).with_name("audit_subcategories.yaml").read_text(encoding="utf-8")
-    )
+    shared = Path(__file__).parents[1] / "shared/rules/windows-audit.json"
+    table = json.loads(shared.read_text(encoding="utf-8"))["subcategories"]
     audited = {
-        row["Subcategory"].removeprefix("Audit "): row["Inclusion Setting"]
+        row["Subcategory GUID"][5:9].upper(): row["Inclusion Setting"].lower()
         for row in audit_rows()
     }
-    assert table["needs"].keys() <= table["events"].keys()
-    for name in table["events"]:
-        needed = table["needs"].get(name, "Success").split(" and ")
-        assert set(needed) <= set(audited.get(name, "").split(" and ")), name
-    missing = [(rule["id"], unaudited(rule, audited)) for rule in wef_build.queries()]
-    assert [rule for rule in missing if rule[1]] == []
     selected: set[int] = set()
     for channel, xpath in selected_filters():
         if channel == "Security":
             selected |= event_ids(xpath) or set()
-    # The event log service writes 1100 and 1102, and SQL Server 33205.
-    selected -= {1100, 1102, 33205}
-    listed = set().union(*table["events"].values())
-    assert selected == listed, "update test/audit_subcategories.yaml with the queries"
+    lost = {
+        (row["name"], outcome)
+        for row in table
+        for outcome in ("success", "failure")
+        if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
+    }
+    assert lost == UNAUDITED
+    # The event log service writes 1100 and 1102, whatever is audited.
+    written = {1100, 1102}.union(
+        *(
+            row[key]
+            for row in table
+            for key in ("success", "failure", "always")
+            if key in row
+        )
+    )
+    assert selected <= written
 
 
 # The providers of labelled events, by log, where no query on that log names them.
