@@ -48,4 +48,4 @@ services:
       DFE_RECEIVER_VERSION_CHECK__ENABLED: "false"
     volumes:
       - ./receiver.yaml:/etc/dfe-receiver/config.yaml:ro
-      - ${RECEIVER_FILES}:/secrets:ro
+      - ${RECEIVER_FILES:-./files}:/secrets:ro
