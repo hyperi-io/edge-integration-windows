@@ -32,7 +32,7 @@ foreach ($key in $keys | Where-Object { Test-Path -LiteralPath $_ }) {
         foreach ($value in $one.GetValueNames()) { "value $($one.Name) $value=$($one.GetValue($value))" }
     }
 }
-"legacy audit $((Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa').PSObject.Properties['SCENoApplyLegacyAuditPolicy'].Value)"
+"legacy audit $((Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa').GetValue('SCENoApplyLegacyAuditPolicy'))"
 foreach ($folder in 'C:\Program Files\HyperI', 'C:\ProgramData\HyperI', 'C:\Windows\ServiceProfiles') {
     if (Test-Path -LiteralPath $folder) { Get-Item -LiteralPath $folder | ForEach-Object { "file $($_.FullName)" }; Get-ChildItem -LiteralPath $folder -Directory -Force | ForEach-Object { "file $($_.FullName)" } }
 }

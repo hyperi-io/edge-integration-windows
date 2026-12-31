@@ -323,6 +323,8 @@ $configure = {
         }
     }
 
+    # Read first, as wecutil's quick config turns this log on.
+    $log = Get-WinEvent -ListLog ForwardedEvents
     $wecsvc = Get-Service -Name Wecsvc
     if ($wecsvc.Status -eq 'Running' -and $wecsvc.StartType -eq 'Automatic') { Format-Step 'Collector service' 'Unchanged' }
     else {
@@ -397,7 +399,6 @@ $configure = {
         Format-Step "URL ACL $url" "${verb}Grant WinRM and Wecsvc"
     }
 
-    $log = Get-WinEvent -ListLog ForwardedEvents
     if ($log.MaximumSizeInBytes -eq $Bytes -and $log.IsEnabled) { Format-Step 'ForwardedEvents log' 'Unchanged' }
     else {
         if (-not $Preview) {

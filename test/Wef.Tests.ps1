@@ -1412,7 +1412,7 @@ Describe 'New-HyperiCollectorIdentity' {
     It 'changes nothing where <What>' -ForEach @(
         @{ What = 'the file exists'; Before = { Set-Content -LiteralPath $script:File -Value 'in use' }; Said = '*exists. Name a new file*' }
         @{ What = 'the account exists'; Before = { $ad.Account = Get-Made }; Said = '*-Rotate*' }
-        @{ What = 'the account has a keytab'; Before = { $ad.Account = Get-Made @{ Description = 'Kerberos identity of the event collector wec.example.com' } }; Said = '*has a keytab*Remove-ADUser*' }
+        @{ What = 'the account has a keytab'; Before = { $ad.Account = Get-Made @{ Description = 'Kerberos identity of the event collector wec.example.com' } }; Said = '*has a keytab*-Uninstall*' }
         @{ What = 'another account has the name'; Before = { $ad.Owners = @([pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other' }) }; Said = '*already registered to CN=other*' }
         @{ What = 'an account in another domain has the name'; Before = { Set-Item -Path 'function:Get-ADObject' -Value { if ($args -contains '-SearchBase') { [pscustomobject]@{ sAMAccountName = 'other'; DistinguishedName = 'CN=other,DC=child' } } } }; Said = '*already registered to CN=other,DC=child*' }
     ) {
