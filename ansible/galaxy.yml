@@ -9,7 +9,7 @@ description: Sysmon, the TLS check, Windows event collectors and their group pol
 license: [Apache-2.0]
 tags: [windows, sysmon, security, logging, monitoring]
 dependencies:
-  ansible.windows: ">=3.9.2"
+  ansible.windows: ">=3.10.0"
 repository: https://github.com/hyperi-io/edge-integration-windows
 documentation: https://github.com/hyperi-io/edge-integration-windows/blob/main/docs/deploying.md
 homepage: https://github.com/hyperi-io/edge-integration-windows

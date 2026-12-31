@@ -29,8 +29,7 @@
 *.csr
 
 # Inventories name real hosts and can hold WinRM credentials.
-/environments/*
-!/environments/example
+/inventories/
 
 # PowerShell: Pester and PSScriptAnalyzer output
 testResults.xml
