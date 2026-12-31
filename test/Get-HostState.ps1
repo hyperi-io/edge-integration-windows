@@ -17,7 +17,10 @@ Get-WinEvent -ListLog * -ErrorAction SilentlyContinue | ForEach-Object { "log $(
 foreach ($group in 'Event Log Readers', 'Administrators') { & net.exe localgroup $group 2>$null | Where-Object { $_ -match '\S' } | ForEach-Object { "member $group $_" } }
 Get-NetFirewallRule | Where-Object { $_.Name -match 'HyperI|WINRM' } | ForEach-Object { "firewall $($_.Name) $($_.Enabled)" }
 & auditpol.exe /get /category:* /r | Where-Object { $_ } | ConvertFrom-Csv | ForEach-Object { "audit $($_.Subcategory) $($_.'Inclusion Setting')" }
-foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { "url $url $([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())" }
+foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+    $granted = [regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim()
+    "url $url $granted"
+}
 
 $current = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion'
 foreach ($name in 'Run', 'RunOnce') { "sacl $name $((Get-Acl -Path "$current\$name" -Audit).GetSecurityDescriptorSddlForm('Audit'))" }

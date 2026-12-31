@@ -934,7 +934,10 @@ Describe 'Collector on Windows Server 2019 and later' {
             $lines = @(Get-Service -Name Wecsvc, WinRM | ForEach-Object { "$($_.Name) $($_.StartType) $($_.Status)" })
             $lines += @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | ForEach-Object { "Listener $($_.PSChildName)" })
             $lines += @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | ForEach-Object { "Rule $($_.Name) $($_.Enabled)" } | Sort-Object)
-            $lines += @(foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { "$url $([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())" })
+            foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+                $granted = [regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim()
+                $lines += "$url $granted"
+            }
             $log = Get-WinEvent -ListLog ForwardedEvents
             ($lines + "ForwardedEvents $($log.IsEnabled) $($log.MaximumSizeInBytes)") -join "`n"
         }
@@ -1246,7 +1249,8 @@ Describe 'Set-HyperiWefHost' {
         $done = & $script:HostScript -Uninstall
         ($done | Where-Object { $_.Action -eq 'Forgotten' }).Step | Sort-Object | Should -Be 'Microsoft-Windows-LSA/Operational IsEnabled', 'Microsoft-Windows-PowerShell/Operational MaximumSizeInBytes'
         (Get-WinEvent -ListLog Microsoft-Windows-PowerShell/Operational).MaximumSizeInBytes | Should -Be 128MB
-        & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational "/maxsize:$([regex]::Match(($script:Was -join "`n"), 'PowerShell/Operational \S+ (\d+)').Groups[1].Value)"
+        $first = [regex]::Match(($script:Was -join "`n"), 'PowerShell/Operational \S+ (\d+)').Groups[1].Value
+        & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational "/maxsize:$first"
         Get-LogState | Should -Be $script:Was
         Get-Reader | Should -BeNullOrEmpty
         Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\WefHost' | Should -BeFalse
