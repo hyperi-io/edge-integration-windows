@@ -29,6 +29,21 @@
         fail_msg: hyperi_ad_groups names {{ item }}, which needs a host and one {{ hyperi_wec_server_list }} for all its hosts.
       loop: "{{ hyperi_ad_groups | list }}"
 
+    - name: Check that inventory groups sharing an AD group have the same profiles
+      vars:
+        hyperi_wec_server_same: "{{ hyperi_ad_groups | dict2items | selectattr('value', 'equalto', item) | map(attribute='key') | list }}"
+        hyperi_wec_server_lists: |-
+          {% for name in hyperi_wec_server_same %}
+          {{ groups[name] | map('extract', hostvars, 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_')) | select('defined') | first | sort | join(',') }}
+          {% endfor %}
+      ansible.builtin.assert:
+        that: hyperi_wec_server_lists | split('\n') | select | unique | length < 2
+        quiet: true
+        fail_msg: >-
+          {{ hyperi_wec_server_same | join(' and ') }} have different profiles and one AD group, {{ item }}, which gets the events
+          of all of them. Give each an AD group of its own in hyperi_ad_groups.
+      loop: "{{ hyperi_ad_groups.values() | unique }}"
+
     - name: Join the profiles every host sends
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
       vars:
@@ -38,3 +53,16 @@
         hyperi_join_own_name: "{{ 'hyperi_wec_server_profiles' if hyperi_wec_server_profiles else 'hyperi_profiles_all' }}"
         hyperi_join_own: "{{ hyperi_wec_server_profiles or hyperi_profiles_all | default(['medium']) }}"
         hyperi_join_level: medium
+
+    - name: Check that a profile for some servers says which
+      ansible.builtin.assert:
+        that: hyperi_wec_server_open | length == 0
+        quiet: true
+        fail_msg: >-
+          {{ hyperi_wec_server_open | join(' and ') }} reads logs only its own servers have. Give those an inventory group with
+          the profile, and that group's AD group in hyperi_ad_groups.
+
+    - name: Say whose events nobody sends
+      ansible.builtin.debug:
+        msg: "{{ item }} has profiles with events of their own, which hosts send only once hyperi_ad_groups names its AD group."
+      loop: "{{ hyperi_wec_server_unsent }}"

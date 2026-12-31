@@ -337,6 +337,19 @@ $configure = {
         return [regex]::Match((& netsh.exe http show urlacl "url=$Url" 2>&1) -join "`n", 'D:\([^\r\n]*').Value.Trim()
     }
 
+    function Get-HttpListener {
+        # A line for each HTTP listener, with its settings. From the registry: the WSMan: drive fails while WinRM is stopped and in ssh sessions.
+        Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' } | ForEach-Object {
+            $of = $_
+            "$($of.PSChildName) $(($of.GetValueNames() | Sort-Object | ForEach-Object { "$_=$($of.GetValue($_))" }) -join ' ')"
+        }
+    }
+    function Test-Active {
+        param([string]$Id)
+        $ErrorActionPreference = 'Continue'
+        return [bool]@(@(& wecutil.exe gr $Id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active').Count
+    }
+
     # Read before Windows' own quick config, which grants Wecsvc too.
     $granted = [ordered]@{}
     foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { $granted[$url] = Get-UrlGrant $url }
@@ -357,9 +370,8 @@ $configure = {
         Format-Step 'Collector service' "${verb}Start, delayed automatic"
     }
 
-    # Listeners are read from the registry: the WSMan: drive fails while WinRM is stopped and in ssh sessions.
     $winrm = Get-Service -Name WinRM
-    $listener = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' })
+    $listener = @(Get-HttpListener)
     if ($listener -and $winrm.Status -eq 'Running') { Format-Step 'WinRM listener' 'Unchanged' }
     else {
         if (-not $Preview) {
@@ -379,6 +391,7 @@ $configure = {
             }
             Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
             Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
+            Save-Note After 'WinRM listener' @(Get-HttpListener | Where-Object { $listener -notcontains $_ })
         }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
     }
@@ -448,6 +461,7 @@ $configure = {
         # wecutil only answers once the collector service runs, which setup starts above.
         $present = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') } else { @() }
         $failed = $false
+        $idle = $false
         for ($i = 0; $i -lt $Ids.Count; $i++) {
             $id = $Ids[$i]
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
@@ -455,16 +469,16 @@ $configure = {
             $existing = $present -contains $id
             if ($existing -and $recorded -eq $hash) {
                 # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
-                $ErrorActionPreference = 'Continue'
-                $active = @(& wecutil.exe gr $id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active'
-                $ErrorActionPreference = 'Stop'
-                if ($active) { Format-Step "Subscription $id" 'Unchanged, active' }
+                if (Test-Active $id) { Format-Step "Subscription $id" 'Unchanged, active' }
                 else {
                     try {
                         if (-not $Preview) { Invoke-Native wecutil.exe 'rs', $id | Out-Null }
                         Format-Step "Subscription $id" "${verb}Retry, it was inactive"
                     }
-                    catch { Format-Step "Subscription $id" "Failed: $($_.Exception.Message)" }
+                    catch {
+                        $idle = $true
+                        Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
+                    }
                 }
                 continue
             }
@@ -481,6 +495,7 @@ $configure = {
                     catch {
                         # 15080: saved, and Windows couldn't start it. The next run retries it.
                         if ($LASTEXITCODE -ne 15080) { throw }
+                        $idle = $true
                         $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
                     }
                     $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -500,8 +515,8 @@ $configure = {
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         $recorded = @(if ($state) { $state.GetValueNames() })
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ -and $recorded -contains $_ })) {
-            # Its events may be those of the one that failed.
-            if ($failed) { Format-Step "Subscription $stale" 'Unchanged, as another one failed. Run this again.'; continue }
+            # Its events may be those of the one that failed or didn't start.
+            if ($failed -or ($idle -and (Test-Active $stale))) { Format-Step "Subscription $stale" 'Unchanged, as another one failed or is not active. Run this again.'; continue }
             if (-not $Preview) {
                 Invoke-Native wecutil.exe 'ds', $stale | Out-Null
                 $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -533,6 +548,14 @@ $remove = {
         param([string]$Url)
         $ErrorActionPreference = 'Continue'
         return [regex]::Match((& netsh.exe http show urlacl "url=$Url" 2>&1) -join "`n", 'D:\([^\r\n]*').Value.Trim()
+    }
+
+    function Get-HttpListener {
+        # A line for each HTTP listener, with its settings. From the registry: the WSMan: drive fails while WinRM is stopped and in ssh sessions.
+        Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' } | ForEach-Object {
+            $of = $_
+            "$($of.PSChildName) $(($of.GetValueNames() | Sort-Object | ForEach-Object { "$_=$($of.GetValue($_))" }) -join ' ')"
+        }
     }
 
     # Read from the registry, as wecutil only answers once the collector service runs.
@@ -571,8 +594,9 @@ $remove = {
             foreach ($name in $notes.GetValueNames()) { $noted.Into[$name] = @($notes.GetValue($name)) }
             $notes.Dispose()
         }
-        # A run that stopped halfway noted no After, and then what is there counts as ours.
-        $changed = { param([string]$Name, [string]$Now) $after.ContainsKey($Name) -and $after[$Name][0] -ne $Now }
+        # A run that stopped halfway noted no After, and then what is there counts as ours. What an earlier removal
+        # put back before it stopped is no change of somebody's.
+        $changed = { param([string]$Name, [string]$Now, [string]$Was) $after.ContainsKey($Name) -and $after[$Name][0] -ne $Now -and $Now -ne $Was }
         $others = $all.Count - $ours.Count
         if ($failed) { $actions['Collector settings'] = 'Unchanged, as a subscription is left. Run this again.' }
         elseif ($others -and $before.Count) { $actions['Collector settings'] = "Unchanged, as other subscriptions use them ($others left). Run this again once those are gone." }
@@ -580,7 +604,7 @@ $remove = {
             if ($before.ContainsKey('ForwardedEvents log')) {
                 $enabled, $bytes = $before['ForwardedEvents log']
                 $log = Get-WinEvent -ListLog ForwardedEvents
-                if (& $changed 'ForwardedEvents log' $log.MaximumSizeInBytes) { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB" }
+                if (& $changed 'ForwardedEvents log' $log.MaximumSizeInBytes $bytes) { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB" }
                 # Windows makes a log's file no smaller until somebody clears it.
                 elseif ($log.FileSize -gt [long]$bytes + 64KB) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
                 else {
@@ -595,7 +619,9 @@ $remove = {
             foreach ($name in @($before.Keys | Where-Object { $_ -like 'URL ACL *' })) {
                 $url = $name -replace '\AURL ACL '
                 $was = "$($before[$name][0])" -replace '\ANone\z'
-                if (& $changed $name (Get-UrlGrant $url)) {
+                $now = Get-UrlGrant $url
+                # With no grant at all, an earlier removal deleted ours and Windows took no other.
+                if ($now -and (& $changed $name $now $was)) {
                     $actions[$name] = 'Unchanged. Somebody has changed it since, so it stays'
                     continue
                 }
@@ -609,7 +635,7 @@ $remove = {
             if ($before.ContainsKey('Collector service')) {
                 $type, $status = $before['Collector service']
                 $now = (Get-Service -Name Wecsvc).StartType
-                if ("$now" -ne 'Automatic') { $actions['Collector service'] = "Unchanged. Somebody has changed it since, so it stays $now" }
+                if ("$now" -ne 'Automatic' -and "$now" -ne $type) { $actions['Collector service'] = "Unchanged. Somebody has changed it since, so it stays $now" }
                 else {
                     if (-not $Preview) {
                         Set-Service -Name Wecsvc -StartupType $type
@@ -625,10 +651,16 @@ $remove = {
                 $type, $status, $listened, $rulesOn = $before['WinRM']
                 # Rules somebody turned on since stay on.
                 $off = { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name -and (-not $after.ContainsKey('WinRM') -or $after.ContainsKey("Firewall rule $($_.Name)")) }
-                if ($listened -ne 'True') { $last.Add("Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { `$_.PSChildName -like '*+HTTP' } | Remove-Item -Recurse") }
+                $kept = @()
+                foreach ($line in Get-HttpListener) {
+                    if ($after.ContainsKey('WinRM listener') -and $after['WinRM listener'] -notcontains $line) { $kept += $line }
+                    elseif ($listened -ne 'True') { $last.Add("Remove-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener\$(($line -split ' ')[0])' -Recurse") }
+                }
+                if ($kept -and $listened -ne 'True') { $actions['WinRM listener'] = "Unchanged. Somebody has added or changed it since, so it stays: $($kept -join ', ')" }
                 foreach ($rule in @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object $off)) { $last.Add("Disable-NetFirewallRule -Name '$($rule.Name)'") }
                 $now = (Get-Service -Name WinRM).StartType
-                if (& $changed 'WinRM' $now) { $actions['WinRM'] = "Unchanged. Somebody has changed it since, so it stays $now" }
+                if ($actions.Contains('WinRM listener')) { $actions['WinRM'] = 'Unchanged, as that listener needs it' }
+                elseif (& $changed 'WinRM' $now $type) { $actions['WinRM'] = "Unchanged. Somebody has changed it since, so it stays $now" }
                 else {
                     if (-not $Preview) { Set-Service -Name WinRM -StartupType $type }
                     if ($status -eq 'Stopped') { $last.Add('Stop-Service -Name WinRM -Force') }
@@ -637,21 +669,15 @@ $remove = {
                 }
             }
             if ($before.ContainsKey('WinRM firewall group')) {
-                $last.Add("Remove-NetFirewallRule -Name 'WINRM-HTTP-In-TCP', 'WINRM-HTTP-In-TCP-PUBLIC' -ErrorAction SilentlyContinue")
+                $last.Add("Get-NetFirewallRule -Name 'WINRM-HTTP-In-TCP', 'WINRM-HTTP-In-TCP-PUBLIC' -ErrorAction SilentlyContinue | Remove-NetFirewallRule")
                 $actions['WinRM firewall group'] = "${verb}Remove the rules this script added"
             }
             $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
             if ($state) { $state.Dispose() }
             if ($state -and @($actions.Values | Where-Object { $_ -like 'Failed*' })) { $actions['Saved settings'] = 'Unchanged, as a setting is left. Run this again.' }
             elseif ($state) {
-                if (-not $Preview) {
-                    $hklm.DeleteSubKeyTree('SOFTWARE\HyperI\Wec')
-                    # The HyperI key goes with the last thing in it.
-                    $shared = $hklm.OpenSubKey('SOFTWARE\HyperI')
-                    $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
-                    if ($shared) { $shared.Dispose() }
-                    if ($empty) { $hklm.DeleteSubKey('SOFTWARE\HyperI', $false) }
-                }
+                # Last of all, so a run whose last steps fail can be repeated. The HyperI key goes with the last thing in it.
+                $last.Add("`$root = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64'); `$root.DeleteSubKeyTree('SOFTWARE\HyperI\Wec'); `$shared = `$root.OpenSubKey('SOFTWARE\HyperI'); if (`$shared -and -not (`$shared.SubKeyCount + `$shared.ValueCount)) { `$root.DeleteSubKey('SOFTWARE\HyperI', `$false) }")
                 $actions['Saved settings'] = "${verb}Remove"
             }
         }
@@ -669,8 +695,9 @@ $remove = {
         if ($process.Name -in 'wsmprovhost.exe', 'winrshost.exe') { $true; break }
         $id = $process.ParentProcessId
     }
-    if ($carried) {
-        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Start-Sleep -Seconds 5; $($last -join '; ')`"" } | Out-Null
+    if ($carried -and $last.Count -gt 1) {
+        $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"`$ErrorActionPreference = 'Stop'; Start-Sleep -Seconds 5; $($last -join '; ')`"" }
+        if ($started.ReturnValue) { throw "Windows didn't start the last steps, error $($started.ReturnValue). Run this again." }
     }
     else { foreach ($command in $last) { & ([scriptblock]::Create($command)) } }
 }

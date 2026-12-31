@@ -74,8 +74,11 @@ jobs:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
           git fetch --quiet origin main
-          # A re-run starts from the commit before the release's own.
-          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || git describe --tags --exact-match FETCH_HEAD 2>/dev/null || true)"
+          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          # A re-run starts from the commit before the release's own, which is main's newest unless something has merged since.
+          if [[ -z "${tag}" && "$(git rev-parse FETCH_HEAD^)" == "${GITHUB_SHA}" ]]; then
+            tag="$(git describe --tags --exact-match FETCH_HEAD 2>/dev/null || true)"
+          fi
           if [[ -z "${tag}" ]]; then
             echo "No release on this push."
             exit 0

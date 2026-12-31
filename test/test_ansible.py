@@ -184,6 +184,49 @@ OWN = [
         error="names webservers, which needs a host and one hyperi_profiles_webservers",
     ),
     case(
+        "two inventory groups with one AD group and other profiles",
+        WEC,
+        groups={
+            "web": {"hyperi_profiles_web": ["iis"]},
+            "tier0": {"hyperi_profiles_tier0": ["high"]},
+        },
+        host={"hyperi_ad_groups": {"web": r"CORP\All", "tier0": r"CORP\All"}},
+        error="web and tier0 have different profiles and one AD group",
+    ),
+    case(
+        "two inventory groups with one AD group and the same profiles",
+        WEC,
+        groups={
+            "web": {"hyperi_profiles_web": ["iis", "low"]},
+            "shop": {"hyperi_profiles_shop": ["low", "iis"]},
+        },
+        host={"hyperi_ad_groups": {"web": r"CORP\Web", "shop": r"CORP\Web"}},
+        profiles=["medium"],
+    ),
+    case(
+        "a profile for some servers on every host",
+        WEC,
+        groups={"all": {"hyperi_profiles_all": ["medium", "web"]}},
+        error="web reads logs only its own servers have",
+    ),
+    case(
+        "a profile for some servers on every host, with their AD group",
+        WEC,
+        groups={
+            "all": {"hyperi_profiles_all": ["medium", "web"]},
+            "shop": {"hyperi_profiles_shop": ["iis"]},
+        },
+        host={"hyperi_ad_groups": {"shop": r"CORP\Web"}},
+        profiles=["medium", "web"],
+    ),
+    case(
+        "an inventory group with events of its own and no AD group",
+        WEC,
+        groups={"db": {"hyperi_profiles_db": ["mssql"]}},
+        profiles=["medium"],
+        says="db has profiles with events of their own",
+    ),
+    case(
         "an AD group for a profile nobody made",
         WEC,
         host={"hyperi_wec_server_profile_groups": {"isi": r"CORP\Web servers"}},
@@ -259,8 +302,21 @@ OWN = [
         },
         policies={
             "managers": [f"Server=http://wec1{WEC_PATH}"],
-            "short": ["tier0", "bank-hosts"],
+            "short": ["bank-hosts", "tier0"],
         },
+    ),
+    case(
+        "a group with a profile that needs a policy and no AD group",
+        GPO,
+        groups={"bank": {"hyperi_profiles_bank": ["compliance"]}},
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": ["bank"]},
+    ),
+    case(
+        "a second set of group policies for a group",
+        GPO,
+        groups={"bank": {"hyperi_profiles_bank": ["compliance"]}},
+        beside={"hyperi_wef_gpo_profiles": ["compliance"]},
+        policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
     ),
     case(
         "script text settled for every host",
@@ -304,10 +360,11 @@ def play(role: str) -> list[dict[str, Any]]:
         {
             "ansible.builtin.debug": {
                 "msg": f"JOINED {{{{ {shown} | to_json | b64encode }}}} END"
-            }
+            },
+            "run_once": True,
         },
     ]
-    return [{"hosts": "host1", "gather_facts": False, "tasks": tasks}]
+    return [{"hosts": "all", "gather_facts": False, "tasks": tasks}]
 
 
 def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
@@ -323,6 +380,8 @@ def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
             for name, held in {**groups, given["os"]: {}}.items()
         },
     }
+    if "beside" in given:
+        top["hosts"]["host2"] = given["beside"]
     if "own" in given:
         top["vars"]["hyperi_windows_profiles"] = given["own"]
     (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
@@ -386,6 +445,7 @@ def test_a_host_gets_its_profiles_or_stops(
         assert given["error"] in " ".join(output.split())
         return
     assert code == 0, output
+    assert given.get("says", "") in " ".join(output.split())
     shown = re.search(r"JOINED (\S+) END", output)
     assert shown, output
     found = json.loads(base64.b64decode(shown[1]))

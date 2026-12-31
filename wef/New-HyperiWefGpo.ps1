@@ -105,7 +105,8 @@ With -RemoveFromHosts, remove the TLS check's log and its records too.
 
 .PARAMETER Uninstall
 Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
-linked in this domain or its sites, and can't see a link in another domain. With -AuditReplication,
+linked in this domain or its sites, and can't see a link in another domain. One that somebody has
+edited since stays, and the output names it. With -AuditReplication,
 -AuditDirectoryChanges or -DomainControllerReaders it undoes those in the domain too.
 
 .PARAMETER TlsCheckProfile
@@ -362,6 +363,12 @@ function Get-GpoVersion {
     return [int](Get-ADObject -Server $server -Identity "CN={$($Gpo.Id)},CN=Policies,CN=System,$($domain.DistinguishedName)" -Properties versionNumber).versionNumber
 }
 
+function Test-GpoEdited {
+    # Whether the GPO is somebody else's, or was edited since. One this script left halfway has no version in its mark.
+    param($Gpo)
+    return "$($Gpo.Description)" -notlike "*$MadeBy" -and "$($Gpo.Description)" -notlike "*$MadeBy*, version $(Get-GpoVersion -Gpo $Gpo)."
+}
+
 function Get-GpoLink {
     # The domain, OUs and sites a GPO is linked to.
     param($Gpo)
@@ -397,7 +404,8 @@ function Set-GpoPlan {
         Get-ChildItem -LiteralPath (Join-Path (Get-GpoFolder -Gpo $Gpo) 'Machine\Scripts\Startup') -File -ErrorAction SilentlyContinue | Where-Object { $scripts -notcontains $_.Name } | Remove-Item
         foreach ($key in $PolicyKeys) {
             $wanted = @($Plan | Where-Object { $_.Kind -eq 'Policy' -and $_.Key -eq $key } | ForEach-Object { $_.Name })
-            $there = @(try { Get-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop } catch { Write-Verbose "Nothing at $key`: $_" })
+            # A key the GPO doesn't have is an argument error, and any other means that nothing was read.
+            $there = @(try { Get-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop } catch [ArgumentException] { Write-Verbose "Nothing at $key`: $_" })
             # This run has just written there, so an empty answer is a failed read, and an old collector could stay unseen.
             if ($wanted -and -not $there) { throw "The values of '$($Gpo.DisplayName)' at $key can't be read back. Run this again." }
             foreach ($old in $there | Where-Object { $_.HasValue -and $wanted -notcontains $_.ValueName }) { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ValueName $old.ValueName | Out-Null }
@@ -424,6 +432,10 @@ if ($Uninstall) {
     $linked = @(foreach ($gpo in $made) { Get-GpoLink -Gpo $gpo | ForEach-Object { "'$($gpo.DisplayName)' is linked to $_" } })
     if ($other -or $linked) { throw "Nothing was deleted:`n$(($other + $linked) -join "`n")" }
     foreach ($gpo in $made) {
+        if (Test-GpoEdited -Gpo $gpo) {
+            [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; Action = 'Unchanged. Somebody has edited it since, so it stays. Delete it in Group Policy Management' }
+            continue
+        }
         if (-not $PSCmdlet.ShouldProcess($gpo.DisplayName, 'Delete GPO')) { continue }
         Remove-GPO -Server $server -Guid $gpo.Id
         [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; Action = 'Deleted' }
@@ -511,7 +523,7 @@ $held = @(foreach ($name in $plans.Keys) {
         if ($plans[$name].Current -or $UpdateLinked) { continue }
         $links = @(Get-GpoLink -Gpo $gpo)
         if ($links) { "'$name' holds other settings and is linked to $($links -join ' and '). With -UpdateLinked its hosts take the change at their next refresh." }
-        elseif ("$($gpo.Description)" -notlike "*$MadeBy" -and "$($gpo.Description)" -notlike "*$MadeBy*, version $(Get-GpoVersion -Gpo $gpo).") { "'$name' wasn't made by this script, or was edited since. -UpdateLinked replaces those settings, or give another -Prefix." }
+        elseif (Test-GpoEdited -Gpo $gpo) { "'$name' wasn't made by this script, or was edited since. -UpdateLinked replaces those settings, or give another -Prefix." }
     })
 if ($wef -and -not $TlsCheck -and (Get-GPO -Server $server -Name $tlsName -ErrorAction SilentlyContinue)) { Write-Warning "'$tlsName' stays as it is, as -Profiles doesn't name tls-check. To take the check off hosts, unlink that one and see -RemoveFromHosts." }
 if ($held) { throw "Nothing was changed:`n$($held -join "`n")" }

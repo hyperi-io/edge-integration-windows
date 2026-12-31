@@ -16,13 +16,14 @@ hyperi_wef_gpo_scripts: [high, jump, rd-gateway, sshd]
 hyperi_wef_gpo_needs: >-
   {{ ['compliance'] + ([] if hyperi_script_blocks | string != '' or hyperi_joined.profiles | intersect(hyperi_wef_gpo_scripts)
      else hyperi_wef_gpo_scripts) }}
-# The inventory groups whose own profiles need a group policy that these aren't.
+# The inventory groups whose own profiles need a group policy that neither these nor the play's other sets are.
 hyperi_wef_gpo_short: "{{ hyperi_wef_gpo_short_lines | default('', true) | split('\n') | select | list }}"
 hyperi_wef_gpo_short_lines: |-
-  {% for name in hyperi_ad_groups %}
-  {% set of = hostvars[groups[name] | default([]) | first | default(inventory_hostname)] %}
-  {% set asked = of['hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_')] | default([]) %}
-  {% if asked | difference(hyperi_joined.profiles) | intersect(hyperi_wef_gpo_needs) %}
+  {% set made = ansible_play_hosts_all | map('extract', hostvars, 'hyperi_wef_gpo_profiles') | select('defined') | flatten %}
+  {% for name in groups | difference(['all']) | sort %}
+  {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
+  {% set asked = groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | select('defined') | flatten | unique %}
+  {% if asked | difference(hyperi_joined.profiles + made) | intersect(hyperi_wef_gpo_needs) %}
   {{ name }}
   {% endif %}
   {% endfor %}

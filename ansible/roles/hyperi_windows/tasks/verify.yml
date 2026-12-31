@@ -23,7 +23,8 @@
           $Ansible.Changed = $false
           $checks = @(& $Path -Stage Host -Prefix $Prefix)
           $Ansible.Result = @($checks | ForEach-Object { "$($_.Result) $($_.Check): $($_.Detail)" })
-          $failed = @($checks | Where-Object { $_.Result -eq 'Fail' } | ForEach-Object { "$($_.Check): $($_.Detail)" })
+          # A host that has reached its collector and has no subscription sends nothing.
+          $failed = @($checks | Where-Object { $_.Result -eq 'Fail' -or $_.Check -eq 'Subscription' } | ForEach-Object { "$($_.Check): $($_.Detail)" })
           if ($failed) { throw ($failed -join "`n") }
         parameters:
           Path: "{{ hyperi_windows_dest }}\\wef\\Test-HyperiWefSetup.ps1"

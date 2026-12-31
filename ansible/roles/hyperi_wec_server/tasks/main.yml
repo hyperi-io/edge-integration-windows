@@ -47,7 +47,7 @@
   loop: "{{ hyperi_wec_server_ran.result | default([], true) | select('mapping') | list }}"
   loop_control:
     label: "{{ item.Step }}"
-  when: hyperi_wec_server_absent | bool and item.Action is match('Forgotten|Unchanged, (?!none)')
+  when: hyperi_wec_server_absent | bool and item.Action is match('Forgotten|Unchanged[.,] (?!none)')
 
 - name: Check the collector
   ansible.windows.win_powershell:

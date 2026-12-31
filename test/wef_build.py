@@ -84,6 +84,11 @@ def queries() -> list[Rule]:
     return sorted([*rules("collect"), TLS_QUERY], key=lambda rule: rule["query_id"])
 
 
+def selected(rule: Rule) -> set[tuple[str, str]]:
+    """Return the log and the test of each part of a query."""
+    return {(part["channel"], part["xpath"]) for part in rule["select"]}
+
+
 def lists() -> dict[str, list[Rule]]:
     """Return the queries of each list, by the end of its file's name."""
     found = queries()
@@ -91,7 +96,11 @@ def lists() -> dict[str, list[Rule]]:
     for at, level in enumerate(LEVELS):
         held = [rule for rule in found if {*LEVELS[: at + 1]} & {*rule["collect"]}]
         files[level] = [rule for rule in held if "without" not in rule]
-        files[f"no-sysmon-{level}"] = [rule for rule in held if "without" in rule]
+        # A host with no Sysmon is sent the level's own list too.
+        sent = set().union(*(selected(r) for r in files[level] if "suppress" not in r))
+        files[f"no-sysmon-{level}"] = [
+            rule for rule in held if "without" in rule and not selected(rule) <= sent
+        ]
     for service in profile_names.shared("services"):
         if "windows" in service["on"]:
             mine = {service["id"], *service["overlays"]}

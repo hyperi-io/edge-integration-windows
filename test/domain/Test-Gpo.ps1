@@ -107,7 +107,10 @@ if ($said -notlike "*'HyperI WEF client' wasn't made by this script, or was edit
 
 Assert-Same 'A policy for hosts to leave with' (& $script -RemoveFromHosts).Action 'Created'
 & $script @switches -DomainControllerReaders | Out-Null
-Assert-Same 'Removal' (((& $script -Uninstall @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Deleted Updated'
+$gone = & $script -Uninstall @switches -DomainControllerReaders
+Assert-Same 'Removal, the edited one' @($gone | Where-Object { $_.Action -like 'Unchanged. Somebody has edited it since*' }).DisplayName 'HyperI WEF client'
+Assert-Same 'Removal' ((($gone | Where-Object { $_.DisplayName -ne 'HyperI WEF client' }).Action | Sort-Object -Unique) -join ' ') 'Deleted Updated'
+Remove-GPO -Guid $client.Id
 if ((Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') -ne $before) { throw 'The removal left audit entries on the domain root' }
 Assert-Same 'GPOs left' @(Get-GPO -All | Where-Object { $_.DisplayName -like 'HyperI *' }).Count 0
 Assert-Same 'Second removal' @(& $script -Uninstall).Count 0

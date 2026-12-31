@@ -244,7 +244,9 @@ function Test-Endpoint {
     # Windows lists the policies it filtered out here too.
     $applied = @(Get-CimInstance -Namespace root/rsop/computer -ClassName RSOP_GPO -ErrorAction SilentlyContinue | Where-Object { $_.enabled -and $_.filterAllowed -and -not $_.accessDenied } | ForEach-Object { $_.name })
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
+        $another = @($applied | Where-Object { $_ -like '* audit policy' }) -join ', '
         if ($applied -contains $name) { New-Check "GPO $name" Pass 'Applied' }
+        elseif ($name -like '* audit policy' -and $another) { New-Check "GPO $name" Warn "Not applied, and $another is. That is right where several collectors share one audit policy." }
         else { New-Check "GPO $name" Fail 'Not applied. Check that it is linked to this host''s OU and that no filter leaves this host out, then run gpupdate /force.' }
     }
 
@@ -301,6 +303,7 @@ function Test-Endpoint {
     }
 
     if ($collectors.Count -and -not $made) { New-Check 'Subscription' Warn 'The log has no event 100 to 103, so nothing shows that a collector gave this host a subscription.' }
+    elseif ($collectors.Count -and -not @($made | Group-Object { $_.Properties[0].Value } | Where-Object { $_.Group[0].Id -ne 103 })) { New-Check 'Subscription' Warn 'This host has left every subscription it had (event 103), so it sends nothing.' }
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]

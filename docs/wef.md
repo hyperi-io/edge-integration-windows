@@ -79,7 +79,7 @@ Three switches of `New-HyperiWefGpo.ps1` change the domain and not a GPO. Withou
 
 ## Several collectors
 
-`New-HyperiWefGpo.ps1 -SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host sends all its events to every one of them. They share no load. To share it, give each collector its own client GPO linked to its share of the hosts. Run the script once for each with another `-Prefix` and leave the second audit policy GPO unlinked. The host check with that `-Prefix` then says the audit policy GPO isn't applied, which is expected.
+`New-HyperiWefGpo.ps1 -SubscriptionManager` takes several values, each in its own quotes: `'Server=<first>,Refresh=60', 'Server=<second>,Refresh=60'`. Each host sends all its events to every one of them. They share no load. To share it, give each collector its own client GPO linked to its share of the hosts. Run the script once for each with another `-Prefix` and leave the second audit policy GPO unlinked. The host check with that `-Prefix` then warns that the other audit policy is the one applied.
 
 When a group policy changes a host's list of collectors, the host drops its subscriptions to every collector and makes them again (the ones that didn't change included). Whether that repeats or loses events is untested.
 

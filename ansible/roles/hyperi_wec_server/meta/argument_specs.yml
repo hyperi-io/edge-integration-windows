@@ -32,7 +32,7 @@ argument_specs:
         type: bool
         default: false
       hyperi_wec_server_dest:
-        description: Where the installer goes. Only administrators can write under Program Files.
+        description: Where the installer goes. A folder for this role alone, as a removal deletes what is in it. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\WecServer'
       hyperi_ad_groups:
         description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.

@@ -7,6 +7,33 @@ hyperi_wec_server_would: >-
   {{ ansible_check_mode and hyperi_wec_server_ran.host_out | default('')
   is search('(?m)^What if: (?!Performing the operation .\w+ Alias)') }}
 hyperi_wec_server_absent: "{{ hyperi_wec_server_state == 'absent' }}"
+# What each profile has a collector send, and which of them go to an AD group alone.
+hyperi_wec_server_known: "{{ (lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/wef/hyperi-profiles.json') | from_json).profiles }}"
+hyperi_wec_server_levels: "{{ (lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/wef/hyperi-profiles.json') | from_json).levels }}"
+hyperi_wec_server_left: "{{ hyperi_joined.leave_out | map('extract', hyperi_wec_server_known) | select('defined') | flatten }}"
+hyperi_wec_server_given: >-
+  {{ hyperi_wec_server_pairs | map('split', '=') | map('first') | difference(hyperi_wec_server_levels + ['no-sysmon'])
+     | map('extract', hyperi_wec_server_known) | select('defined') | flatten + ['ad-ds', 'dns-server', 'tls-check'] }}
+# The profiles every host has whose events only some servers have, and no AD group says which. The installer stops at them.
+hyperi_wec_server_open: "{{ hyperi_wec_server_open_lines | default('', true) | split('\n') | select | list }}"
+hyperi_wec_server_open_lines: |-
+  {% for name in hyperi_joined.profiles | difference(hyperi_wec_server_levels) %}
+  {% set lists = hyperi_wec_server_known[name] | default([]) | difference(hyperi_wec_server_left) %}
+  {% if lists and not lists | intersect(hyperi_wec_server_given) %}
+  {{ name }}
+  {% endif %}
+  {% endfor %}
+# The inventory groups of this OS with events of their own and no AD group to send them by.
+hyperi_wec_server_unsent: "{{ hyperi_wec_server_unsent_lines | default('', true) | split('\n') | select | list }}"
+hyperi_wec_server_unsent_lines: |-
+  {% for name in groups | difference(hyperi_ad_groups | list + ['all']) | sort %}
+  {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
+  {% set asked = groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | select('defined') | flatten | unique %}
+  {% set more = asked | difference(hyperi_joined.profiles) %}
+  {% if more | intersect(hyperi_wec_server_levels) or more | difference(hyperi_wec_server_levels) | map('extract', hyperi_wec_server_known) | select('defined') | flatten %}
+  {{ name }}
+  {% endif %}
+  {% endfor %}
 hyperi_wec_server_pairs: "{{ hyperi_wec_server_lines | default('', true) | split('\n') | select | list }}"
 # profile=group for each AD group, one a line.
 hyperi_wec_server_lines: |-

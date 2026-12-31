@@ -454,12 +454,13 @@ BeforeDiscovery {
             Trigger = {
                 param($t)
                 $path = Join-Path $env:TEMP "$($t.Marker).dll"
-                Add-Type -TypeDefinition "public class $($t.Marker) { }" -OutputAssembly $path
+                # A Windows library with one more byte is in no catalogue. Sysmon logs no event 7 for a .NET one loaded this way.
+                [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes("$env:SystemRoot\System32\dpapi.dll") + [byte]0)
                 # It loads the file, finds nothing to register and exits.
                 Start-Process -FilePath "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', "`"$path`"" -WindowStyle Hidden -Wait
                 Remove-Item -LiteralPath $path
             }
-            Match   = { param($t) $t.Event.ImageLoaded -like "*\$($t.Marker).dll" }
+            Match   = { param($t) $t.Event.ImageLoaded -like "*\$($t.Marker).dll" -and $t.Event.RuleName -like '*T1574.001*' }
         }
         @{
             Name    = 'remote support tool, by its file name'

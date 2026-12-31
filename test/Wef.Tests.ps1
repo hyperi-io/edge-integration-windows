@@ -359,6 +359,7 @@ Describe 'Test-HyperiWefSetup' {
         finally { Remove-Item -LiteralPath $policy -Force }
         $forwarding = $result | Where-Object { $_.Check -eq 'Forwarding' }
         $forwarding.Result | Should -Be $Expected -Because $forwarding.Detail
+        @($result | Where-Object { $_.Check -eq 'Subscription' }).Count | Should -Be ([int]($What -eq 'one the host has left since'))
         if ($What -like 'a certificate*') { ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' }
     }
 
@@ -1196,6 +1197,24 @@ Describe 'Collector on Windows Server 2019 and later' {
         finally { & $installer -Confirm:$false | Out-Null }
     }
 
+    It 'keeps a subscription that works until the one that replaces it does' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        # No subscription is active here, as this runner has no domain.
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef-urgent') { 'Subscription: hyperi-wef-urgent'; 'RunTimeStatus: Active'; return }
+            & "$env:SystemRoot\System32\wecutil.exe" @args
+            if ($args[0] -eq 'ss') { & cmd.exe /c exit 15080 }
+        }
+        try { $steps = & $installer -DeliveryMode Normal -Confirm:$false }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        try {
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Change, saved but not active*'
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-urgent' }).Action | Should -BeLike 'Unchanged, as another one failed or is not active*'
+            @(& wecutil.exe es) | Should -Contain 'hyperi-wef-urgent'
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+    }
+
     It 'removes what it made, and puts the rest back once no other subscription is left' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         $other = Join-Path $TestDrive 'other.xml'
@@ -1275,12 +1294,62 @@ Describe 'Collector on Windows Server 2019 and later' {
             ($steps | Where-Object { $_.Step -eq 'URL ACL http://+:5985/wsman/' }).Action | Should -BeLike 'Failed: *The parameter is incorrect.*'
             ($steps | Where-Object { $_.Step -eq 'Saved settings' }).Action | Should -BeLike 'Unchanged, as a setting is left*'
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' | Should -BeTrue
+            # The grant was gone and not back, which is no change of somebody's.
+            $steps = & $installer -Uninstall -Confirm:$false
+            ($steps | Where-Object { $_.Step -eq 'URL ACL http://+:5985/wsman/' }).Action | Should -Be 'Put back'
+            (& netsh.exe http show urlacl url=http://+:5985/wsman/) -join "`n" | Should -Match 'S-1-5-80-569256582|WinRM'
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
         }
         finally {
-            Remove-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' -Recurse -Force
+            Remove-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' -Recurse -Force -ErrorAction SilentlyContinue
             foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
+                & netsh.exe http delete urlacl "url=$url" | Out-Null
                 & netsh.exe http add urlacl "url=$url" 'sddl=D:(A;;GX;;;S-1-5-80-569256582-2953403351-2909559716-1301513147-412116970)' | Out-Null
             }
+            & $installer -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'keeps its notes where one of its last steps fails, and finishes the next time' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain -ErrorAction SilentlyContinue | Out-Null
+        Set-Item -Path 'function:Remove-NetFirewallRule' -Value { throw 'Access is denied.' }
+        try { $steps = & $installer -Uninstall -Confirm:$false }
+        finally { Remove-Item -Path 'function:Remove-NetFirewallRule' }
+        try {
+            $steps | Where-Object { $_.Action -eq 'Failed: Access is denied.' } | Should -Not -BeNullOrEmpty -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' | Should -BeTrue
+            $steps = & $installer -Uninstall -Confirm:$false
+            $why = $steps | Format-Table Step, Action -AutoSize | Out-String -Width 250
+            $steps | Where-Object { $_.Action -match 'Failed|Somebody' } | Should -BeNullOrEmpty -Because $why
+            Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because $why
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+    }
+
+    It 'leaves a WinRM listener somebody has added since, with WinRM running' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        $http = { @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*+HTTP' }) }
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        # A server with no listener of its own.
+        $type = (Get-Service -Name WinRM).StartType
+        Start-Service -Name WinRM
+        Get-WSManInstance -ResourceURI winrm/config/Listener -Enumerate | Where-Object { $_.Transport -eq 'HTTP' } | ForEach-Object { Remove-WSManInstance -ResourceURI winrm/config/Listener -SelectorSet @{ Address = $_.Address; Transport = 'HTTP' } }
+        Stop-Service -Name WinRM -Force
+        & $installer -Confirm:$false | Out-Null
+        New-WSManInstance -ResourceURI winrm/config/Listener -SelectorSet @{ Address = 'IP:127.0.0.1'; Transport = 'HTTP' } -ValueSet @{ Port = '5999' } | Out-Null
+        try {
+            $steps = & $installer -Uninstall -Confirm:$false
+            $why = $steps | Format-Table Step, Action -AutoSize | Out-String -Width 250
+            ($steps | Where-Object { $_.Step -eq 'WinRM listener' }).Action | Should -BeLike 'Unchanged. Somebody has added or changed it since*127.0.0.1+HTTP*' -Because $why
+            (& $http).PSChildName | Should -Be 'IP:127.0.0.1+HTTP' -Because $why
+            (Get-Service -Name WinRM).Status | Should -Be 'Running' -Because $why
+        }
+        finally {
+            Remove-WSManInstance -ResourceURI winrm/config/Listener -SelectorSet @{ Address = 'IP:127.0.0.1'; Transport = 'HTTP' }
+            Stop-Service -Name WinRM -Force
+            Set-Service -Name WinRM -StartupType $type
             & $installer -Confirm:$false | Out-Null
         }
     }
@@ -1293,8 +1362,9 @@ Describe 'Collector on Windows Server 2019 and later' {
             $why = $steps | Format-Table Step, Action -AutoSize | Out-String -Width 250
             $steps | Where-Object { $_.Action -like 'Failed*' } | Should -BeNullOrEmpty -Because $why
             $steps.Step | Should -Contain 'Saved settings' -Because $why
-            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
-            for ($i = 0; $i -lt 60 -and (Get-Service -Name WinRM).Status -ne 'Stopped'; $i++) { Start-Sleep -Seconds 1 }
+            # The notes go last.
+            for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'); $i++) { Start-Sleep -Seconds 1 }
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse -Because $why
             (Get-Service -Name WinRM).Status | Should -Be 'Stopped' -Because $why
         }
         finally {
