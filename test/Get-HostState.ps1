@@ -9,8 +9,8 @@ param()
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-# Windows makes a service and a task of its own for each sign-in.
-Get-CimInstance -ClassName Win32_Service | Where-Object { $_.Name -notmatch '_[0-9a-f]{4,}$' } | ForEach-Object { "service $($_.Name) $($_.StartMode)" }
+# Windows makes a service and a task of its own for each sign-in, and switches BITS and TrustedInstaller between automatic and manual.
+Get-CimInstance -ClassName Win32_Service | Where-Object { $_.Name -notmatch '_[0-9a-f]{4,}$|^(BITS|TrustedInstaller)$' } | ForEach-Object { "service $($_.Name) $($_.StartMode)" }
 Get-Service -Name Wecsvc, WinRM | ForEach-Object { "running $($_.Name) $($_.Status)" }
 & schtasks.exe /query /fo csv /nh | ConvertFrom-Csv -Header Name, Next, Status | Where-Object { $_.Name -like '\*' -and $_.Name -notlike '\Microsoft\*' } | ForEach-Object { "task $($_.Name)" }
 Get-WinEvent -ListLog * -ErrorAction SilentlyContinue | ForEach-Object { "log $($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
