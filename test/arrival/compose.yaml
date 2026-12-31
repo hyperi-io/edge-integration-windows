@@ -24,7 +24,7 @@ services:
       timeout: 10s
       retries: 20
 
-  # The receiver doesn't make its bookmark topic for itself.
+  # The receiver waits for its topics and makes none.
   topics:
     image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
     network_mode: host
@@ -33,10 +33,9 @@ services:
       - /bin/sh
       - -c
       - >-
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists
-        --topic dfe_receiver_wec_bookmarks --config cleanup.policy=compact --config delete.retention.ms=86400000
-        && /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists
-        --topic dfe_receiver_dlq
+        make() { /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic "$$@"; };
+        make main_land && make dfe_receiver_dlq &&
+        make dfe_receiver_wec_bookmarks --config cleanup.policy=compact --config delete.retention.ms=86400000
 
   receiver:
     # The first version with Windows event collection.
