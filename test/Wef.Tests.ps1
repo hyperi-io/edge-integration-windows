@@ -721,7 +721,8 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             'Get-GPRegistryValue'      = {
                 $key = $args[5] -replace $PolicyRoot
                 $held = @($GpoStandIn.Values | Where-Object { $_ -like "$key *" })
-                if (-not $held) { throw 'The key holds nothing' }
+                if ($GpoStandIn['Broken']) { throw 'The RPC server is unavailable' }
+                if (-not $held) { throw (New-Object ArgumentException 'The key holds nothing') }
                 $held | ForEach-Object { [pscustomobject]@{ ValueName = ($_.Substring($key.Length + 1) -split ' ')[0]; HasValue = $true } }
             }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
@@ -898,6 +899,10 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
 
         It 'finishes one that a run left halfway' {
             $script:Client.Description = $script:Client.Description -replace ' Contents .*'
+            $GpoStandIn['Broken'] = $true
+            try { { & $script:MakeAgain } | Should -Throw 'The RPC server is unavailable' }
+            finally { $GpoStandIn.Remove('Broken') }
+            $script:Client.Description | Should -Not -BeLike '* Contents *' -Because 'nothing says what it holds until it could be read'
             (& $script:MakeAgain).Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
         }
 
@@ -925,7 +930,13 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             { & $script:GpoScript -Uninstall -Prefix 'Again' } | Should -Throw "Nothing was deleted:*wasn't made by this script*"
             $GpoStandIn.Made.Count | Should -Be $made
             $script:Client.Description = $kept
-            (& $script:GpoScript -Uninstall -Prefix 'Again').Action | Should -Be 'Deleted', 'Deleted', 'Deleted'
+            $GpoStandIn.Objects["$($script:Client.Id)"].versionNumber += 1
+            $actions = (& $script:GpoScript -Uninstall -Prefix 'Again').Action
+            $actions[0, 2] | Should -Be 'Deleted', 'Deleted'
+            $actions[1] | Should -BeLike 'Unchanged. Somebody has edited it since*'
+            $GpoStandIn.Made.Count | Should -Be ($made - 2)
+            $GpoStandIn.Objects["$($script:Client.Id)"].versionNumber -= 1
+            (& $script:GpoScript -Uninstall -Prefix 'Again').Action | Should -Be 'Deleted'
             $GpoStandIn.Made.Count | Should -Be ($made - 3)
             & $script:GpoScript -Uninstall -Prefix 'Again' | Should -BeNullOrEmpty
         }

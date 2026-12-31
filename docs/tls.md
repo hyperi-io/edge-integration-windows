@@ -57,9 +57,9 @@ For a domain, create a GPO that runs the installer at startup:
 
 `-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run the same command from the new release with `-UpdateLinked`. Name the TLS profile again, as a run without one goes back to `cnsa2`. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
-To remove it, unlink the GPO first, as a startup puts the check back. The GPO that `New-HyperiWefGpo.ps1 -RemoveFromHosts -Profiles tls-check` makes then takes it off each host at a restart. On one host, run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. The log stays, as it can hold the only copy of the results. The output's `Kept` says how many records there are. While the host still forwards, a collector gets the ones it hasn't had. Add `-Purge` to remove them too. Windows holds the account's user folder and a purged log's empty file until a restart. Run the uninstall again after one to delete them.
+To remove it, unlink the GPO first, as a startup puts the check back. Then run `New-HyperiWefGpo.ps1 -RemoveFromHosts -Profiles tls-check` and link the GPO it makes. Each host removes the check at its next restart. On one host, run `.\Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. The log stays, as it can hold the only copy of the results. The output's `Kept` says how many records there are. While the host still forwards, a collector gets the ones it hasn't had. Add `-Purge` to remove them too. Windows holds the account's user folder and a purged log's empty file until a restart. Run the uninstall again after one to delete them.
 
-To see every result for a host, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-TlsCheckProfile cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
+To see every result for a host, run `.\Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-TlsCheckProfile cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
 
 ## What it reads
 
@@ -109,7 +109,7 @@ The log has three kinds of record:
 
 Between daily runs an unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout of [record.schema.json](../shared/compliance/schema/record.schema.json). `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver how often to expect a summary. Alert after a few missed ones, as a host with the check removed sends no more records.
 
-To collect the log, name `tls-check` in `-Profiles` on every run of `Install-HyperiWecServer.ps1`, beside the level the collector has. It adds a subscription of its own, `hyperi-wef-tls-check`. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-tls-check.xml`.
+To collect the log, name `tls-check` in `-Profiles` on every run of `Install-HyperiWecServer.ps1`, beside the level the collector has. It adds a subscription of its own, `hyperi-wef-tls-check`, which hosts send to in batches of up to 2 hours. Allow for that in an alert on missed summaries. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check's log can't join and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-tls-check.xml`.
 
 ## What stops misuse
 

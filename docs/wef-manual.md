@@ -34,7 +34,7 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 4. Under Preferences, Control Panel Settings, Services, add a service: startup Automatic, service name `WinRM`, service action Start service. It starts WinRM at the next policy refresh, where System Services would wait for a restart.
 
    ![The WinRM service item](images/manual/client-service.png)
-5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup, choose the PowerShell Scripts tab and add `wef/Set-HyperiWefHost.ps1`. It turns on three logs Windows ships off and lets Event Log Readers read two more, see [What the GPOs set](wef.md#what-the-gpos-set). It keeps a note of what each one was, so a host can be put back. Registry preferences would stay on the host after the GPO goes.
+5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup. On the PowerShell Scripts tab, add `wef/Set-HyperiWefHost.ps1`. It turns on three logs Windows ships off and lets Event Log Readers read two more, see [What the GPOs set](wef.md#what-the-gpos-set). It keeps a note of what each one was, so a host can be put back. Registry preferences would stay on the host after the GPO goes.
 6. Under Policies, Administrative Templates, Windows Components, Event Log Service, Security, enable "Specify the maximum log file size (KB)" and set 196608. That is 192 MB. Skip this where hosts have a larger log, as the policy would shrink it.
 
 The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.
@@ -72,8 +72,8 @@ On a domain member server, at an elevated prompt:
 
    - `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes.
    - `hyperi-wef.xml` delivers the rest every 2 hours, as Microsoft advises for large estates.
-   - `hyperi-wef-ad-ds` and `hyperi-wef-dns-server` files are for Domain Controllers alone.
-   - `-ProfileGroups` adds files for [each kind of server](wef-servers.md) you name, such as `hyperi-wef-iis.xml` for your web servers' group.
+   - `hyperi-wef-ad-ds` and `hyperi-wef-dns-server` files are for Domain Controllers, and for a group you name for them.
+   - `-ProfileGroups` adds files for [each kind of server](wef-servers.md) you name, such as `hyperi-wef-iis.xml` for your web servers' group. A query every host sends already is in none of them.
    - Each has an `-urgent` file, an ordinary one or both, as its queries need.
 
    The first two are source-initiated and allow Domain Computers and Domain Controllers.

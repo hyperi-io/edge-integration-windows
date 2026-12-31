@@ -55,9 +55,7 @@ Roll out in stages: a few test hosts, then servers, then workstations, then doma
 
 ## Running it again, and removal
 
-Both scripts can run any number of times, and a second run changes only what differs.
-
-`New-HyperiWefGpo.ps1` writes a mark in each GPO's comment, with the version it left. What a run does depends on the GPO it finds:
+Both scripts can run any number of times. A second run changes only what differs. `New-HyperiWefGpo.ps1` writes a mark in each GPO's comment, with the version it left. What a run does depends on the GPO it finds:
 
 | The GPO | A run |
 |---|---|
@@ -66,9 +64,9 @@ Both scripts can run any number of times, and a second run changes only what dif
 | Holds something else and is linked | stops, and changes it with `-UpdateLinked` |
 | Was edited by hand, or isn't this script's | stops, and replaces those settings with `-UpdateLinked` |
 
-A stopped run changes none of them. Hosts take an update to a linked GPO at their next refresh, so `-UpdateLinked` belongs in your change window. The same settings have to be given each time, as a run without `-SecurityLogSizeMB` puts its default back.
+A run that stops here changes none of them. One that fails later has changed some, and the next run finishes it. Hosts take an update to a linked GPO at their next refresh, and to a start-up script at their next restart. So `-UpdateLinked` belongs in your change window. The same settings have to be given each time, as a run without `-SecurityLogSizeMB` puts its default back.
 
-Removing it all is [five steps](deploying.md#removing-it), as a host keeps some settings after a GPO goes. `New-HyperiWefGpo.ps1 -Uninstall` deletes the GPOs it made, and none while one is still linked. `Install-HyperiWecServer.ps1 -Uninstall` removes the HyperI subscriptions and puts the collector's services, firewall rules and log size back, unless other subscriptions use them.
+Removing it all is [five steps](deploying.md#removing-it), as a host keeps some settings after a GPO goes. `New-HyperiWefGpo.ps1 -Uninstall` deletes the GPOs it made, and none while one is still linked. `Install-HyperiWecServer.ps1 -Uninstall` removes the subscriptions it made and puts the collector's services, firewall rules and log size back, unless other subscriptions use them.
 
 ## Domain changes
 
@@ -85,13 +83,13 @@ When a group policy changes a host's list of collectors, the host drops its subs
 
 ## What the GPOs set
 
-The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first. A subcategory with no row in the file goes off unless another GPO sets it. `compliance` in `-Profiles` adds `wef/hyperi-windows-audit-policy-compliance.csv`: what the DISA STIGs and CIS benchmarks ask for and no event list reads.
+The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces subcategory settings over the legacy audit categories. Windows clears a host's own audit settings first. A subcategory with no row in the file goes off unless another GPO sets it. `compliance` in `-Profiles` adds `wef/hyperi-windows-audit-policy-compliance.csv`, which is what the DISA STIGs and CIS benchmarks ask for beyond that. Its row takes the place of the first file's for the same subcategory.
 
 The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
 
 It runs `Set-HyperiWefHost.ps1` when a host starts. That turns on the DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. It lets Event Log Readers read the SMBClient Operational and SMBServer Audit logs, which Windows ships without that access. It notes what each log was, and `-Uninstall` puts it back. DNS-Client Operational stays off, because it logs every lookup.
 
-With `high` or `jump` in `-Profiles`, or with `-ScriptBlocks true`, it has PowerShell log the text of every script and gives that log 64 MB (`-PowerShellLogSizeMB`). A script can hold a password. `-CommandLines true` puts the command line in event 4688, for hosts without Sysmon. A command line can hold one too.
+With `high`, `jump`, `sshd` or `rd-gateway` in `-Profiles`, or with `-ScriptBlocks true`, it has PowerShell log the text of every script and gives that log at least 64 MB (`-PowerShellLogSizeMB`). A script can hold a password. `-CommandLines true` puts the command line in event 4688 on every host the GPO reaches, which one without Sysmon needs. A command line can hold a password too.
 
 A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. The client GPO's start-up script gives the Security log 192 MB, about 11 hours at 5 KB a second, and leaves a larger one as it is. Windows ships it at 20 MB, about 70 minutes. `-SecurityLogSizeMB` sets another size, and 0 leaves each host its own. For a longer outage, multiply the busiest rate by the outage and add half again.
 
@@ -108,7 +106,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 - Event 104: the host reached the subscription manager. Windows doesn't write one each time.
 - Event 100: it created the subscription, so it reached a collector.
 - Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the WEF client GPO applied. A host that sends everything but Security events needs that restart. A domain controller needs `-DomainControllerReaders` before it.
-- Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` again. For `hyperi-wef-tls-check`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
+- Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` from the newest release with the same settings as before. For `hyperi-wef-tls-check`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
 - Event 103: it left the subscription.
 - Event 105: it couldn't reach the subscription manager. The message gives the address and an error code. Code 5 (access denied) usually means the subscription doesn't allow the host's group.
 - Event 107: it has no certificate from the CA that `IssuerCA` names and doesn't use that address.

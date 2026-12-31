@@ -19,7 +19,7 @@ Where each 2.x part went:
 |---|---|---|
 | WEF event selections, default and basic | The low, medium and high levels and each server's list in `wef/`, with domain controller auditing added | Migrated |
 | Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
-| Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron, the ACSC and the 2.x config, plus overlays. See [Sysmon](sysmon.md) | Migrated |
+| Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron and the ACSC, plus overlays. See [Sysmon](sysmon.md) | Migrated |
 | Sysmon deploy script and bundled `Sysmon64.exe` | `sysmon/Install-HyperiSysmon.ps1`, which downloads Sysmon from Microsoft and never ships it, deployed by Configuration Manager, Intune or Ansible. See [Deploying](deploying.md) | Migrated |
 | WEF procedure (PDF): the audit and WEF client group policies | `wef/New-HyperiWefGpo.ps1` and the setup window, and [Setting up WEF by hand](wef-manual.md) in place of the PDF | Migrated, lab test pending |
 | WEF procedure (PDF): building a Windows WEC server | EdgeStream Hub is the WEF collector | Replaced |
@@ -33,10 +33,10 @@ hyperi-agent and the Linux, macOS and Windows integrations each grew by themselv
 
 | Script | Was | Now |
 |---|---|---|
-| Sysmon | `-ConfigPath` with a level's file | `-Profiles low`, `medium` or `high` |
+| Sysmon | `-ConfigPath` with a level's file | `-Profiles low`, `medium` or `high`. `-ConfigPath` takes a config of your own |
 | Sysmon | `-Overlay dc`, `webserver`, `sql` | `-Profiles directory`, `web`, `database` |
 | Sysmon | `-DnsTier full` | `-Profiles dns-lookups` |
-| Sysmon | `-DnsTier targeted`, `standard` | What low and medium log, without Java's lookups at low |
+| Sysmon | `-DnsTier targeted`, `standard` | What low and medium log |
 | Sysmon | `-AttackLabels on`, `off` | `-AttackLabels true`, `false` |
 | Collector | `-Level` | `-Profiles` |
 | Collector | `-DnsServerGroup <group>` | `-ProfileGroups 'dns-server=<group>'` |
@@ -48,7 +48,7 @@ hyperi-agent and the Linux, macOS and Windows integrations each grew by themselv
 | TLS check | `-ProfileName`, `-ProfilePath` | `-TlsCheckProfile`, `-TlsCheckProfilePath` |
 | Collector identity | `-Remove` | `-Uninstall` |
 
-The subscriptions `hyperi-wef-dc`, `-webserver`, `-sql` and `-tls` are now named after the profile, such as `hyperi-wef-iis`. A run of the collector script removes the old ones.
+The subscriptions `hyperi-wef-dc`, `-webserver`, `-sql` and `-tls` are now named after the profile, such as `hyperi-wef-iis`. A run of the collector script removes the old ones it made.
 
 The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.windows` collection](deploying.md#ansible):
 
@@ -61,7 +61,7 @@ The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.window
 | `hyperi_sysmon_use_builtin` | `hyperi_windows_use_built_in` |
 | `hyperi_sysmon_state`, `_dest` | `hyperi_windows_state`, `_dest` |
 
-Two things work differently as well:
+Two things work differently:
 
 - No installer remembers a choice. The ATT&CK labels and the noise filter are what the run asks for, so the command or the inventory says what a host has.
 - Removing any part but Sysmon puts back what it changed, see [Removing it](deploying.md#removing-it).

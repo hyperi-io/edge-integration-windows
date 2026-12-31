@@ -24,7 +24,7 @@ Give the keytab to the collector's admin and delete your copy. Another run makes
 
 The keytab holds `host/<collector FQDN>@<REALM>` alone. The collector must accept as that principal. Hosts ask for `http/` tickets and the same key decrypts them. In OpenWEC that is `service_principal_name = "host/wec.example.com@EXAMPLE.COM"`. An `http/` name stops it starting.
 
-To take the account away, run it with `-Uninstall -CollectorFqdn wec.example.com`. It leaves an account it didn't make or that something else uses.
+To take the account away, run it with `-Uninstall -CollectorFqdn wec.example.com`. It leaves an account it didn't make, and one with other service names, group memberships or delegation. It can't see another program that signs in with the same account, so check that first.
 
 ## Kerberos inside HTTPS
 
@@ -41,7 +41,7 @@ This is for a Linux collector, which makes its key from an account's password.
 - It returns what the collector's admin types in: the realm, the account, the salt, the names, the hosts that may send (`Hosts`) and `CheckValue`, 8 hex digits of an HMAC-SHA384 under the key. A collector that shows the same digits was given the same password, realm and account. Keep the digits, as `-Check` can't show them again.
 - Matching digits don't prove the salt. Active Directory can keep another one for an account that was renamed or has a userPrincipalName. `-Check` warns of both.
 
-Moving a collector from a keytab stops its hosts signing in until it has the password. Delete the old account with `-Uninstall`, run the script with `-PasswordFile`, then give the collector the password.
+Moving a collector from a keytab stops its hosts signing in until it has the password. Run the script with `-Uninstall -CollectorFqdn <name>`, then with `-CollectorFqdn <name> -PasswordFile <file>`. Then give the collector the password.
 
 ### Change the password
 

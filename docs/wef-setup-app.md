@@ -2,9 +2,9 @@
 
 `wef\Start-HyperiWefSetup.ps1` opens a window over the WEF scripts. Each tab runs one script with the values filled in, and shows its output. Run it from an admin workstation, Windows 11 included, as a user who can create GPOs and administer the collectors. It needs the ActiveDirectory and GroupPolicy modules, and step 2 shows which are missing. A Linux collector's keytab needs `ktpass` as well.
 
-Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
+Every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
 
-Note: the GPO tab creates the GPOs unlinked, two by default and a third with `tls-check`. Linking them to an OU is your change-board step, outside the app.
+The GPO tab creates two GPOs, and a third with `tls-check`. It links none. Linking them to an OU is your change-board step, outside the app.
 
 ## Steps
 
@@ -18,7 +18,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default and a third with `tl
 
    ![Collector choice and prerequisites](images/setup-app/windows-header.png)
 
-3. On **Windows collector**, tick the collector servers, or type their names. **Every host sends** takes a level, see [Delivery and format](wef-events.md#delivery-and-format), and `tls-check` for the hourly [TLS check](tls.md). **AD groups that send more** takes [each kind of server](wef-servers.md) and its group. Give all of them on every run, as a run without one removes its subscription.
+3. On **Windows collector**, tick the collector servers or type their names. **Every host sends** takes a level, see [Delivery and format](wef-events.md#delivery-and-format), and `tls-check` for the hourly [TLS check](tls.md). **AD groups that send more** takes [each kind of server](wef-servers.md) and its group. Give all of them on every run, as a run without one removes its subscription.
 
    ![Windows collector tab](images/setup-app/1-windows-windows-collector-fields.png)
 
@@ -26,7 +26,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default and a third with `tl
 
    ![Windows collector output](images/setup-app/1-windows-windows-collector-output.png)
 
-5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers. In **Profiles**, `tls-check` adds the GPO for the TLS check with its default profile. Where the first two GPOs exist, or for a profile of your own, [run the script](tls.md#install-it) instead.
+5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers. In **Profiles**, `tls-check` adds the GPO for the TLS check with its default profile. Where a linked GPO would change, or for a TLS profile of your own, [run the script](tls.md#install-it) instead.
 
    ![Group policy tab](images/setup-app/2-windows-group-policy-fields.png)
 

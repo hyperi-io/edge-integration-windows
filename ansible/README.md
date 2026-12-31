@@ -1,11 +1,11 @@
 # hyperi.windows
 
-Three Ansible roles for Windows event collection:
+Ansible roles for Windows event collection:
 
-| Role | What it sets up |
+| Role | Sets up |
 |---|---|
-| `hyperi_windows` | Sysmon and the hourly TLS check on each host |
+| `hyperi_windows` | Sysmon on each host, and the TLS check where its profiles name `tls-check` |
 | `hyperi_wec_server` | The Windows event collector and its subscriptions |
-| `hyperi_wef_gpo` | The group policies that have hosts send, unlinked |
+| `hyperi_wef_gpo` | The group policies that set auditing and forwarding. It links none |
 
-`ansible-playbook hyperi.windows.fleet` runs all three. The settings, an example inventory and how to update or remove are in [Deploying to a fleet](https://github.com/hyperi-io/edge-integration-windows/blob/main/docs/deploying.md).
+`ansible-playbook -i <inventory> hyperi.windows.fleet` runs all three, each on its own inventory group: `windows`, `windows_collectors` and `windows_gpo`. Sysmon needs `hyperi_windows_accept_eula: true`, which accepts Microsoft's licence terms. [Deploying](https://github.com/hyperi-io/edge-integration-windows/blob/main/docs/deploying.md#ansible) has an example inventory, the settings, and how to update or remove it.

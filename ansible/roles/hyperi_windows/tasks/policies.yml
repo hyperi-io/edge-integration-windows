@@ -1,4 +1,16 @@
 ---
+# Windows audits nothing once an audit policy goes, and the script below can only mend that afterwards.
+- name: Have the host drop the group policies that were unlinked
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      $ours = 'HKLM:\SOFTWARE\HyperI\RunKeyAudit', 'HKLM:\SOFTWARE\HyperI\WefHost' | Where-Object { Test-Path -LiteralPath $_ }
+      if (-not $ours -or -not (Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain) { return }
+      # It can ask whether to restart.
+      $said = 'n' | & gpupdate.exe /target:computer /force
+      if ($LASTEXITCODE) { throw "gpupdate.exe exited $LASTEXITCODE. $said" }
+
 - name: Copy the scripts the group policies ran
   ansible.windows.win_copy:
     src: "{{ hyperi_windows_files }}/wef/"
