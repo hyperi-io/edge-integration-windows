@@ -307,6 +307,7 @@ function Add-MachineSetting {
 }
 
 function Edit-DomainAudit {
+    [CmdletBinding(SupportsShouldProcess)]
     param([string]$Path, [object[]]$Rules, [string]$What)
     $acl = Get-Acl -Path $Path -Audit
     $before = $acl.GetSecurityDescriptorSddlForm('Audit')
