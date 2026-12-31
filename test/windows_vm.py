@@ -223,7 +223,8 @@ def start(disk: Path, number: int, memory: int, cores: int) -> None:
             f"{memory}G",
         ),
         *("-drive", f"if=pflash,format=raw,readonly=on,file={code}"),
-        *("-drive", f"if=pflash,format=raw,file={variables}"),
+        # A guest that writes them can hang: https://github.com/nanvix/hv/pull/1744
+        *("-drive", f"if=pflash,format=raw,readonly=on,file={variables}"),
         *("-device", "ich9-ahci,id=ahci"),
         *("-drive", f"id=disk,if=none,format=qcow2,cache=unsafe,file={disk}"),
         *("-device", "ide-hd,drive=disk,bus=ahci.0"),

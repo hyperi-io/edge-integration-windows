@@ -108,6 +108,11 @@ jobs:
               echo "--- $socket, reading $reading"
               printf 'info status\ninfo registers -a\nscreendump %s\n' "${socket%.sock}-$reading.ppm" |
                 sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -aE '^(CPU|RIP|VM status)' || true
+              if [ "$reading" = 1 ]; then
+                # Where in the machine's memory its first processor is, which tells the firmware from Windows.
+                rip=$(printf 'info registers\n' | sudo socat -t 2 - "UNIX-CONNECT:$socket" | sed -n 's/^RIP=\([0-9a-f]*\).*/\1/p')
+                printf 'x/8i 0x%s\ngva2gpa 0x%s\n' "$rip" "$rip" | sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -a 0x || true
+              fi
             done
             sleep 25
           done
