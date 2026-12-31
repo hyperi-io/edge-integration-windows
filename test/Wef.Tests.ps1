@@ -489,6 +489,18 @@ Describe 'Install-HyperiWecServer' {
         $got.Count | Should -Be $want.Count
     }
 
+    It 'sends script blocks from <Who> with -ScriptBlocks <Setting>' -ForEach @(
+        @{ Who = 'every host'; Setting = 'true'; Asked = @{ Profiles = 'low'; ProfileGroups = 'sshd=S-1-5-21-1-2-3-2' }; Open = 'DC DD S-1-5-21-1-2-3-2' }
+        @{ Who = 'no host'; Setting = 'false'; Asked = @{ Profiles = 'high'; ProfileGroups = 'sshd=S-1-5-21-1-2-3-2' }; Open = '' }
+    ) {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid())
+        & $script:Installer @Asked -ScriptBlocks $Setting -SubscriptionPath $folder | Out-Null
+        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-script-blocks.xml') -Raw
+        $found = @(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { Get-Written -Folder $folder -Id $_.BaseName } | Where-Object { $_.Ids -contains $source.QueryList.Query.Id })
+        $found.Count | Should -Be ([int]($Setting -eq 'true'))
+        "$($found | ForEach-Object { [regex]::Matches($_.Root.AllowedSourceDomainComputers, 'GA;;;([^)]+)\)') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)" | Should -Be $Open
+    }
+
     It 'writes the same subscriptions for the same profiles in any order' {
         $texts = foreach ($asked in @{ Profiles = 'medium', 'tls-check'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'high=S-1-5-21-1-2-3-4' }, @{ Profiles = 'tls-check', 'low', 'medium'; ProfileGroups = 'high=S-1-5-21-1-2-3-4', 'sshd=S-1-5-21-1-2-3-2', 'iis=S-1-5-21-1-2-3-1' }) {
             $folder = Join-Path $TestDrive ([guid]::NewGuid())
@@ -556,10 +568,11 @@ Describe 'Install-HyperiWecServer' {
 }
 
 # On a domain controller the SYSVOL share is the real one.
-Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
+Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
         $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Logs = @(); Values = @(); Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
+        $PolicyRoot = '\A.*\\(?:Windows|CurrentVersion\\Policies)\\(?=EventLog|PowerShell|System)'
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -575,8 +588,8 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $made
             }
             'Remove-GPO'               = { foreach ($name in @($GpoStandIn.Made.Keys)) { if ($GpoStandIn.Made[$name].Id -eq $args[3]) { $GpoStandIn.Made.Remove($name) } } }
-            'Remove-GPRegistryValue'   = { $key = $args[5] -replace '\A.*\\Windows\\(?=EventLog)'; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key *" }) }
-            'Remove-GPPrefRegistryValue' = { $log = $args[7] -replace '\A.*\\Channels\\'; $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne $log }) }
+            'Remove-GPRegistryValue'   = { $key = $args[5] -replace $PolicyRoot; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key *" }) }
+            'Remove-GPPrefRegistryValue' = { $log = "$($args[7] -replace '\A.*\\Channels\\')$(if ($args[9] -ne 'Enabled') { " $($args[9])" })"; $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne $log -and $_ -notlike "$log *" }) }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
                 if ($args -contains '-LDAPFilter') {
@@ -599,8 +612,8 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 $acl
             }
             'Set-Acl'                  = { $GpoStandIn.AuditWrites++; $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
-            'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[9]) $($args[11])" }
-            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
+            'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace $PolicyRoot) $($args[7]) $($args[9]) $($args[11])" }
+            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } else { $GpoStandIn.Logs += "$($args[9] -replace '\A.*\\Channels\\') $($args[11]) $($args[15])" } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $args[3].$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
@@ -613,11 +626,11 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
     AfterAll { if ($GpoStandIn.Shared) { Remove-SmbShare -Name 'SYSVOL' -Force } }
 
     It 'makes one GPO with <What>, which a host can run' -ForEach @(
-        @{ What = 'a built-in profile'; Prefix = 'BuiltIn'; Given = @{ TlsProfileName = 'cnsa2-strict' }; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1' }
+        @{ What = 'a built-in profile'; Prefix = 'BuiltIn'; Given = @{ TlsCheckProfile = 'cnsa2-strict' }; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1' }
         @{ What = 'a profile of your own'; Prefix = 'Own'; Given = $null; Files = 'compliance.json', 'Install-HyperiTlsCheck.ps1', 'Invoke-HyperiTlsCheck.ps1', 'profile.json' }
     ) {
-        if (-not $Given) { $Given = @{ TlsProfilePath = $script:Own } }
-        $made = & $script:GpoScript -TlsCheck -Prefix $Prefix @Given
+        if (-not $Given) { $Given = @{ TlsCheckProfilePath = $script:Own } }
+        $made = & $script:GpoScript -Profiles tls-check -Prefix $Prefix @Given
         $made.DisplayName | Should -Be "$Prefix TLS check"
         # By the domain's name, which is localhost here, and never the domain controller's.
         $folder = "\\localhost\SYSVOL\localhost\Policies\{$($made.Id)}\Machine\Scripts"
@@ -627,14 +640,14 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $GpoStandIn.Object.versionNumber | Should -Be 1
         $GpoStandIn.Object.gPCMachineExtensionNames | Should -BeLike '*{42B5FAAE-6536-11D2-AE5A-0000F87571E3}*'
         $line = Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -like '0Parameters=*' }
-        $line | Should -Be $(if ($Files -contains 'profile.json') { "0Parameters=-ProfilePath `"$folder\Startup\profile.json`"" } else { '0Parameters=-ProfileName cnsa2-strict' })
+        $line | Should -Be $(if ($Files -contains 'profile.json') { "0Parameters=-TlsCheckProfilePath `"$folder\Startup\profile.json`"" } else { '0Parameters=-TlsCheckProfile cnsa2-strict' })
         # What Group Policy starts, with -WhatIf, so a file or a name that is wrong stops it here.
         $start = "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\Install-HyperiTlsCheck.ps1`" $($line -replace '\A0Parameters=') -WhatIf"
         (Start-Process -FilePath powershell.exe -ArgumentList $start -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0
     }
 
     It 'makes it beside the other two' {
-        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -TlsCheck -Prefix 'Three'
+        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Profiles 'medium,tls-check' -Prefix 'Three'
         $made.DisplayName | Should -Be 'Three audit policy', 'Three WEF client', 'Three TLS check'
     }
 
@@ -648,12 +661,50 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
     }
 
-    It 'sets the Security log''s size in KB only where asked' {
+    It 'gives <Asked> script blocks <Blocks>, in a log of <Size> MB' -ForEach @(
+        @{ Asked = 'medium'; Given = @{}; Blocks = 'as the host has them'; Size = 0 }
+        @{ Asked = 'high'; Given = @{ Profiles = 'high' }; Blocks = 'on'; Size = 64 }
+        @{ Asked = 'low,jump'; Given = @{ Profiles = 'low,jump' }; Blocks = 'on'; Size = 64 }
+        @{ Asked = 'medium, told to'; Given = @{ ScriptBlocks = 'true'; PowerShellLogSizeMB = 100 }; Blocks = 'on'; Size = 100 }
+        @{ Asked = 'high, told not to'; Given = @{ Profiles = 'high'; ScriptBlocks = 'false' }; Blocks = 'off'; Size = 0 }
+    ) {
+        $GpoStandIn.Values = @()
+        $GpoStandIn.Logs = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix "Blocks $Asked" @Given | Out-Null
+        $value = @{ on = 1; off = 0 }[$Blocks]
+        "$($GpoStandIn.Values | Where-Object { $_ -like 'PowerShell\*' })" | Should -Be $(if ($null -ne $value) { "PowerShell\ScriptBlockLogging EnableScriptBlockLogging DWord $value" } else { '' })
+        "$($GpoStandIn.Logs | Where-Object { $_ -like '*PowerShell*' })" | Should -Be $(if ($Size) { "Microsoft-Windows-PowerShell/Operational MaxSize $($Size * 1MB)" } else { '' })
+    }
+
+    It 'puts the command line in 4688 only where told to' {
+        $GpoStandIn.Values = @()
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Plain' | Out-Null
+        $GpoStandIn.Values | Where-Object { $_ -like '*CmdLine*' } | Should -BeNullOrEmpty
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'No Sysmon' -CommandLines true | Out-Null
+        $GpoStandIn.Values | Should -Contain 'System\Audit ProcessCreationIncludeCmdLine_Enabled DWord 1'
+    }
+
+    It 'adds what the benchmarks ask for with compliance, one line a subcategory' {
+        $policy = {
+            param($Prefix, $Profiles)
+            $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix $Prefix -Profiles $Profiles
+            $rows = @{}
+            Import-Csv -LiteralPath "\\localhost\SYSVOL\localhost\Policies\{$($made[0].Id)}\Machine\Microsoft\Windows NT\Audit\audit.csv" | ForEach-Object { $rows.Add($_.'Subcategory GUID', $_.'Inclusion Setting') }
+            $rows
+        }
+        $plain = & $policy 'Ours' 'medium'
+        $strict = & $policy 'Benchmarks' 'medium,compliance'
+        foreach ($row in Import-Csv -LiteralPath (Join-Path $script:Wef 'hyperi-windows-audit-policy-compliance.csv')) { $strict[$row.'Subcategory GUID'] | Should -Be $row.'Inclusion Setting' }
+        foreach ($guid in $plain.Keys) { foreach ($outcome in $plain[$guid] -split ' and ') { $strict[$guid] | Should -Match $outcome -Because "$guid had it" } }
+        $strict.Count | Should -BeGreaterThan $plain.Count
+    }
+
+    It 'sets the Security log''s size in KB, and leaves it alone at 0' {
         $GpoStandIn.Values = @()
         & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Sized' -SecurityLogSizeMB 300 | Out-Null
         $GpoStandIn.Values | Should -Contain 'EventLog\Security MaxSize DWord 307200'
         $GpoStandIn.Values = @()
-        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Unsized' | Out-Null
+        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Unsized' -SecurityLogSizeMB 0 | Out-Null
         $GpoStandIn.Values | Should -Not -BeNullOrEmpty
         $GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' } | Should -BeNullOrEmpty
     }
@@ -669,7 +720,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         BeforeAll {
             $script:One = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
             $script:Two = 'Server=http://wec2.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
-            $script:MakeAgain = { param([hashtable]$Given = @{}) $all = @{ SubscriptionManager = $script:One } + @{}; foreach ($key in $Given.Keys) { $all[$key] = $Given[$key] }; & $script:GpoScript -SkipPreflight -TlsCheck -Prefix 'Again' @all }
+            $script:MakeAgain = { param([hashtable]$Given = @{}) $all = @{ SubscriptionManager = $script:One; Profiles = 'tls-check' }; foreach ($key in $Given.Keys) { $all[$key] = $Given[$key] }; & $script:GpoScript -SkipPreflight -Prefix 'Again' @all }
         }
 
         BeforeEach {
@@ -693,13 +744,13 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
         }
 
         It 'updates one that is not linked, and leaves nothing of the old settings' {
-            & $script:MakeAgain @{ SubscriptionManager = $script:Two, $script:One; SecurityLogSizeMB = 300 } | Out-Null
-            $logs = $GpoStandIn.Logs.Count
+            & $script:MakeAgain @{ SubscriptionManager = $script:Two, $script:One; SecurityLogSizeMB = 300; ScriptBlocks = 'true' } | Out-Null
+            $logs = $GpoStandIn.Logs.Count - 1
             $again = & $script:MakeAgain @{ SubscriptionManager = $script:Two }
             $again.Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
             $again.Id | Should -Be $script:First.Id
             @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 String $($script:Two)"
-            $GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' } | Should -BeNullOrEmpty
+            @($GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' }) | Should -Be 'EventLog\Security MaxSize DWord 196608'
             $GpoStandIn.Logs.Count | Should -Be $logs
         }
 
@@ -832,19 +883,22 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
     }
 
     It 'makes no GPO for <What>' -ForEach @(
-        @{ What = 'a profile name it does not have'; Given = @{ TlsCheck = $true; TlsProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
-        @{ What = 'a profile that is not a JSON object'; Given = @{ TlsCheck = $true }; Text = '[1]'; Said = "*can't be used: it is not a JSON object" }
-        @{ What = 'a profile that is not JSON'; Given = @{ TlsCheck = $true }; Text = '{'; Said = "*can't be used: it is not a JSON object" }
-        @{ What = 'a profile with no version'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours"}'; Said = "*can't be used: the profile is not valid" }
-        @{ What = 'a profile with a name nothing knows'; Given = @{ TlsCheck = $true }; Text = '{"schema":1,"name":"ours","version":"1","groups":{"allow":["x25519x"]}}'; Said = '*x25519x is not a known name' }
-        @{ What = 'a profile without -TlsCheck'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsProfileName = 'cnsa2' }; Said = '*need -TlsCheck*' }
+        @{ What = 'a profile name it does not have'; Given = @{ Profiles = 'tls-check'; TlsCheckProfile = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile that is not a JSON object'; Given = @{ Profiles = 'tls-check' }; Text = '[1]'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile that is not JSON'; Given = @{ Profiles = 'tls-check' }; Text = '{'; Said = "*can't be used: it is not a JSON object" }
+        @{ What = 'a profile with no version'; Given = @{ Profiles = 'tls-check' }; Text = '{"schema":1,"name":"ours"}'; Said = "*can't be used: the profile is not valid" }
+        @{ What = 'a profile with a name nothing knows'; Given = @{ Profiles = 'tls-check' }; Text = '{"schema":1,"name":"ours","version":"1","groups":{"allow":["x25519x"]}}'; Said = '*x25519x is not a known name' }
+        @{ What = 'a TLS profile without tls-check'; Given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true; TlsCheckProfile = 'cnsa2' }; Said = '*need tls-check in -Profiles*' }
+        @{ What = 'a name no list has'; Given = @{ Profiles = 'medium,webb' }; Said = 'webb is no profile*' }
+        @{ What = 'a level left out'; Given = @{ Profiles = 'tls-check'; LeaveOut = 'low' }; Said = '-LeaveOut takes no level*' }
+        @{ What = 'a TLS check left out'; Given = @{ Profiles = 'tls-check'; LeaveOut = 'tls-check' }; Said = 'Give -SubscriptionManager*' }
         @{ What = 'an undo of nothing'; Given = @{ RemoveDomainAudit = $true }; Said = '-RemoveDomainAudit needs*' }
         @{ What = 'a run that asks for none'; Given = @{}; Said = 'Give -SubscriptionManager*' }
     ) {
         $asked = $Given.Clone()
         if ($Text) {
-            $asked['TlsProfilePath'] = Join-Path $TestDrive 'broken.json'
-            Set-Content -LiteralPath $asked['TlsProfilePath'] -Value $Text
+            $asked['TlsCheckProfilePath'] = Join-Path $TestDrive 'broken.json'
+            Set-Content -LiteralPath $asked['TlsCheckProfilePath'] -Value $Text
         }
         $before = $GpoStandIn.Made.Count
         { & $script:GpoScript @asked } | Should -Throw $Said
@@ -1124,7 +1178,7 @@ Describe 'Audit policy' {
             $values = @($_.PSObject.Properties.Value)
             $known["$($values[1])".Trim()] = "$($values[0])".Trim()
         }
-        $rows = Import-Csv -LiteralPath (Join-Path $script:Wef 'hyperi-windows-audit-policy.csv')
+        $rows = 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv' | ForEach-Object { Import-Csv -LiteralPath (Join-Path $script:Wef $_) }
         foreach ($row in $rows) { "Audit $($known[$row.'Subcategory GUID'])" | Should -Be $row.Subcategory }
     }
 

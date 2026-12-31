@@ -426,8 +426,8 @@ Describe 'a run' {
     }
 
     It 'refuses <What>' -TestCases @(
-        @{ What = 'a profile name it does not have'; Given = @{ ProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
-        @{ What = 'a profile in the wrong case'; Given = @{ ProfileName = 'CNSA2' }; Said = 'No built-in profile is named CNSA2*' }
+        @{ What = 'a profile name it does not have'; Given = @{ TlsCheckProfile = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile in the wrong case'; Given = @{ TlsCheckProfile = 'CNSA2' }; Said = 'No built-in profile is named CNSA2*' }
     ) {
         { & $script:Installer @Given } | Should -Throw $Said
         (& $script:Installer).Changed | Should -Be 'task'
@@ -703,13 +703,13 @@ Describe 'a run' {
         $own = Join-Path $TestDrive 'ours.json'
         [IO.File]::WriteAllText($own, '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}')
         $after = @(Get-NewEvent -After 0)[-1].RecordId
-        $changed = & $script:Installer -ProfilePath $own -IntervalMinutes 30
+        $changed = & $script:Installer -TlsCheckProfilePath $own -IntervalMinutes 30
         $changed.Action | Should -BeExactly 'Updated'
         $changed.Changed | Should -Be 'profile.json', 'task'
         $summary = (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]
         $summary['profile']['name'], $summary['report']['interval_secs'] | Should -Be 'ours', 1800
         [IO.File]::WriteAllText($own, '[1]')
-        { & $script:Installer -ProfilePath $own } | Should -Throw '*ended with 1*'
+        { & $script:Installer -TlsCheckProfilePath $own } | Should -Throw '*ended with 1*'
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }

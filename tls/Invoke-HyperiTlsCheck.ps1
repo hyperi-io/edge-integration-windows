@@ -13,9 +13,9 @@ hourly. A run checks nothing, says so and exits with 1 when an account that is n
 change the script, its task, a file beside it or a folder above it. It does nothing where hyperi-agent
 runs, which reports the host itself.
 
-A profile.json beside the script takes the place of -ProfileName.
+A profile.json beside the script takes the place of -TlsCheckProfile.
 
-.PARAMETER ProfileName
+.PARAMETER TlsCheckProfile
 A built-in profile, cnsa2 or cnsa2-strict.
 
 .PARAMETER IntervalSeconds
@@ -32,7 +32,7 @@ Print the records and write nothing.
 [CmdletBinding()]
 param(
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
-    [string]$ProfileName = 'cnsa2',
+    [string]$TlsCheckProfile = 'cnsa2',
 
     [ValidateRange(300, 86400)]
     [int]$IntervalSeconds = 3600,
@@ -1480,7 +1480,7 @@ function Invoke-TlsCheck {
 $agent = Read-MachineValue -Path $AgentKey -Name 'Start'
 if ($agent.Set -and $agent.Value -ne $ServiceDisabled -and -not $Show) { exit 0 }
 
-$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $ProfileName -IntervalSeconds $IntervalSeconds -Booked:(-not $Show)
+$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $TlsCheckProfile -IntervalSeconds $IntervalSeconds -Booked:(-not $Show)
 if ($Show) {
     foreach ($record in $run.Records) { ConvertTo-JsonText -Value $record }
 }

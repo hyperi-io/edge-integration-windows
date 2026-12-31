@@ -42,6 +42,11 @@ without Sysmon, whose program starts come from the Security log.
 Profiles to leave out whatever brings them. ad-ds and dns-server are the lists domain
 controllers get by themselves.
 
+.PARAMETER ScriptBlocks
+true or false: whether hosts send the text of every PowerShell script block (event 4104). A script
+can hold a password. Left out, the hosts of high, sshd and rd-gateway do. New-HyperiWefGpo.ps1
+takes the same setting and has PowerShell write them.
+
 .PARAMETER LogSizeGB
 The ForwardedEvents log's maximum size.
 
@@ -95,6 +100,9 @@ param(
     [string[]]$ProfileGroups = @(),
 
     [string[]]$LeaveOut = @(),
+
+    [ValidateSet('true', 'false')]
+    [string]$ScriptBlocks,
 
     [ValidateRange(1, 1024)]
     [int]$LogSizeGB = 4,
@@ -171,6 +179,7 @@ foreach ($entry in $grouped) {
     foreach ($list in $lists) { Add-Audience $list $entry.Ace }
 }
 if ($asked -contains 'tls-check') { Add-Audience 'tls-check' $everyone }
+if ($ScriptBlocks -eq 'true') { Add-Audience 'script-blocks' $everyone }
 foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
     $lists = @($brings[$one] | Where-Object { $leftLists -notcontains $_ })
     if (-not $lists) { Write-Warning "$one has no events to forward here, so it is skipped."; continue }
@@ -182,8 +191,11 @@ foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
 function Get-ListQuery {
     param([string]$List)
     [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot "hyperi-wef-$List.xml") -Raw -Encoding UTF8
-    @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
+    @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' -and $unsent -notcontains $_.Id })
 }
+
+$unsent = @()
+if ($ScriptBlocks -eq 'false') { $unsent = @((Get-ListQuery 'script-blocks').Id) }
 
 # A query every host is sent goes in no other subscription. Each other one goes where every list that has it is sent.
 $parts = [ordered]@{ '' = [pscustomobject]@{ Lists = @($level); Aces = $everyone; Queries = @(Get-ListQuery $level) } }

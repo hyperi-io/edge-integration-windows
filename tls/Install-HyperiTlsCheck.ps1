@@ -12,11 +12,11 @@ A second run changes only what differs, so a startup script or a deployment tool
 It fails when the check it booked can't run, and warns when Windows hasn't finished the first run after a minute.
 Needs administrator rights.
 
-.PARAMETER ProfileName
+.PARAMETER TlsCheckProfile
 A built-in profile, cnsa2 or cnsa2-strict.
 
-.PARAMETER ProfilePath
-A profile of your own as JSON, which takes the place of -ProfileName.
+.PARAMETER TlsCheckProfilePath
+A profile of your own as JSON, which takes the place of -TlsCheckProfile.
 
 .PARAMETER IntervalMinutes
 How often the check runs, up to an hour. The first run after 24 hours sends every result, so a longer interval would send them late.
@@ -29,7 +29,7 @@ until a restart, so run it again after one to delete that too.
 .\Install-HyperiTlsCheck.ps1
 
 .EXAMPLE
-.\Install-HyperiTlsCheck.ps1 -ProfilePath .\our-tls-profile.json
+.\Install-HyperiTlsCheck.ps1 -TlsCheckProfilePath .\our-tls-profile.json
 #>
 #Requires -PSEdition Desktop
 #Requires -RunAsAdministrator
@@ -37,10 +37,10 @@ until a restart, so run it again after one to delete that too.
 param(
     [Parameter(ParameterSetName = 'Install')]
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
-    [string]$ProfileName = 'cnsa2',
+    [string]$TlsCheckProfile = 'cnsa2',
 
     [Parameter(ParameterSetName = 'Install')]
-    [string]$ProfilePath,
+    [string]$TlsCheckProfilePath,
 
     [Parameter(ParameterSetName = 'Install')]
     [ValidateRange(5, 60)]
@@ -233,10 +233,10 @@ $sources['compliance.json'] = @("$PSScriptRoot\compliance.json", "$PSScriptRoot\
 if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\shared\compliance." }
 $hash = Get-Sha256 -Path $sources['compliance.json']
 if (-not [IO.File]::ReadAllText($sources[$ScriptName]).Contains("'$hash'")) { throw "$($sources['compliance.json']) is not the one $ScriptName was built with. Take both from one release." }
-if ($ProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath }
+if ($TlsCheckProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $TlsCheckProfilePath).ProviderPath }
 else {
     $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sources['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })
-    if ($builtIn -cnotcontains $ProfileName) { throw "No built-in profile is named $ProfileName. There is $($builtIn -join ' and ')." }
+    if ($builtIn -cnotcontains $TlsCheckProfile) { throw "No built-in profile is named $TlsCheckProfile. There is $($builtIn -join ' and ')." }
 }
 
 $account = [Security.Principal.NTAccount]"NT SERVICE\$ServiceName"
@@ -256,7 +256,7 @@ $sid = if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { $acco
 Set-FolderAccess -Sid $sid
 $stale = @($sources.Keys | Where-Object { -not (Test-Current -Source $sources[$_] -Target (Join-Path $ProgramFolder $_)) })
 $oldProfile = Join-Path $ProgramFolder 'profile.json'
-$dropProfile = -not $ProfilePath -and (Test-Path -LiteralPath $oldProfile)
+$dropProfile = -not $TlsCheckProfilePath -and (Test-Path -LiteralPath $oldProfile)
 $task = Get-JobTask -Scheduler $scheduler
 # A run in the middle of an update would find files from two versions.
 $paused = $task -and $task.Enabled -and ($stale.Count -or $dropProfile) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Pause while files change')
@@ -305,7 +305,7 @@ if (-not $there -or (Get-AccessText -Security $there.GetAccessControl('Access'))
 }
 
 $command = "$System32\WindowsPowerShell\v1.0\powershell.exe"
-$arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$ProgramFolder\$ScriptName`" -ProfileName $ProfileName -IntervalSeconds $($IntervalMinutes * 60)"
+$arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$ProgramFolder\$ScriptName`" -TlsCheckProfile $TlsCheckProfile -IntervalSeconds $($IntervalMinutes * 60)"
 $definition = @"
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>

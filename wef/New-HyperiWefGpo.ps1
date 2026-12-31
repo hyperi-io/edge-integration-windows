@@ -10,14 +10,17 @@ points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
 start automatically and starts it. It turns on the CAPI2, DriverFrameworks-UserMode, LSA and
 TaskScheduler Operational logs the subscription reads, and lets Event Log Readers read the
-SMBClient and CAPI2 Operational logs. Hosts pick up the group change and the
+SMBClient, SMBServer Audit and CAPI2 logs. Hosts pick up the group change and the
 logs at their next restart. No GPO opens a listener or a firewall port:
 the client connects out.
 
--TlsCheck adds "<Prefix> TLS check", which runs Install-HyperiTlsCheck.ps1 at
-startup to book the hourly TLS check. On its own it creates that GPO alone.
-Unlinking it leaves the check in place: Install-HyperiTlsCheck.ps1 -Uninstall
-removes it from a host.
+tls-check in -Profiles adds "<Prefix> TLS check", which runs Install-HyperiTlsCheck.ps1
+at startup to book the hourly TLS check. With no -SubscriptionManager it is the
+only GPO made. Unlinking it leaves the check in place: Install-HyperiTlsCheck.ps1
+-Uninstall removes it from a host.
+
+Hosts that need other settings get GPOs of their own: run it again with another -Prefix
+and -Profiles, and link those to their OU.
 
 Link them with New-GPLink once they have been checked. Run on a host with the
 GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
@@ -34,6 +37,22 @@ Give several and each host sends all its events to every one of them.
 
 .PARAMETER Prefix
 The start of each GPO name.
+
+.PARAMETER Profiles
+The same list the other installers take. The policies are the same at each level, but for
+script blocks. compliance adds the audit settings the DISA STIGs and CIS benchmarks ask for and
+no event list reads. tls-check adds the TLS check's GPO.
+
+.PARAMETER LeaveOut
+Profiles to leave out whatever names them.
+
+.PARAMETER ScriptBlocks
+true or false: whether PowerShell logs the text of every script block (event 4104). A script
+can hold a password. Left out, it is on with high, jump, sshd or rd-gateway in -Profiles.
+
+.PARAMETER CommandLines
+true or false: whether Windows' own program start event (4688) holds the command line, for hosts
+without Sysmon. A command line can hold a password. Left out, a host keeps its own setting.
 
 .PARAMETER AuditReplication
 Also add an audit entry to the domain root for the directory replication
@@ -63,8 +82,10 @@ does this alone and creates no GPO. To undo it, take NETWORK SERVICE out of that
 
 .PARAMETER SecurityLogSizeMB
 The largest each host's Security log may grow to, set by the WEF client GPO. It
-holds a host's events while the collector is away. Left out, each host keeps
-its own size.
+holds a host's events while the collector is away. 0 leaves each host its own size.
+
+.PARAMETER PowerShellLogSizeMB
+The same for PowerShell's Operational log, set where script blocks are on.
 
 .PARAMETER UpdateLinked
 Also update a GPO that is linked, or that someone edited, to what this run asks for.
@@ -73,14 +94,11 @@ Also update a GPO that is linked, or that someone edited, to what this run asks 
 Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
 linked. The domain's own audit entries stay: -RemoveDomainAudit takes those away.
 
-.PARAMETER TlsCheck
-Create the TLS check GPO, beside the other two or alone.
-
-.PARAMETER TlsProfileName
+.PARAMETER TlsCheckProfile
 The built-in profile the TLS check uses, cnsa2 or cnsa2-strict.
 
-.PARAMETER TlsProfilePath
-A profile of your own as JSON, in place of -TlsProfileName.
+.PARAMETER TlsCheckProfilePath
+A profile of your own as JSON, in place of -TlsCheckProfile.
 
 .PARAMETER SkipPreflight
 Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is reachable.
@@ -92,7 +110,7 @@ Skip Test-HyperiWefSetup.ps1 -Stage Preflight, to stage before the collector is 
 .\New-HyperiWefGpo.ps1 -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges
 
 .EXAMPLE
-.\New-HyperiWefGpo.ps1 -TlsCheck -TlsProfileName cnsa2-strict
+.\New-HyperiWefGpo.ps1 -Profiles tls-check -TlsCheckProfile cnsa2-strict
 
 .NOTES
 A PowerShell port of the security GPO and WEC client GPO screens of the C# WEF wizard in DFE/XDR 2.1
@@ -108,6 +126,22 @@ param(
 
     [string]$Prefix = 'HyperI',
 
+    [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
+    [string[]]$Profiles = @(),
+
+    [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
+    [string[]]$LeaveOut = @(),
+
+    [Parameter(ParameterSetName = 'Wef')]
+    [ValidateSet('true', 'false')]
+    [string]$ScriptBlocks,
+
+    [Parameter(ParameterSetName = 'Wef')]
+    [ValidateSet('true', 'false')]
+    [string]$CommandLines,
+
     [switch]$AuditReplication,
 
     [switch]$AuditDirectoryChanges,
@@ -121,17 +155,17 @@ param(
 
     # The policy counts in KB, from 20480 up to a DWORD's 2147483647.
     [Parameter(ParameterSetName = 'Wef')]
-    [ValidateRange(20, 2097151)]
-    [int]$SecurityLogSizeMB,
+    [ValidateScript({ $_ -eq 0 -or ($_ -ge 20 -and $_ -le 2097151) })]
+    [int]$SecurityLogSizeMB = 192,
 
     [Parameter(ParameterSetName = 'Wef')]
-    [Parameter(ParameterSetName = 'Tls')]
-    [switch]$TlsCheck,
+    [ValidateRange(1, 4095)]
+    [int]$PowerShellLogSizeMB = 64,
 
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
-    [string]$TlsProfileName = 'cnsa2',
+    [string]$TlsCheckProfile = 'cnsa2',
 
-    [string]$TlsProfilePath,
+    [string]$TlsCheckProfilePath,
 
     [Parameter(ParameterSetName = 'Wef')]
     [switch]$SkipPreflight,
@@ -161,25 +195,53 @@ function Test-TlsProfile {
     [void](Read-Profile -Document $own -BuiltIn $shared['profiles'] -SharedNames $shared['names'])
 }
 
+function Get-Name {
+    # powershell -File passes a,b as one text.
+    param([string[]]$Value)
+    @($Value -split ',' | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+}
+
+function Get-AuditPolicy {
+    # The audit policy's lines. A compliance line takes the place of the one with its GUID.
+    param([bool]$Compliance)
+    $lines = [ordered]@{}
+    foreach ($file in @('hyperi-windows-audit-policy.csv') + @(if ($Compliance) { 'hyperi-windows-audit-policy-compliance.csv' })) {
+        foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot $file)) { if ($line) { $lines[($line -split ',')[3]] = $line } }
+    }
+    return @($lines.Values) -join "`r`n"
+}
+
 $wef = $PSCmdlet.ParameterSetName -eq 'Wef'
 $repo = Split-Path $PSScriptRoot -Parent
+$known = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-profiles.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$levels = @($known.levels)
+$names = $levels + @($known.profiles.PSObject.Properties | ForEach-Object { $_.Name })
+$left = @(Get-Name $LeaveOut)
+foreach ($one in @(Get-Name $Profiles) + $left) { if ($names -notcontains $one) { throw "$one is no profile. docs/wef-servers.md lists the names." } }
+foreach ($one in $left) { if ($levels -contains $one) { throw '-LeaveOut takes no level. Name a lower one in -Profiles.' } }
+$asked = @(Get-Name $Profiles | Where-Object { $left -notcontains $_ })
+$TlsCheck = $asked -contains 'tls-check'
+# These send every script block, so PowerShell has to write them.
+$writesScripts = 'high', 'jump', 'sshd', 'rd-gateway'
+$scripts = if ($ScriptBlocks) { $ScriptBlocks -eq 'true' } else { [bool]@($asked | Where-Object { $writesScripts -contains $_ }).Count }
+if ($wef) { foreach ($one in $asked | Where-Object { $levels + $writesScripts + 'tls-check', 'compliance' -notcontains $_ }) { Write-Warning "$one changes no group policy, so it is skipped." } }
 $tlsFiles = [ordered]@{}
 if ($TlsCheck) {
     foreach ($leaf in 'tls\Install-HyperiTlsCheck.ps1', 'tls\Invoke-HyperiTlsCheck.ps1', 'shared\compliance\compliance.json') { $tlsFiles[(Split-Path $leaf -Leaf)] = (Resolve-Path -LiteralPath (Join-Path $repo $leaf)).ProviderPath }
     # A mistake here would otherwise show up as a failed startup script on every host.
-    if ($TlsProfilePath) {
-        $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsProfilePath).ProviderPath
+    if ($TlsCheckProfilePath) {
+        $tlsFiles['profile.json'] = (Resolve-Path -LiteralPath $TlsCheckProfilePath).ProviderPath
         try { Test-TlsProfile -Script $tlsFiles['Invoke-HyperiTlsCheck.ps1'] -Lists $tlsFiles['compliance.json'] -Path $tlsFiles['profile.json'] }
-        catch { throw "$TlsProfilePath can't be used: $($_.Exception.Message)" }
+        catch { throw "$TlsCheckProfilePath can't be used: $($_.Exception.Message)" }
     }
     else {
         $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($tlsFiles['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })
-        if ($builtIn -cnotcontains $TlsProfileName) { throw "No built-in profile is named $TlsProfileName. There is $($builtIn -join ' and ')." }
+        if ($builtIn -cnotcontains $TlsCheckProfile) { throw "No built-in profile is named $TlsCheckProfile. There is $($builtIn -join ' and ')." }
     }
 }
-elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
+elseif ($PSBoundParameters.ContainsKey('TlsCheckProfile') -or $PSBoundParameters.ContainsKey('TlsCheckProfilePath')) { throw '-TlsCheckProfile and -TlsCheckProfilePath need tls-check in -Profiles.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
-elseif (-not ($wef -or $Uninstall -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
+elseif (-not ($wef -or $Uninstall -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -Profiles tls-check for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
 
 if ($wef -and -not $SkipPreflight) {
     $checks = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager })
@@ -297,7 +359,7 @@ function Set-GpoPlan {
     if ($Existing) {
         # Values an earlier run set and this one doesn't, such as a second collector, would stay.
         foreach ($key in $PolicyKeys) { try { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $key`: $_" } }
-        foreach ($setting in $Plan | Where-Object { $_.Kind -eq 'Preference' }) {
+        foreach ($setting in $Preferences) {
             # Set-GPPrefRegistryValue adds a second item beside the first.
             try { Remove-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Key $setting.Key -ValueName $setting.Name -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $($setting.Key): $_" }
         }
@@ -316,7 +378,7 @@ function Set-GpoPlan {
                 Unblock-File -LiteralPath $target
             }
             'Policy' { Set-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $setting.Key -ValueName $setting.Name -Type $setting.Type -Value $setting.Value | Out-Null }
-            'Preference' { Set-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Action Update -Key $setting.Key -ValueName $setting.Name -Type DWord -Value 1 | Out-Null }
+            'Preference' { Set-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Action Update -Key $setting.Key -ValueName $setting.Name -Type DWord -Value $setting.Value | Out-Null }
         }
     }
     $Gpo.Description = "$Comment $MadeBy Contents $(Get-PlanMark -Plan $Plan), version $(Get-GpoVersion -Gpo $Gpo)."
@@ -326,7 +388,15 @@ $MadeBy = 'From edge-integration-windows.'
 $ForwardingKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 $SecurityLogKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security'
 $ChannelKey = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels'
-$PolicyKeys = @($ForwardingKey, $SecurityLogKey) + @($ChannelAccess.Keys | ForEach-Object { "$ChannelKey\$_" })
+$ScriptBlockKey = 'HKLM\Software\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
+$CommandLineKey = 'HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
+$PowerShellLog = 'Microsoft-Windows-PowerShell/Operational'
+$PolicyKeys = @($ForwardingKey, $SecurityLogKey, $ScriptBlockKey, $CommandLineKey) + @($ChannelAccess.Keys | ForEach-Object { "$ChannelKey\$_" })
+# Channels the subscription queries that Windows ships disabled, and PowerShell's log at the size script blocks need.
+# DNS-Client stays off: it logs every lookup.
+$Preferences = @($DisabledChannels | ForEach-Object { [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$_"; Name = 'Enabled'; Value = 1 } }) + @(
+    [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$PowerShellLog"; Name = 'MaxSize'; Value = $PowerShellLogSizeMB * 1MB }
+)
 $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
 $tlsName = "$Prefix TLS check"
@@ -350,7 +420,7 @@ if ($wef) {
     $plans[$auditName] = @{
         Comment = 'Advanced audit policy for Windows Event Forwarding.'
         Plan    = @(
-            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\Audit\audit.csv'; Encoding = 'ASCII'; Extension = $AuditExtension; Content = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n" }
+            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\Audit\audit.csv'; Encoding = 'ASCII'; Extension = $AuditExtension; Content = Get-AuditPolicy -Compliance ($asked -contains 'compliance') }
             # Audit: Force audit policy subcategory settings to override audit policy category settings.
             [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\SecEdit\GptTmpl.inf'; Encoding = 'Unicode'; Extension = $SecurityExtension; Content = $template }
             # Run-key auditing runs as a startup script, because a GPO Registry setting would replace the keys' permissions too.
@@ -379,8 +449,9 @@ if ($wef) {
             for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) { [ordered]@{ Kind = 'Policy'; Key = $ForwardingKey; Name = "$($i + 1)"; Type = 'String'; Value = $SubscriptionManager[$i] } }
             if ($SecurityLogSizeMB) { [ordered]@{ Kind = 'Policy'; Key = $SecurityLogKey; Name = 'MaxSize'; Type = 'DWord'; Value = $SecurityLogSizeMB * 1024 } }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Services\Services.xml'; Encoding = 'UTF8'; Extension = $ServicesExtension; Content = $services }
-            # Channels the subscription queries that Windows ships disabled. DNS-Client stays off: it logs every lookup.
-            foreach ($channel in $DisabledChannels) { [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$channel"; Name = 'Enabled' } }
+            if ($ScriptBlocks -or $scripts) { [ordered]@{ Kind = 'Policy'; Key = $ScriptBlockKey; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = [int]$scripts } }
+            if ($CommandLines) { [ordered]@{ Kind = 'Policy'; Key = $CommandLineKey; Name = 'ProcessCreationIncludeCmdLine_Enabled'; Type = 'DWord'; Value = [int]($CommandLines -eq 'true') } }
+            $Preferences | Where-Object { $scripts -or $_.Name -ne 'MaxSize' }
             # Set-GPPrefRegistryValue drops these values' closing bracket, so they go in as policy registry values.
             foreach ($channel in $ChannelAccess.Keys) { [ordered]@{ Kind = 'Policy'; Key = "$ChannelKey\$channel"; Name = 'ChannelAccess'; Type = 'String'; Value = $ChannelAccess[$channel] } }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups }
@@ -389,7 +460,7 @@ if ($wef) {
 }
 if ($TlsCheck) {
     # {folder} is this GPO's own, by the domain's name, so each host reads the profile from the DC it runs the script from.
-    $given = if ($TlsProfilePath) { '-ProfilePath "{folder}\Machine\Scripts\Startup\profile.json"' } else { "-ProfileName $TlsProfileName" }
+    $given = if ($TlsCheckProfilePath) { '-TlsCheckProfilePath "{folder}\Machine\Scripts\Startup\profile.json"' } else { "-TlsCheckProfile $TlsCheckProfile" }
     $plans[$tlsName] = @{
         Comment = 'Hourly TLS check, reported to the HyperI-Compliance log.'
         Plan    = @(

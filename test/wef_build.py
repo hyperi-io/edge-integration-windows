@@ -21,6 +21,7 @@ SHARED = ROOT / "shared"
 WEF = ROOT / "wef"
 LEVELS = ("low", "medium", "high")
 TLS_CHECK = "tls-check"
+SCRIPT_BLOCKS = "win-powershell-script-blocks"
 
 type Rule = Mapping[str, Any]
 
@@ -96,6 +97,7 @@ def lists() -> dict[str, list[Rule]]:
             mine = {service["id"], *service["overlays"]}
             files[service["id"]] = [rule for rule in found if mine & {*rule["collect"]}]
     files[TLS_CHECK] = [rule for rule in found if TLS_CHECK in rule["collect"]]
+    files["script-blocks"] = [rule for rule in found if rule["id"] == SCRIPT_BLOCKS]
     return {name: held for name, held in files.items() if held}
 
 

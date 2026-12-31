@@ -155,7 +155,9 @@ def test_a_list_is_there_for_each_name_that_has_one() -> None:
     names = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
     brought = {name for lists in names["profiles"].values() for name in lists}
     levels = {*names["levels"], *(f"no-sysmon-{level}" for level in names["levels"])}
-    assert brought | levels == {path.stem[len("hyperi-wef-") :] for path in SELECTIONS}
+    assert brought | levels | {"script-blocks"} == {
+        path.stem[len("hyperi-wef-") :] for path in SELECTIONS
+    }
     assert names["profiles"]["web"] == names["profiles"]["iis"] == ["iis"]
     assert names["profiles"]["proxy"] == []
 

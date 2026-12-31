@@ -502,7 +502,7 @@ if ($Uninstall) {
 if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
-$loaded = @(Resolve-Profile -Asked (Get-Name $Profiles) -Left (Get-Name $LeaveOut))
+$loaded = @(Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut))
 if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
 
 $staging = New-StagingDirectory

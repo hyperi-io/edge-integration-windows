@@ -1,7 +1,7 @@
 {"format": 1, "labels": [
-  {"level": "low", "for": "Every host, busy servers included: which security changes happened"},
-  {"level": "medium", "for": "The default: the same, and what people did as an administrator"},
-  {"level": "high", "for": "Sensitive hosts and investigations: the same, and what each person ran"},
+  {"level": "low", "for": "Every host: which security changes happened"},
+  {"level": "medium", "for": "The default: and what people did as an administrator"},
+  {"level": "high", "for": "Sensitive hosts: and what each person ran"},
   {"overlay": "web", "kind": "service", "for": "Web servers and app runtimes"},
   {"overlay": "proxy", "kind": "service", "for": "Proxies and load balancers"},
   {"overlay": "dns", "kind": "service", "for": "Name servers"},
@@ -21,6 +21,7 @@
   {"overlay": "build", "kind": "service", "for": "Build runners"},
   {"overlay": "developer", "kind": "machine", "os": ["linux", "windows", "macos"], "for": "A machine somebody writes software on"},
   {"overlay": "connections", "kind": "option", "os": ["linux", "windows"], "for": "Hosts with no flow logs and room to spare"},
+  {"overlay": "dns-lookups", "kind": "option", "os": ["windows"], "for": "Hosts where every name looked up is wanted"},
   {"overlay": "compliance", "kind": "option", "os": ["linux", "windows"], "for": "The events the STIGs and CIS name"},
   {"overlay": "tls-check", "kind": "option", "os": ["linux", "windows", "macos"], "for": "The host's TLS settings against a profile"}
 ]}
