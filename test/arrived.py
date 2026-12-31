@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).parent / "arrival"
 FOLDER = "C:\\arrival"
 KAFKA = (
     *("docker", "compose", "-f", str(HERE / "compose.yaml"), "exec", "-T", "kafka"),

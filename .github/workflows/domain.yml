@@ -89,7 +89,7 @@ jobs:
           uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/arrival.yml
       - name: Check that events arrive
         if: matrix.test == 'arrival'
-        run: uv run --project test --no-sync test/arrival/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
+        run: uv run --project test --no-sync test/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
       - name: Check that the policies leave the sender as it was
         if: ${{ !cancelled() && matrix.test == 'arrival' }}
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/leave.yml
