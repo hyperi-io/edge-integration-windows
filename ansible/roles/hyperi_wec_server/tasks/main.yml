@@ -15,6 +15,7 @@
 
 - name: Set up, update or remove the subscriptions
   ansible.windows.win_powershell:
+    error_action: stop
     script: "{{ hyperi_wec_server_run }}"
     parameters:
       Path: "{{ hyperi_wec_server_dest }}\\wef\\Install-HyperiWecServer.ps1"
@@ -37,6 +38,7 @@
 
 - name: Check the collector
   ansible.windows.win_powershell:
+    error_action: stop
     script: |
       param([string]$Path)
       $Ansible.Changed = $false

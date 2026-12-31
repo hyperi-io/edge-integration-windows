@@ -10,6 +10,7 @@
 
     - name: Make this host the first domain controller
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           param([string]$Password)
           if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -ge 4) { $Ansible.Changed = $false; return }
@@ -27,6 +28,7 @@
 
     - name: Wait for the directory and SYSVOL
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
           while ($true) {

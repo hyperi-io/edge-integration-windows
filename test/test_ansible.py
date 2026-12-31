@@ -5,7 +5,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -220,6 +220,26 @@ def options(role: str) -> dict[str, dict[str, Any]]:
     specs = yaml.safe_load(path.read_text(encoding="utf-8"))["argument_specs"]
     assert specs["main"] == specs["check"]
     return specs["main"]["options"]
+
+
+def powershell(held: Any) -> Iterator[dict[str, Any]]:
+    """Yield every PowerShell task in a parsed task file or playbook."""
+    if isinstance(held, dict):
+        yield from (
+            task for name, task in held.items() if name.endswith(".win_powershell")
+        )
+    for part in held.values() if isinstance(held, dict) else held:
+        if isinstance(part, dict | list):
+            yield from powershell(part)
+
+
+def test_a_powershell_error_fails_its_task() -> None:
+    files = [*ROLES.rglob("tasks/*.yml"), *(ROOT / "test" / "domain").glob("*.yml")]
+    loaded = [yaml.safe_load(path.read_text(encoding="utf-8")) for path in files]
+    tasks = [task for held in loaded for task in powershell(held)]
+    assert tasks
+    # The module's own default carries on after some errors and reports success.
+    assert [task for task in tasks if task.get("error_action") != "stop"] == []
 
 
 @pytest.mark.parametrize("role", NAMES)

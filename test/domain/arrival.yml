@@ -11,6 +11,7 @@
 
     - name: Import it
       ansible.windows.win_powershell:
+        error_action: stop
         script: Import-Certificate -FilePath C:\ca.crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
 
 - name: Give the receiver a name and an account
@@ -29,6 +30,7 @@
 
     - name: Make the OU, the DNS record and the account
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           New-ADOrganizationalUnit -Name Servers -ProtectedFromAccidentalDeletion $false
           Add-DnsServerResourceRecordA -ZoneName corp.example.com -Name wec -IPv4Address 10.99.0.1
@@ -68,6 +70,7 @@
   tasks:
     - name: Join the domain
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           param([string]$Password)
           $secure = ConvertTo-SecureString -String $Password -AsPlainText -Force
@@ -90,6 +93,7 @@
   tasks:
     - name: Link them to the member server's OU
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           foreach ($name in 'HyperI audit policy', 'HyperI WEF client') { New-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
 
@@ -113,6 +117,7 @@
 
     - name: Wait until it sends to both
       ansible.windows.win_powershell:
+        error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
           $wanted = 'http://dc1.corp.example.com:5985', 'https://wec.corp.example.com:5986'

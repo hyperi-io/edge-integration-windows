@@ -28,6 +28,7 @@
 
 - name: Make, update or delete the group policies
   ansible.windows.win_powershell:
+    error_action: stop
     script: "{{ hyperi_wef_gpo_run }}"
     parameters:
       Path: "{{ hyperi_wef_gpo_dest }}\\wef\\New-HyperiWefGpo.ps1"

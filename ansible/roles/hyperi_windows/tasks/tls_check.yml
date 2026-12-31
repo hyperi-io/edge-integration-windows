@@ -26,6 +26,7 @@
 
     - name: Install, update or uninstall the TLS check
       ansible.windows.win_powershell:
+        error_action: stop
         script: "{{ hyperi_windows_run }}"
         parameters:
           Path: "{{ hyperi_windows_dest }}\\tls\\Install-HyperiTlsCheck.ps1"

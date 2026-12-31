@@ -9,6 +9,7 @@
 
     - name: Compare or fill each AD group
       ansible.windows.win_powershell:
+        error_action: stop
         script: "{{ hyperi_wef_gpo_run }}"
         parameters:
           Path: "{{ hyperi_wef_gpo_dest }}\\wef\\Sync-HyperiWefGroup.ps1"
