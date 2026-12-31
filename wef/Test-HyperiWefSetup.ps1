@@ -289,6 +289,11 @@ function Test-Endpoint {
             if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and at least one of them may not work: $($failed.Message)" }
             elseif ($reached -and $reached.TimeCreated -lt $boot) { New-Check 'Forwarding' Warn "Last reached $collector at $($reached.TimeCreated). Nothing shows it has since this host restarted at $boot." }
             elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
+            elseif ($failed.Message -match '\b2150859263\b') {
+                $unmade = $made | Where-Object { $_.Id -eq 102 } | Select-Object -First 1
+                $named = if ($unmade) { $unmade.Properties[0].Value } else { '<subscription>' }
+                New-Check 'Forwarding' Fail "$collector takes nothing from this host, because the host couldn't make one of its subscriptions (event 102). On the collector, turn that one off with 'wecutil ss $named /e:false', and the others start again within a few minutes. $($failed.Message)"
+            }
             else { New-Check 'Forwarding' Fail $failed.Message }
         }
     }

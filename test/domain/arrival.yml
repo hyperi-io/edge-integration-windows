@@ -209,8 +209,9 @@
         script: |
           $deadline = (Get-Date).AddMinutes(10)
           $kinds = {
-              Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance'; Id = 2003, 6002 } -ErrorAction SilentlyContinue | ForEach-Object {
-                  $record = $_.Properties[0].Value | ConvertFrom-Json
+              # Filtered here, as Get-Arrived.ps1 does.
+              Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -eq 'HyperI-Compliance' -and $_.Id -in 2003, 6002 } | ForEach-Object {
+                  $record = ([xml]$_.ToXml()).Event.EventData.Data | ConvertFrom-Json
                   if ($record.class_uid -eq 6002) { 'daily record' }
                   elseif ($record.finding_info.uid -like '*/summary/*') { 'summary' }
                   else { 'result' }

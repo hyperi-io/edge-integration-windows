@@ -337,6 +337,7 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'an error before the restart and a subscription since'; Log = @(105, 'http://a', 'old'), @(101, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'a contact before the restart and a subscription since'; Log = @(104, 'http://a', 'old'), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
+        @{ What = 'an error over one it could not make'; Log = @(102, 'site-dns', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss site-dns /e:false'*" }
         @{ What = 'another collector''s answer since'; Log = @(100, 'hyperi-wef', 5), @(104, 'http://b', 4); Expected = 'Warn' }
         @{ What = 'another collector''s answer, then a subscription'; Log = @(104, 'http://b', 6), @(100, 'hyperi-wef', 5); Expected = 'Warn' }
         @{ What = 'a contact, and only a subscription it could not make'; Log = @(104, 'http://a', 4), @(102, 'hyperi-wef', 5); Expected = 'Pass' }
@@ -346,7 +347,7 @@ Describe 'Test-HyperiWefSetup' {
         $before = ($now - (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime).TotalSeconds + 60
         $rows = @(foreach ($one in $Log) {
                 $ago = if ($one[2] -eq 'old') { $before } else { $one[2] }
-                [pscustomobject]@{ Id = $one[0]; RecordId = 0; TimeCreated = $now.AddSeconds(-$ago); Message = "event $($one[0])"; Properties = @([pscustomobject]@{ Value = $one[1] }) }
+                [pscustomobject]@{ Id = $one[0]; RecordId = 0; TimeCreated = $now.AddSeconds(-$ago); Message = "event $($one[0]) $($one[3])"; Properties = @([pscustomobject]@{ Value = $one[1] }) }
             })
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
@@ -361,6 +362,7 @@ Describe 'Test-HyperiWefSetup' {
         finally { Remove-Item -LiteralPath $policy -Force }
         $forwarding = $result | Where-Object { $_.Check -eq 'Forwarding' }
         $forwarding.Result | Should -Be $Expected -Because $forwarding.Detail
+        if ($Said) { $forwarding.Detail | Should -BeLike $Said }
         @($result | Where-Object { $_.Check -eq 'Subscription' }).Count | Should -Be ([int]($What -match 'has left since|could not make'))
         if ($What -like 'a certificate*') { ($result | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' }
     }
