@@ -11,10 +11,6 @@ argument_specs:
         description: What every host sends, a level and tls-check. Empty takes hyperi_profiles_all.
         type: raw
         default: []
-      hyperi_wec_server_ad_groups:
-        description: The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
-        type: dict
-        default: {}
       hyperi_wec_server_profile_groups:
         description: The AD group, or a list of them, that sends a profile besides. no-sysmon is for hosts without Sysmon.
         type: dict
@@ -38,6 +34,10 @@ argument_specs:
       hyperi_wec_server_dest:
         description: Where the installer goes. Only administrators can write under Program Files.
         default: 'C:\Program Files\HyperI\WecServer'
+      hyperi_ad_groups:
+        description: The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+        type: dict
+        default: {}
       hyperi_script_blocks:
         description: true sends the text of every PowerShell script, which can hold a password, and false sends none. Empty sends it from high and jump.
         type: raw

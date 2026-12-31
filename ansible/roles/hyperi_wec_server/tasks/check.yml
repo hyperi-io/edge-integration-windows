@@ -18,8 +18,8 @@
           - groups[item] | default([]) | length > 0
           - hostvars[groups[item] | first][hyperi_wec_server_list] is defined
         quiet: true
-        fail_msg: hyperi_wec_server_ad_groups names {{ item }}, which has no host or no {{ hyperi_wec_server_list }} in the inventory.
-      loop: "{{ hyperi_wec_server_ad_groups | list }}"
+        fail_msg: hyperi_ad_groups names {{ item }}, which has no host or no {{ hyperi_wec_server_list }} in the inventory.
+      loop: "{{ hyperi_ad_groups | list }}"
 
     - name: Join the profiles every host sends
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"

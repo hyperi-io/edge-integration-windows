@@ -3,8 +3,6 @@
 hyperi_wec_server_state: present
 # What every host sends, a level and tls-check. Empty takes hyperi_profiles_all.
 hyperi_wec_server_profiles: []
-# The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
-hyperi_wec_server_ad_groups: {}
 # The AD group, or a list of them, that sends a profile besides. no-sysmon is for hosts without Sysmon.
 hyperi_wec_server_profile_groups: {}
 # Split sends urgent events every 5 minutes and the rest every 2 hours, MinLatency all within 30 seconds, Normal every 15 minutes.
@@ -17,6 +15,8 @@ hyperi_wec_server_log_size_gb: 4
 hyperi_wec_server_read_existing_events: false
 # Where the installer goes. Only administrators can write under Program Files.
 hyperi_wec_server_dest: 'C:\Program Files\HyperI\WecServer'
+# The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+hyperi_ad_groups: {}
 # true sends the text of every PowerShell script, which can hold a password, and false sends none. Empty sends it from high and jump.
 hyperi_script_blocks: ""
 

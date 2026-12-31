@@ -12,7 +12,7 @@ hyperi_wec_server_lines: |-
   {{ profile }}={{ group }}
   {% endfor %}
   {% endfor %}
-  {% for name, group in hyperi_wec_server_ad_groups.items() %}
+  {% for name, group in hyperi_ad_groups.items() %}
   {% for profile in hostvars[groups[name] | first]['hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_')] %}
   {{ profile }}={{ group }}
   {% endfor %}

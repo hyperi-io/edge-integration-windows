@@ -65,6 +65,15 @@
         key: "hyperi_fleet_{{ 'silent' if hyperi_fleet_call is unreachable else 'answers' }}"
       changed_when: false
 
+- name: Compare or fill the AD groups, which the collectors read
+  hosts: windows_gpo:&hyperi_fleet_answers
+  gather_facts: false
+  tasks:
+    - name: Compare or fill the AD groups
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_wef_gpo
+        tasks_from: ad_groups
+
 - name: Set up the collectors
   hosts: windows_collectors:&hyperi_fleet_answers
   gather_facts: false

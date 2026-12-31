@@ -23,8 +23,12 @@ hyperi_wef_gpo_audit_replication: false
 hyperi_wef_gpo_audit_directory_changes: false
 # Lets domain controllers forward, by adding NETWORK SERVICE to the domain's Event Log Readers at once.
 hyperi_wef_gpo_domain_controller_readers: false
+# Makes an AD group that hyperi_ad_groups names, and puts in and takes out hosts until it matches the inventory. false only compares.
+hyperi_wef_gpo_fill_ad_groups: false
 # Where the scripts go. Only administrators can write under Program Files.
 hyperi_wef_gpo_dest: 'C:\Program Files\HyperI\WefGpo'
+# The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
+hyperi_ad_groups: {}
 # true records the text of every PowerShell script, which can hold a password, and false none. Empty records it with high and jump.
 hyperi_script_blocks: ""
 

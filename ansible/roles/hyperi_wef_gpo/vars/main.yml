@@ -4,3 +4,8 @@ hyperi_wef_gpo_run: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/
 # In check mode a script says what it would change on its console alone.
 hyperi_wef_gpo_would: "{{ ansible_check_mode and hyperi_wef_gpo_ran.host_out | default('') | trim != '' }}"
 hyperi_wef_gpo_absent: "{{ hyperi_wef_gpo_state == 'absent' }}"
+# One line for each host that is or was in AD and not in the inventory, or the other way round.
+hyperi_wef_gpo_differ: |-
+  {% for row in hyperi_wef_gpo_ran.results | map(attribute='result') | flatten if row.Computer | default('') %}
+  {{ row.Group }}, {{ row.Computer }}: {{ row.Detail }}{{ '' if row.Action == 'Unchanged' else ', ' ~ row.Action | lower }}
+  {% endfor %}

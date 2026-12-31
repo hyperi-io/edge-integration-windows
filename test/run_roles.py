@@ -21,8 +21,10 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
     if given.domain:
         # Windows can't start a subscription for a domain's computers outside a domain.
         groups += ["windows_collectors", "windows_gpo"]
+    # An AD group takes the host by its computer name.
+    name = "dc1" if given.domain else "target"
     lines = ["all:", "  children:"]
-    lines += [f"    {group}: {{hosts: {{target: {{}}}}}}" for group in groups]
+    lines += [f"    {group}: {{hosts: {{{name}: {{}}}}}}" for group in groups]
     lines += [
         "  vars:",
         f"    ansible_host: {given.host}",
@@ -37,7 +39,8 @@ def inventory(given: argparse.Namespace, work: Path) -> str:
         "    hyperi_profiles_all: [low, tls-check]",
         "    hyperi_profiles_webservers: [web]",
         "    hyperi_windows_accept_eula: true",
-        "    hyperi_wec_server_ad_groups: {webservers: CORP\\Domain Controllers}",
+        "    hyperi_ad_groups: {webservers: CORP\\HyperI web}",
+        "    hyperi_wef_gpo_fill_ad_groups: true",
         "    hyperi_wef_gpo_collectors: [dc1.corp.example.com]",
         "    hyperi_wef_gpo_domain_controller_readers: true",
     ]
@@ -59,7 +62,7 @@ def changed_tasks(output: str) -> set[str]:
     for line in output.splitlines():
         if found := re.match(r"TASK \[(?:[\w.]+ : )?(.+)\] \**$", line):
             task = found[1]
-        elif re.match(r"changed: \[target\]", line):
+        elif re.match(r"changed: \[\w+\]", line):
             changed.add(task)
     return changed
 

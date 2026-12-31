@@ -74,7 +74,7 @@ OWN = [
         WEC,
         groups={"web-servers": {"hyperi_profiles_web_servers": ["web", "high"]}},
         host={
-            "hyperi_wec_server_ad_groups": {"web-servers": r"CORP\Web servers"},
+            "hyperi_ad_groups": {"web-servers": r"CORP\Web servers"},
             "hyperi_wec_server_profile_groups": {
                 "no-sysmon": [r"CORP\Kiosks", r"CORP\Tills"]
             },
@@ -90,7 +90,7 @@ OWN = [
     case(
         "an AD group for no inventory group",
         WEC,
-        host={"hyperi_wec_server_ad_groups": {"webservers": r"CORP\Web servers"}},
+        host={"hyperi_ad_groups": {"webservers": r"CORP\Web servers"}},
         error="names webservers, which has no host or no hyperi_profiles_webservers",
     ),
     case(
