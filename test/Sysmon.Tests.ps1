@@ -192,6 +192,20 @@ BeforeDiscovery {
             Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).hta" }
         }
         @{
+            # It meets the first condition of the browser extension rule and none of its others.
+            Name    = 'file in a browser folder, without the extension tag'
+            EventId = 11
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $folder = "$env:SystemDrive\$($t.Marker)\Google\Chrome\User Data"
+                New-Item -ItemType Directory -Path $folder -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $folder "$($t.Marker).rtf") -Value 'probe'
+                Remove-Item -LiteralPath "$env:SystemDrive\$($t.Marker)" -Recurse
+            }
+            Match   = { param($t) $t.Event.TargetFilename -like "*$($t.Marker).rtf" -and $t.Event.RuleName -notlike '*technique_id=*' }
+        }
+        @{
             Name    = 'alternate data stream written'
             EventId = 15
             Fires   = 'low', 'medium', 'high'
@@ -758,11 +772,11 @@ Describe 'Install-HyperiSysmon records what it loaded' {
         $state.AttackLabels | Should -Be 'on'
     }
 
-    It 'leaves the record alone under -WhatIf' {
+    It 'takes the overlays in any order, and leaves the record alone under -WhatIf' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
         Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
-        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay dc, sql -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
         (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
     }
 }

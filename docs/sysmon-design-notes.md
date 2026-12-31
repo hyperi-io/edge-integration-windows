@@ -39,6 +39,8 @@ Sysmon tags an event with the `RuleName` of the first include rule that matches 
 
 `FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any other use of `reg.exe`. The rules on the event log's and security services' keys come before the one on any `Start` value, which keeps their T1685 tags. An overlay's rules go ahead of the level's. A program `w3wp.exe` starts is then tagged as a web shell's.
 
+Sysmon also takes a name from a condition that matched when the rest of its rule didn't. So the build puts an `and` rule's name on its last condition, which `test_a_half_matched_rule_names_no_event` checks.
+
 `sysmon/corrections.yaml` changes sysmon-modular rules that match the wrong thing or name the wrong technique, in the build's own copy. It covers names matched as part of another word, such as `at.exe` in `netstat.exe`, rules that skip a program by a path anyone can copy, and rules that can match nothing. The build fails when a new pin no longer has the text.
 
 With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: `technique_id=T1033,technique_name=...,rule=...`. Where a module gives a rule none, `sysmon/attack.csv` does. The build adds it to its own copy of the module. A row names a module and a piece of the rule's text. The first row that matches wins. The technique's name comes from `shared/attack/attack.json`. An empty id records that no technique fits, such as the rule on `.rtf` files. `test_every_rule_has_an_attack_decision` fails on a rule with no row. A row with no text takes every rule its module has left. Read the configs' diff after a new sysmon-modular pin.
