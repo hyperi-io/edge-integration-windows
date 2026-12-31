@@ -1,9 +1,0 @@
-{
-  "hyperi_receiver_address": {"type": "str", "default": ""},
-  "hyperi_attack_labels": {"type": "bool", "default": false},
-  "hyperi_noise_filter": {"type": "bool", "default": true},
-  "hyperi_noise_filter_except": {"type": "list", "elements": "str", "default": []},
-  "hyperi_tls_check_profile": {"type": "raw", "default": "cnsa2"},
-  "hyperi_forward": {"type": "bool", "default": true},
-  "hyperi_leave_out": {"type": "raw", "default": []}
-}

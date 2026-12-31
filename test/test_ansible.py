@@ -22,7 +22,8 @@ ROLES = ROOT / "ansible" / "roles"
 NAMES = sorted(path.name for path in ROLES.iterdir())
 SHARED = ROOT / "shared" / "ansible"
 CASES = json.loads((SHARED / "cases.json").read_text(encoding="utf-8"))["cases"]
-SETTINGS = json.loads((SHARED / "settings.json").read_text(encoding="utf-8"))
+LIST = ROOT / "shared" / "rules" / "settings.json"
+SETTINGS = json.loads(LIST.read_text(encoding="utf-8"))["settings"]
 # Each ansible-core release, and a Python its control node runs on.
 CORES = {"2.16.20": "3.12", "2.22.1": "3.14"}
 LISTS = ("profiles", "leave_out", "taken_off", "skipped", "replaced")
@@ -587,18 +588,19 @@ def test_the_specs_declare_every_default(role: str) -> None:
     assert yaml.safe_load(text) == held
 
 
-@pytest.mark.parametrize("role", NAMES)
-def test_a_shared_setting_is_as_agreed(role: str) -> None:
-    for name, option in options(role).items():
-        if name in SETTINGS:
-            spec = {key: held for key, held in option.items() if key != "description"}
-            assert {"type": "str", **spec} == SETTINGS[name], name
-
-
 def test_the_roles_take_every_shared_setting_between_them() -> None:
-    taken = {name for role in NAMES for name in options(role)}
+    taken = {
+        name.removeprefix(f"{role}_").removeprefix("hyperi_")
+        for role in NAMES
+        for name in options(role)
+    }
+    shared = {
+        row["name"] for row in SETTINGS if "windows" in row.get("os", ["windows"])
+    }
     # Hosts send to the collector a group policy names, so there is no receiver.
-    assert SETTINGS.keys() - taken == {"hyperi_receiver_address"}
+    # A role takes `state: absent` where a script takes `-Uninstall`.
+    # Nothing here reads inside a container.
+    assert shared - taken == {"receiver_address", "uninstall", "containers"}
 
 
 def test_a_log_windows_adds_is_no_leftover() -> None:

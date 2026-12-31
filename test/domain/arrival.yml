@@ -129,23 +129,47 @@
         src: ../arrival/Write-Case.ps1
         dest: C:\arrival\
 
-    - name: Wait until it sends to both
-      ansible.windows.win_powershell:
-        error_action: stop
-        script: |
-          $deadline = (Get-Date).AddMinutes(10)
-          # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
-          $wanted = 'hyperi-wef', 'windows'
-          $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
-          while ($true) {
-              $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })
-              $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
-              # The start-up script turns this log on, and the test writes to it.
-              if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
-              if (-not $left) { break }
-              if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
-              Start-Sleep -Seconds 5
-          }
+    - name: Wait until it sends, and show both ends where it doesn't
+      block:
+        - name: Wait until it sends to both
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              $deadline = (Get-Date).AddMinutes(10)
+              # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
+              $wanted = 'hyperi-wef', 'windows'
+              $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+              while ($true) {
+                  $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })
+                  $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
+                  # The start-up script turns this log on, and the test writes to it.
+                  if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
+                  if (-not $left) { break }
+                  if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
+                  Start-Sleep -Seconds 5
+              }
+      rescue:
+        - name: List what the host logged, from before the restart too
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
+              netstat.exe -ano -p TCP | Select-String ':5985|:5986' | ForEach-Object { $_.Line }
+          register: arrival_host
+
+        - name: List what the collector has of it
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              wecutil.exe gr hyperi-wef
+              Get-WinEvent -LogName ForwardedEvents -MaxEvents 20 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.MachineName) $($_.Id)" }
+              Get-WinEvent -LogName Microsoft-Windows-EventCollector/Operational -MaxEvents 40 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
+          delegate_to: "{{ groups['domain_controllers'] | first }}"
+          register: arrival_collector
+
+        - name: Fail with both
+          ansible.builtin.fail:
+            msg: "{{ ['The host:'] + arrival_host.output + ['The collector:'] + arrival_collector.output }}"
 
     - name: Copy the host check
       ansible.windows.win_copy:
