@@ -1,0 +1,23 @@
+# As dfe-receiver's docs/windows-events.md sets it up, with events sent sooner.
+server:
+  bind_address: "127.0.0.1:8080"
+kafka:
+  brokers: ["localhost:9092"]
+routing:
+  dlq: { enabled: true, mode: kafka_only, topic: dfe_receiver_dlq }
+ingest_bindings:
+  credentials:
+    test-windows: { orgs: [test], default_org: test }
+wec:
+  enabled: true
+  listeners:
+    - bind_address: "0.0.0.0:5986"
+      tls: { enabled: true, cert_file: /secrets/tls.crt, key_file: /secrets/tls.key }
+      identities:
+        - credential: test-windows
+          kerberos: { realm: CORP.EXAMPLE.COM, account: hyperi-wec, passwords_secret: "file:/secrets/wec.txt" }
+          names: ["*.corp.example.com"]
+  subscriptions:
+    windows-urgent: { query_set: windows-medium-urgent, max_latency_secs: 30 }
+    windows: { query_set: windows-medium, max_latency_secs: 30 }
+  bookmarks: { deployment: test }

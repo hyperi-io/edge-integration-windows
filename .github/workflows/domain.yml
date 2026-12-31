@@ -16,16 +16,26 @@ concurrency:
 
 jobs:
   domain:
-    name: domain (Windows Server 2025)
+    name: ${{ matrix.test }} (Windows Server 2025)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [roles, arrival]
     env:
       IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
+      ANSIBLE_ROLES_PATH: roles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install Ansible
+        run: |
+          uv sync --project test --locked --group lint
+          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
+          uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
       - name: Download Microsoft's evaluation image, install QEMU and make room
         run: |
           df -h / /mnt
@@ -40,29 +50,59 @@ jobs:
           wait "$download"
           qemu-img info /vm/server.vhdx
           df -h /
-      - name: Start a domain controller's VM
+      - name: Start the VMs
+        env:
+          VMS: ${{ matrix.test == 'arrival' && 'dc1:10 srv1:20' || 'dc1:10' }}
         run: |
           VM_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$VM_PASSWORD"
-          echo "VM_PASSWORD=$VM_PASSWORD" >> "$GITHUB_ENV"
+          {
+            echo "VM_PASSWORD=$VM_PASSWORD"
+            echo "RECEIVER_USER=$(id -u):$(id -g)"
+            echo "RECEIVER_FILES=/vm/receiver"
+          } >> "$GITHUB_ENV"
           ssh-keygen -q -t ed25519 -N '' -f /vm/key
-          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py dc1 --image /vm/server.vhdx --folder /vm --key /vm/key --number 10 --dns 10.99.0.10
-      - name: Picture the screen where the VM did not answer
+          for vm in $VMS; do
+            sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py "${vm%:*}" --image /vm/server.vhdx --folder /vm --key /vm/key --number "${vm#*:}" --dns 10.99.0.10
+          done
+      - name: Make the domain
+        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
+      - name: Test the group policies
+        if: matrix.test == 'roles'
+        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/gpo.yml
+      - name: Install and remove with each role
+        if: matrix.test == 'roles'
+        run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain
+      - name: Set up a collector, dfe-receiver and a sender
+        if: matrix.test == 'arrival'
+        run: |
+          mkdir /vm/receiver
+          cd /vm/receiver
+          openssl req -x509 -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -keyout ca.key -out ca.crt -days 30 -subj '/CN=Test CA' \
+            -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+          openssl req -x509 -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -keyout tls.key -out tls.crt -days 30 -CA ca.crt -CAkey ca.key \
+            -subj '/CN=wec.corp.example.com' -addext 'subjectAltName=DNS:wec.corp.example.com' -addext 'basicConstraints=critical,CA:FALSE' \
+            -addext 'extendedKeyUsage=serverAuth'
+          cd "$GITHUB_WORKSPACE"
+          docker compose -f test/arrival/compose.yaml pull -q
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/arrival.yml
+      - name: Check that events arrive
+        if: matrix.test == 'arrival'
+        run: uv run --project test --no-sync test/arrival/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
+      - name: Show the receiver's log
+        if: failure() && matrix.test == 'arrival'
+        run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics
+      - name: Picture the screens
         if: failure()
         run: |
-          echo "screendump /vm/screen.ppm" | sudo socat - UNIX-CONNECT:/vm/dc1.sock || true
-          ls -la /vm
+          for socket in /vm/*.sock; do
+            echo "screendump ${socket%.sock}.ppm" | sudo socat - "UNIX-CONNECT:$socket" || true
+          done
+          free -m
+          df -h /
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: screen
-          path: /vm/screen.ppm
+          name: screens-${{ matrix.test }}
+          path: /vm/*.ppm
           if-no-files-found: ignore
-      - name: Make the domain and test the group policies
-        run: |
-          uv sync --project test --locked --group lint
-          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
-          uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
-          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
-      - name: Install and remove with each role
-        run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain

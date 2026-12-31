@@ -17,7 +17,6 @@
           Install-ADDSForest -DomainName corp.example.com -DomainNetbiosName CORP -SafeModeAdministratorPassword $secure -InstallDns -NoRebootOnCompletion -Force
         parameters:
           Password: "{{ ansible_become_password }}"
-      become: true
       register: domain_made
       no_log: true
 
@@ -35,30 +34,4 @@
               if ((Get-Date) -gt $deadline) { throw 'No directory after 10 minutes' }
               Start-Sleep -Seconds 5
           }
-          $Ansible.Changed = $false
-      become: true
-
-- name: Test the group policies
-  hosts: domain_controllers
-  gather_facts: false
-  tasks:
-    - name: Copy the scripts
-      ansible.windows.win_copy:
-        src: "{{ playbook_dir }}/../../{{ item }}"
-        dest: C:\repo\
-      loop: [wef, tls, shared]
-
-    - name: Copy the test
-      ansible.windows.win_copy:
-        src: Test-Gpo.ps1
-        dest: C:\repo\Test-Gpo.ps1
-
-    - name: Create, run again, change, link, update and remove
-      ansible.windows.win_powershell:
-        path: C:\repo\Test-Gpo.ps1
-      become: true
-      register: domain_tested
-
-    - name: Show each check
-      ansible.builtin.debug:
-        var: domain_tested.output
+          Add-DnsServerForwarder -IPAddress 1.1.1.1 -WarningAction SilentlyContinue
