@@ -375,7 +375,11 @@ Describe 'Set-HyperiRunKeyAudit' {
             (Get-Acl -Path "Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\$Name" -Audit).GetSecurityDescriptorSddlForm($Section)
         }
         $script:Before = @{}
-        foreach ($name in $script:RunKeys) { $script:Before[$name] = Get-KeySddl -Name $name -Section 'Access' }
+        $script:Audited = @{}
+        foreach ($name in $script:RunKeys) {
+            $script:Before[$name] = Get-KeySddl -Name $name -Section 'Access'
+            $script:Audited[$name] = Get-KeySddl -Name $name -Section 'Audit'
+        }
         & auditpol.exe /set /subcategory:'{0CCE921E-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
         $script:First = @(& (Join-Path $script:Wef 'Set-HyperiRunKeyAudit.ps1'))
         $script:Second = @(& (Join-Path $script:Wef 'Set-HyperiRunKeyAudit.ps1'))
@@ -384,6 +388,16 @@ Describe 'Set-HyperiRunKeyAudit' {
     It 'adds the audit entry, then leaves it alone' {
         ($script:First | Where-Object { $_.Action -eq 'Added' }).Count | Should -Be 2
         ($script:Second | Where-Object { $_.Action -eq 'Unchanged' }).Count | Should -Be 2
+    }
+
+    It 'takes its own entries away again, and nothing on a host without them' {
+        $run = Join-Path $script:Wef 'Set-HyperiRunKeyAudit.ps1'
+        try {
+            (& $run -Uninstall).Action | Should -Be 'Removed', 'Removed'
+            foreach ($name in $script:RunKeys) { Get-KeySddl -Name $name -Section 'Audit' | Should -Be $script:Audited[$name] }
+            (& $run -Uninstall).Action | Should -Be 'NotInstalled'
+        }
+        finally { & $run | Out-Null }
     }
 
     It 'keeps the permissions of <_>' -ForEach 'Run', 'RunOnce' {
@@ -572,7 +586,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Logs = @(); Values = @(); Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
+        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Values = @(); Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
         $PolicyRoot = '\A.*\\(?:Windows|CurrentVersion\\Policies)\\(?=EventLog|PowerShell|System)'
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
@@ -590,7 +604,6 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             }
             'Remove-GPO'               = { foreach ($name in @($GpoStandIn.Made.Keys)) { if ($GpoStandIn.Made[$name].Id -eq $args[3]) { $GpoStandIn.Made.Remove($name) } } }
             'Remove-GPRegistryValue'   = { $key = $args[5] -replace $PolicyRoot; $GpoStandIn.Values = @($GpoStandIn.Values | Where-Object { $_ -notlike "$key *" }) }
-            'Remove-GPPrefRegistryValue' = { $log = "$($args[7] -replace '\A.*\\Channels\\')$(if ($args[9] -ne 'Enabled') { " $($args[9])" })"; $GpoStandIn.Logs = @($GpoStandIn.Logs | Where-Object { $_ -ne $log -and $_ -notlike "$log *" }) }
             'Get-ADDomainController'   = { [pscustomobject]@{ HostName = 'dc1.example.com' } }
             'Get-ADObject'             = {
                 if ($args -contains '-LDAPFilter') {
@@ -614,11 +627,14 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
             }
             'Set-Acl'                  = { $GpoStandIn.AuditWrites++; $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
             'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace $PolicyRoot) $($args[7]) $($args[9]) $($args[11])" }
-            'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } else { $GpoStandIn.Logs += "$($args[9] -replace '\A.*\\Channels\\') $($args[11]) $($args[15])" } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $args[3].$name = $args[5][$name] } }
         }
         foreach ($name in $commands.Keys) { Set-Item -Path "function:$name" -Value $commands[$name] }
         $script:GpoScript = Join-Path $script:Wef 'New-HyperiWefGpo.ps1'
+        function Get-StartupSetting {
+            param($Gpo)
+            Get-Content -LiteralPath "\\localhost\SYSVOL\localhost\Policies\{$($Gpo.Id)}\Machine\Scripts\psscripts.ini" | Where-Object { $_ -like '0Parameters=*' }
+        }
         $script:Own = Join-Path $TestDrive 'our profile.json'
         Set-Content -LiteralPath $script:Own -Value '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}'
         Set-Content -LiteralPath $script:Own -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
@@ -652,15 +668,17 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $made.DisplayName | Should -Be 'Three audit policy', 'Three WEF client', 'Three TLS check'
     }
 
-    It 'turns on each log the subscription reads that Windows ships off' {
-        $GpoStandIn.Logs = @()
-        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Logs' | Out-Null
-        $read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
-        $off = @(Get-WinEvent -ListLog $read -ErrorAction SilentlyContinue | Where-Object { -not $_.IsEnabled }).LogName
-        $off | Should -Contain 'Microsoft-Windows-TaskScheduler/Operational'
-        # DNS-Client logs every lookup, so it stays off.
-        $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
-        $GpoStandIn.Logs | Where-Object { $_ -notlike '* *' -and $_ -notin $read } | Should -BeNullOrEmpty
+    It 'makes one GPO that puts hosts back, which a host can run' {
+        $made = & $script:GpoScript -RemoveFromHosts -Prefix 'Leaving'
+        $made.DisplayName | Should -Be 'Leaving removal'
+        $folder = "\\localhost\SYSVOL\localhost\Policies\{$($made.Id)}\Machine\Scripts"
+        $lines = Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -match '\A\d' }
+        $lines | Should -Be '0CmdLine=Install-HyperiTlsCheck.ps1', '0Parameters=-Uninstall', '1CmdLine=Set-HyperiRunKeyAudit.ps1', '1Parameters=-Uninstall', '2CmdLine=Set-HyperiWefHost.ps1', '2Parameters=-Uninstall'
+        foreach ($name in (Get-ChildItem -LiteralPath "$folder\Startup").Name) {
+            (Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\$name`" -Uninstall -WhatIf" -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0 -Because $name
+        }
+        (& $script:GpoScript -RemoveFromHosts -Prefix 'Leaving').Action | Should -Be 'Unchanged'
+        (& $script:GpoScript -Uninstall -Prefix 'Leaving').Action | Should -Be 'Deleted'
     }
 
     It 'gives <Asked> script blocks <Blocks>, in a log of <Size> MB' -ForEach @(
@@ -671,11 +689,10 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         @{ Asked = 'high, told not to'; Given = @{ Profiles = 'high'; ScriptBlocks = 'false' }; Blocks = 'off'; Size = 0 }
     ) {
         $GpoStandIn.Values = @()
-        $GpoStandIn.Logs = @()
-        & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix "Blocks $Asked" @Given | Out-Null
+        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix "Blocks $Asked" @Given
         $value = @{ on = 1; off = 0 }[$Blocks]
         "$($GpoStandIn.Values | Where-Object { $_ -like 'PowerShell\*' })" | Should -Be $(if ($null -ne $value) { "PowerShell\ScriptBlockLogging EnableScriptBlockLogging DWord $value" } else { '' })
-        "$($GpoStandIn.Logs | Where-Object { $_ -like '*PowerShell*' })" | Should -Be $(if ($Size) { "Microsoft-Windows-PowerShell/Operational MaxSize $($Size * 1MB)" } else { '' })
+        Get-StartupSetting $made[1] | Should -Be $(if ($Size) { "0Parameters=-PowerShellLogSizeMB $Size" } else { '0Parameters=' })
     }
 
     It 'puts the command line in 4688 only where told to' {
@@ -727,7 +744,6 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
 
         BeforeEach {
             $GpoStandIn.Values = @()
-            $GpoStandIn.Logs = @()
             foreach ($name in @($GpoStandIn.Made.Keys | Where-Object { $_ -like 'Again *' })) { $GpoStandIn.Made.Remove($name) }
             $script:First = & $script:MakeAgain
             $script:Client = $GpoStandIn.Made['Again WEF client']
@@ -747,13 +763,12 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
 
         It 'updates one that is not linked, and leaves nothing of the old settings' {
             & $script:MakeAgain @{ SubscriptionManager = $script:Two, $script:One; SecurityLogSizeMB = 300; ScriptBlocks = 'true' } | Out-Null
-            $logs = $GpoStandIn.Logs.Count - 1
             $again = & $script:MakeAgain @{ SubscriptionManager = $script:Two }
             $again.Action | Should -Be 'Unchanged', 'Updated', 'Unchanged'
             $again.Id | Should -Be $script:First.Id
             @($GpoStandIn.Values | Where-Object { $_ -like '*\SubscriptionManager *' }) | Should -Be "EventLog\EventForwarding\SubscriptionManager 1 String $($script:Two)"
             @($GpoStandIn.Values | Where-Object { $_ -like '*MaxSize*' }) | Should -Be 'EventLog\Security MaxSize DWord 196608'
-            $GpoStandIn.Logs.Count | Should -Be $logs
+            Get-StartupSetting $again[1] | Should -Be '0Parameters='
         }
 
         It 'finishes one that a run left halfway' {
@@ -872,10 +887,8 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         (Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') | Should -Be $wider.GetSecurityDescriptorSddlForm('Audit')
     }
 
-    It 'previews -DomainControllerReaders by itself, with no GPO' {
+    It 'takes -DomainControllerReaders by itself, with no GPO' {
         $before = $GpoStandIn.Made.Count
-        # A preview, as the stand-in domain has no directory to write to.
-        { & $script:GpoScript -DomainControllerReaders -WhatIf } | Should -Not -Throw
         $problem = $null
         try { & $script:GpoScript -DomainControllerReaders }
         catch { $problem = $_ }
@@ -916,6 +929,16 @@ Describe 'Collector on Windows Server 2019 and later' {
         Remove-ItemProperty -Path $script:Policy -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue
         Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
         Stop-Service -Name WinRM -Force -ErrorAction SilentlyContinue
+        function Get-CollectorState {
+            # Everything the installer changes on a server, one line each.
+            $lines = @(Get-Service -Name Wecsvc, WinRM | ForEach-Object { "$($_.Name) $($_.StartType) $($_.Status)" })
+            $lines += @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue | ForEach-Object { "Listener $($_.PSChildName)" })
+            $lines += @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | ForEach-Object { "Rule $($_.Name) $($_.Enabled)" } | Sort-Object)
+            $lines += @(foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { "$url $([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())" })
+            $log = Get-WinEvent -ListLog ForwardedEvents
+            ($lines + "ForwardedEvents $($log.IsEnabled) $($log.MaximumSizeInBytes)") -join "`n"
+        }
+        $script:Was = Get-CollectorState
         $script:Setup = @(& (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false)
         $script:Checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector)
     }
@@ -1010,10 +1033,11 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
     }
 
-    It 'removes its subscriptions, rule and settings, and nothing else' {
+    It 'removes what it made, and puts the rest back once no other subscription is left' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         $other = Join-Path $TestDrive 'other.xml'
         $folder = Join-Path $TestDrive 'written'
+        $of = { param($Steps, $Like) $Steps | Where-Object { $_.Step -like $Like } | ForEach-Object { $_.Action } | Sort-Object -Unique }
         & $installer -SubscriptionPath $folder | Out-Null
         [IO.File]::WriteAllText($other, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>site-own<'))
         # Saved, and not started, as this runner has no domain.
@@ -1022,17 +1046,21 @@ Describe 'Collector on Windows Server 2019 and later' {
         try {
             $before = @(& wecutil.exe es)
             $before | Should -Contain 'site-own'
-            (& $installer -Uninstall -WhatIf).Action | Sort-Object -Unique | Should -Be 'Would Remove'
+            & $of (& $installer -Uninstall -WhatIf) 'Subscription *' | Should -Be 'Would Remove'
             @(& wecutil.exe es) | Should -Be $before
-            (& $installer -Uninstall -Confirm:$false).Action | Sort-Object -Unique | Should -Be 'Remove'
+            $steps = & $installer -Uninstall -Confirm:$false
+            & $of $steps 'Subscription *' | Should -Be 'Remove'
+            & $of $steps 'Collector settings' | Should -BeLike 'Unchanged, as other subscriptions use them (1 left)*'
             @(& wecutil.exe es) | Should -Be 'site-own'
-            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
+            (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
             # Another subscription still needs the port.
             Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' | Should -Not -BeNullOrEmpty
             & wecutil.exe ds site-own
-            (& $installer -Uninstall -Confirm:$false).Action | Should -Be 'Unchanged, none there', 'Remove the rule this script added'
+            $steps = & $installer -Uninstall -Confirm:$false
+            & $of $steps 'Firewall 5985' | Should -Be 'Remove the rule this script added'
+            Get-CollectorState | Should -Be $script:Was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse
             (& $installer -Uninstall -Confirm:$false).Action | Should -Be 'Unchanged, none there'
-            (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
         }
         finally {
             & cmd.exe /c 'wecutil.exe ds site-own 2>nul'
@@ -1155,21 +1183,74 @@ Describe 'Firewall noise rule' {
     }
 }
 
-Describe 'Channel access for WEF' {
-    It 'lets Event Log Readers read every log a level selects, bar those the GPO opens' {
-        $paths = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique
-        # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does.
-        $paths = $paths | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
+Describe 'Set-HyperiWefHost' {
+    BeforeAll {
+        $script:HostScript = Join-Path $script:Wef 'Set-HyperiWefHost.ps1'
+        # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does. DNS-Client logs every lookup, so it stays off.
+        $script:Read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
+        function Get-LogState {
+            Get-WinEvent -ListLog (@($script:Read) + 'Microsoft-Windows-SMBServer/Audit') -ErrorAction SilentlyContinue | Sort-Object -Property LogName | ForEach-Object { "$($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
+        }
+        function Get-Reader { & net.exe localgroup 'Event Log Readers' | Where-Object { $_ -like '*NETWORK SERVICE' } }
         # A Defender platform update takes its log away for about a second.
         for ($try = 0; $try -lt 30; $try++) {
-            $logs = @(Get-WinEvent -ListLog $paths -ErrorAction SilentlyContinue)
-            if ($logs.Count -eq @($paths).Count) { break }
+            $script:Logs = @(Get-WinEvent -ListLog $script:Read -ErrorAction SilentlyContinue)
+            if ($script:Logs.Count -eq @($script:Read).Count) { break }
             Start-Sleep -Seconds 1
         }
-        $paths | Where-Object { $_ -notin $logs.LogName } | Should -BeNullOrEmpty -Because 'Windows has every log these levels name'
-        $closed = $logs | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' }
-        $opened = [regex]::Matches((Get-Content -LiteralPath (Join-Path $script:Wef 'New-HyperiWefGpo.ps1') -Raw), "(?m)^    '([^']+)' += 'O:BAG.*\(A;;0x[0-9a-f]*[13579bdf];;;S-1-5-32-573\)").ForEach({ $_.Groups[1].Value })
-        $closed | Where-Object { $_.LogName -notin $opened } | ForEach-Object { "$($_.LogName) $($_.SecurityDescriptor)" } | Should -BeNullOrEmpty
+        $script:Was = Get-LogState
+        $script:First = @(& $script:HostScript -PowerShellLogSizeMB 64)
+        $script:Set = Get-LogState
+    }
+
+    It 'names logs that Windows has' {
+        $script:Read | Where-Object { $_ -notin $script:Logs.LogName } | Should -BeNullOrEmpty
+    }
+
+    It 'turns on and opens every log a level selects' {
+        $script:First.Action | Should -Contain 'Updated'
+        $now = Get-WinEvent -ListLog $script:Read -ErrorAction SilentlyContinue
+        $now | Where-Object { -not $_.IsEnabled -and $_.LogName -ne 'Microsoft-Windows-DNS-Client/Operational' } | ForEach-Object { $_.LogName } | Should -BeNullOrEmpty
+        $now | Where-Object { $_.SecurityDescriptor -notmatch '\(A;[^;]*;0x[0-9a-f]*[13579bdf];[^;]*;[^;]*;(ER|S-1-5-32-573)\)' } | ForEach-Object { "$($_.LogName) $($_.SecurityDescriptor)" } | Should -BeNullOrEmpty
+        (Get-WinEvent -ListLog Microsoft-Windows-PowerShell/Operational).MaximumSizeInBytes | Should -Be 64MB
+    }
+
+    It 'turns on and opens no log that no list reads' {
+        $lists = Get-ChildItem -LiteralPath $script:Wef -Filter 'hyperi-wef-*.xml' | ForEach-Object { ([xml](Get-Content -LiteralPath $_.FullName -Raw)).SelectNodes('//Select/@Path').Value }
+        $script:First | ForEach-Object { ($_.Step -split ' ')[0] } | Where-Object { $_ -notin $lists } | Should -BeNullOrEmpty
+    }
+
+    It 'changes nothing the second time' {
+        (& $script:HostScript -PowerShellLogSizeMB 64).Action | Sort-Object -Unique | Should -Be 'Unchanged'
+        Get-LogState | Should -Be $script:Set
+    }
+
+    It 'puts the size back when script blocks go, and takes another size from the first one' {
+        $size = { (Get-WinEvent -ListLog Microsoft-Windows-PowerShell/Operational).MaximumSizeInBytes }
+        & $script:HostScript | Out-Null
+        & $size | Should -Be ([regex]::Match(($script:Was -join "`n"), 'PowerShell/Operational \S+ (\d+)').Groups[1].Value)
+        & $script:HostScript -PowerShellLogSizeMB 96 | Out-Null
+        & $size | Should -Be 96MB
+        & $script:HostScript -PowerShellLogSizeMB 64 | Out-Null
+        & $size | Should -Be 64MB
+    }
+
+    It 'puts a host back, and leaves what somebody changed since' {
+        & net.exe localgroup 'Event Log Readers' 'NT AUTHORITY\NETWORK SERVICE' /add 2>&1 | Out-Null
+        Get-Reader | Should -Not -BeNullOrEmpty
+        & $script:HostScript -Uninstall -WhatIf | Out-Null
+        Get-LogState | Should -Be $script:Set
+        # By hand, to what it was before, and a size of the site's own.
+        & wevtutil.exe set-log Microsoft-Windows-LSA/Operational /enabled:false
+        & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational /maxsize:134217728
+        $done = & $script:HostScript -Uninstall
+        ($done | Where-Object { $_.Action -eq 'Forgotten' }).Step | Sort-Object | Should -Be 'Microsoft-Windows-LSA/Operational IsEnabled', 'Microsoft-Windows-PowerShell/Operational MaximumSizeInBytes'
+        (Get-WinEvent -ListLog Microsoft-Windows-PowerShell/Operational).MaximumSizeInBytes | Should -Be 128MB
+        & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational "/maxsize:$([regex]::Match(($script:Was -join "`n"), 'PowerShell/Operational \S+ (\d+)').Groups[1].Value)"
+        Get-LogState | Should -Be $script:Was
+        Get-Reader | Should -BeNullOrEmpty
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\WefHost' | Should -BeFalse
+        (& $script:HostScript -Uninstall).Action | Should -Be 'NotInstalled'
     }
 }
 
@@ -1581,13 +1662,19 @@ Describe 'New-HyperiCollectorIdentity' {
 
     It 'deletes the account it made' {
         $ad.Account = Get-Made
-        (& $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false).Action | Should -Be 'Removed'
+        (& $script:Identity -Uninstall -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false).Action | Should -Be 'Removed'
+        $ad.Calls | Should -Be 'Remove-ADUser'
+    }
+
+    It 'deletes a keytab''s account, with the name ktpass gave it' {
+        $ad.Account = Get-Made @{ Description = 'Kerberos identity of the event collector wec.example.com'; servicePrincipalName = @('host/wec.example.com', 'http/wec.example.com') }
+        (& $script:Identity -Uninstall -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false).Action | Should -Be 'Removed'
         $ad.Calls | Should -Be 'Remove-ADUser'
     }
 
     It 'asks before it deletes, and deletes nothing in a preview' {
         $ad.Account = Get-Made
-        & $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -WhatIf
+        & $script:Identity -Uninstall -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -WhatIf
         $ad.Calls | Should -BeNullOrEmpty
 
         # A host that can't answer, so the question itself is the error.
@@ -1599,7 +1686,7 @@ Describe 'New-HyperiCollectorIdentity' {
                     Set-Item -Path 'function:Get-ADDomain' -Value { [pscustomobject]@{ PDCEmulator = 'dc1.example.com'; DNSRoot = 'example.com'; DistinguishedName = 'DC=example,DC=com' } }
                     Set-Item -Path 'function:Get-ADUser' -Value { $Kept }
                     Set-Item -Path 'function:Remove-ADUser' -Value { [void]$Deleted.Add('deleted') }
-                    & $Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
+                    & $Identity -Uninstall -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec'
                 })
             [void]$shell.Invoke()
             "$($shell.Streams.Error)" | Should -BeLike '*user interaction*' -Because "it deleted $($deleted.Count) accounts"
@@ -1615,7 +1702,7 @@ Describe 'New-HyperiCollectorIdentity' {
         @{ What = 'no mark of ours'; With = @{ Description = 'Kerberos identity of the event collector' }; Said = '*left alone*' }
     ) {
         $ad.Account = Get-Made $With
-        { & $script:Identity -Remove -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false } | Should -Throw $Said
+        { & $script:Identity -Uninstall -CollectorFqdn 'wec.example.com' -AccountName 'svc-wec' -Confirm:$false } | Should -Throw $Said
         $ad.Calls | Should -BeNullOrEmpty
     }
 }

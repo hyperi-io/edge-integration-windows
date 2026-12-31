@@ -87,6 +87,20 @@
 - name: Install with the collection
   ansible.builtin.import_playbook: hyperi.windows.fleet
 
+- name: Note the host's state before any policy reaches it
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Copy the script that lists it
+      ansible.windows.win_copy:
+        src: ../Get-HostState.ps1
+        dest: C:\arrival\
+
+    - name: List it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: C:\arrival\Get-HostState.ps1 | Set-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8
+
 - name: Link the group policies
   hosts: domain_controllers
   gather_facts: false

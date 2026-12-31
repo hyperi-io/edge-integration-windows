@@ -8,16 +8,19 @@ subcategory audit settings over the legacy categories, and runs
 Set-HyperiRunKeyAudit.ps1 at startup to audit writes to the Run keys. "<Prefix> WEF client"
 points hosts at the subscription manager, adds NETWORK SERVICE to Event Log
 Readers so WinRM can read the Security and Sysmon logs, and sets WinRM to
-start automatically and starts it. It turns on the DriverFrameworks-UserMode, LSA and
-TaskScheduler Operational logs the subscription reads, and lets Event Log Readers read the
-SMBClient and SMBServer Audit logs. Hosts pick up the group change and the
-logs at their next restart. No GPO opens a listener or a firewall port:
+start automatically and starts it. It runs Set-HyperiWefHost.ps1 at startup, which turns on
+the DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs the subscription reads and
+lets Event Log Readers read the SMBClient and SMBServer Audit logs. Hosts pick up the group
+change and the logs at their next restart. No GPO opens a listener or a firewall port:
 the client connects out.
 
 tls-check in -Profiles adds "<Prefix> TLS check", which runs Install-HyperiTlsCheck.ps1
 at startup to book the hourly TLS check. With no -SubscriptionManager it is the
-only GPO made. Unlinking it leaves the check in place: Install-HyperiTlsCheck.ps1
--Uninstall removes it from a host.
+only GPO made.
+
+To leave, unlink these GPOs, then make one with -RemoveFromHosts and link that in their place.
+Windows takes a policy's own registry values off a host by itself. The rest stays there until
+something removes it.
 
 Hosts that need other settings get GPOs of their own: run it again with another -Prefix
 and -Profiles, and link those to their OU.
@@ -78,7 +81,7 @@ it covers fewer rights on the same objects, and it goes with them.
 Also add NETWORK SERVICE to the domain's built-in Event Log Readers group,
 which domain controllers use because they have no local groups. It is live on
 every DC at its next WinRM restart, before any GPO is linked. On its own it
-does this alone and creates no GPO. To undo it, take NETWORK SERVICE out of that group.
+does this alone and creates no GPO. With -Uninstall it takes NETWORK SERVICE out again.
 
 .PARAMETER SecurityLogSizeMB
 The largest each host's Security log may grow to, set by the WEF client GPO. It
@@ -90,9 +93,15 @@ The same for PowerShell's Operational log, set where script blocks are on.
 .PARAMETER UpdateLinked
 Also update a GPO that is linked, or that someone edited, to what this run asks for.
 
+.PARAMETER RemoveFromHosts
+Make "<Prefix> removal" and nothing else. At startup it removes the TLS check and the Run key audit
+entries, and puts back each log, WinRM and Event Log Readers as they were. Link it once the other
+GPOs are unlinked, and take it away once every host has restarted.
+
 .PARAMETER Uninstall
 Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
-linked. The domain's own audit entries stay: -RemoveDomainAudit takes those away.
+linked. With -AuditReplication, -AuditDirectoryChanges or -DomainControllerReaders it undoes
+those in the domain too.
 
 .PARAMETER TlsCheckProfile
 The built-in profile the TLS check uses, cnsa2 or cnsa2-strict.
@@ -151,6 +160,7 @@ param(
 
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
+    [Parameter(ParameterSetName = 'Uninstall')]
     [switch]$DomainControllerReaders,
 
     # The policy counts in KB, from 20480 up to a DWORD's 2147483647.
@@ -173,6 +183,9 @@ param(
     [Parameter(ParameterSetName = 'Wef')]
     [Parameter(ParameterSetName = 'Tls')]
     [switch]$UpdateLinked,
+
+    [Parameter(Mandatory, ParameterSetName = 'Hosts')]
+    [switch]$RemoveFromHosts,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch]$Uninstall
@@ -241,7 +254,7 @@ if ($TlsCheck) {
 }
 elseif ($PSBoundParameters.ContainsKey('TlsCheckProfile') -or $PSBoundParameters.ContainsKey('TlsCheckProfilePath')) { throw '-TlsCheckProfile and -TlsCheckProfilePath need tls-check in -Profiles.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
-elseif (-not ($wef -or $Uninstall -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -Profiles tls-check for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
+elseif (-not ($wef -or $Uninstall -or $RemoveFromHosts -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -Profiles tls-check for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
 
 if ($wef -and -not $SkipPreflight) {
     $checks = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager })
@@ -255,14 +268,8 @@ if ($wef -and -not $SkipPreflight) {
 $SecurityExtension = '[{827D319E-6EAC-11D2-A4EA-00C04F79F83A}{803E14A0-B4FB-11D0-A0D0-00A0C90F574B}]'
 $AuditExtension = '[{F3CCC681-B74C-4060-9F26-CD84525DCA2A}{0F3F3735-573D-9804-99E4-AB2A69BA5FD4}]'
 $ScriptsExtension = '[{42B5FAAE-6536-11D2-AE5A-0000F87571E3}{40B6664F-4972-11D1-A7CA-0000F87571E3}]'
-# Logs the subscription reads that Event Log Readers can't read by default: Windows' access list plus read for that group.
-$ChannelAccess = [ordered]@{
-    'Microsoft-Windows-SMBClient/Operational' = 'O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)'
-    'Microsoft-Windows-SMBServer/Audit'       = 'O:BAG:SYD:(A;;0x5;;;BA)(A;;0x1;;;S-1-5-32-573)'
-}
 # Object classes whose changes Defender for Identity audits. A class the schema lacks is skipped.
 $AuditedClasses = @('user', 'group', 'computer', 'msDS-GroupManagedServiceAccount', 'msDS-ManagedServiceAccount', 'msDS-DelegatedManagedServiceAccount', 'dnsNode')
-$DisabledChannels = @('Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational', 'Microsoft-Windows-TaskScheduler/Operational')
 $ServicesExtension = '[{91FBB303-0CD5-4055-BF42-E512A681B325}{CC5746A9-9B74-4BE6-AE2C-6BE21F01D18A}]'
 $LocalGroupsExtension = '[{17D89FEC-5C44-4972-B12D-241CAEF74509}{79F92669-4224-476C-9C5C-6EFB4D87DF4A}]'
 # DS-Replication-Get-Changes, -Get-Changes-All and -Get-Changes-In-Filtered-Set.
@@ -300,14 +307,15 @@ function Add-MachineSetting {
 }
 
 function Edit-DomainAudit {
-    param([string]$Path, [object[]]$Rules)
+    param([string]$Path, [object[]]$Rules, [string]$What)
     $acl = Get-Acl -Path $Path -Audit
     $before = $acl.GetSecurityDescriptorSddlForm('Audit')
-    foreach ($rule in $Rules) { if ($RemoveDomainAudit) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
+    foreach ($rule in $Rules) { if ($undo) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
     $same = $acl.GetSecurityDescriptorSddlForm('Audit') -eq $before
+    if (-not $same -and -not $PSCmdlet.ShouldProcess($Path, $What)) { return }
     if (-not $same) { Set-Acl -Path $Path -AclObject $acl }
     [pscustomobject]@{ DisplayName = "Audit entries on $($Path -replace '\AAD:\\')"; Id = $null; GpoStatus = $null; Action = $(if ($same) { 'Unchanged' } else { 'Updated' }) }
-    if (-not $RemoveDomainAudit) { return }
+    if (-not $undo) { return }
     $left = @(foreach ($entry in $acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])) {
             $Rules | Where-Object {
                 $_.IdentityReference -eq $entry.IdentityReference -and $_.ObjectType -eq $entry.ObjectType -and $_.InheritedObjectType -eq $entry.InheritedObjectType -and
@@ -358,10 +366,6 @@ function Set-GpoPlan {
     if ($Existing) {
         # Values an earlier run set and this one doesn't, such as a second collector, would stay.
         foreach ($key in $PolicyKeys) { try { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $key`: $_" } }
-        foreach ($setting in $Preferences) {
-            # Set-GPPrefRegistryValue adds a second item beside the first.
-            try { Remove-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Key $setting.Key -ValueName $setting.Name -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $($setting.Key): $_" }
-        }
     }
     foreach ($setting in $Plan) {
         switch ($setting.Kind) {
@@ -377,7 +381,6 @@ function Set-GpoPlan {
                 Unblock-File -LiteralPath $target
             }
             'Policy' { Set-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $setting.Key -ValueName $setting.Name -Type $setting.Type -Value $setting.Value | Out-Null }
-            'Preference' { Set-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Action Update -Key $setting.Key -ValueName $setting.Name -Type DWord -Value $setting.Value | Out-Null }
         }
     }
     $Gpo.Description = "$Comment $MadeBy Contents $(Get-PlanMark -Plan $Plan), version $(Get-GpoVersion -Gpo $Gpo)."
@@ -386,22 +389,18 @@ function Set-GpoPlan {
 $MadeBy = 'From edge-integration-windows.'
 $ForwardingKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 $SecurityLogKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security'
-$ChannelKey = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels'
 $ScriptBlockKey = 'HKLM\Software\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
 $CommandLineKey = 'HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
-$PowerShellLog = 'Microsoft-Windows-PowerShell/Operational'
-$PolicyKeys = @($ForwardingKey, $SecurityLogKey, $ScriptBlockKey, $CommandLineKey) + @($ChannelAccess.Keys | ForEach-Object { "$ChannelKey\$_" })
-# Channels the subscription queries that Windows ships disabled, and PowerShell's log at the size script blocks need.
-# DNS-Client stays off: it logs every lookup.
-$Preferences = @($DisabledChannels | ForEach-Object { [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$_"; Name = 'Enabled'; Value = 1 } }) + @(
-    [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$PowerShellLog"; Name = 'MaxSize'; Value = $PowerShellLogSizeMB * 1MB }
-)
+$PolicyKeys = $ForwardingKey, $SecurityLogKey, $ScriptBlockKey, $CommandLineKey
 $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
 $tlsName = "$Prefix TLS check"
+$removalName = "$Prefix removal"
+# -Uninstall takes back what the other switches did to the domain.
+$undo = $RemoveDomainAudit -or $Uninstall
 
 if ($Uninstall) {
-    $made = @(foreach ($name in $auditName, $clientName, $tlsName) { Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue })
+    $made = @(foreach ($name in $auditName, $clientName, $tlsName, $removalName) { Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue })
     $other = @($made | Where-Object { "$($_.Description)" -notlike "*$MadeBy*" } | ForEach-Object { "'$($_.DisplayName)' wasn't made by this script" })
     $linked = @(foreach ($gpo in $made) { Get-GpoLink -Gpo $gpo | ForEach-Object { "'$($gpo.DisplayName)' is linked to $_" } })
     if ($other -or $linked) { throw "Nothing was deleted:`n$(($other + $linked) -join "`n")" }
@@ -410,7 +409,6 @@ if ($Uninstall) {
         Remove-GPO -Server $server -Guid $gpo.Id
         [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; Action = 'Deleted' }
     }
-    return
 }
 
 $plans = [ordered]@{}
@@ -450,9 +448,9 @@ if ($wef) {
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Services\Services.xml'; Encoding = 'UTF8'; Extension = $ServicesExtension; Content = $services }
             if ($ScriptBlocks -or $scripts) { [ordered]@{ Kind = 'Policy'; Key = $ScriptBlockKey; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = [int]$scripts } }
             if ($CommandLines) { [ordered]@{ Kind = 'Policy'; Key = $CommandLineKey; Name = 'ProcessCreationIncludeCmdLine_Enabled'; Type = 'DWord'; Value = [int]($CommandLines -eq 'true') } }
-            $Preferences | Where-Object { $scripts -or $_.Name -ne 'MaxSize' }
-            # Set-GPPrefRegistryValue drops these values' closing bracket, so they go in as policy registry values.
-            foreach ($channel in $ChannelAccess.Keys) { [ordered]@{ Kind = 'Policy'; Key = "$ChannelKey\$channel"; Name = 'ChannelAccess'; Type = 'String'; Value = $ChannelAccess[$channel] } }
+            # A script, as it notes what each log was, and Group Policy's own preferences leave their values behind.
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\Startup\Set-HyperiWefHost.ps1'; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiWefHost.ps1') -Raw }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiWefHost.ps1`r`n0Parameters=$(if ($scripts) { "-PowerShellLogSizeMB $PowerShellLogSizeMB" })`r`n" }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups }
         )
     }
@@ -465,6 +463,18 @@ if ($TlsCheck) {
         Plan    = @(
             foreach ($leaf in $tlsFiles.Keys) { [ordered]@{ Kind = 'Copy'; Path = "Scripts\Startup\$leaf"; Source = $tlsFiles[$leaf]; Hash = Get-Sha256 -Bytes ([IO.File]::ReadAllBytes($tlsFiles[$leaf])) } }
             [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=$given`r`n" }
+        )
+    }
+}
+
+if ($RemoveFromHosts) {
+    $undone = 'tls\Install-HyperiTlsCheck.ps1', 'wef\Set-HyperiRunKeyAudit.ps1', 'wef\Set-HyperiWefHost.ps1'
+    $plans[$removalName] = @{
+        Comment = 'Puts hosts back as they were before the other HyperI group policies.'
+        Plan    = @(
+            foreach ($leaf in $undone) { [ordered]@{ Kind = 'File'; Path = "Scripts\Startup\$(Split-Path $leaf -Leaf)"; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $repo $leaf) -Raw } }
+            $lines = for ($i = 0; $i -lt $undone.Count; $i++) { "${i}CmdLine=$(Split-Path $undone[$i] -Leaf)"; "${i}Parameters=-Uninstall" }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n$($lines -join "`r`n")`r`n" }
         )
     }
 }
@@ -495,18 +505,18 @@ $done = foreach ($name in $plans.Keys) {
 }
 
 $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
-$does = if ($RemoveDomainAudit) { 'Stop auditing' } else { 'Audit' }
-if (($AuditReplication -or $AuditDirectoryChanges) -and -not $RemoveDomainAudit) {
+$does = if ($undo) { 'Stop auditing' } else { 'Audit' }
+if (($AuditReplication -or $AuditDirectoryChanges) -and -not $undo) {
     Write-Warning "Auditing on $($domain.DistinguishedName) itself changes at once, on every domain controller, whatever the GPOs are linked to. To undo it, run this script with -RemoveDomainAudit and the same -Audit switches."
 }
 
-if ($AuditReplication -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, "$does directory replication rights")) {
-    Edit-DomainAudit -Path "AD:\$($domain.DistinguishedName)" -Rules @(foreach ($right in $ReplicationRights) {
+if ($AuditReplication) {
+    Edit-DomainAudit -What "$does directory replication rights" -Path "AD:\$($domain.DistinguishedName)" -Rules @(foreach ($right in $ReplicationRights) {
             New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [Security.AccessControl.AuditFlags]::Success, [guid]$right)
         })
 }
 
-if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedName, "$does directory changes")) {
+if ($AuditDirectoryChanges) {
     # Every right bar the read ones, as Defender for Identity's Full control minus List contents, Read permissions and Read all properties.
     $rights = [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild, Self, WriteProperty, DeleteTree, ExtendedRight, Delete, WriteDacl, WriteOwner'
     $rootDse = Get-ADRootDSE -Server $server
@@ -524,20 +534,24 @@ if ($AuditDirectoryChanges -and $PSCmdlet.ShouldProcess($domain.DistinguishedNam
             New-Object DirectoryServices.ActiveDirectoryAuditRule($everyone, [DirectoryServices.ActiveDirectoryRights]'CreateChild, DeleteChild', [Security.AccessControl.AuditFlags]::Success, $guids[$class], [DirectoryServices.ActiveDirectorySecurityInheritance]::All)
         }
     }
-    Edit-DomainAudit -Path "AD:\$($domain.DistinguishedName)" -Rules @(& $rulesFor $AuditedClasses)
+    Edit-DomainAudit -What "$does directory changes" -Path "AD:\$($domain.DistinguishedName)" -Rules @(& $rulesFor $AuditedClasses)
     # AD-integrated zones live in the DNS application partitions, which the domain root's entries don't reach.
     foreach ($partition in @($rootDse.namingContexts | Where-Object { $_ -match '^DC=(DomainDnsZones|ForestDnsZones),' })) {
         $zones = "CN=MicrosoftDNS,$partition"
-        if (Get-ADObject -Server $server -Filter "distinguishedName -eq '$zones'" -SearchBase $partition -ErrorAction SilentlyContinue) { Edit-DomainAudit -Path "AD:\$zones" -Rules @(& $rulesFor 'dnsNode') }
+        if (Get-ADObject -Server $server -Filter "distinguishedName -eq '$zones'" -SearchBase $partition -ErrorAction SilentlyContinue) { Edit-DomainAudit -What "$does DNS record changes" -Path "AD:\$zones" -Rules @(& $rulesFor 'dnsNode') }
     }
 }
 
-if ($DomainControllerReaders -and $PSCmdlet.ShouldProcess("Event Log Readers in $($domain.DNSRoot)", 'Add NETWORK SERVICE')) {
+if ($DomainControllerReaders) {
     # By SID, so it works in every language. Adding S-1-5-20 creates its foreign security principal.
     $readers = [ADSI]"LDAP://$server/<SID=S-1-5-32-573>"
     $there = [bool]@($readers.Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' }).Count
-    if (-not $there) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
-    [pscustomobject]@{ DisplayName = "NETWORK SERVICE in Event Log Readers of $($domain.DNSRoot)"; Id = $null; GpoStatus = $null; Action = $(if ($there) { 'Unchanged' } else { 'Updated' }) }
+    $same = $there -ne $undo
+    if ($same -or $PSCmdlet.ShouldProcess("Event Log Readers in $($domain.DNSRoot)", $(if ($undo) { 'Take NETWORK SERVICE out' } else { 'Add NETWORK SERVICE' }))) {
+        if (-not $same -and $undo) { $readers.Remove("LDAP://$server/<SID=S-1-5-20>") }
+        elseif (-not $same) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
+        [pscustomobject]@{ DisplayName = "NETWORK SERVICE $(if ($undo) { 'out of' } else { 'in' }) Event Log Readers of $($domain.DNSRoot)"; Id = $null; GpoStatus = $null; Action = $(if ($same) { 'Unchanged' } else { 'Updated' }) }
+    }
 }
 
 $done

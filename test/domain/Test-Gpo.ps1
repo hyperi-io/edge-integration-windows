@@ -46,8 +46,6 @@ $more = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'With it again' $more.Action 'Updated Unchanged Unchanged'
 $values = @(Get-GPRegistryValue -Guid $made[1].Id -Key $forwarding)
 Assert-Same 'Collectors left' $values.Count 1
-$items = @(Get-GPPrefRegistryValue -Guid $made[1].Id -Context Computer -Key 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-LSA/Operational')
-Assert-Same 'Items for one log after five runs' $items.Count 1
 
 foreach ($gpo in $made) { New-GPLink -Guid $gpo.Id -Target $ou | Out-Null }
 $linked = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
@@ -62,7 +60,8 @@ Assert-Same 'With -UpdateLinked' $forced.Action 'Unchanged Updated Unchanged'
 $applied = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 Assert-Same 'Collector on the host' $applied.1 $one
 Assert-Same 'Security log on the host' (Get-WinEvent -ListLog Security).MaximumSizeInBytes 300MB
-Assert-Same 'PowerShell log on the host' ([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-PowerShell/Operational', 'MaxSize', 0)) 96MB
+$ini = Get-Content -LiteralPath "\\corp.example.com\SYSVOL\corp.example.com\Policies\{$($made[1].Id)}\Machine\Scripts\psscripts.ini"
+Assert-Same 'Start-up script' (($ini | Where-Object { $_ -match '\A\d' }) -join ' ') '0CmdLine=Set-HyperiWefHost.ps1 0Parameters=-PowerShellLogSizeMB 96'
 Assert-Same 'Script blocks on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging').EnableScriptBlockLogging 1
 Assert-Same 'Command lines on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit').ProcessCreationIncludeCmdLine_Enabled 1
 $added = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy-compliance.csv'))
@@ -85,6 +84,7 @@ $before = (Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit')
 $switches = @{ AuditReplication = $true; AuditDirectoryChanges = $true; WarningAction = 'SilentlyContinue' }
 Assert-Same 'Domain switches' (((& $script @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Updated'
 Assert-Same 'Domain switches again' (((& $script @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Unchanged'
+Assert-Same 'Domain switches previewed' (((& $script @switches -DomainControllerReaders -WhatIf).Action | Sort-Object -Unique) -join ' ') 'Unchanged'
 Assert-Same 'Taken away' (((& $script @switches -RemoveDomainAudit).Action | Sort-Object -Unique) -join ' ') 'Updated'
 if ((Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') -ne $before) { throw 'The domain root has other audit entries than before' }
 'Audit entries on the domain root: as before'
@@ -101,6 +101,9 @@ $said = Get-Text { & $script -SubscriptionManager $one -SkipPreflight -SecurityL
 if ($said -notlike "*'HyperI WEF client' wasn't made by this script, or was edited since*") { throw "Edited by hand: $said" }
 'Edited by hand: left alone'
 
-Assert-Same 'Removal' (& $script -Uninstall).Action 'Deleted Deleted Deleted'
+Assert-Same 'A policy for hosts to leave with' (& $script -RemoveFromHosts).Action 'Created'
+& $script @switches -DomainControllerReaders | Out-Null
+Assert-Same 'Removal' (((& $script -Uninstall @switches -DomainControllerReaders).Action | Sort-Object -Unique) -join ' ') 'Deleted Updated'
+if ((Get-Acl -Path $root -Audit).GetSecurityDescriptorSddlForm('Audit') -ne $before) { throw 'The removal left audit entries on the domain root' }
 Assert-Same 'GPOs left' @(Get-GPO -All | Where-Object { $_.DisplayName -like 'HyperI *' }).Count 0
 Assert-Same 'Second removal' @(& $script -Uninstall).Count 0

@@ -212,10 +212,17 @@ if ($Uninstall) {
     }
     if ((Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Delete')) {
         Remove-Item -LiteralPath $ProgramFolder -Recurse -Force
+        $shared = Split-Path -Path $ProgramFolder
+        if (-not (Get-ChildItem -LiteralPath $shared -Force)) { Remove-Item -LiteralPath $shared }
         $changes.Add('folder')
     }
     if ($machine.OpenSubKey($StateKey) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Delete')) {
         $machine.DeleteSubKeyTree($StateKey)
+        # The HyperI key goes with the last thing in it.
+        $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
+        $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
+        if ($shared) { $shared.Dispose() }
+        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
         $changes.Add('saved results')
     }
     if ((Test-Path -LiteralPath $LogKey) -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {

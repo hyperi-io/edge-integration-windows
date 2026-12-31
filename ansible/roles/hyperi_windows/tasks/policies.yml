@@ -1,0 +1,23 @@
+---
+- name: Copy the scripts the group policies ran
+  ansible.windows.win_copy:
+    src: "{{ hyperi_windows_files }}/wef/{{ item }}"
+    dest: "{{ hyperi_windows_dest }}\\wef\\"
+  loop: [Set-HyperiRunKeyAudit.ps1, Set-HyperiWefHost.ps1]
+  changed_when: false
+
+- name: Put back the Run key auditing, the event logs and WinRM
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ hyperi_windows_run }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}\\wef\\{{ item.script }}"
+      Mark: "HKLM:\\SOFTWARE\\HyperI\\{{ item.mark }}"
+      Settings: { Uninstall: true }
+  loop:
+    - { script: Set-HyperiRunKeyAudit.ps1, mark: RunKeyAudit }
+    - { script: Set-HyperiWefHost.ps1, mark: WefHost }
+  loop_control:
+    label: "{{ item.script }}"
+  register: hyperi_windows_ran
+  changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool

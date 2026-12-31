@@ -51,8 +51,9 @@
   when: not hyperi_wec_server_absent | bool and not ansible_check_mode
 
 - name: Remove the installer
-  ansible.windows.win_file:
-    path: "{{ hyperi_wec_server_dest }}"
-    state: absent
-  changed_when: false
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/clean.ps1') }}"
+    parameters:
+      Path: "{{ hyperi_wec_server_dest }}"
   when: hyperi_wec_server_absent | bool

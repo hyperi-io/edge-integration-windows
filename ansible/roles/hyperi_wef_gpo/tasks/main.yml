@@ -10,6 +10,7 @@
     - wef/New-HyperiWefGpo.ps1
     - wef/Test-HyperiWefSetup.ps1
     - wef/Set-HyperiRunKeyAudit.ps1
+    - wef/Set-HyperiWefHost.ps1
     - wef/hyperi-profiles.json
     - wef/hyperi-windows-audit-policy.csv
     - wef/hyperi-windows-audit-policy-compliance.csv
@@ -33,11 +34,15 @@
     parameters:
       Path: "{{ hyperi_wef_gpo_dest }}\\wef\\New-HyperiWefGpo.ps1"
       Settings: >-
-        {{ {'Uninstall': true, 'Prefix': hyperi_wef_gpo_prefix} if hyperi_wef_gpo_absent | bool else
-           hyperi_wef_gpo_settings | combine(hyperi_wef_gpo_blocks, hyperi_wef_gpo_lines, hyperi_wef_gpo_tls) }}
+        {{ {'Uninstall': true} | combine(hyperi_wef_gpo_domain) if hyperi_wef_gpo_absent | bool else
+           hyperi_wef_gpo_settings | combine(hyperi_wef_gpo_domain, hyperi_wef_gpo_blocks, hyperi_wef_gpo_lines, hyperi_wef_gpo_tls) }}
   vars:
-    hyperi_wef_gpo_settings:
+    hyperi_wef_gpo_domain:
       Prefix: "{{ hyperi_wef_gpo_prefix }}"
+      AuditReplication: "{{ hyperi_wef_gpo_audit_replication | bool }}"
+      AuditDirectoryChanges: "{{ hyperi_wef_gpo_audit_directory_changes | bool }}"
+      DomainControllerReaders: "{{ hyperi_wef_gpo_domain_controller_readers | bool }}"
+    hyperi_wef_gpo_settings:
       Profiles: "{{ hyperi_joined.profiles }}"
       LeaveOut: "{{ hyperi_joined.leave_out }}"
       SubscriptionManager: >-
@@ -47,9 +52,6 @@
       PowerShellLogSizeMB: "{{ hyperi_wef_gpo_powershell_log_size_mb | int }}"
       UpdateLinked: "{{ hyperi_wef_gpo_update_linked | bool }}"
       SkipPreflight: "{{ hyperi_wef_gpo_skip_preflight | bool }}"
-      AuditReplication: "{{ hyperi_wef_gpo_audit_replication | bool }}"
-      AuditDirectoryChanges: "{{ hyperi_wef_gpo_audit_directory_changes | bool }}"
-      DomainControllerReaders: "{{ hyperi_wef_gpo_domain_controller_readers | bool }}"
     hyperi_wef_gpo_blocks: "{{ {} if hyperi_script_blocks | string == '' else {'ScriptBlocks': hyperi_script_blocks | bool | string | lower} }}"
     hyperi_wef_gpo_lines: "{{ {} if hyperi_wef_gpo_command_lines | string == '' else {'CommandLines': hyperi_wef_gpo_command_lines | bool | string | lower} }}"
     hyperi_wef_gpo_tls: >-
@@ -60,8 +62,9 @@
   changed_when: hyperi_wef_gpo_ran.changed or hyperi_wef_gpo_would | bool
 
 - name: Remove the scripts
-  ansible.windows.win_file:
-    path: "{{ hyperi_wef_gpo_dest }}"
-    state: absent
-  changed_when: false
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/clean.ps1') }}"
+    parameters:
+      Path: "{{ hyperi_wef_gpo_dest }}"
   when: hyperi_wef_gpo_absent | bool

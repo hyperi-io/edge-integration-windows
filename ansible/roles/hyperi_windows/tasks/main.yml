@@ -9,12 +9,16 @@
 - name: Set up or remove the hourly TLS check
   ansible.builtin.include_tasks: tls_check.yml
 
+- name: Put back what the group policies left on the host
+  ansible.builtin.include_tasks: policies.yml
+  when: hyperi_windows_absent | bool
+
 - name: Remove the installers
-  ansible.windows.win_file:
-    path: "{{ hyperi_windows_dest }}"
-    state: absent
-  # A removal copies them there first, so they say nothing about the host.
-  changed_when: false
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ lookup('ansible.builtin.file', hyperi_windows_files ~ '/clean.ps1') }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}"
   when: hyperi_windows_absent | bool
 
 - name: Check the host

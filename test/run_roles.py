@@ -1,4 +1,7 @@
-"""Install and remove with the Ansible collection, twice over, on a Windows host."""
+"""Install and remove with the Ansible collection, twice over, on a Windows host.
+
+The host has to end up as it was before the first install.
+"""
 
 import argparse
 import os
@@ -13,6 +16,10 @@ import collection_build
 ROOT = Path(__file__).parent.parent
 STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_state")
 ABSENT = [f"{name}=absent" for name in STATES]
+# In quotes, as the host's cmd.exe would end the command at the first ampersand.
+STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
+# The TLS check's account has a folder that Windows holds until a restart.
+HELD = r"file C:\Windows\ServiceProfiles\HyperITlsCheck"
 
 
 def inventory(given: argparse.Namespace, work: Path) -> str:
@@ -96,6 +103,29 @@ def play(hosts: Path, *arguments: str) -> set[str]:
     return changed_tasks(result.stdout)
 
 
+def state(given: argparse.Namespace, work: Path) -> set[str]:
+    """Return what the installers can change on the host, one line each."""
+    script = (ROOT / "test" / "Get-HostState.ps1").read_text(encoding="utf-8")
+    command = [
+        *("ssh", "-i", given.key, "-p", str(given.port), "-o", "BatchMode=yes"),
+        *("-o", "StrictHostKeyChecking=accept-new"),
+        *("-o", f"UserKnownHostsFile={work}/known_hosts"),
+        f"{given.user}@{given.host}",
+        *("powershell.exe", "-NoProfile", "-Command", STDIN),
+    ]
+    result = subprocess.run(
+        command,
+        input=script,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode or not result.stdout:
+        raise SystemExit(f"The host's state can't be read: {result.stderr}")
+    return set(result.stdout.splitlines())
+
+
 def main() -> None:
     """Run the plays and stop at the first that isn't what it should be."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,11 +152,18 @@ def main() -> None:
         collection_build.lay_out(ROOT, collection)
         hosts = work / "hosts.yml"
         hosts.write_text(inventory(given, work), encoding="utf-8")
+        before = state(given, work)
         for name, changes, arguments in runs:
             print(f"=== {name}", flush=True)
             changed = play(hosts, *arguments)
             if bool(changed) != changes:
                 raise SystemExit(f"The {name} changed {sorted(changed)}")
+        after = state(given, work) - {HELD}
+        if before != after:
+            left = "\n".join(f"+ {line}" for line in sorted(after - before))
+            gone = "\n".join(f"- {line}" for line in sorted(before - after))
+            raise SystemExit(f"The removal left the host changed:\n{left}\n{gone}")
+        print(f"The host is as it was, by {len(before)} lines of its state")
 
 
 if __name__ == "__main__":

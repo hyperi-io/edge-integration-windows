@@ -321,6 +321,14 @@ function Get-BuiltInSysmonPath {
     return $null
 }
 
+function Get-Sha256 {
+    # Get-FileHash returns nothing while the whole session is in a preview, as Ansible's check mode is.
+    param([string]$Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($Path))).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
 function Get-LoadedConfigHash {
     # Sysmon records the hash of the config it loaded as SHA256=<hex>.
     $value = Get-ItemProperty -LiteralPath $DriverParameters -Name ConfigHash -ErrorAction SilentlyContinue
@@ -371,7 +379,15 @@ function Remove-State {
     param()
 
     $machine = Get-LocalMachine
-    try { $machine.DeleteSubKeyTree($StateKey, $false) } finally { $machine.Dispose() }
+    try {
+        $machine.DeleteSubKeyTree($StateKey, $false)
+        # The HyperI key goes with the last thing in it.
+        $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
+        $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
+        if ($shared) { $shared.Dispose() }
+        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
+    }
+    finally { $machine.Dispose() }
 }
 
 function Remove-ServiceKey {
@@ -481,6 +497,7 @@ if (-not ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Pri
 if ($Uninstall) {
     $installed = Get-InstalledSysmon
     $action = 'NotInstalled'
+    $feature = (Get-Recorded -Name FeatureTurnedOn) -eq 'true'
     if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
         Assert-MicrosoftSigned -Path $installed.Path
         try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
@@ -490,7 +507,8 @@ if ($Uninstall) {
         }
         $action = 'Uninstalled'
     }
-    if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
+    if ($feature -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Turn off, as an install turned it on')) { $null = Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -WarningAction SilentlyContinue }
+    if ((Get-Recorded -Name ConfigFileHash) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State }
     return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = '' }
 }
 if (-not $AcceptEula) {
@@ -507,22 +525,24 @@ try {
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
     # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
     [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
-    $configFileHash = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+    $configFileHash = Get-Sha256 -Path $config
     foreach ($name in $loaded | Select-Object -Skip 1) { Add-Overlay -ConfigFile $config -Level $loaded[0] -Name $name }
     if ($AttackLabels -eq 'false') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
-    $wanted = (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash.ToUpperInvariant()
+    $wanted = Get-Sha256 -Path $config
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
     $installed = Get-InstalledSysmon
     $standalone = $installed -and -not $installed.BuiltIn
     $action = 'Unchanged'
     $builtIn = Get-BuiltInSysmonPath
+    $feature = "$(Get-Recorded -Name FeatureTurnedOn)"
     if ($UseBuiltIn -and -not $builtIn) {
         # A preview stops here, as the built-in Sysmon isn't there to compare.
         if (-not $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Enable, and change to the built-in Sysmon')) { return }
         try { $null = Enable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -ErrorAction Stop }
         catch { throw "This Windows has no built-in Sysmon to turn on. It comes with updates from 2026 for Windows 11 and Windows Server 2022 and 2025.`n$_" }
+        $feature = 'true'
         $builtIn = Get-BuiltInSysmonPath
         if (-not $builtIn) { throw "The Sysmon feature is on, but $env:windir\System32\sysmon.exe is not there yet. Restart, then run this again." }
     }
@@ -567,7 +587,7 @@ try {
             throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
         }
     }
-    $record = [ordered]@{ RulesHash = "$(Get-RulesHash)"; ConfigFileHash = $configFileHash; Profiles = $loaded -join ','; AttackLabels = $AttackLabels }
+    $record = [ordered]@{ RulesHash = "$(Get-RulesHash)"; ConfigFileHash = $configFileHash; Profiles = $loaded -join ','; AttackLabels = $AttackLabels; FeatureTurnedOn = $feature }
     $stale = @($record.Keys | Where-Object { $record[$_] -cne (Get-Recorded -Name $_) })
     if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $stale -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) { Save-State -Record $record }
     [pscustomobject]@{
