@@ -91,6 +91,9 @@ HYPERV = (
     "hv-relaxed,hv-vapic,hv-spinlocks=0xfff,hv-vpindex,hv-runtime,hv-time,hv-synic,"
     "hv-stimer,hv-frequencies,hv-tlbflush,hv-ipi"
 )
+# Server 2025 turns Credential Guard on for a member server, whose next start then runs a
+# hypervisor of its own. That start fails here, as this host is a VM already.
+NO_HYPERVISOR = "vmx=off,svm=off"
 OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"
 GATEWAY = "10.99.0.1"
@@ -211,7 +214,14 @@ def start(disk: Path, number: int, memory: int, cores: int) -> None:
         # Windows puts an idle host with no sign-in to sleep where it can.
         *("-global", "ICH9-LPC.disable_s3=1"),
         *("-global", "ICH9-LPC.disable_s4=1"),
-        *("-cpu", f"host,{HYPERV}", "-smp", str(cores), "-m", f"{memory}G"),
+        *(
+            "-cpu",
+            f"host,{NO_HYPERVISOR},{HYPERV}",
+            "-smp",
+            str(cores),
+            "-m",
+            f"{memory}G",
+        ),
         *("-drive", f"if=pflash,format=raw,readonly=on,file={code}"),
         *("-drive", f"if=pflash,format=raw,file={variables}"),
         *("-device", "ich9-ahci,id=ahci"),
