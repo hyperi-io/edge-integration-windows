@@ -144,6 +144,19 @@ def test_name_last(relation: str, name: str, inside: str, found: list[str]) -> N
     assert names == found
 
 
+def test_name_last_takes_the_group_name_and_skips_comments() -> None:
+    root = ET.fromstring(
+        '<Sysmon><RuleGroup name="shared"><ProcessCreate onmatch="include">'
+        '<Rule groupRelation="and"><Image>a</Image><Image>b</Image><!--c--></Rule>'
+        '<Image>c</Image><Image name="own">d</Image>'
+        "</ProcessCreate></RuleGroup></Sysmon>",
+        ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)),
+    )
+    sysmon_build.name_last(root)
+    named = [(e.text, e.get("name")) for e in root.iter() if e.get("name")]
+    assert named == [("b", "shared"), ("c", "shared"), ("d", "own")]
+
+
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_level_carries_its_default_dns_tier(
     rendered: dict[str, Path], level: str
@@ -721,7 +734,11 @@ CONFIGS = [
 ]
 
 
-@pytest.mark.parametrize("config", CONFIGS, ids=lambda config: config.stem)
+@pytest.mark.parametrize(
+    "config",
+    [*CONFIGS, *map(sysmon_build.dns_reference, TIERS)],
+    ids=lambda config: config.stem,
+)
 def test_a_half_matched_rule_names_no_event(config: Path) -> None:
     rules = ET.parse(config).getroot().iterfind(".//Rule[@groupRelation='and']")
     early = [e.get("name") for rule in rules for e in (rule, *rule[:-1])]

@@ -764,19 +764,25 @@ Describe 'Install-HyperiSysmon repairs a Rules value edited in the registry' {
 Describe 'Install-HyperiSysmon records what it loaded' {
     It 'writes ConfigFileHash, DnsTier, Overlay and AttackLabels for deployment tools' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
-        & $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, dc -AttackLabels on -AcceptEula | Out-Null
+        & $script:Installer -ConfigPath $config -DnsTier full -Overlay webserver, sql -AttackLabels on -AcceptEula | Out-Null
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $config -Algorithm SHA256).Hash
         $state.DnsTier | Should -Be 'full'
-        $state.Overlay | Should -Be 'dc,sql'
+        $state.Overlay | Should -Be 'sql,webserver'
         $state.AttackLabels | Should -Be 'on'
     }
 
-    It 'takes the overlays in any order, and leaves the record alone under -WhatIf' {
+    It 'loads the same config with the overlays in another order' {
+        # Both add rules to the same two events. -WhatIf would return Unchanged either way.
+        $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula).Action | Should -Be 'Unchanged'
+    }
+
+    It 'leaves the record alone under -WhatIf' {
         $config = Join-Path $script:Sysmon 'hyperi-sysmon-low.xml'
         $record = 'HKLM:\SOFTWARE\HyperI\Sysmon'
         Set-ItemProperty -LiteralPath $record -Name ConfigFileHash -Value 'edited'
-        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay dc, sql -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
+        (& $script:Installer -ConfigPath $config -DnsTier full -Overlay sql, webserver -AcceptEula -WhatIf).Action | Should -Be 'Unchanged'
         (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
     }
 }
