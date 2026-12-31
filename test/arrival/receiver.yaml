@@ -18,6 +18,6 @@ wec:
           kerberos: { realm: CORP.EXAMPLE.COM, account: hyperi-wec, passwords_secret: "file:/secrets/wec.txt" }
           names: ["*.corp.example.com"]
   subscriptions:
-    windows-urgent: { query_set: windows-medium-urgent, max_latency_secs: 30 }
-    windows: { query_set: windows-medium, max_latency_secs: 30 }
+    # This repo's own list, as the receiver's built-in one can be an older copy of it.
+    windows: { query_file: /lists/hyperi-wef-medium.xml, max_latency_secs: 30 }
   bookmarks: { deployment: test }

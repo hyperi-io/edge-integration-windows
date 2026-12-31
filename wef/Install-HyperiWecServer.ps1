@@ -129,6 +129,7 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+if ($Uninstall -and $SubscriptionPath) { throw '-SubscriptionPath writes files and changes no collector, so it goes without -Uninstall.' }
 $name = 'hyperi-wef'
 $latency = @{ Urgent = 300000; Bulk = 7200000 }
 
@@ -175,7 +176,7 @@ $audience = [ordered]@{}
 function Add-Audience {
     param([string]$List, [string[]]$Aces)
     if ($leftLists -contains $List) { return }
-    $audience[$List] = @(@($audience[$List]) + $Aces | Where-Object { $_ } | Select-Object -Unique)
+    $audience[$List] = @(@($audience[$List]) + $Aces | Where-Object { $_ } | Sort-Object -Unique)
 }
 foreach ($list in 'ad-ds', 'dns-server') { Add-Audience $list '(A;;GA;;;DD)' }
 $top = @($levels | Where-Object { $_ -eq $level -or $groupedNames -contains $_ }) | Select-Object -Last 1
@@ -218,7 +219,7 @@ foreach ($list in $audience.Keys) {
 foreach ($holder in $holders.Values) {
     $lists = @($holder.Lists | Sort-Object)
     $key = $lists -join '-'
-    if (-not $parts.Contains($key)) { $parts[$key] = [pscustomobject]@{ Lists = $lists; Aces = @($lists | ForEach-Object { $audience[$_] } | Select-Object -Unique); Queries = @() } }
+    if (-not $parts.Contains($key)) { $parts[$key] = [pscustomobject]@{ Lists = $lists; Aces = @($lists | ForEach-Object { $audience[$_] } | Sort-Object -Unique); Queries = @() } }
     $parts[$key].Queries += $holder.Query
 }
 
@@ -287,6 +288,8 @@ $gone = if ($NoiseFilter -eq 'false') { '[a-z0-9-]+' } else { @($NoiseFilterExce
 if ($gone) { foreach ($id in @($subscriptions.Keys)) { $subscriptions[$id] = $subscriptions[$id] -replace "<!-- noise (?:$gone) -->\s*<Suppress [^>]*>[^<]*</Suppress>", '' } }
 
 if ($SubscriptionPath) {
+    # .NET reads a relative path from the process's folder, which PowerShell's own doesn't change.
+    $SubscriptionPath = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($SubscriptionPath)
     foreach ($id in $subscriptions.Keys) {
         $outFile = Join-Path $SubscriptionPath "$id.xml"
         if ($PSCmdlet.ShouldProcess($outFile, 'Write subscription file')) {
@@ -327,6 +330,16 @@ $configure = {
             $root.Dispose()
         }
     }
+
+    function Get-UrlGrant {
+        param([string]$Url)
+        $ErrorActionPreference = 'Continue'
+        return [regex]::Match((& netsh.exe http show urlacl "url=$Url" 2>&1) -join "`n", 'D:\([^\r\n]*').Value.Trim()
+    }
+
+    # Read before Windows' own quick config, which grants Wecsvc too.
+    $granted = [ordered]@{}
+    foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { $granted[$url] = Get-UrlGrant $url }
 
     # Windows marks a collector at its first subscription and leaves the mark when the last one goes.
     $made = Get-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue
@@ -394,19 +407,19 @@ $configure = {
 
     # NT SERVICE\WinRM and NT SERVICE\Wecsvc.
     $sddl = 'D:(A;;GX;;;S-1-5-80-569256582-2953403351-2909559716-1301513147-412116970)(A;;GX;;;S-1-5-80-4059739203-877974739-1245631912-527174227-2996563517)'
-    foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') {
-        $ErrorActionPreference = 'Continue'
-        $shown = (& netsh.exe http show urlacl "url=$url" 2>&1) -join "`n"
-        $ErrorActionPreference = 'Stop'
-        if ($shown -match 'Wecsvc' -or $shown -match 'S-1-5-80-4059739203') { Format-Step "URL ACL $url" 'Unchanged'; continue }
+    foreach ($url in $granted.Keys) {
+        $given = (Get-UrlGrant $url) -match 'S-1-5-80-4059739203'
+        if ($given -and $granted[$url] -match 'S-1-5-80-4059739203') { Format-Step "URL ACL $url" 'Unchanged'; continue }
         if (-not $Preview) {
-            $granted = [regex]::Match($shown, 'D:\([^\r\n]*').Value.Trim()
-            Save-Note Before "URL ACL $url" $(if ($granted) { $granted } else { 'None' })
-            $ErrorActionPreference = 'Continue'
-            & netsh.exe http delete urlacl "url=$url" 2>&1 | Out-Null
-            $ErrorActionPreference = 'Stop'
-            Invoke-Native netsh.exe 'http', 'add', 'urlacl', "url=$url", "sddl=$sddl" | Out-Null
-            Save-Note After "URL ACL $url" ([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())
+            Save-Note Before "URL ACL $url" $(if ($granted[$url]) { $granted[$url] } else { 'None' })
+            if (-not $given) {
+                # It fails where there is none to delete.
+                $ErrorActionPreference = 'Continue'
+                & netsh.exe http delete urlacl "url=$url" 2>&1 | Out-Null
+                $ErrorActionPreference = 'Stop'
+                Invoke-Native netsh.exe 'http', 'add', 'urlacl', "url=$url", "sddl=$sddl" | Out-Null
+            }
+            Save-Note After "URL ACL $url" (Get-UrlGrant $url)
         }
         Format-Step "URL ACL $url" "${verb}Grant WinRM and Wecsvc"
     }
@@ -516,6 +529,12 @@ $remove = {
     $ErrorActionPreference = 'Stop'
     $verb = if ($Preview) { 'Would ' } else { '' }
 
+    function Get-UrlGrant {
+        param([string]$Url)
+        $ErrorActionPreference = 'Continue'
+        return [regex]::Match((& netsh.exe http show urlacl "url=$Url" 2>&1) -join "`n", 'D:\([^\r\n]*').Value.Trim()
+    }
+
     # Read from the registry, as wecutil only answers once the collector service runs.
     $all = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
     $state = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' -ErrorAction SilentlyContinue
@@ -523,6 +542,7 @@ $remove = {
     $ours = @($all | Where-Object { $_ -like "$Prefix*" -and $recorded -contains $_ })
     if ($ours -and -not $Preview) { Start-Service -Name Wecsvc }
     $actions = [ordered]@{}
+    $winRmEnd = ''
     foreach ($id in $ours) {
         if (-not $Preview) {
             $ErrorActionPreference = 'Continue'
@@ -561,7 +581,7 @@ $remove = {
                 $log = Get-WinEvent -ListLog ForwardedEvents
                 if (& $changed 'ForwardedEvents log' $log.MaximumSizeInBytes) { $actions['ForwardedEvents log'] = "Unchanged. Somebody has changed it since, so it stays $([math]::Round($log.MaximumSizeInBytes / 1MB)) MB" }
                 # Windows makes a log's file no smaller until somebody clears it.
-                elseif ($log.FileSize -gt [long]$bytes) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
+                elseif ($log.FileSize -gt [long]$bytes + 64KB) { $actions['ForwardedEvents log'] = "Forgotten. It holds $([math]::Round($log.FileSize / 1MB)) MB of events, more than its old size, so it stays. Clear it to set $([math]::Round([long]$bytes / 1MB)) MB." }
                 else {
                     if (-not $Preview) {
                         $log.IsEnabled = $enabled -eq 'True'
@@ -573,15 +593,17 @@ $remove = {
             }
             foreach ($name in @($before.Keys | Where-Object { $_ -like 'URL ACL *' })) {
                 $url = $name -replace '\AURL ACL '
-                if (& $changed $name ([regex]::Match((& netsh.exe http show urlacl "url=$url") -join "`n", 'D:\([^\r\n]*').Value.Trim())) {
+                $was = "$($before[$name][0])" -replace '\ANone\z'
+                if (& $changed $name (Get-UrlGrant $url)) {
                     $actions[$name] = 'Unchanged. Somebody has changed it since, so it stays'
                     continue
                 }
-                if (-not $Preview) {
-                    $null = & netsh.exe http delete urlacl "url=$url"
-                    if ($before[$name][0] -ne 'None') { $null = & netsh.exe http add urlacl "url=$url" "sddl=$($before[$name][0])" }
-                }
                 $actions[$name] = "${verb}Put back"
+                if ($Preview) { continue }
+                $ErrorActionPreference = 'Continue'
+                $output = @(& netsh.exe http delete urlacl "url=$url" 2>&1) + @(if ($was) { & netsh.exe http add urlacl "url=$url" "sddl=$was" 2>&1 })
+                $ErrorActionPreference = 'Stop'
+                if ((Get-UrlGrant $url) -ne $was) { $actions[$name] = "Failed: netsh.exe said $(($output | ForEach-Object { "$_" } | Where-Object { $_ }) -join ' ')" }
             }
             if ($before.ContainsKey('Collector service')) {
                 $type, $status = $before['Collector service']
@@ -611,8 +633,7 @@ $remove = {
                 else {
                     if (-not $Preview) {
                         Set-Service -Name WinRM -StartupType $type
-                        if ($status -eq 'Stopped') { Stop-Service -Name WinRM -Force }
-                        elseif ($listened -ne 'True') { Restart-Service -Name WinRM -Force }
+                        $winRmEnd = if ($status -eq 'Stopped') { 'Stop-Service' } elseif ($listened -ne 'True') { 'Restart-Service' }
                     }
                     $actions['WinRM'] = "${verb}Set to $type and $status, as before"
                 }
@@ -622,8 +643,9 @@ $remove = {
                 $actions['WinRM firewall group'] = "${verb}Remove the rules this script added"
             }
             $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
-            if ($state) {
-                $state.Dispose()
+            if ($state) { $state.Dispose() }
+            if ($state -and @($actions.Values | Where-Object { $_ -like 'Failed*' })) { $actions['Saved settings'] = 'Unchanged, as a setting is left. Run this again.' }
+            elseif ($state) {
                 if (-not $Preview) {
                     $hklm.DeleteSubKeyTree('SOFTWARE\HyperI\Wec')
                     # The HyperI key goes with the last thing in it.
@@ -640,6 +662,20 @@ $remove = {
     $kept = Get-WinEvent -ListLog ForwardedEvents
     if ($kept.RecordCount) { $actions['Forwarded events'] = "Unchanged, $($kept.RecordCount) stay in $([Environment]::ExpandEnvironmentVariables($kept.LogFilePath))" }
     foreach ($step in $actions.Keys) { [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $step; Action = $actions[$step] } }
+    if (-not $winRmEnd) { return }
+    # WinRM ends the session it carries, with the session's child processes, so WMI starts this outside it.
+    $id = $PID
+    $carried = foreach ($step in 1..10) {
+        $process = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$id"
+        if (-not $process) { break }
+        if ($process.Name -in 'wsmprovhost.exe', 'winrshost.exe') { $true; break }
+        $id = $process.ParentProcessId
+    }
+    if ($carried) {
+        Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Start-Sleep -Seconds 5; $winRmEnd -Name WinRM -Force`"" } | Out-Null
+    }
+    elseif ($winRmEnd -eq 'Stop-Service') { Stop-Service -Name WinRM -Force }
+    else { Restart-Service -Name WinRM -Force }
 }
 
 $pin = Join-Path $PSScriptRoot '..\shared\pin.json'

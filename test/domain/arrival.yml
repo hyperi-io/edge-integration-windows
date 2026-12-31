@@ -136,11 +136,14 @@
           $deadline = (Get-Date).AddMinutes(10)
           # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
           $wanted = 'hyperi-wef', 'windows'
+          $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
           while ($true) {
-              $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue)
+              $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })
               $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
+              # The start-up script turns this log on, and the test writes to it.
+              if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
               if (-not $left) { break }
-              if ((Get-Date) -gt $deadline) { throw "Never got the subscription $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
+              if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
               Start-Sleep -Seconds 5
           }
 

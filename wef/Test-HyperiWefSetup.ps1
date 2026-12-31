@@ -205,11 +205,14 @@ function Test-Preflight {
         }
     }
 
-    $csv = Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv'
-    $rows = @(Import-Csv -LiteralPath $csv)
-    $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $_.'Setting Value' -notin '0', '1', '2', '3' })
-    if ($rows.Count -and -not $bad.Count) { New-Check 'Audit policy file' Pass "$($rows.Count) subcategories" }
-    else { New-Check 'Audit policy file' Fail "$($bad.Count) malformed rows in $csv" }
+    $words = @{ '0' = 'No Auditing'; '1' = 'Success'; '2' = 'Failure'; '3' = 'Success and Failure' }
+    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv') {
+        $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot $leaf))
+        # Windows applies the number, and people read the words.
+        $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $words["$($_.'Setting Value')"] -ne $_.'Inclusion Setting' })
+        if ($rows.Count -and -not $bad.Count) { New-Check 'Audit policy file' Pass "$leaf`: $($rows.Count) subcategories" }
+        else { New-Check 'Audit policy file' Fail "$($bad.Count) malformed rows in $leaf" }
+    }
 }
 
 function Test-Endpoint {
@@ -267,12 +270,16 @@ function Test-Endpoint {
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     # By host name, as the event's address can be that alone.
     $eventsOf = { param([string]$Collector) $contact | Where-Object { $_.Properties[0].Value -match "(?<![\w.-])$([regex]::Escape($Collector))(?!\.?[\w-])" } }
+    # Those the host still has, as it leaves its subscriptions (event 103) when the policy names another collector.
+    $joined = @($made | Group-Object { $_.Properties[0].Value } | ForEach-Object { $_.Group[0] } | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot } | Sort-Object -Property TimeCreated -Descending)
     if (-not $collectors.Count) { New-Check 'Forwarding' Fail 'No policy on this host names a collector, so the WEF client GPO has not reached it.' }
     foreach ($collector in $collectors.Keys) {
         $newest = & $eventsOf $collector | Select-Object -First 1
         # Windows doesn't write a 104 for every contact, and a subscription can only be the one collector's.
-        $created = if ($collectors.Count -eq 1 -and -not ($contact | Where-Object { $_.TimeCreated -gt $boot })) { $made | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
-        if (-not $newest -and $created) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($created.TimeCreated)" }
+        $created = if ($collectors.Count -eq 1 -and -not ($newest -and $newest.TimeCreated -gt $boot)) { $joined | Select-Object -First 1 }
+        # Another collector's answer after it says the policy has changed since.
+        if ($created -and $contact -and $contact[0].TimeCreated -gt $created.TimeCreated) { $created = $null }
+        if ($created) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($created.TimeCreated)" }
         elseif (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
         else {
             # One value for this collector can work and another fail.
@@ -289,7 +296,8 @@ function Test-Endpoint {
     $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
     if ($certificates -and $turnedDown) {
         # The event doesn't name the collector, so it is a Fail only where none has been reached since.
-        $unreached = @($certificates | Where-Object { -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
+        $since = $collectors.Count -eq 1 -and ($joined | Where-Object { $_.TimeCreated -gt $turnedDown.TimeCreated })
+        $unreached = @($certificates | Where-Object { -not $since -and -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
         $about = if ($certificates.Count -gt 1) { " The event doesn't say which collector it is about$(if ($unreached) { ", and this host hasn't reached $($unreached -join ' or ') since" })." }
         New-Check 'Client certificate' $(if ($unreached.Count -eq $certificates.Count) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)$about"
     }

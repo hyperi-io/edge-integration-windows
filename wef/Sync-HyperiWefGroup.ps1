@@ -8,8 +8,9 @@ computers of the list aren't in the group and which others are, and changes noth
 
 -Fill makes the group where the domain has none of its name, and puts in and takes out computers
 until it matches the list. It changes a group it made and no other, as the site's own groups also
-decide who may open what. While a name in the list has no computer account it takes none out,
-because the host may be in the group under another name.
+decide who may open what. While a name in the list has no computer account in this domain it takes
+none out, because the host may be in the group under another name. A computer that is in through
+another group is named and stays.
 
 A host sees a change after a restart. Run it on a host with the ActiveDirectory module, with -Fill
 as a user who can create groups.
@@ -46,6 +47,8 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $MadeBy = 'From edge-integration-windows.'
+$names = @($Computer -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $names) { throw '-Computer names no host.' }
 $domain = Get-ADDomain
 # One DC for every read and write, so a member just added is there.
 $server = $domain.PDCEmulator
@@ -79,11 +82,14 @@ elseif ($Fill -and "$($found.Description)" -notlike "$MadeBy*") {
 
 $listed = @{}
 $unknown = $false
-foreach ($one in $Computer -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) {
+foreach ($one in $names) {
     # An account's name is the first 15 characters of the host's.
     $short = ($one -split '\.')[0]
     $short = $short.Substring(0, [Math]::Min(15, $short.Length))
     $account = Get-ADComputer -Server $server -LDAPFilter "(sAMAccountName=$(Format-Filter $short)`$)"
+    # Another host can have the same first name in another domain, or the same first 15 characters.
+    $full = if ($account) { "$($account.DNSHostName)" }
+    if ($full -and $full -ne $one -and ($one.Contains('.') -or $full.Split('.')[0] -ne $one)) { $unknown = $true; Format-Step $one "The account of that name is $full"; continue }
     if ($account) { $listed[$account.DistinguishedName] = $account }
     else { $unknown = $true; Format-Step $one 'It has no computer account in this domain' }
 }
@@ -100,8 +106,12 @@ foreach ($account in $listed.Values) {
     }
 }
 
-$others = @(Get-ADComputer -Server $server -LDAPFilter "(memberOf=$(Format-Filter $found.DistinguishedName))" | Where-Object { -not $listed.ContainsKey($_.DistinguishedName) })
+# By the matching rule that follows a group in a group.
+$inside = "(memberOf:1.2.840.113556.1.4.1941:=$(Format-Filter $found.DistinguishedName))"
+$direct = @(Get-ADComputer -Server $server -LDAPFilter "(memberOf=$(Format-Filter $found.DistinguishedName))" | ForEach-Object { $_.DistinguishedName })
+$others = @(Get-ADComputer -Server $server -LDAPFilter $inside | Where-Object { -not $listed.ContainsKey($_.DistinguishedName) })
 foreach ($account in $others) {
+    if ($direct -notcontains $account.DistinguishedName) { Format-Step $account.Name "It is in through another group and isn't in the list"; continue }
     if (-not $Fill -or $unknown) { Format-Step $account.Name "It is in the group and isn't in the list"; continue }
     if ($PSCmdlet.ShouldProcess($account.Name, "Take out of $Group")) {
         Remove-ADGroupMember -Server $server -Identity $found.SID -Members $account -Confirm:$false

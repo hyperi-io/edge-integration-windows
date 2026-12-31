@@ -8,7 +8,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -92,8 +91,11 @@ def play(hosts: Path, *arguments: str) -> set[str]:
     environment = os.environ | {
         "ANSIBLE_COLLECTIONS_PATH": os.pathsep.join(paths),
         "ANSIBLE_NOCOLOR": "1",
+        # The one whose lines changed_tasks reads.
+        "ANSIBLE_STDOUT_CALLBACK": "default",
     }
-    result = subprocess.run(
+    lines = []
+    with subprocess.Popen(
         [*command, *arguments],
         cwd=ROOT,
         env=environment,
@@ -101,13 +103,14 @@ def play(hosts: Path, *arguments: str) -> set[str]:
         stderr=subprocess.STDOUT,
         encoding="utf-8",
         errors="replace",
-        check=False,
-    )
-    sys.stdout.write(result.stdout)
-    sys.stdout.flush()
-    if result.returncode:
-        raise SystemExit(f"ansible-playbook exited {result.returncode}")
-    return changed_tasks(result.stdout)
+    ) as running:
+        # Shown as it comes, so a job that times out says where.
+        for line in running.stdout or ():
+            print(line, end="", flush=True)
+            lines.append(line)
+    if running.returncode:
+        raise SystemExit(f"ansible-playbook exited {running.returncode}")
+    return changed_tasks("".join(lines))
 
 
 def state(given: argparse.Namespace, work: Path) -> set[str]:
@@ -116,6 +119,7 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
     command = [
         *("ssh", "-i", given.key, "-p", str(given.port), "-o", "BatchMode=yes"),
         *("-o", "StrictHostKeyChecking=accept-new"),
+        *("-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8"),
         *("-o", f"UserKnownHostsFile={work}/known_hosts"),
         f"{given.user}@{given.host}",
         *("powershell.exe", "-NoProfile", "-Command", STDIN),
@@ -126,6 +130,7 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
         capture_output=True,
         encoding="utf-8",
         errors="replace",
+        timeout=300,
         check=False,
     )
     if result.returncode or not result.stdout:
@@ -216,7 +221,7 @@ def main() -> None:
             if name == "removal" and not records_kept(state(given, work)):
                 wrong.append("The removal took the TLS check's records")
         after = state(given, work) - HELD
-        left, gone = left_behind(before, after), before - after
+        left, gone = left_behind(before, after), before - after - HELD
         if left or gone:
             lines = [f"+ {line}" for line in sorted(left)]
             lines += [f"- {line}" for line in sorted(gone)]

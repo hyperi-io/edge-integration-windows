@@ -93,7 +93,7 @@ It runs `Set-HyperiWefHost.ps1` when a host starts. That turns on the DriverFram
 
 With `high` or `jump` in `-Profiles`, or with `-ScriptBlocks true`, it has PowerShell log the text of every script and gives that log 64 MB (`-PowerShellLogSizeMB`). A script can hold a password. `-CommandLines true` puts the command line in event 4688, for hosts without Sysmon. A command line can hold one too.
 
-A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. The client GPO gives the Security log 192 MB, about 11 hours at 5 KB a second. Windows ships it at 20 MB, about 70 minutes. `-SecurityLogSizeMB` sets another size, and 0 leaves each host its own. For a longer outage, multiply the busiest rate by the outage and add half again.
+A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. The client GPO's start-up script gives the Security log 192 MB, about 11 hours at 5 KB a second, and leaves a larger one as it is. Windows ships it at 20 MB, about 70 minutes. `-SecurityLogSizeMB` sets another size, and 0 leaves each host its own. For a longer outage, multiply the busiest rate by the outage and add half again.
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 

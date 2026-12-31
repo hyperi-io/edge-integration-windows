@@ -65,9 +65,9 @@ OWN = [
         host={"hyperi_windows_state": "absent", "hyperi_windows_accept_eula": False},
     ),
     case(
-        "a TLS check every two hours",
+        "a TLS check every 61 minutes",
         "hyperi_windows",
-        host={"hyperi_windows_tls_check_minutes": 120},
+        host={"hyperi_windows_tls_check_minutes": 61},
         error="hyperi_windows_tls_check_minutes is 5 to 60",
     ),
     case(
@@ -102,6 +102,18 @@ OWN = [
         "hyperi_windows",
         host={"hyperi_tls_check_profile": {}},
         error="hyperi_tls_check_profile is cnsa2, cnsa2-strict",
+    ),
+    case(
+        "a TLS profile of the site's own with no version",
+        "hyperi_windows",
+        host={"hyperi_tls_check_profile": {"schema": 1, "name": "ours"}},
+        error="a mapping of your own with schema, name and version",
+    ),
+    case(
+        "the same for a group policy",
+        GPO,
+        host={"hyperi_tls_check_profile": {"schema": 1, "name": "ours"}},
+        error="a mapping of your own with schema, name and version",
     ),
     case(
         "a collector takes what every host has, not its own groups' lists",

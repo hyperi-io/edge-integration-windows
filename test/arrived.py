@@ -1,7 +1,7 @@
 """Check that one host's events reached the Windows collector and dfe-receiver.
 
 It writes the events of cases.json on the host, waits until each is at both, then checks
-that neither has an event twice.
+that both have the same ones and neither has one twice.
 """
 
 import argparse
@@ -44,7 +44,12 @@ class Event:
 def output(*command: str) -> str:
     """Return what a command printed, and stop where it failed."""
     result = subprocess.run(
-        command, capture_output=True, encoding="utf-8", errors="replace", check=False
+        command,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+        check=False,
     )
     if result.returncode:
         raise SystemExit(f"{command[0]} exited {result.returncode}: {result.stderr}")
@@ -55,6 +60,7 @@ def windows(given: argparse.Namespace, address: str, script: str) -> str:
     """Run one of this folder's scripts on a VM and return what it printed."""
     return output(
         *("ssh", "-i", given.key, "-o", "BatchMode=yes"),
+        *("-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8"),
         *("-o", "StrictHostKeyChecking=accept-new"),
         *("-o", f"UserKnownHostsFile={given.key}_hosts"),
         f"Administrator@{address}",
@@ -70,21 +76,31 @@ def at_collector(given: argparse.Namespace, marker: str) -> list[Event]:
 
 
 def at_receiver(given: argparse.Namespace, marker: str) -> list[Event]:
-    """Return the host's events in the topics dfe-receiver writes.
+    """Return the host's events in the topics dfe-receiver writes."""
+    return landed(
+        output(*KAFKA, "--include", ".*_land").splitlines(), given.computer, marker
+    )
+
+
+def landed(lines: Iterable[str], computer: str, marker: str) -> list[Event]:
+    """Return one host's events from the records dfe-receiver wrote.
 
     Raises:
         SystemExit: If a record lacks what every one has to say.
     """
     events = []
-    for line in output(*KAFKA, "--include", ".*_land").splitlines():
+    for line in lines:
         record = json.loads(line)
-        winlog, sender = record["winlog"], record["wec"]
-        if winlog["computer_name"].lower() != given.computer:
-            continue
-        if sender["sign_in"] != "kerberos" or sender["host"].lower() != given.computer:
-            raise SystemExit(f"An event from another sender than its host: {sender}")
+        sender = record.get("wec", {})
         if "parse_error" in sender:
             raise SystemExit(f"dfe-receiver couldn't read an event: {line}")
+        winlog = record.get("winlog")
+        if not winlog or not {"sign_in", "host"} <= sender.keys():
+            raise SystemExit(f"A record that isn't a Windows event: {line}")
+        if winlog["computer_name"].lower() != computer:
+            continue
+        if sender["sign_in"] != "kerberos" or sender["host"].lower() != computer:
+            raise SystemExit(f"An event from another sender than its host: {sender}")
         events.append(
             Event(
                 log=winlog["channel"],
@@ -109,15 +125,35 @@ def missing(cases: list[dict], events: Iterable[Event]) -> list[str]:
 
 
 def twice(events: list[Event]) -> list[Event]:
-    """Return the events that are there more than once."""
-    return [event for event, times in Counter(events).items() if times > 1]
+    """Return the events that are there more than once, from the test's first one on.
+
+    A host sends a batch again whose answer its restart cut off, so older ones can be.
+    """
+    first: dict[str, int] = {}
+    for event in events:
+        if event.marked:
+            first[event.log] = min(event.record, first.get(event.log, event.record))
+    return [
+        event
+        for event, times in Counter(events).items()
+        if times > 1 and event.record >= first.get(event.log, event.record + 1)
+    ]
+
+
+def differing(one: Iterable[Event], other: Iterable[Event]) -> set[Event]:
+    """Return the marked events that one place has and the other hasn't."""
+    return {event for event in one if event.marked} ^ {
+        event for event in other if event.marked
+    }
 
 
 def main() -> None:
     """Write the events, wait for them and compare the two places."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, help="the sender's address")
-    parser.add_argument("--computer", required=True, help="its full name")
+    parser.add_argument(
+        "--computer", required=True, type=str.lower, help="its full name"
+    )
     parser.add_argument("--collector", required=True, help="the collector's address")
     parser.add_argument("--key", required=True)
     parser.add_argument("--minutes", type=int, default=10)
@@ -138,8 +174,11 @@ def main() -> None:
     # A repeat comes with a later batch.
     time.sleep(60)
     wrong = False
-    for place, read in places.items():
-        events = read(given, marker)
+    held = {place: read(given, marker) for place, read in places.items()}
+    if apart := differing(*held.values()):
+        print(f"One place alone has {len(apart)} of the test's events: {apart}")
+        wrong = True
+    for place, events in held.items():
         print(f"{place}: {len(events)} events from {given.computer}")
         for event, times in Counter(events).items():
             if event.marked:

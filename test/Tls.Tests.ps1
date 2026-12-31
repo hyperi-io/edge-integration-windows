@@ -827,6 +827,10 @@ Describe 'a run' {
         $removed.Kept | Should -BeExactly "the $($script:Log) log, which -Purge removes. Records: $($before.Count)"
         $again = & $script:Installer -Uninstall -WarningAction SilentlyContinue
         $again.Kept | Should -BeExactly $removed.Kept
+        # Somebody opens the log before the check comes back, and its records stay all the same.
+        $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
+        $log.SecurityDescriptor += '(A;;0x1;;;IU)'
+        $log.SaveChanges()
         (& $script:Installer).LastResult | Should -Be 0
         $after = @(Get-NewEvent -After 0)
         $after[0].RecordId | Should -Be $before[0].RecordId

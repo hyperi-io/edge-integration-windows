@@ -18,12 +18,14 @@ jobs:
   domain:
     name: ${{ matrix.test }} (Windows Server 2025)
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
         test: [policies, roles, arrival]
     env:
+      # A play that names a group nobody made would run nowhere and pass.
+      ANSIBLE_HOST_PATTERN_MISMATCH: error
       IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,7 +72,7 @@ jobs:
         if: matrix.test == 'policies'
         run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/gpo.yml
       - name: Install and remove with each role
-        timeout-minutes: 35
+        timeout-minutes: 75
         if: matrix.test == 'roles'
         run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain
       - name: Set up a collector, dfe-receiver and a sender

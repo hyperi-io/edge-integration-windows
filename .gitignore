@@ -32,6 +32,7 @@
 
 # Inventories name real hosts and can hold WinRM credentials.
 /inventories/
+/environments/
 
 # PowerShell: Pester and PSScriptAnalyzer output
 testResults.xml

@@ -65,6 +65,8 @@ $ProgramFolder = 'C:\Program Files\HyperI\TlsCheck'
 $ScriptName = 'Invoke-HyperiTlsCheck.ps1'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $LogKey = "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\$LogName"
+# A value of the log's own key, so it goes when the log does.
+$KeptName = 'HyperIKept'
 $TaskFolder = '\HyperI'
 $TaskName = 'TlsCheck'
 $System32 = [Environment]::SystemDirectory
@@ -103,9 +105,12 @@ function Get-JobTask {
 }
 
 function Get-RecordCount {
-    # How many records a log or a log's file has, none where Windows has no such log.
+    # How many records a log or a log's file has, none where Windows has no such log. One Windows can't count reads as some.
     param([string]$Path, [Diagnostics.Eventing.Reader.PathType]$Kind)
-    try { return [long][Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($Path, $Kind).RecordCount }
+    try {
+        $count = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($Path, $Kind).RecordCount
+        return $(if ($null -eq $count) { 'unread' } else { [long]$count })
+    }
     catch [Diagnostics.Eventing.Reader.EventLogNotFoundException] { return 0 }
 }
 
@@ -179,7 +184,8 @@ function Set-LogAccess {
         $log.SaveChanges()
         $changes.Add("$LogName log")
         # Another account could write there until now, and with no saved results nothing there is the check's. Clearing an empty log would send event 104, which reads as tampering.
-        if ($machine.OpenSubKey($StateKey) -or -not (Get-RecordCount -Path $LogName -Kind LogName)) { return }
+        # What an earlier removal kept stays, whoever has changed the access list since.
+        if ($machine.OpenSubKey($StateKey) -or (Get-Item -LiteralPath $LogKey).GetValue($KeptName) -or -not (Get-RecordCount -Path $LogName -Kind LogName)) { return }
         try { [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.ClearLog($LogName) }
         catch {
             # So that the next install tries again.
@@ -255,6 +261,7 @@ if ($Uninstall) {
             Remove-EventLog -LogName $LogName
             $changes.Add("$LogName log")
         }
+        elseif ($records -and $PSCmdlet.ShouldProcess($LogName, 'Mark its records as kept')) { New-ItemProperty -LiteralPath $LogKey -Name $KeptName -Value 1 -PropertyType DWord -Force | Out-Null }
     }
     # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
     $logFile = @('Sysnative', 'System32' | ForEach-Object { Join-Path $env:SystemRoot "$_\winevt\Logs\$LogName.evtx" } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
@@ -268,7 +275,11 @@ if ($Uninstall) {
             [IO.File]::Delete($logFile)
             $changes.Add('log file')
         }
-        catch { Write-Warning "$logFile stays until you run this again after a restart, and holds no records: $($_.Exception.Message)" }
+        catch {
+            $why = $_.Exception.Message
+            $held = try { Get-RecordCount -Path $logFile -Kind FilePath } catch { 'unread' }
+            Write-Warning "$logFile stays until you run this again after a restart. Records in it: $held. $why"
+        }
     }
     return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); Kept = $(if ($records) { "$place, which -Purge removes. Records: $records" }); LastResult = $null }
 }

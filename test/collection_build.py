@@ -28,7 +28,13 @@ FILES = {
 
 
 def lay_out(source: Path, target: Path) -> None:
-    """Write the collection's files from a tree of this repo."""
+    """Write the collection's files from a tree of this repo.
+
+    Raises:
+        FileExistsError: If the target has files, which would stay among the new.
+    """
+    if target.exists() and any(target.iterdir()):
+        raise FileExistsError(f"{target} has files. Delete it first")
     shutil.copytree(source / "ansible", target, dirs_exist_ok=True)
     (target / "shared").mkdir()
     for name in ("profiles.yml", "names.json"):
@@ -82,7 +88,10 @@ def main() -> None:
         lay_out(tree, target)
         galaxy = target / "galaxy.yml"
         text = galaxy.read_text(encoding="utf-8")
-        text = re.sub(r"^version: .*$", f"version: {version()}", text, flags=re.M)
+        line = f"version: {version()}"
+        text, changed = re.subn(r"^version: .*$", line, text, flags=re.MULTILINE)
+        if changed != 1:
+            raise ValueError(f"{changed} version lines in galaxy.yml")
         galaxy.write_text(text, encoding="utf-8", newline="\n")
         subprocess.run(
             ["ansible-galaxy", "collection", "build", "--force", str(target)],

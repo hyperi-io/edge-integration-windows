@@ -84,8 +84,8 @@ every DC at its next WinRM restart, before any GPO is linked. On its own it
 does this alone and creates no GPO. With -Uninstall it takes NETWORK SERVICE out again.
 
 .PARAMETER SecurityLogSizeMB
-The largest each host's Security log may grow to, set by the WEF client GPO. It
-holds a host's events while the collector is away. 0 leaves each host its own size.
+The least each host's Security log may hold while the collector is away. The WEF client GPO's
+startup script sets it, and a larger log stays as it is. 0 leaves each host its own size.
 
 .PARAMETER PowerShellLogSizeMB
 The same for PowerShell's Operational log, set where script blocks are on.
@@ -95,7 +95,8 @@ Also update a GPO that is linked, or that someone edited, to what this run asks 
 
 .PARAMETER RemoveFromHosts
 Make "<Prefix> removal" and nothing else. At startup it removes the TLS check and the Run key audit
-entries, and puts back each log, WinRM and Event Log Readers as they were. Link it once the other
+entries, puts each log back as it was, has Windows audit what it does as shipped where nothing else sets that,
+and takes NETWORK SERVICE out of Event Log Readers, whoever put it in. Link it once the other
 GPOs are unlinked, and take it away once every host has restarted. A host keeps the TLS check's records.
 With tls-check in -Profiles it removes that check alone.
 
@@ -104,8 +105,8 @@ With -RemoveFromHosts, remove the TLS check's log and its records too.
 
 .PARAMETER Uninstall
 Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
-linked. With -AuditReplication, -AuditDirectoryChanges or -DomainControllerReaders it undoes
-those in the domain too.
+linked in this domain or its sites, and can't see a link in another domain. With -AuditReplication,
+-AuditDirectoryChanges or -DomainControllerReaders it undoes those in the domain too.
 
 .PARAMETER TlsCheckProfile
 The built-in profile the TLS check uses, cnsa2 or cnsa2-strict.
@@ -168,7 +169,6 @@ param(
     [Parameter(ParameterSetName = 'Uninstall')]
     [switch]$DomainControllerReaders,
 
-    # The policy counts in KB, from 20480 up to a DWORD's 2147483647.
     [Parameter(ParameterSetName = 'Wef')]
     [ValidateScript({ $_ -eq 0 -or ($_ -ge 20 -and $_ -le 2097151) })]
     [int]$SecurityLogSizeMB = 192,
@@ -263,6 +263,7 @@ if ($TlsCheck) {
     }
 }
 elseif ($PSBoundParameters.ContainsKey('TlsCheckProfile') -or $PSBoundParameters.ContainsKey('TlsCheckProfilePath')) { throw '-TlsCheckProfile and -TlsCheckProfilePath need tls-check in -Profiles.' }
+elseif ($RemoveFromHosts -and ($AuditReplication -or $AuditDirectoryChanges)) { throw '-RemoveFromHosts changes nothing in the domain. -RemoveDomainAudit or -Uninstall takes the -Audit switches.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
 elseif (-not ($wef -or $Uninstall -or $RemoveFromHosts -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -Profiles tls-check for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
 
@@ -397,6 +398,8 @@ function Set-GpoPlan {
         foreach ($key in $PolicyKeys) {
             $wanted = @($Plan | Where-Object { $_.Kind -eq 'Policy' -and $_.Key -eq $key } | ForEach-Object { $_.Name })
             $there = @(try { Get-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop } catch { Write-Verbose "Nothing at $key`: $_" })
+            # This run has just written there, so an empty answer is a failed read, and an old collector could stay unseen.
+            if ($wanted -and -not $there) { throw "The values of '$($Gpo.DisplayName)' at $key can't be read back. Run this again." }
             foreach ($old in $there | Where-Object { $_.HasValue -and $wanted -notcontains $_.ValueName }) { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ValueName $old.ValueName | Out-Null }
         }
     }
@@ -405,10 +408,9 @@ function Set-GpoPlan {
 
 $MadeBy = 'From edge-integration-windows.'
 $ForwardingKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
-$SecurityLogKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security'
 $ScriptBlockKey = 'HKLM\Software\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
 $CommandLineKey = 'HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
-$PolicyKeys = $ForwardingKey, $SecurityLogKey, $ScriptBlockKey, $CommandLineKey
+$PolicyKeys = $ForwardingKey, $ScriptBlockKey, $CommandLineKey
 $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
 $tlsName = "$Prefix TLS check"
@@ -451,23 +453,25 @@ if ($wef) {
 </NTServices>
 '@
     # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
+    # It names no description, as an empty one would blank the group's own.
     # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
     $groups = @'
 <?xml version="1.0" encoding="utf-8"?>
-<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="{changed}" uid="{uid}"><Properties action="U" newName="" description="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="{changed}" uid="{uid}"><Properties action="U" newName="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
 </Groups>
 '@
+    # Not the policy's own MaxSize, which would shrink a larger log.
+    $sizes = @(if ($SecurityLogSizeMB) { "-SecurityLogSizeMB $SecurityLogSizeMB" }) + @(if ($scripts) { "-PowerShellLogSizeMB $PowerShellLogSizeMB" })
     $plans[$clientName] = @{
         Comment = 'Windows Event Forwarding client.'
         Plan    = @(
             for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) { [ordered]@{ Kind = 'Policy'; Key = $ForwardingKey; Name = "$($i + 1)"; Type = 'String'; Value = $SubscriptionManager[$i] } }
-            if ($SecurityLogSizeMB) { [ordered]@{ Kind = 'Policy'; Key = $SecurityLogKey; Name = 'MaxSize'; Type = 'DWord'; Value = $SecurityLogSizeMB * 1024 } }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Services\Services.xml'; Encoding = 'UTF8'; Extension = $ServicesExtension; Content = $services }
             if ($ScriptBlocks -or $scripts) { [ordered]@{ Kind = 'Policy'; Key = $ScriptBlockKey; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = [int]$scripts } }
             if ($CommandLines) { [ordered]@{ Kind = 'Policy'; Key = $CommandLineKey; Name = 'ProcessCreationIncludeCmdLine_Enabled'; Type = 'DWord'; Value = [int]($CommandLines -eq 'true') } }
             # A script, as it notes what each log was, and Group Policy's own preferences leave their values behind.
             [ordered]@{ Kind = 'File'; Path = 'Scripts\Startup\Set-HyperiWefHost.ps1'; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiWefHost.ps1') -Raw }
-            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiWefHost.ps1`r`n0Parameters=$(if ($scripts) { "-PowerShellLogSizeMB $PowerShellLogSizeMB" })`r`n" }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiWefHost.ps1`r`n0Parameters=$($sizes -join ' ')`r`n" }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups }
         )
     }
@@ -518,7 +522,7 @@ $done = foreach ($name in $plans.Keys) {
     elseif (-not $PSCmdlet.ShouldProcess($name, $(if ($gpo) { 'Update GPO' } else { 'Create GPO' }))) { continue }
     else {
         $action = if ($gpo) { 'Updated' } else { 'Created' }
-        if (-not $gpo) { $gpo = New-GPO -Server $server -Name $name -Comment $plans[$name].Comment }
+        if (-not $gpo) { $gpo = New-GPO -Server $server -Name $name -Comment "$($plans[$name].Comment) $MadeBy" }
         Set-GpoPlan -Gpo $gpo -Plan $plans[$name].Plan -Comment $plans[$name].Comment -Existing ($action -eq 'Updated')
     }
     [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; GpoStatus = $gpo.GpoStatus; Action = $action }

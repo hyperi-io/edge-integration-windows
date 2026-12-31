@@ -10,13 +10,16 @@ second. It adds to a log's access list and takes nothing off it.
 What each setting was before the first change goes in HKLM\SOFTWARE\HyperI\WefHost, and a second run changes
 nothing. The WEF client GPO runs this at startup. It needs administrator rights.
 
+.PARAMETER SecurityLogSizeMB
+The least the Security log may hold while the collector is away. A larger log stays as it is.
+
 .PARAMETER PowerShellLogSizeMB
 The least PowerShell's log may hold, for a host that logs every script block. A larger log stays as it is.
 
 .PARAMETER Uninstall
 Put each log back as it was, but for one somebody has changed since, and undo what the WEF client GPO leaves
 on a host it no longer applies to: NETWORK SERVICE's place in Event Log Readers, and on Windows 10 and 11 the
-automatic start of WinRM. Those two stay while a policy still has this host forward. It changes nothing on a
+automatic start of WinRM. It changes nothing while a policy still has this host forward, and nothing on a
 host this script never ran on.
 
 .EXAMPLE
@@ -28,6 +31,10 @@ host this script never ran on.
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Install')]
 param(
+    [Parameter(ParameterSetName = 'Install')]
+    [ValidateRange(0, 2097151)]
+    [int]$SecurityLogSizeMB = 0,
+
     [Parameter(ParameterSetName = 'Install')]
     [ValidateRange(0, 4095)]
     [int]$PowerShellLogSizeMB = 0,
@@ -49,9 +56,11 @@ function Format-Step {
     [pscustomobject]@{ Step = $Step; Action = $Action; Detail = $Detail }
 }
 
-function Get-LogValue {
-    param([Diagnostics.Eventing.Reader.EventLogConfiguration]$Log, [string]$Setting)
-    return "$($Log.$Setting)"
+function Get-Log {
+    # Nothing where this Windows has no such log. One that can't be read throws, so its note stays for the next run.
+    param([string]$Name)
+    try { return Get-WinEvent -ListLog $Name -ErrorAction Stop }
+    catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingLogsFound*') { throw } }
 }
 
 function Set-LogValue {
@@ -71,9 +80,9 @@ function Add-Reader {
     $list = (New-Object Security.AccessControl.RawSecurityDescriptor($Sddl)).DiscretionaryAcl
     $reads = @($list | Where-Object { $_ -is [Security.AccessControl.CommonAce] -and $_.AceQualifier -eq 'AccessAllowed' -and $_.SecurityIdentifier -eq $Readers -and ($_.AccessMask -band 1) })
     if ($reads) { return $Sddl }
-    $end = $Sddl.IndexOf('S:(')
-    if ($end -lt 0) { $end = $Sddl.Length }
-    return $Sddl.Insert($end, "(A;;0x1;;;$Readers)")
+    # Before the audit entries, which can have flags of their own (S:AI).
+    $audit = [regex]::Match($Sddl, 'S:[A-Z]*\(')
+    return $Sddl.Insert($(if ($audit.Success) { $audit.Index } else { $Sddl.Length }), "(A;;0x1;;;$Readers)")
 }
 
 function Restore-Value {
@@ -82,11 +91,13 @@ function Restore-Value {
     param([Microsoft.Win32.RegistryKey]$Notes, [string]$Name)
     $logName, $setting = $Name -split ' ', 2
     $before, $after = $Notes.GetValue($Name)
-    $log = Get-WinEvent -ListLog $logName -ErrorAction SilentlyContinue
-    $now = if ($log) { Get-LogValue -Log $log -Setting $setting }
+    $log = Get-Log $logName
+    $now = if ($log) { "$($log.$setting)" }
     if (-not $PSCmdlet.ShouldProcess($Name, 'Put back')) { return }
     if (-not $log) { Format-Step $Name 'Forgotten' 'This host has no such log now' }
     elseif ($now -cne $after) { Format-Step $Name 'Forgotten' "Somebody has changed it since, so it stays $now" }
+    # Windows makes a log's file no smaller until somebody clears it.
+    elseif ($setting -eq 'MaximumSizeInBytes' -and $log.FileSize -gt [long]$before + 64KB) { Format-Step $Name 'Forgotten' "It holds more than its old size, so it stays $now. Clear it to set $before" }
     else {
         Set-LogValue -Log $log -Setting $setting -Value $before
         Format-Step $Name 'Restored' "From $after to $before"
@@ -132,11 +143,12 @@ $notes = $machine.OpenSubKey($StateKey, $true)
 try {
     if ($Uninstall) {
         if (-not $notes) { return Format-Step 'Event logs' 'NotInstalled' }
+        if (Test-Forwarding) { return Format-Step 'Forwarding' 'Unchanged' 'A policy still has this host forward, so its logs, WinRM and Event Log Readers stay as they are. Take the policy off, then run this again.' }
         foreach ($name in $notes.GetValueNames()) { Restore-Value -Notes $notes -Name $name }
-        if (Test-Forwarding) { Format-Step 'Forwarding' 'Unchanged' 'A policy still has this host forward, so WinRM and Event Log Readers stay as they are. Take the policy off, then run this again.'; return }
         Remove-Reader
         Reset-WinRm
-        if ($PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
+        # A declined log keeps its note.
+        if (-not $notes.ValueCount -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
             $notes.Dispose()
             $machine.DeleteSubKeyTree($StateKey)
             # The HyperI key goes with the last thing in it.
@@ -150,18 +162,20 @@ try {
 
     # The key also says that this host was set up, where nothing had to change.
     if (-not $notes -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Create')) { $notes = $machine.CreateSubKey($StateKey) }
+    if (-not $notes -and -not $WhatIfPreference) { return }
     $wanted = [ordered]@{}
     foreach ($name in $TurnedOn) { $wanted["$name IsEnabled"] = { 'True' } }
     foreach ($name in $Opened) { $wanted["$name SecurityDescriptor"] = { Add-Reader $args[0] } }
+    if ($SecurityLogSizeMB) { $wanted['Security MaximumSizeInBytes'] = { [Math]::Max([long]$args[0], $SecurityLogSizeMB * 1MB) } }
     if ($PowerShellLogSizeMB) { $wanted['Microsoft-Windows-PowerShell/Operational MaximumSizeInBytes'] = { [Math]::Max([long]$args[0], $PowerShellLogSizeMB * 1MB) } }
     # A setting an earlier run made and this one doesn't ask for.
     foreach ($name in @(if ($notes) { $notes.GetValueNames() | Where-Object { -not $wanted.Contains($_) } })) { Restore-Value -Notes $notes -Name $name }
 
     foreach ($name in $wanted.Keys) {
         $logName, $setting = $name -split ' ', 2
-        $log = Get-WinEvent -ListLog $logName -ErrorAction SilentlyContinue
+        $log = Get-Log $logName
         if (-not $log) { Format-Step $name 'Unchanged' 'This Windows has no such log'; continue }
-        $now = Get-LogValue -Log $log -Setting $setting
+        $now = "$($log.$setting)"
         $note = @(if ($notes) { $notes.GetValue($name) })
         # From the value before this script's, so a smaller size than last time shrinks the log again.
         $before = if ($note -and $note[1] -ceq $now) { $note[0] } else { $now }
@@ -172,7 +186,7 @@ try {
         $notes.SetValue($name, [string[]]@($before, $target), 'MultiString')
         Set-LogValue -Log $log -Setting $setting -Value $target
         # As Windows gives it back, which can be the same list in other words.
-        $notes.SetValue($name, [string[]]@($before, (Get-LogValue -Log (Get-WinEvent -ListLog $logName) -Setting $setting)), 'MultiString')
+        $notes.SetValue($name, [string[]]@($before, "$((Get-Log $logName).$setting)"), 'MultiString')
         Format-Step $name 'Updated' "From $now to $target"
     }
 }

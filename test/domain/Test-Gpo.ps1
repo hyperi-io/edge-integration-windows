@@ -30,6 +30,8 @@ function Get-Text {
     try { & $Run | Out-Null } catch { return "$_" }
 }
 
+Assert-Same 'Preview' @(& $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles -WhatIf).Count 0
+Assert-Same 'GPOs after the preview' @(Get-GPO -All | Where-Object { $_.DisplayName -like 'HyperI *' }).Count 0
 $made = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'First run' $made.Action 'Created Created Created'
 $again = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
@@ -59,9 +61,11 @@ Assert-Same 'With -UpdateLinked' $forced.Action 'Unchanged Updated Unchanged'
 & gpupdate.exe /target:computer /force | Out-Null
 $applied = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 Assert-Same 'Collector on the host' $applied.1 $one
-Assert-Same 'Security log on the host' (Get-WinEvent -ListLog Security).MaximumSizeInBytes 300MB
 $ini = Get-Content -LiteralPath "\\corp.example.com\SYSVOL\corp.example.com\Policies\{$($made[1].Id)}\Machine\Scripts\psscripts.ini"
-Assert-Same 'Start-up script' (($ini | Where-Object { $_ -match '\A\d' }) -join ' ') '0CmdLine=Set-HyperiWefHost.ps1 0Parameters=-PowerShellLogSizeMB 96'
+Assert-Same 'Start-up script' (($ini | Where-Object { $_ -match '\A\d' }) -join ' ') '0CmdLine=Set-HyperiWefHost.ps1 0Parameters=-SecurityLogSizeMB 300 -PowerShellLogSizeMB 96'
+# As this host would at its next start.
+& (Join-Path $PSScriptRoot 'wef\Set-HyperiWefHost.ps1') -SecurityLogSizeMB 300 -PowerShellLogSizeMB 96 | Out-Null
+Assert-Same 'Security log on the host' (Get-WinEvent -ListLog Security).MaximumSizeInBytes (300MB)
 Assert-Same 'Script blocks on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging').EnableScriptBlockLogging 1
 Assert-Same 'Command lines on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit').ProcessCreationIncludeCmdLine_Enabled 1
 $added = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy-compliance.csv'))

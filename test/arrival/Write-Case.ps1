@@ -20,11 +20,12 @@ $ErrorActionPreference = 'Stop'
 function Invoke-Program {
     # A program's stderr is an error to PowerShell 5.1 under Stop, and whoami.exe writes there here.
     param([string]$Path, [string[]]$Arguments)
-    Start-Process -FilePath $Path -ArgumentList $Arguments -Wait -WindowStyle Hidden
+    (Start-Process -FilePath $Path -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden).ExitCode
 }
 
-Invoke-Program eventcreate.exe '/L APPLICATION /T INFORMATION /ID 900 /SO HyperI-WEF-Test', "/D $Marker"
-Invoke-Program whoami.exe $Marker
+if (Invoke-Program eventcreate.exe '/L APPLICATION /T INFORMATION /ID 900 /SO HyperI-WEF-Test', "/D $Marker") { throw 'eventcreate.exe wrote no event' }
+# It knows no such argument, and its start is what counts.
+Invoke-Program whoami.exe $Marker | Out-Null
 
 New-LocalUser -Name $Marker -NoPassword -Disabled | Out-Null
 Remove-LocalUser -Name $Marker
@@ -34,7 +35,7 @@ Register-ScheduledTask -TaskName $Marker -Action $action | Out-Null
 Unregister-ScheduledTask -TaskName $Marker -Confirm:$false
 
 New-Service -Name $Marker -BinaryPathName "$env:SystemRoot\System32\whoami.exe" -StartupType Manual | Out-Null
-Invoke-Program sc.exe "delete $Marker"
+if (Invoke-Program sc.exe "delete $Marker") { throw "sc.exe didn't delete the service" }
 
 New-NetFirewallRule -Name $Marker -DisplayName $Marker -Direction Inbound -Action Block | Out-Null
 Remove-NetFirewallRule -Name $Marker

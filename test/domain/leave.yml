@@ -41,6 +41,8 @@
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }
+          # It can be the last to start again.
+          (Get-Service -Name WinRM).WaitForStatus('Running', [timespan]'00:02:00')
           $before = @(Get-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8)
           $after = @(C:\arrival\Get-HostState.ps1)
           # Windows adds logs of its own at any time.

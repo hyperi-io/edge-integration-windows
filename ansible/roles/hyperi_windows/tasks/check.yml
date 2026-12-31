@@ -16,11 +16,12 @@
           - hyperi_windows_tls_check_minutes | int in range(5, 61)
           - >-
             hyperi_tls_check_profile in hyperi_windows_tls_names
-            or (hyperi_tls_check_profile is mapping and hyperi_tls_check_profile | length > 0)
+            or (hyperi_tls_check_profile is mapping and ['schema', 'name', 'version'] is subset(hyperi_tls_check_profile | list))
         quiet: true
         fail_msg: >-
           hyperi_windows_tls_check_minutes is 5 to 60, and hyperi_tls_check_profile is
-          {{ hyperi_windows_tls_names | join(', ') }} or a mapping of your own.
+          {{ hyperi_windows_tls_names | join(', ') }} or a mapping of your own
+          with schema, name and version.
 
     - name: Join the profiles of the host's groups
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"

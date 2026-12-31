@@ -409,6 +409,7 @@ $httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$_" 
 if ($PSCmdlet.ParameterSetName -eq 'Check') { return Test-Identity -Name $CollectorFqdn }
 
 if ($PSCmdlet.ParameterSetName -eq 'Remove') {
+    if (-not $Uninstall) { throw '-Uninstall:$false asks for nothing. Leave it out to make an account.' }
     $account = Get-OwnAccount -OrKeytab
     # ktpass gives a keytab's account the host/ name too.
     $served = $httpSpns + @(if ("$($account.Description)".StartsWith($KeytabMark)) { $CollectorFqdn | ForEach-Object { "host/$_" } })

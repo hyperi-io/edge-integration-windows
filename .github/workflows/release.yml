@@ -42,6 +42,13 @@ jobs:
       - name: Install ansible-galaxy
         run: uv sync --project test --locked --group ansible
 
+      # A build that fails after the tag would leave a release with no files.
+      - name: Check that the zip and the collection build
+        run: |
+          ./build-zip.sh
+          uv run --project test --no-sync python test/collection_build.py
+          rm ./*.zip ./hyperi-windows-*.tar.gz
+
       - name: App token
         id: bot
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -66,11 +73,14 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
-          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          git fetch --quiet origin main
+          # A re-run starts from the commit before the release's own.
+          tag="$(git describe --tags --exact-match HEAD 2>/dev/null || git describe --tags --exact-match FETCH_HEAD 2>/dev/null || true)"
           if [[ -z "${tag}" ]]; then
             echo "No release on this push."
             exit 0
           fi
+          git checkout --quiet "${tag}"
           ./build-zip.sh
           env -u GH_TOKEN uv run --project test --no-sync python test/collection_build.py
           for file in "edge-integration-windows-${tag}.zip" "hyperi-windows-${tag#v}.tar.gz"; do
