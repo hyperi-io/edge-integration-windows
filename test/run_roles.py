@@ -31,7 +31,7 @@ def inventory(host: str, user: str, key: str, work: Path) -> str:
         f"    ansible_user: {user}",
         f"    ansible_ssh_private_key_file: {key}",
         "    ansible_connection: ssh",
-        "    ansible_shell_type: powershell",
+        "    ansible_shell_type: cmd",
         "    ansible_ssh_common_args: >-",
         f"      -o UserKnownHostsFile={work}/known_hosts",
         "      -o StrictHostKeyChecking=accept-new",

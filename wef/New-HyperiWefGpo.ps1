@@ -22,6 +22,11 @@ removes it from a host.
 Link them with New-GPLink once they have been checked. Run on a host with the
 GroupPolicy and ActiveDirectory modules, as a user who can create GPOs.
 
+A second run changes only what differs. Each GPO's comment holds a mark of what
+this script put in it, so a GPO of the same name without one, or edited since,
+is reported and left alone until -UpdateLinked. So is one that is linked, as its
+hosts take a change at their next refresh. An unlinked one is updated in place.
+
 .PARAMETER SubscriptionManager
 The subscription manager setting, for example
 Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60
@@ -60,6 +65,13 @@ does this alone and creates no GPO. To undo it, take NETWORK SERVICE out of that
 The largest each host's Security log may grow to, set by the WEF client GPO. It
 holds a host's events while the collector is away. Left out, each host keeps
 its own size.
+
+.PARAMETER UpdateLinked
+Also update a GPO that is linked, or that someone edited, to what this run asks for.
+
+.PARAMETER Uninstall
+Delete the GPOs of this -Prefix that this script made. It deletes none while one of them is
+linked. The domain's own audit entries stay: -RemoveDomainAudit takes those away.
 
 .PARAMETER TlsCheck
 Create the TLS check GPO, beside the other two or alone.
@@ -122,7 +134,14 @@ param(
     [string]$TlsProfilePath,
 
     [Parameter(ParameterSetName = 'Wef')]
-    [switch]$SkipPreflight
+    [switch]$SkipPreflight,
+
+    [Parameter(ParameterSetName = 'Wef')]
+    [Parameter(ParameterSetName = 'Tls')]
+    [switch]$UpdateLinked,
+
+    [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
+    [switch]$Uninstall
 )
 
 Set-StrictMode -Version 3.0
@@ -160,7 +179,7 @@ if ($TlsCheck) {
 }
 elseif ($PSBoundParameters.ContainsKey('TlsProfileName') -or $PSBoundParameters.ContainsKey('TlsProfilePath')) { throw '-TlsProfileName and -TlsProfilePath need -TlsCheck.' }
 elseif ($RemoveDomainAudit) { if (-not $AuditReplication -and -not $AuditDirectoryChanges) { throw '-RemoveDomainAudit needs -AuditReplication, -AuditDirectoryChanges or both.' } }
-elseif (-not ($wef -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
+elseif (-not ($wef -or $Uninstall -or $DomainControllerReaders -or $AuditReplication -or $AuditDirectoryChanges)) { throw 'Give -SubscriptionManager for the audit and client GPOs, -TlsCheck for the TLS check GPO, or -DomainControllerReaders or an -Audit switch to change the domain alone.' }
 
 if ($wef -and -not $SkipPreflight) {
     $checks = @(foreach ($manager in $SubscriptionManager) { & (Join-Path $PSScriptRoot 'Test-HyperiWefSetup.ps1') -Stage Preflight -SubscriptionManager $manager })
@@ -239,71 +258,166 @@ function Format-SecurityTemplate {
     return (@('[Unicode]', 'Unicode=yes', '[Version]', 'signature="$CHICAGO$"', 'Revision=1') + $Sections) -join "`r`n"
 }
 
+function Get-Sha256 {
+    param([byte[]]$Bytes)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+
+function Get-PlanMark {
+    # What a GPO is to hold, as a short hash. A file's own path is left out, as it differs from one admin's machine to the next.
+    param([object[]]$Plan)
+    $lines = foreach ($setting in $Plan) { ($setting.Keys | Where-Object { $_ -ne 'Source' } | ForEach-Object { "$_=$($setting[$_])" }) -join "`n" }
+    return (Get-Sha256 -Bytes ([Text.Encoding]::UTF8.GetBytes($lines -join "`n`n"))).Substring(0, 16)
+}
+
+function Get-GpoVersion {
+    param($Gpo)
+    return [int](Get-ADObject -Server $server -Identity "CN={$($Gpo.Id)},CN=Policies,CN=System,$($domain.DistinguishedName)" -Properties versionNumber).versionNumber
+}
+
+function Get-GpoLink {
+    # The domain, OUs and sites a GPO is linked to.
+    param($Gpo)
+    foreach ($base in $domain.DistinguishedName, "CN=Sites,$((Get-ADRootDSE -Server $server).configurationNamingContext)") {
+        Get-ADObject -Server $server -SearchBase $base -LDAPFilter "(gPLink=*{$($Gpo.Id)}*)" | ForEach-Object { $_.DistinguishedName }
+    }
+}
+
+function Set-GpoPlan {
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
+    param($Gpo, [object[]]$Plan, [string]$Comment, [bool]$Existing)
+    # Without its mark until the end, so the next run finishes a GPO this one left halfway.
+    $Gpo.Description = "$Comment $MadeBy"
+    if ($Existing) {
+        # Values an earlier run set and this one doesn't, such as a second collector, would stay.
+        foreach ($key in $PolicyKeys) { try { Remove-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $key`: $_" } }
+        foreach ($setting in $Plan | Where-Object { $_.Kind -eq 'Preference' }) {
+            # Set-GPPrefRegistryValue adds a second item beside the first.
+            try { Remove-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Key $setting.Key -ValueName $setting.Name -ErrorAction Stop | Out-Null } catch { Write-Verbose "Nothing at $($setting.Key): $_" }
+        }
+    }
+    foreach ($setting in $Plan) {
+        switch ($setting.Kind) {
+            'File' {
+                $content = $setting.Content.Replace('{changed}', (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')).Replace('{uid}', "{$([guid]::NewGuid().ToString().ToUpper())}").Replace('{folder}', "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\{$($Gpo.Id)}")
+                Add-MachineSetting -Gpo $Gpo -RelativePath $setting.Path -Content $content -Encoding $setting.Encoding -Extensions $setting.Extension
+            }
+            'Copy' {
+                # Copied byte for byte, as the check compares the hash of its lists, and without the mark of a download.
+                $target = Join-Path (Get-GpoFolder -Gpo $Gpo) "Machine\$($setting.Path)"
+                New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+                Copy-Item -LiteralPath $setting.Source -Destination $target
+                Unblock-File -LiteralPath $target
+            }
+            'Policy' { Set-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $setting.Key -ValueName $setting.Name -Type $setting.Type -Value $setting.Value | Out-Null }
+            'Preference' { Set-GPPrefRegistryValue -Server $server -Guid $Gpo.Id -Context Computer -Action Update -Key $setting.Key -ValueName $setting.Name -Type DWord -Value 1 | Out-Null }
+        }
+    }
+    $Gpo.Description = "$Comment $MadeBy Contents $(Get-PlanMark -Plan $Plan), version $(Get-GpoVersion -Gpo $Gpo)."
+}
+
+$MadeBy = 'From edge-integration-windows.'
+$ForwardingKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
+$SecurityLogKey = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security'
+$ChannelKey = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels'
+$PolicyKeys = @($ForwardingKey, $SecurityLogKey) + @($ChannelAccess.Keys | ForEach-Object { "$ChannelKey\$_" })
 $auditName = "$Prefix audit policy"
 $clientName = "$Prefix WEF client"
 $tlsName = "$Prefix TLS check"
-$names = @(if ($wef) { $auditName; $clientName }; if ($TlsCheck) { $tlsName })
-foreach ($name in $names) {
-    if (Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue) { throw "A GPO named '$name' already exists. Remove or rename it first." }
-}
 
-if ($wef -and $PSCmdlet.ShouldProcess($auditName, 'Create GPO')) {
-    $audit = New-GPO -Server $server -Name $auditName -Comment 'Advanced audit policy for Windows Event Forwarding. From edge-integration-windows.'
-    $csv = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n"
-    Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\Audit\audit.csv' -Content $csv -Encoding ASCII -Extensions $AuditExtension
-    # Audit: Force audit policy subcategory settings to override audit policy category settings.
-    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
-    Add-MachineSetting -Gpo $audit -RelativePath 'Microsoft\Windows NT\SecEdit\GptTmpl.inf' -Content $template -Encoding Unicode -Extensions $SecurityExtension
-    # Run-key auditing runs as a startup script, because a GPO Registry setting would replace the keys' permissions too.
-    $runKeyScript = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiRunKeyAudit.ps1') -Raw
-    Add-MachineSetting -Gpo $audit -RelativePath 'Scripts\Startup\Set-HyperiRunKeyAudit.ps1' -Content $runKeyScript -Encoding UTF8 -Extensions $ScriptsExtension
-    Add-MachineSetting -Gpo $audit -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Set-HyperiRunKeyAudit.ps1`r`n0Parameters=`r`n" -Encoding Unicode -Extensions $ScriptsExtension
-}
-
-if ($wef -and $PSCmdlet.ShouldProcess($clientName, 'Create GPO')) {
-    $client = New-GPO -Server $server -Name $clientName -Comment 'Windows Event Forwarding client. From edge-integration-windows.'
-    for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) {
-        Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ValueName "$($i + 1)" -Type String -Value $SubscriptionManager[$i] | Out-Null
+if ($Uninstall) {
+    $made = @(foreach ($name in $auditName, $clientName, $tlsName) { Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue })
+    $other = @($made | Where-Object { "$($_.Description)" -notlike "*$MadeBy*" } | ForEach-Object { "'$($_.DisplayName)' wasn't made by this script" })
+    $linked = @(foreach ($gpo in $made) { Get-GpoLink -Gpo $gpo | ForEach-Object { "'$($gpo.DisplayName)' is linked to $_" } })
+    if ($other -or $linked) { throw "Nothing was deleted:`n$(($other + $linked) -join "`n")" }
+    foreach ($gpo in $made) {
+        if (-not $PSCmdlet.ShouldProcess($gpo.DisplayName, 'Delete GPO')) { continue }
+        Remove-GPO -Server $server -Guid $gpo.Id
+        [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; Action = 'Deleted' }
     }
-    if ($SecurityLogSizeMB) { Set-GPRegistryValue -Server $server -Guid $client.Id -Key 'HKLM\Software\Policies\Microsoft\Windows\EventLog\Security' -ValueName MaxSize -Type DWord -Value ($SecurityLogSizeMB * 1024) | Out-Null }
+    return
+}
+
+$plans = [ordered]@{}
+if ($wef) {
+    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1'
+    $plans[$auditName] = @{
+        Comment = 'Advanced audit policy for Windows Event Forwarding.'
+        Plan    = @(
+            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\Audit\audit.csv'; Encoding = 'ASCII'; Extension = $AuditExtension; Content = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv') -Raw) -replace "`r?`n", "`r`n" }
+            # Audit: Force audit policy subcategory settings to override audit policy category settings.
+            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\SecEdit\GptTmpl.inf'; Encoding = 'Unicode'; Extension = $SecurityExtension; Content = $template }
+            # Run-key auditing runs as a startup script, because a GPO Registry setting would replace the keys' permissions too.
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\Startup\Set-HyperiRunKeyAudit.ps1'; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiRunKeyAudit.ps1') -Raw }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiRunKeyAudit.ps1`r`n0Parameters=`r`n" }
+        )
+    }
+
     # A preferences service item sets WinRM to automatic through the service manager and starts it at refresh.
     # A registry Start value waits for a restart, and a host that ships WinRM disabled can't start it before then.
-    $services = @"
+    $services = @'
 <?xml version="1.0" encoding="utf-8"?>
-<NTServices clsid="{2CFB484A-4E96-4b5d-A0B6-093D2F91E6AE}"><NTService clsid="{AB6F0B67-341F-4e51-92F9-005FBFBA1A43}" name="WinRM" image="4" changed="$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss'))" uid="{$([guid]::NewGuid().ToString().ToUpper())}"><Properties startupType="AUTOMATIC" serviceName="WinRM" serviceAction="START" timeout="30"/></NTService>
+<NTServices clsid="{2CFB484A-4E96-4b5d-A0B6-093D2F91E6AE}"><NTService clsid="{AB6F0B67-341F-4e51-92F9-005FBFBA1A43}" name="WinRM" image="4" changed="{changed}" uid="{uid}"><Properties startupType="AUTOMATIC" serviceName="WinRM" serviceAction="START" timeout="30"/></NTService>
 </NTServices>
-"@
-    Add-MachineSetting -Gpo $client -RelativePath 'Preferences\Services\Services.xml' -Content $services -Encoding UTF8 -Extensions $ServicesExtension
-    # Channels the subscription queries that Windows ships disabled. DNS-Client stays off: it logs every lookup.
-    foreach ($channel in $DisabledChannels) {
-        Set-GPPrefRegistryValue -Server $server -Guid $client.Id -Context Computer -Action Update -Key "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\$channel" -ValueName Enabled -Type DWord -Value 1 | Out-Null
-    }
-    # Set-GPPrefRegistryValue drops these values' closing bracket, so they go in as policy registry values.
-    foreach ($channel in $ChannelAccess.Keys) {
-        Set-GPRegistryValue -Server $server -Guid $client.Id -Key "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\$channel" -ValueName ChannelAccess -Type String -Value $ChannelAccess[$channel] | Out-Null
-    }
+'@
     # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
     # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
-    $groups = @"
+    $groups = @'
 <?xml version="1.0" encoding="utf-8"?>
-<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="$((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss'))" uid="{$([guid]::NewGuid().ToString().ToUpper())}"><Properties action="U" newName="" description="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="{changed}" uid="{uid}"><Properties action="U" newName="" description="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
 </Groups>
-"@
-    Add-MachineSetting -Gpo $client -RelativePath 'Preferences\Groups\Groups.xml' -Content $groups -Encoding UTF8 -Extensions $LocalGroupsExtension
+'@
+    $plans[$clientName] = @{
+        Comment = 'Windows Event Forwarding client.'
+        Plan    = @(
+            for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) { [ordered]@{ Kind = 'Policy'; Key = $ForwardingKey; Name = "$($i + 1)"; Type = 'String'; Value = $SubscriptionManager[$i] } }
+            if ($SecurityLogSizeMB) { [ordered]@{ Kind = 'Policy'; Key = $SecurityLogKey; Name = 'MaxSize'; Type = 'DWord'; Value = $SecurityLogSizeMB * 1024 } }
+            [ordered]@{ Kind = 'File'; Path = 'Preferences\Services\Services.xml'; Encoding = 'UTF8'; Extension = $ServicesExtension; Content = $services }
+            # Channels the subscription queries that Windows ships disabled. DNS-Client stays off: it logs every lookup.
+            foreach ($channel in $DisabledChannels) { [ordered]@{ Kind = 'Preference'; Key = "$ChannelKey\$channel"; Name = 'Enabled' } }
+            # Set-GPPrefRegistryValue drops these values' closing bracket, so they go in as policy registry values.
+            foreach ($channel in $ChannelAccess.Keys) { [ordered]@{ Kind = 'Policy'; Key = "$ChannelKey\$channel"; Name = 'ChannelAccess'; Type = 'String'; Value = $ChannelAccess[$channel] } }
+            [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups }
+        )
+    }
+}
+if ($TlsCheck) {
+    # {folder} is this GPO's own, by the domain's name, so each host reads the profile from the DC it runs the script from.
+    $given = if ($TlsProfilePath) { '-ProfilePath "{folder}\Machine\Scripts\Startup\profile.json"' } else { "-ProfileName $TlsProfileName" }
+    $plans[$tlsName] = @{
+        Comment = 'Hourly TLS check, reported to the HyperI-Compliance log.'
+        Plan    = @(
+            foreach ($leaf in $tlsFiles.Keys) { [ordered]@{ Kind = 'Copy'; Path = "Scripts\Startup\$leaf"; Source = $tlsFiles[$leaf]; Hash = Get-Sha256 -Bytes ([IO.File]::ReadAllBytes($tlsFiles[$leaf])) } }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=$given`r`n" }
+        )
+    }
 }
 
-if ($TlsCheck -and $PSCmdlet.ShouldProcess($tlsName, 'Create GPO')) {
-    $tls = New-GPO -Server $server -Name $tlsName -Comment 'Hourly TLS check, reported to the HyperI-Compliance log. From edge-integration-windows.'
-    $startup = Join-Path (Get-GpoFolder -Gpo $tls) 'Machine\Scripts\Startup'
-    New-Item -ItemType Directory -Path $startup -Force | Out-Null
-    # Copied byte for byte, as the check compares the hash of its lists, and without the mark of a download.
-    foreach ($leaf in $tlsFiles.Keys) {
-        Copy-Item -LiteralPath $tlsFiles[$leaf] -Destination (Join-Path $startup $leaf)
-        Unblock-File -LiteralPath (Join-Path $startup $leaf)
+$existing = @{}
+$held = @(foreach ($name in $plans.Keys) {
+        $gpo = Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue
+        if (-not $gpo) { continue }
+        $existing[$name] = $gpo
+        $plans[$name].Current = "$($gpo.Description)" -like "*$MadeBy Contents $(Get-PlanMark -Plan $plans[$name].Plan), version $(Get-GpoVersion -Gpo $gpo)."
+        if ($plans[$name].Current -or $UpdateLinked) { continue }
+        $links = @(Get-GpoLink -Gpo $gpo)
+        if ($links) { "'$name' holds other settings and is linked to $($links -join ' and '). With -UpdateLinked its hosts take the change at their next refresh." }
+        elseif ("$($gpo.Description)" -notlike "*$MadeBy" -and "$($gpo.Description)" -notlike "*$MadeBy*, version $(Get-GpoVersion -Gpo $gpo).") { "'$name' wasn't made by this script, or was edited since. -UpdateLinked replaces those settings, or give another -Prefix." }
+    })
+if ($held) { throw "Nothing was changed:`n$($held -join "`n")" }
+
+$done = foreach ($name in $plans.Keys) {
+    $gpo = $existing[$name]
+    if ($gpo -and $plans[$name].Current) { $action = 'Unchanged' }
+    elseif (-not $PSCmdlet.ShouldProcess($name, $(if ($gpo) { 'Update GPO' } else { 'Create GPO' }))) { continue }
+    else {
+        $action = if ($gpo) { 'Updated' } else { 'Created' }
+        if (-not $gpo) { $gpo = New-GPO -Server $server -Name $name -Comment $plans[$name].Comment }
+        Set-GpoPlan -Gpo $gpo -Plan $plans[$name].Plan -Comment $plans[$name].Comment -Existing ($action -eq 'Updated')
     }
-    # The domain's name in the path, so each host reads the profile from the DC it runs the script from.
-    $given = if ($TlsProfilePath) { "-ProfilePath `"\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies\{$($tls.Id)}\Machine\Scripts\Startup\profile.json`"" } else { "-ProfileName $TlsProfileName" }
-    Add-MachineSetting -Gpo $tls -RelativePath 'Scripts\psscripts.ini' -Content "`r`n[Startup]`r`n0CmdLine=Install-HyperiTlsCheck.ps1`r`n0Parameters=$given`r`n" -Encoding Unicode -Extensions $ScriptsExtension
+    [pscustomobject]@{ DisplayName = $gpo.DisplayName; Id = $gpo.Id; GpoStatus = $gpo.GpoStatus; Action = $action }
 }
 
 $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
@@ -350,6 +464,4 @@ if ($DomainControllerReaders -and $PSCmdlet.ShouldProcess("Event Log Readers in 
     if (-not @($readers.Properties['member'] | Where-Object { $_ -like 'CN=S-1-5-20,*' })) { $readers.Add("LDAP://$server/<SID=S-1-5-20>") }
 }
 
-foreach ($name in $names) {
-    Get-GPO -Server $server -Name $name -ErrorAction SilentlyContinue | Select-Object DisplayName, Id, GpoStatus
-}
+$done
