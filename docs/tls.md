@@ -55,7 +55,7 @@ For a domain, create a GPO that runs the installer at startup:
 ..\wef\New-HyperiWefGpo.ps1 -Profiles tls-check
 ```
 
-`-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run `Unblock-File` on the release's two `tls` scripts and `compliance.json`, then copy them over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+`-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run the same command from the new release with `-UpdateLinked`. Name the TLS profile again, as a run without one goes back to `cnsa2`. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
 To remove it, unlink the GPO first, as a startup puts the check back. The GPO that `New-HyperiWefGpo.ps1 -RemoveFromHosts -Profiles tls-check` makes then takes it off each host at a restart. On one host, run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. The log stays, as it can hold the only copy of the results. The output's `Kept` says how many records there are. While the host still forwards, a collector gets the ones it hasn't had. Add `-Purge` to remove them too. Windows holds the account's user folder and a purged log's empty file until a restart. Run the uninstall again after one to delete them.
 

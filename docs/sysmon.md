@@ -129,7 +129,7 @@ Medium logs every process start bar its exclusions. High does the same for netwo
 | File deleted (26) | off | include rules | more include rules |
 | Executable written (29) | off | include rules | more include rules |
 
-Low has events 26 and 29 off because they cost the most CPU: Sysmon hashes each file. What the `web` and `database` overlays log as an executable written is a file create (11) there.
+Low has events 26 and 29 off because they cost the most CPU: Sysmon hashes each file. What the `web` and `database` overlays log as an executable written is a file create (11) there, and only of a name that ends in `.exe`.
 
 Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither. What each level logs of DNS:
 

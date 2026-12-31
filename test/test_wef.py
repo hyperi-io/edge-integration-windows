@@ -25,6 +25,7 @@ ROOT = Path(__file__).parent.parent
 WEF = ROOT / "wef"
 SELECTIONS = sorted(WEF.glob("*.xml"))
 AUDIT_POLICY = WEF / "hyperi-windows-audit-policy.csv"
+AUDIT_POLICIES = sorted(WEF.glob("hyperi-windows-audit-policy*.csv"))
 
 # The columns `auditpol /backup` writes and Group Policy imports.
 AUDIT_COLUMNS = [
@@ -46,9 +47,9 @@ SETTING_VALUES = {
 GUID = re.compile(r"\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}")
 
 
-def audit_rows() -> list[dict[str, str]]:
-    """Return the audit policy rows keyed by column name."""
-    with AUDIT_POLICY.open(encoding="utf-8", newline="") as handle:
+def audit_rows(policy: Path = AUDIT_POLICY) -> list[dict[str, str]]:
+    """Return an audit policy's rows keyed by column name."""
+    with policy.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 
@@ -93,22 +94,26 @@ def test_selection_is_a_query_list(path: Path) -> None:
             assert (rule.text or "").strip(), f"{where}: empty <{rule.tag}>"
 
 
-def test_audit_policy_columns() -> None:
-    with AUDIT_POLICY.open(encoding="utf-8", newline="") as handle:
+@pytest.mark.parametrize("policy", AUDIT_POLICIES, ids=lambda p: p.stem)
+def test_audit_policy(policy: Path) -> None:
+    with policy.open(encoding="utf-8", newline="") as handle:
         assert next(csv.reader(handle)) == AUDIT_COLUMNS
-    assert audit_rows(), "no subcategories"
-
-
-@pytest.mark.parametrize("row", audit_rows(), ids=lambda r: r["Subcategory"])
-def test_audit_policy_row(row: dict[str, str]) -> None:
-    assert row["Policy Target"] == "System"
-    assert GUID.fullmatch(row["Subcategory GUID"])
-    assert row["Setting Value"] == SETTING_VALUES.get(row["Inclusion Setting"])
-
-
-def test_audit_policy_subcategories_are_unique() -> None:
-    guids = [row["Subcategory GUID"] for row in audit_rows()]
+    rows = audit_rows(policy)
+    guids = [row["Subcategory GUID"] for row in rows]
+    assert guids, "no subcategories"
     assert len(guids) == len(set(guids))
+    for row in rows:
+        assert row["Policy Target"] == "System", row
+        assert GUID.fullmatch(row["Subcategory GUID"]), row
+        assert row["Setting Value"] == SETTING_VALUES.get(row["Inclusion Setting"]), row
+
+
+def test_compliance_takes_no_audit_setting_away() -> None:
+    held = {row["Subcategory GUID"]: row for row in audit_rows()}
+    for row in audit_rows(WEF / "hyperi-windows-audit-policy-compliance.csv"):
+        if row["Subcategory GUID"] in held:
+            less = int(held[row["Subcategory GUID"]]["Setting Value"])
+            assert int(row["Setting Value"]) & less == less, row
 
 
 @pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)

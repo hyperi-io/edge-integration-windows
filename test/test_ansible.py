@@ -77,12 +77,24 @@ OWN = [
         error="hyperi_windows_tls_check_minutes is 5 to 60",
     ),
     case(
+        "a TLS check every five minutes",
+        "hyperi_windows",
+        host={"hyperi_windows_tls_check_minutes": 5},
+        profiles=["medium"],
+    ),
+    case(
         "a TLS check every hour",
         "hyperi_windows",
         host={"hyperi_windows_tls_check_minutes": 60},
         own=["low", "tls-check"],
         profiles=["low", "tls-check"],
         tls_check=True,
+    ),
+    case(
+        "a profile nobody made on a host to remove",
+        "hyperi_windows",
+        host={"hyperi_windows_state": "absent"},
+        own=["isi"],
     ),
     case(
         "a TLS check that hyperi-agent reports",
@@ -126,6 +138,27 @@ OWN = [
         replaced=["high", "low", "tls-check"],
     ),
     case("a collector with nothing set", WEC, profiles=["medium"]),
+    case(
+        "a collector with a list of its own",
+        WEC,
+        groups={"all": {"hyperi_profiles_all": ["low"]}},
+        host={"hyperi_wec_server_profiles": ["high", "tls-check"]},
+        profiles=["high", "tls-check"],
+    ),
+    *(
+        case(
+            f"a log of {size} GB",
+            WEC,
+            host={"hyperi_wec_server_log_size_gb": size},
+            **outcome,
+        )
+        for size, outcome in (
+            (0, {"error": "hyperi_wec_server_log_size_gb is 1 to 1024"}),
+            (1, {"profiles": ["medium"]}),
+            (1024, {"profiles": ["medium"]}),
+            (1025, {"error": "hyperi_wec_server_log_size_gb is 1 to 1024"}),
+        )
+    ),
     case(
         "an AD group for an inventory group",
         WEC,
@@ -295,9 +328,9 @@ def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
     (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
     (folder / "hosts.yml").write_text(json.dumps({"all": top}), encoding="utf-8")
     # The shared cases are about every OS, and this role about one.
-    return ansible(
-        core, folder, work, "play.yml", "-e", f"hyperi_join_os={given['os']}"
-    )
+    other = given["os"] != "windows"
+    system = ("-e", f"hyperi_join_os={given['os']}") if other else ()
+    return ansible(core, folder, work, "play.yml", *system)
 
 
 def ansible(
@@ -514,10 +547,18 @@ def test_a_log_windows_adds_is_no_leftover() -> None:
         "log Windows PowerShell True 2 O:BA",
         "log Microsoft-Windows-AppXDeployment-Server/Operational True 1 O:BA",
         "log HyperI-TLS/Operational True 1 O:BA",
+        "log Microsoft-Windows-Sysmon/Operational True 1 O:BA",
         "service Sysmon64 Auto",
     }
     assert run_roles.left_behind(before, after) == {
         "log Windows PowerShell True 2 O:BA",
         "log HyperI-TLS/Operational True 1 O:BA",
+        "log Microsoft-Windows-Sysmon/Operational True 1 O:BA",
         "service Sysmon64 Auto",
     }
+
+
+def test_a_site_accepts_the_licence_itself() -> None:
+    defaults = ROLES / "hyperi_windows" / "defaults" / "main.yml"
+    held = yaml.safe_load(defaults.read_text(encoding="utf-8"))
+    assert held["hyperi_windows_accept_eula"] is False

@@ -241,13 +241,11 @@ function Test-Endpoint {
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
     else { New-Check 'Event Log Readers' Fail $missing }
 
-    # Under Stop, Windows PowerShell 5.1 ends the script on a line a program writes to stderr.
-    $ErrorActionPreference = 'Continue'
-    $applied = (& gpresult.exe /r /scope computer 2>$null) -join "`n"
-    $ErrorActionPreference = 'Stop'
+    # Windows lists the policies it filtered out here too.
+    $applied = @(Get-CimInstance -Namespace root/rsop/computer -ClassName RSOP_GPO -ErrorAction SilentlyContinue | Where-Object { $_.enabled -and $_.filterAllowed -and -not $_.accessDenied } | ForEach-Object { $_.name })
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
-        if ($applied -match [regex]::Escape($name)) { New-Check "GPO $name" Pass 'Applied' }
-        else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
+        if ($applied -contains $name) { New-Check "GPO $name" Pass 'Applied' }
+        else { New-Check "GPO $name" Fail 'Not applied. Check that it is linked to this host''s OU and that no filter leaves this host out, then run gpupdate /force.' }
     }
 
     # The whole log, as a collector with a short refresh would push the others' events out of a shorter list. Newest first.
