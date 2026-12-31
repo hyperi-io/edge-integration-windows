@@ -7,9 +7,13 @@ one key. The VMs share a bridge with this host, 10.99.0.1, which routes them out
 
 import argparse
 import os
+import shutil
+import signal
 import subprocess
 import tempfile
 import time
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from string import Template
 
@@ -66,6 +70,14 @@ SETUP_COMPLETE = (
     "powershell.exe -NoProfile -ExecutionPolicy Bypass"
     " -File C:\\Windows\\Setup\\Scripts\\first.ps1\r\n"
 )
+# What a VM that never answered says about its first start.
+LOGS = (
+    "first-start.log",
+    "Windows/Panther/UnattendGC/setupact.log",
+    "Windows/Panther/UnattendGC/setuperr.log",
+    "Windows/Setup/State/State.ini",
+    "Windows/System32/winevt/Logs/System.evtx",
+)
 OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"
 GATEWAY = "10.99.0.1"
@@ -84,12 +96,9 @@ def windows_partition() -> str:
     return "/dev/" + max(parts, key=lambda part: int(part[1]))[0]
 
 
-def prepare(disk: Path, image: Path, files: dict[str, str]) -> None:
-    """Make the overlay and write the first start's files into it."""
-    run(
-        *("qemu-img", "create", "-q", "-f", "qcow2"),
-        *("-F", "vhdx", "-b", image.resolve(), disk),
-    )
+@contextmanager
+def windows_drive(disk: Path, mode: str = "rw") -> Generator[Path]:
+    """Mount the Windows drive of a VM that is off."""
     run("modprobe", "nbd", "max_part=16")
     run("qemu-nbd", "--connect=/dev/nbd0", disk)
     try:
@@ -97,16 +106,46 @@ def prepare(disk: Path, image: Path, files: dict[str, str]) -> None:
         run("partprobe", "/dev/nbd0")
         run("udevadm", "settle")
         with tempfile.TemporaryDirectory() as mount:
-            run("mount", "-t", "ntfs-3g", windows_partition(), mount)
+            run("mount", "-t", "ntfs-3g", "-o", mode, windows_partition(), mount)
             try:
-                for name, text in files.items():
-                    path = Path(mount) / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text(text, encoding="utf-8")
+                yield Path(mount)
             finally:
                 run("umount", mount)
     finally:
         run("qemu-nbd", "--disconnect", "/dev/nbd0")
+
+
+def prepare(disk: Path, image: Path, files: dict[str, str]) -> None:
+    """Make the overlay and write the first start's files into it."""
+    run(
+        *("qemu-img", "create", "-q", "-f", "qcow2"),
+        *("-F", "vhdx", "-b", image.resolve(), disk),
+    )
+    with windows_drive(disk) as drive:
+        for name, text in files.items():
+            path = drive / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+
+def keep_logs(disk: Path) -> None:
+    """Power a VM off, copy its setup logs beside its disk and print their ends."""
+    process = int(disk.with_suffix(".pid").read_text(encoding="ascii"))
+    os.kill(process, signal.SIGTERM)
+    while Path(f"/proc/{process}").exists():
+        time.sleep(1)
+    kept = disk.with_name(f"{disk.stem}-logs")
+    kept.mkdir()
+    with windows_drive(disk, "ro") as drive:
+        for name in LOGS:
+            if (drive / name).exists():
+                shutil.copyfile(drive / name, kept / name.replace("/", "-"))
+            else:
+                print(f"{disk.stem} has no {name}")
+    for log in sorted(kept.iterdir()):
+        if log.suffix != ".evtx":
+            text = log.read_text(encoding="utf-8", errors="replace")
+            print(f"--- {disk.stem} {log.name}", *text.splitlines()[-40:], sep="\n")
 
 
 def connect(tap: str) -> None:
@@ -148,15 +187,16 @@ def start(disk: Path, number: int, memory: int, cores: int) -> None:
         *("-netdev", f"tap,id=lan,ifname={tap},script=no,downscript=no"),
         *("-device", f"e1000e,netdev=lan,mac=52:54:00:00:00:{number:02X}"),
         *("-display", "none", "-vga", "std", "-daemonize"),
+        *("-pidfile", disk.with_suffix(".pid")),
         *("-monitor", f"unix:{disk.with_suffix('.sock')},server,nowait"),
     )
 
 
-def wait_for_ssh(address: str, key: Path, minutes: int) -> None:
+def wait_for_ssh(address: str, key: Path, disk: Path, minutes: int) -> None:
     """Wait until the VM runs a command over SSH.
 
     Raises:
-        SystemExit: If it doesn't in time.
+        SystemExit: If it doesn't in time. Its setup logs are kept first.
     """
     command = [
         *("ssh", "-i", str(key), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5"),
@@ -172,6 +212,7 @@ def wait_for_ssh(address: str, key: Path, minutes: int) -> None:
             print(f"{answer.stdout.strip()} answers after {seconds:.0f} s")
             return
         time.sleep(5)
+    keep_logs(disk)
     raise SystemExit(f"No SSH on {address} after {minutes} minutes: {answer.stderr}")
 
 
@@ -187,11 +228,11 @@ def main() -> None:
     parser.add_argument("--cores", type=int, default=2)
     given = parser.parse_args()
     public_key = given.key.with_suffix(".pub").read_text(encoding="utf-8").strip()
-    addresses = []
+    disks = {}
     for name, number in (vm.split(":") for vm in given.vms):
-        addresses.append(f"10.99.0.{number}")
+        address = f"10.99.0.{number}"
         first = FIRST_START.substitute(
-            address=addresses[-1], gateway=GATEWAY, dns=given.dns, key=public_key
+            address=address, gateway=GATEWAY, dns=given.dns, key=public_key
         )
         answers = UNATTEND.substitute(name=name, password=os.environ["VM_PASSWORD"])
         files = {
@@ -199,11 +240,11 @@ def main() -> None:
             "Windows/Setup/Scripts/first.ps1": first,
             "Windows/Setup/Scripts/SetupComplete.cmd": SETUP_COMPLETE,
         }
-        disk = given.folder / f"{name}.qcow2"
+        disk = disks[address] = given.folder / f"{name}.qcow2"
         prepare(disk, given.image, files)
         start(disk, int(number), given.memory, given.cores)
-    for address in addresses:
-        wait_for_ssh(address, given.key, minutes=20)
+    for address, disk in disks.items():
+        wait_for_ssh(address, given.key, disk, minutes=12)
 
 
 if __name__ == "__main__":

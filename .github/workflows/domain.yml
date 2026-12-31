@@ -104,12 +104,14 @@ jobs:
           for socket in /vm/*.sock; do
             printf 'info status\nscreendump %s\n' "${socket%.sock}.ppm" | sudo socat - "UNIX-CONNECT:$socket" || true
           done
-          sudo chmod a+r /vm/*.ppm
+          sudo chmod -R a+rX /vm/*.ppm /vm/*-logs || true
           free -m
           df -h /
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: screens-${{ matrix.test }}
-          path: /vm/*.ppm
+          path: |
+            /vm/*.ppm
+            /vm/*-logs/
           if-no-files-found: ignore
