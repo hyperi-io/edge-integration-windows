@@ -104,14 +104,14 @@ $ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'bra
 $ProductName = 'edge-integration-windows'
 $ProductUrl = 'https://hyperi.io/open-source/edge-integration-windows/'
 $ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A(\$Format.*)?\z', '0.0.0-dev' -replace '\Av', ''
-$SetTitle = 'TLS compliance'
+$SetTitle = 'TLS check'
 $LogName = 'HyperI-Compliance'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $JobAccount = 'NT SERVICE\HyperITlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = '837db4903ccf4c431d0a0e9c160f7f245951a8ed7a773eddb99c38bb71b3978a'
+$ListsHash = '2808cedbcfab2715381cc541a1e94f2072822dabbe97f456ffd126f4e04d5eba'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $TimePattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'

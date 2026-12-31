@@ -14,9 +14,6 @@ name: Shared files
     branches: [main]
     # An edit of the text can give the reason a narrowed collection needs.
     types: [opened, synchronize, reopened, edited]
-    paths:
-      - "shared/**"
-      - ".github/workflows/shared-files.yml"
   schedule:
     - cron: "17 20 * * 2"
   workflow_dispatch:
@@ -53,6 +50,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run shared/scripts/shared_files.py check --upstream shared/pin.json
+
+      - name: Check the names of the settings, and the words
+        if: hashFiles('settings-own.json') != ''
+        run: uv run shared/scripts/settings.py --check settings-own.json
 
       - name: Check the rules, and say what changes on a host
         env:
@@ -149,6 +150,7 @@ jobs:
           # Only a fix is released, and what checks the rules reaches no host.
           type=chore
           if ! git diff --cached --quiet -- . ':!shared/pin.json' ':!shared/scripts' ':!shared/rules/schema.json' \
+            ':!shared/rules/settings.json' ':!shared/rules/settings.schema.json' \
             ':!shared/rules/samples' ':!shared/rules/workflow' ':!shared/compliance/cases' \
             ':!shared/compliance/config-cases' ':!shared/compliance/examples' ':!*.md'; then
             type=fix
