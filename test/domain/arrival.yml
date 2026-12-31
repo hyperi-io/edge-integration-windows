@@ -81,8 +81,8 @@
       ansible.windows.win_reboot:
         reboot_timeout: 900
 
-- name: Install with the roles
-  ansible.builtin.import_playbook: ../../site.yml
+- name: Install with the collection
+  ansible.builtin.import_playbook: hyperi.windows.fleet
 
 - name: Link the group policies
   hosts: domain_controllers

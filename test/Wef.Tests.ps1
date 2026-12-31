@@ -660,6 +660,7 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $off | Should -Contain 'Microsoft-Windows-TaskScheduler/Operational'
         # DNS-Client logs every lookup, so it stays off.
         $off | Where-Object { $_ -notin $GpoStandIn.Logs -and $_ -ne 'Microsoft-Windows-DNS-Client/Operational' } | Should -BeNullOrEmpty
+        $GpoStandIn.Logs | Where-Object { $_ -notlike '* *' -and $_ -notin $read } | Should -BeNullOrEmpty
     }
 
     It 'gives <Asked> script blocks <Blocks>, in a log of <Size> MB' -ForEach @(

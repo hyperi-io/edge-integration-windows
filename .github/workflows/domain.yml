@@ -83,6 +83,8 @@ jobs:
             -addext 'extendedKeyUsage=serverAuth'
           cd "$GITHUB_WORKSPACE"
           docker compose -f test/arrival/compose.yaml pull -q
+          uv run --project test --no-sync python test/collection_build.py --folder /vm/collections/ansible_collections/hyperi/windows
+          export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
           uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/arrival.yml
       - name: Check that events arrive
         if: matrix.test == 'arrival'

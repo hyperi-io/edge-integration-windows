@@ -15,6 +15,7 @@ $script = Join-Path $PSScriptRoot 'wef\New-HyperiWefGpo.ps1'
 $one = 'Server=http://dc1.corp.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
 $two = 'Server=http://wec2.corp.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'
 $ou = 'OU=Domain Controllers,DC=corp,DC=example,DC=com'
+$profiles = 'medium', 'compliance', 'tls-check'
 $forwarding = 'HKLM\Software\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 
 function Assert-Same {
@@ -29,42 +30,50 @@ function Get-Text {
     try { & $Run | Out-Null } catch { return "$_" }
 }
 
-$made = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+$made = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'First run' $made.Action 'Created Created Created'
-$again = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+$again = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'Second run' $again.Action 'Unchanged Unchanged Unchanged'
 Assert-Same 'Same GPOs' $again.Id $made.Id
 
-$changed = & $script -SubscriptionManager $two, $one -SkipPreflight -TlsCheck -SecurityLogSizeMB 300
+$changed = & $script -SubscriptionManager $two, $one -SkipPreflight -Profiles $profiles -SecurityLogSizeMB 300
 Assert-Same 'Another collector, not linked' $changed.Action 'Unchanged Updated Unchanged'
-$back = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+$back = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'Back to one' $back.Action 'Unchanged Updated Unchanged'
+$less = & $script -SubscriptionManager $one -SkipPreflight -Profiles medium, tls-check
+Assert-Same 'Without compliance' $less.Action 'Updated Unchanged Unchanged'
+$more = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
+Assert-Same 'With it again' $more.Action 'Updated Unchanged Unchanged'
 $values = @(Get-GPRegistryValue -Guid $made[1].Id -Key $forwarding)
 Assert-Same 'Collectors left' $values.Count 1
 $items = @(Get-GPPrefRegistryValue -Guid $made[1].Id -Context Computer -Key 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-LSA/Operational')
-Assert-Same 'Items for one log after three runs' $items.Count 1
+Assert-Same 'Items for one log after five runs' $items.Count 1
 
 foreach ($gpo in $made) { New-GPLink -Guid $gpo.Id -Target $ou | Out-Null }
-$linked = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck
+$linked = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles
 Assert-Same 'Linked and the same' $linked.Action 'Unchanged Unchanged Unchanged'
-$said = Get-Text { & $script -SubscriptionManager $two -SkipPreflight -TlsCheck }
+$said = Get-Text { & $script -SubscriptionManager $two -SkipPreflight -Profiles $profiles }
 if ($said -notlike "*'HyperI WEF client' holds other settings and is linked to $ou*") { throw "Linked and another collector: $said" }
 'Linked and another collector: stopped'
-$forced = & $script -SubscriptionManager $one -SkipPreflight -TlsCheck -SecurityLogSizeMB 300 -UpdateLinked
+$forced = & $script -SubscriptionManager $one -SkipPreflight -Profiles $profiles -SecurityLogSizeMB 300 -ScriptBlocks true -CommandLines true -PowerShellLogSizeMB 96 -UpdateLinked
 Assert-Same 'With -UpdateLinked' $forced.Action 'Unchanged Updated Unchanged'
 
 & gpupdate.exe /target:computer /force | Out-Null
 $applied = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager'
 Assert-Same 'Collector on the host' $applied.1 $one
 Assert-Same 'Security log on the host' (Get-WinEvent -ListLog Security).MaximumSizeInBytes 300MB
-$policy = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy.csv') | Where-Object { $_.'Subcategory GUID' })
+Assert-Same 'PowerShell log on the host' ([Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\Microsoft-Windows-PowerShell/Operational', 'MaxSize', 0)) 96MB
+Assert-Same 'Script blocks on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging').EnableScriptBlockLogging 1
+Assert-Same 'Command lines on the host' (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit').ProcessCreationIncludeCmdLine_Enabled 1
+$added = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy-compliance.csv'))
+$policy = $added + @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot 'wef\hyperi-windows-audit-policy.csv') | Where-Object { $_.'Subcategory GUID' -and $added.'Subcategory GUID' -notcontains $_.'Subcategory GUID' })
 $live = @(& auditpol.exe /get /category:* /r | Where-Object { $_ } | ConvertFrom-Csv)
 $wrong = @(foreach ($row in $policy) {
         $host1 = $live | Where-Object { $_.'Subcategory GUID' -eq $row.'Subcategory GUID' }
         if ($host1.'Inclusion Setting' -ne $row.'Inclusion Setting') { "$($row.Subcategory): $($host1.'Inclusion Setting') for $($row.'Inclusion Setting')" }
     })
 if ($wrong) { throw "Audit policy on the host: $($wrong -join '; ')" }
-"Audit policy on the host: $($policy.Count) settings as in the file"
+"Audit policy on the host: $($policy.Count) settings as in the two files"
 
 $said = Get-Text { & $script -Uninstall }
 if ($said -notlike "Nothing was deleted:*is linked to $ou*") { throw "Removal while linked: $said" }
