@@ -1,11 +1,12 @@
 {
   "from": "hyperi-io/hyperi-agent",
-  "version": "v0.5.2",
-  "commit": "a5509f198169ae0d417ec04b97e495d0df325a55",
+  "version": "v0.6.4+9",
+  "commit": "d779ddf7c542f3d4c6e38f1a0228392759a31edb",
   "hold": [],
   "folders": [
     "compliance/cases",
-    "compliance/examples"
+    "compliance/examples",
+    "rules/profiles"
   ],
   "files": {
     "attack/LICENSE-MITRE.txt": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e",
@@ -182,15 +183,20 @@
     "compliance/profiles/cnsa2.yaml": "3c91b159154a885dea16dcf6ef2f52373bf9b70e09f7d4a1ee520c26ef074e5f",
     "compliance/schema/profile.schema.json": "9858a423e95046eba7e8892b954d11c53a3a79a69d9ab0b999096cd0a2fdcc34",
     "compliance/schema/record.schema.json": "56faa5fc2dfb4bff7d95f7cc1e11da9cd25d33e1bd5afc176ffb20a250cd852a",
-    "rules/collect/windows.json": "df09dc4b16ae24bb0d5b8ceb189655fab2e3b7624cfaa6cb80df9704f204e8b4",
+    "rules/collect/windows.json": "72717de82a856faab2d21ca40b1cd807da0933cff6723d6f1a1c78b51682bb1b",
     "rules/fields.json": "a0f58e64887b92ce1430719c5658a791960efafaa1e78433302a5878f9207581",
-    "rules/labels/windows.json": "16c0fc7160e48cd4475fd1ca23d5c58f11e93265895da32eedd85e3a94dc4146",
+    "rules/labels/windows.json": "615127f8037c80dfafa18b1c39df0c61f88975f4d6b35dd3bec14e2e417bc760",
     "rules/noise/windows.json": "32c96fe6081bc5da774dc1fd0ca0908c2df58095fabf143ebdc04878ce55da1f",
+    "rules/profiles/goals.json": "cd2105cf2f9f46b4bcc7e56be98e72588e2123b2566631c73013a746e1779118",
+    "rules/profiles/labels.json": "6b184f97d1d1f640745348c30bfe3ac9efaf765316d092d2d0b3712724ba0805",
+    "rules/profiles/schema.json": "c932d34f397f83b9540a68f6b278185ad9856067775bc094ed58a0aae18651ed",
+    "rules/profiles/services.json": "9b0eb83fd4693763d91b4331d0f20b29f77e4e8a835269f12ea8510c8c0757cb",
+    "rules/profiles/standards.json": "fc9b5410ec22ef1698ea1860797696f8e23e4dad72725083c09c60104ba437c9",
     "rules/samples/windows.json": "df77df4eb1c301f4fb6fa762f73f91074062ca90f3a66d5a09e162bc78e5e851",
-    "rules/schema.json": "9dc77bac439009e51b7b2b59a14f5308408e4464ee0abd696803f3fa20ee8864",
+    "rules/schema.json": "39d4f1712a010312eb876404a23f43b3d3bcc86b63722c26cee500d665e46702",
     "rules/workflow/shared-files.yml": "270cbcef953e911c5f3b09fba5d9f064203df9f29ac7ff1e9836d12a7451e526",
-    "scripts/rules.py": "7de400cd5b0936fb5d98bc9753a5b7271d82e5c2300d54e1bee927c6c8c43f51",
-    "scripts/shared_files.py": "c1d51f5a9efaff4b45556dc2a4f1049d2059ea24fda30cb1536772cb7f3b8f55",
-    "scripts/web.py": "a4e5d96843d70da2293f1ba9df3b900efdc865fed965460b986f66deb87e6503"
+    "scripts/rules.py": "822cd4b61580148966597f3ec271ca783c66daebd441449b66f6705156e08725",
+    "scripts/shared_files.py": "e469ecfe0fe15190c6db23b52d062e901a0e501f7470b609d58002d7d4bf359b",
+    "scripts/web.py": "0e700dc16d4ef51fb39d875d949eb929de6201d84a9b7fd7c35072944ecae491"
   }
 }

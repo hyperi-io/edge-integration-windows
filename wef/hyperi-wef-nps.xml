@@ -2,7 +2,7 @@
 
 <QueryList>
   <Query Id="45" Path="Security">
-    <!-- win-nps: Network Policy Server: access granted, refused, quarantined or locked out (6272 to 6280). -->
+    <!-- win-nps: Network Policy Server: access granted, rejected, quarantined or locked out (6272 to 6280). -->
     <Select Path="Security">*[System[( (EventID &gt;= 6272 and EventID &lt;= 6280) )]]</Select>
   </Query>
 </QueryList>

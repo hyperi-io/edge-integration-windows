@@ -291,6 +291,8 @@ def test_no_filter_is_longer_than_windows_takes(path: Path) -> None:
             ids = compared.count("EventID")
             assert ids <= 22, rule.text
             assert len(compared) - ids <= 21, rule.text
+            # From the eighth "and" it can return the whole log, with no error.
+            assert (rule.text or "").count(" and ") <= 7, rule.text
 
 
 def event_ids(condition: str) -> set[int] | None:
@@ -401,7 +403,6 @@ UNNAMED = {
     "Application": {"MSSQLSERVER", "MSSQL$*"},
     "DNS Server": {"Microsoft-Windows-DNS-Server-Service"},
     "Security": {"Microsoft-Windows-Security-Auditing"},
-    "Windows PowerShell": {"PowerShell"},
 }
 
 

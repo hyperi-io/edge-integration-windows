@@ -208,7 +208,11 @@ def render(title: str, found: Sequence[Rule], noise: Sequence[Rule]) -> str:
 def lookup() -> str:
     """Return the technique lookup, a row for each channel, provider and event."""
     rows: dict[tuple[str, str, int], list[str]] = {}
+    # hyperi-agent also labels logs that no query here reads.
+    read = {part["channel"] for query in queries() for part in query["select"]}
     for rule in rules("labels"):
+        if rule["channel"] not in read:
+            continue
         prefix = rule.get("provider_prefix")
         provider = f"{prefix}*" if prefix else rule.get("provider", "")
         for event in rule["event_ids"]:
