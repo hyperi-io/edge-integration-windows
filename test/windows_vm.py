@@ -158,16 +158,24 @@ def keep_logs(disk: Path) -> None:
     kept.mkdir()
     with windows_drive(disk, "ro") as drive:
         for pattern in LOGS:
-            found = list(drive.glob(pattern, case_sensitive=False))
+            folder = drive / Path(pattern).parent
+            found = sorted(folder.glob(Path(pattern).name))
             for log in found:
                 name = str(log.relative_to(drive)).replace("/", "-")
                 shutil.copyfile(log, kept / name)
             if not found:
-                print(f"{disk.stem} has no {pattern}")
-        for dump in drive.glob("Windows/M*/*.dmp", case_sensitive=False):
-            print(f"{disk.stem} {dump.name}: {crash(dump)}")
-        for dump in drive.glob("Windows/MEMORY.DMP", case_sensitive=False):
-            print(f"{disk.stem} {dump.name}: {crash(dump)}")
+                absent = [
+                    part for part in (folder, *folder.parents) if not part.exists()
+                ]
+                missing = absent[-1].relative_to(drive) if absent else pattern
+                print(f"{disk.stem} has no {missing}")
+        dumps = [
+            drive / "Windows/MEMORY.DMP",
+            *(drive / "Windows/Minidump").glob("*.dmp"),
+        ]
+        for dump in dumps:
+            if dump.exists():
+                print(f"{disk.stem} {dump.name}: {crash(dump)}")
     for log in sorted(kept.iterdir()):
         if log.suffix in (".log", ".txt", ".ini"):
             coded = "utf-16" if log.read_bytes()[:2] == b"\xff\xfe" else "utf-8"
