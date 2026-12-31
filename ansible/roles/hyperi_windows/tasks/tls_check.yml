@@ -43,7 +43,9 @@
         script: "{{ hyperi_windows_run }}"
         parameters:
           Path: "{{ hyperi_windows_dest }}\\tls\\Install-HyperiTlsCheck.ps1"
-          Mark: "{{ hyperi_windows_tls_check_log if hyperi_windows_purge | bool and hyperi_windows_tls_check_logs.exists else hyperi_windows_tls_check_there.results[0].item }}"
+          Mark: >-
+            {{ hyperi_windows_tls_check_log if hyperi_windows_purge | bool and hyperi_windows_tls_check_logs.exists
+               else hyperi_windows_tls_check_there.results[0].item }}
           Settings: >-
             {{ {'Uninstall': true, 'Purge': hyperi_windows_purge | bool} if not hyperi_windows_tls_check_on | bool else
                {'IntervalMinutes': hyperi_windows_tls_check_minutes | int}
