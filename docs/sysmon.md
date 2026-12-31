@@ -1,6 +1,6 @@
 # Sysmon
 
-`sysmon/Install-HyperiSysmon.ps1` installs Microsoft's Sysmon with a HyperI config, and reloads or upgrades it when the config or the binary changes. One list, `-Profiles`, says how deep it logs and what the host does. The installer composes that into one config on the host and loads it:
+`sysmon/Install-HyperiSysmon.ps1` installs Microsoft's Sysmon with a HyperI config, and reloads or upgrades it when the config or the binary changes. It composes the profiles you name into one config on the host and loads it:
 
 ```mermaid
 flowchart LR
@@ -44,22 +44,22 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-Profiles` | What to log, see [Profiles](#profiles). With none, `medium` |
 | `-LeaveOut` | Overlays or services to leave out of `-Profiles` |
 | `-ConfigPath` | A config of your own in place of the level's |
-| `-SysmonSource` | Where Sysmon comes from, with Microsoft's download by default |
+| `-SysmonSource` | Where Sysmon comes from. Microsoft's download by default |
 | `-AttackLabels` | `true` or `false`, see [ATT&CK labels](#attck-labels) |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it |
 | `-AcceptEula` | Accepts the Sysinternals licence terms. Needed to install |
 | `-Uninstall` | Uninstalls Sysmon. The file with its events stays |
 | `-WhatIf` | Shows what it would do |
 
-Windows won't run a downloaded script by default. `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` allows it for that one window, unless a group policy sets it.
+Windows won't run a downloaded script by default. `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` allows it for that window, unless a group policy sets it.
 
 Overlays still go on a config of your own, in their form for the level you name. `-AcceptEula` accepts the terms for the organisation that runs the host. `-UseBuiltIn` uninstalls a Sysinternals Sysmon first.
 
-We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`: an HTTPS URL, or a path to `Sysmon.zip`, the executable or a folder holding it. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
+We ship no Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`: an HTTPS URL, or a path to `Sysmon.zip`, the executable or a folder holding it. It checks that the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
 Windows 11, Windows Server 2022 and Windows Server 2025 have Sysmon of their own, an optional feature that is off by default and can't run beside the Sysinternals one ([Microsoft](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/how-to-enable-sysmon)). Where that feature is on and no Sysinternals Sysmon is installed, the script installs or reconfigures the built-in Sysmon and never downloads. Windows Update keeps it patched. The built-in Sysmon's log can need a restart to appear, and the script then returns `RestartNeeded` true.
 
-It can run on a schedule. Absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing.
+It can run on a schedule: absent, it installs. Older than the binary it was given, it upgrades. A different config, or a `Rules` registry value someone edited, it reloads. Otherwise it changes nothing.
 
 Sysmon 15.31 can run without its rules for a few seconds after it loads a config. Process starts are then logged with no rule name, and file events are missed. On test hosts that started processes nonstop, 4 of 960 loads did this and each lasted under 4 seconds.
 

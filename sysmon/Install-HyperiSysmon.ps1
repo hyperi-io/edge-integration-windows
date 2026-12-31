@@ -381,7 +381,7 @@ function Save-State {
 
 function Remove-State {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'The caller checks ShouldProcess.')]
-    # Without -All, the note that an install turned the optional feature on stays, for -Uninstall to turn it off.
+    # Without -All, FeatureTurnedOn stays, so that -Uninstall turns the optional feature off.
     param([switch]$All)
 
     $feature = Get-Recorded -Name FeatureTurnedOn

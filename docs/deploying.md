@@ -114,7 +114,7 @@ The machine you run it from downloads Sysmon once for each batch and copies it t
 
 `--limit canary` runs it for the hosts of one group and leaves the collectors and group policies alone. `-e hyperi_hosts=canary` does those too. The [group policies](wef.md#setting-it-up) are made and never linked, because linking is your change control step.
 
-### Settings
+## Ansible settings
 
 These have the same name and meaning in hyperi-agent and the Linux and macOS integrations:
 
