@@ -134,13 +134,13 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
-          $wanted = 'http://dc1.corp.example.com:5985', 'https://wec.corp.example.com:5986'
+          # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
+          $wanted = 'hyperi-wef', 'windows'
           while ($true) {
               $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue)
-              $there = @($events | Where-Object { $_.Id -eq 104 } | ForEach-Object { "$($_.Properties[0].Value)" })
-              $left = @($wanted | Where-Object { $address = $_; -not ($there -like "*$address*") })
+              $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
               if (-not $left) { break }
-              if ((Get-Date) -gt $deadline) { throw "Never connected to $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
+              if ((Get-Date) -gt $deadline) { throw "Never got the subscription $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
               Start-Sleep -Seconds 5
           }
 

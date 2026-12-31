@@ -288,11 +288,16 @@ Describe 'Test-HyperiWefSetup' {
             $log.AddRange(@((& $logged 104 'http://a' 1), (& $logged 107 'none' 2), (& $logged 102 'hyperi-wef' 3)))
             Remove-ItemProperty -LiteralPath $policy -Name 1, 2
             $moved = @(& $script:Checker -Stage Host)
+            $log.Clear()
+            $log.Add((& $logged 101 'hyperi-wef' 1))
+            $quiet = @(& $script:Checker -Stage Host)
         }
         finally { Remove-Item -LiteralPath $policy -Force }
         ($alone | Where-Object { $_.Check -eq 'Forwarding' }).Detail | Should -BeLike 'Reached a at *' -Because 'the policy does not name b'
         ($moved | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail' -Because 'the policy names new alone, and the log has a'
         ($moved | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Fail' -Because 'the event 104 after it was another collector''s'
+        $made = $quiet | Where-Object { $_.Check -eq 'Forwarding' }
+        "$($made.Result) $($made.Detail)" | Should -BeLike 'Pass Created a subscription of new at *' -Because 'Windows can leave the event 104 out'
         $alone.Check | Should -Not -Contain 'Client certificate' -Because 'the policy names no CA'
         ($alone | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Detail | Should -Not -BeLike '*which one*'
         ($result | Where-Object { $_.Check -eq 'Subscription hyperi-wef' }).Detail | Should -BeLike '*which one*'

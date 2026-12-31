@@ -270,7 +270,10 @@ function Test-Endpoint {
     if (-not $collectors.Count) { New-Check 'Forwarding' Fail 'No policy on this host names a collector, so the WEF client GPO has not reached it.' }
     foreach ($collector in $collectors.Keys) {
         $newest = & $eventsOf $collector | Select-Object -First 1
-        if (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
+        # Windows doesn't write a 104 for every contact, and a subscription can only be the one collector's.
+        $created = if ($collectors.Count -eq 1 -and -not ($contact | Where-Object { $_.TimeCreated -gt $boot })) { $made | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
+        if (-not $newest -and $created) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($created.TimeCreated)" }
+        elseif (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
         else {
             # One value for this collector can work and another fail.
             $differs = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -ne $newest.Id -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }

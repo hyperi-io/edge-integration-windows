@@ -105,7 +105,8 @@ To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiW
 Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-- Event 104: the host reached the subscription manager. Event 100: it created the subscription.
+- Event 104: the host reached the subscription manager. Windows doesn't write one each time.
+- Event 100: it created the subscription, so it reached a collector.
 - Event 101: it created the subscription but can't read some of its channels. Either Sysmon isn't installed, NETWORK SERVICE isn't in Event Log Readers yet, or the host hasn't restarted since the WEF client GPO applied. A host that sends everything but Security events needs that restart. A domain controller needs `-DomainControllerReaders` before it.
 - Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` again. For `hyperi-wef-tls-check`, with error 5004, the [TLS check](tls.md) usually isn't installed there yet.
 - Event 103: it left the subscription.
