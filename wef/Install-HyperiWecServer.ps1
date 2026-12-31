@@ -75,7 +75,7 @@ a comment beside its rule in wef/.
 Write the subscription XML files into this folder and change nothing else.
 
 .PARAMETER Uninstall
-Remove the HyperI subscriptions, and put back what this script changed: the collector service, WinRM
+Remove the subscriptions this script made, edited or not, and put back what it changed: the collector service, WinRM
 with its listener, firewall rules and URL grants, and the ForwardedEvents log's size. The events in that
 log stay. While somebody else's subscription is left, all of that stays as it is, and a run after it has
 gone puts it back. Something changed since stays too, and the result names it.
@@ -348,7 +348,8 @@ $configure = {
     function Test-Active {
         param([string]$Id)
         $ErrorActionPreference = 'Continue'
-        return [bool]@(@(& wecutil.exe gr $Id 2>$null | Select-Object -First 3) -match 'RunTimeStatus: Active').Count
+        # Server 2025 also calls one that couldn't start active, with its error on the next line.
+        return (@(& wecutil.exe gr $Id 2>$null | Select-Object -First 4) -join ' ') -match 'RunTimeStatus: Active(?!\s+LastError: [^0])'
     }
 
     # Read before Windows' own quick config, which grants Wecsvc too.

@@ -16,7 +16,7 @@ CASES = [
 
 
 def event(record: int, *, number: int = 4698, log: str = "Security") -> Event:
-    """Return a marked event."""
+    """Return an event the sender made. The comparison ignores one with no mark."""
     return Event(log=log, id=number, record=record, marked=True)
 
 

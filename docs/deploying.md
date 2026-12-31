@@ -108,7 +108,7 @@ The play stops where an AD group in `hyperi_ad_groups` doesn't exist. Make them 
 
 ## Rolling out with Ansible
 
-The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first batch in which a host fails or stops answering. `-e hyperi_max_fail_percentage=5` has it go on while no more than 5% of a batch failed and no more than 5% of all hosts were lost so far. The run still exits with an error. That one works on the command line alone. A host that didn't answer from the start is named at the end and the run exits with an error.
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first batch in which a host fails or stops answering. `-e hyperi_max_fail_percentage=5` has it go on while no more than 5% of a batch failed and no more than 5% of all hosts were lost so far. Set it with `-e` only, as the inventory can't. A host that didn't answer from the start is named at the end. In each case the run exits with an error.
 
 The machine you run it from downloads Sysmon once and copies it to the hosts. They need no internet access. A path in `hyperi_windows_sysmon_source` has them read a share instead.
 
@@ -135,7 +135,7 @@ Two more are shared by the roles here:
 
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 
-The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match their direct members to the inventory. It changes a group it made and no other. A host sees a new group after a restart.
+The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match them to the inventory, bar a host in through another group. It changes no group it didn't make. A host sees a new group after a restart.
 
 ### Several collectors or policies
 
@@ -174,7 +174,7 @@ if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyConti
 
 ## Removing it
 
-Every part comes off again and, Sysmon aside, puts back what it changed. A setting or policy somebody has changed since stays, and the output names it. Two settings go to what Windows ships, whoever set them: NETWORK SERVICE leaves Event Log Readers, and WinRM on Windows 10 and 11 goes back to manual where it has no listener. Take the parts off in this order:
+Every part comes off again and, Sysmon aside, puts back what it changed. A setting or policy somebody has changed since stays, and the output names it. A subscription goes, edited or not. Two settings go to what Windows ships, whoever set them: NETWORK SERVICE leaves Event Log Readers, and WinRM on Windows 10 and 11 goes back to manual where it has no listener. Take the parts off in this order:
 
 1. Unlink the group policies. Windows then takes their own settings off each host by itself.
 2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check. Windows audits nothing once an audit policy goes, so where no other policy sets one, the host is given the settings Windows ships with. The TLS check's records stay unless you add `-Purge`. Where the policy is already linked, add `-UpdateLinked` too.

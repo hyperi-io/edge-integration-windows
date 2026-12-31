@@ -46,7 +46,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 | `-Profiles` | What to log, see [Profiles](#profiles). With none, `medium` |
 | `-LeaveOut` | Overlays or services to leave out of `-Profiles` |
 | `-ConfigPath` | A config of your own in place of the level's |
-| `-SysmonSource` | Where Sysmon comes from. Microsoft's download by default |
+| `-SysmonSource` | Where Sysmon comes from. By default `https://download.sysinternals.com/files/Sysmon.zip` |
 | `-AttackLabels` | `true` or `false`, see [ATT&CK labels](#attck-labels) |
 | `-UseBuiltIn` | Turns on Windows' built-in Sysmon and uses it |
 | `-AcceptEula` | Accepts the Sysinternals licence terms. Needed to install |

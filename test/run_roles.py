@@ -169,7 +169,7 @@ def left_behind(before: set[str], after: set[str]) -> set[str]:
 
 
 def main() -> None:
-    """Run every play, then say which weren't what they should be."""
+    """Run the plays until one fails, then name those that changed the wrong tasks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=22)

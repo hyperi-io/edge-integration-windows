@@ -1,7 +1,7 @@
 ---
 # Present to make or update the group policies, absent to delete them once none is linked.
 hyperi_wef_gpo_state: present
-# The profiles the group policies are for. Empty takes hyperi_profiles_all.
+# The profiles the group policies are for. Empty takes hyperi_profiles_all without tls-check, as the hyperi_windows role installs that one. Name it here to install it by policy.
 hyperi_wef_gpo_profiles: []
 # The collectors hosts send to, by full name, each on HTTP 5985. A value that starts Server= is used as it is.
 hyperi_wef_gpo_collectors: []
@@ -9,7 +9,7 @@ hyperi_wef_gpo_collectors: []
 hyperi_wef_gpo_prefix: HyperI
 # The least each host's Security log holds. A larger one stays, and 0 leaves each host's own size.
 hyperi_wef_gpo_security_log_size_mb: 192
-# The most PowerShell's log may hold where script blocks are on.
+# The least PowerShell's log may hold where script blocks are on. A larger log stays as it is.
 hyperi_wef_gpo_powershell_log_size_mb: 64
 # true puts the command line in event 4688, and it can hold a password. false takes it out. Empty leaves a host as it is.
 hyperi_wef_gpo_command_lines: ""
@@ -25,11 +25,11 @@ hyperi_wef_gpo_audit_directory_changes: false
 hyperi_wef_gpo_domain_controller_readers: false
 # Has the fleet play make the AD groups in hyperi_ad_groups and match them to the inventory. false only compares.
 hyperi_wef_gpo_fill_ad_groups: false
-# Where the scripts go. Only administrators can write under Program Files.
+# Where the scripts go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
 hyperi_wef_gpo_dest: 'C:\Program Files\HyperI\WefGpo'
 # The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
 hyperi_ad_groups: {}
-# true records the text of every PowerShell script, which can hold a password. Empty records it with high and jump. false leaves the scripts Windows warns of.
+# true records the text of every PowerShell script, which can hold a password. Empty records it with high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
 hyperi_script_blocks: ""
 
 # Shared with the other endpoint integrations and hyperi-agent.

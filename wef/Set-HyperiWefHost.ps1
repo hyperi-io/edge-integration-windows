@@ -20,7 +20,7 @@ The least PowerShell's log may hold, for a host that logs every script block. A 
 Put each log back as it was, but for one somebody has changed since, and undo what the WEF client GPO leaves
 on a host it no longer applies to: NETWORK SERVICE's place in Event Log Readers, and on Windows 10 and 11 the
 automatic start of WinRM. It changes nothing while a policy still has this host forward, and nothing on a
-host this script never ran on.
+host that never had that GPO and never ran this script.
 
 .EXAMPLE
 .\Set-HyperiWefHost.ps1
@@ -47,6 +47,8 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $StateKey = 'SOFTWARE\HyperI\WefHost'
+# The WEF client GPO sets it, as its preferences change a host before this script first runs.
+$PolicyKey = 'SOFTWARE\HyperI\WefPolicy'
 $TurnedOn = 'Microsoft-Windows-DriverFrameworks-UserMode/Operational', 'Microsoft-Windows-LSA/Operational', 'Microsoft-Windows-TaskScheduler/Operational'
 $Opened = 'Microsoft-Windows-SMBClient/Operational', 'Microsoft-Windows-SMBServer/Audit'
 $Readers = New-Object Security.Principal.SecurityIdentifier('S-1-5-32-573')
@@ -142,15 +144,15 @@ $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry6
 $notes = $machine.OpenSubKey($StateKey, $true)
 try {
     if ($Uninstall) {
-        if (-not $notes) { return Format-Step 'Event logs' 'NotInstalled' }
+        if (-not $notes -and -not (Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\$PolicyKey")) { return Format-Step 'Event logs' 'NotInstalled' }
         if (Test-Forwarding) { return Format-Step 'Forwarding' 'Unchanged' 'A policy still has this host forward, so its logs, WinRM and Event Log Readers stay as they are. Take the policy off, then run this again.' }
-        foreach ($name in $notes.GetValueNames()) { Restore-Value -Notes $notes -Name $name }
+        foreach ($name in @(if ($notes) { $notes.GetValueNames() })) { Restore-Value -Notes $notes -Name $name }
         Remove-Reader
         Reset-WinRm
         # A declined log keeps its note.
-        if (-not $notes.ValueCount -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
-            $notes.Dispose()
-            $machine.DeleteSubKeyTree($StateKey)
+        if (-not ($notes -and $notes.ValueCount) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
+            if ($notes) { $notes.Dispose() }
+            foreach ($key in $StateKey, $PolicyKey) { $machine.DeleteSubKeyTree($key, $false) }
             # The HyperI key goes with the last thing in it.
             $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
             $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)

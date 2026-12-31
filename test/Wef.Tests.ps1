@@ -1226,7 +1226,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         # No subscription is active here, as this runner has no domain.
         Set-Item -Path 'function:wecutil.exe' -Value {
-            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef-urgent') { 'Subscription: hyperi-wef-urgent'; 'RunTimeStatus: Active'; return }
+            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef-urgent') { '', 'Subscription: hyperi-wef-urgent', "`tRunTimeStatus: Active", "`tLastError: 0"; return }
             & "$env:SystemRoot\System32\wecutil.exe" @args
             if ($args[0] -eq 'ss') { & cmd.exe /c exit 15080 }
         }
@@ -1247,7 +1247,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         & $installer -DeliveryMode Normal -Confirm:$false | Out-Null
         Set-Item -Path 'function:wecutil.exe' -Value {
-            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef') { 'Subscription: hyperi-wef'; 'RunTimeStatus: Active' }
+            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef') { '', 'Subscription: hyperi-wef', "`tRunTimeStatus: Active", "`tLastError: 0" }
             elseif ($args[0] -eq 'cs') { & cmd.exe /c exit $Code }
             else { & "$env:SystemRoot\System32\wecutil.exe" @args }
         }.GetNewClosure()
@@ -1498,13 +1498,23 @@ Describe 'Collector on Windows Server 2019 and later' {
         & $check | Should -Be 'Pass'
     }
 
-    It 'passes a subscription only while it is active' {
+    It 'reports <Result> for a subscription that is <Status> with error <Code>' -ForEach @(
+        @{ Status = 'Active'; Code = 0; Result = 'Pass' }
+        @{ Status = 'Active'; Code = 539; Result = 'Fail' }
+        @{ Status = 'Inactive'; Code = 50; Result = 'Fail' }
+    ) {
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'gr') { '', "Subscription: $($args[1])", "`tRunTimeStatus: $Status", "`tLastError: $Code", "`tEventSources:" } else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }.GetNewClosure()
+        try { $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' }) }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        $checks.Result | Sort-Object -Unique | Should -Be $Result
+        if ($Code) { $checks[0].Detail | Should -BeLike "RunTimeStatus: $Status, LastError: $Code.*" }
+    }
+
+    It 'passes no subscription on a computer outside a domain, where none can start' {
         $checks = @(& (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -like 'Subscription hyperi-wef*' })
-        $checks | Should -Not -BeNullOrEmpty
-        foreach ($check in $checks) {
-            $active = @(& wecutil.exe gr ($check.Check -replace '^Subscription ') 2>$null) -match 'RunTimeStatus: Active'
-            $check.Result | Should -Be $(if ($active) { 'Pass' } else { 'Fail' })
-        }
+        $checks.Result | Sort-Object -Unique | Should -Be 'Fail'
     }
 }
 
@@ -1669,6 +1679,18 @@ Describe 'Set-HyperiWefHost' {
         Get-LogState | Should -Be $script:Was
         Get-Reader | Should -BeNullOrEmpty
         Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\WefHost' | Should -BeFalse
+        (& $script:HostScript -Uninstall).Action | Should -Be 'NotInstalled'
+    }
+
+    It 'puts back what the policy set on a host that never restarted under it' {
+        & net.exe localgroup 'Event Log Readers' 'NT AUTHORITY\NETWORK SERVICE' /add 2>&1 | Out-Null
+        New-Item -Path 'HKLM:\SOFTWARE\HyperI\WefPolicy' -Force | Out-Null
+        & $script:HostScript -Uninstall -WhatIf | Out-Null
+        Get-Reader | Should -Not -BeNullOrEmpty
+        (& $script:HostScript -Uninstall).Action | Should -Contain 'Restored'
+        Get-Reader | Should -BeNullOrEmpty
+        Get-LogState | Should -Be $script:Was
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\WefPolicy' | Should -BeFalse
         (& $script:HostScript -Uninstall).Action | Should -Be 'NotInstalled'
     }
 }

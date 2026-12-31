@@ -367,8 +367,9 @@ $testCollector = {
     $subscriptions = @(& wecutil.exe es 2>$null | Where-Object { $_ -like 'hyperi-wef*' })
     if (-not $subscriptions) { New-Check 'Subscription' Fail 'No hyperi-wef subscription. Run Install-HyperiWecServer.ps1.' }
     foreach ($name in $subscriptions) {
-        $status = "$(@(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1))".Trim()
-        if ($status -match 'RunTimeStatus:\s*Active') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
+        # Server 2025 also calls one that couldn't start active, with its error on the next line.
+        $status = (@(& wecutil.exe gr $name 2>$null | Select-Object -First 4) -match 'RunTimeStatus|LastError: [^0]' | ForEach-Object { $_.Trim() }) -join ', '
+        if ($status -match '^RunTimeStatus: Active$') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
         else { New-Check "Subscription $name" Fail "$status. wecutil gr $name gives the error, and Install-HyperiWecServer.ps1 retries an inactive one." }
     }
     if ($subscriptions) {

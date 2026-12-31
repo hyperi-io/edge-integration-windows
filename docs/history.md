@@ -36,7 +36,7 @@ hyperi-agent and the Linux, macOS and Windows integrations each grew by themselv
 | Sysmon | `-ConfigPath` with a level's file | `-Profiles low`, `medium` or `high`. `-ConfigPath` takes a config of your own |
 | Sysmon | `-Overlay dc`, `webserver`, `sql` | `-Profiles directory`, `web`, `database` |
 | Sysmon | `-DnsTier full` | `-Profiles dns-lookups` |
-| Sysmon | `-DnsTier targeted`, `standard` | What low and medium log |
+| Sysmon | `-DnsTier targeted`, `standard` | What low and medium log. `high` with fewer lookups has no match |
 | Sysmon | `-AttackLabels on`, `off` | `-AttackLabels true`, `false` |
 | Collector | `-Level` | `-Profiles` |
 | Collector | `-DnsServerGroup <group>` | `-ProfileGroups 'dns-server=<group>'` |

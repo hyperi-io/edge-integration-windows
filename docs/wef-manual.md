@@ -34,7 +34,12 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 4. Under Preferences, Control Panel Settings, Services, add a service: startup Automatic, service name `WinRM`, service action Start service. It starts WinRM at the next policy refresh, where System Services would wait for a restart.
 
    ![The WinRM service item](images/manual/client-service.png)
-5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup. On the PowerShell Scripts tab, add `wef/Set-HyperiWefHost.ps1`. It turns on three logs Windows ships off and lets Event Log Readers read two more, see [What the GPOs set](wef.md#what-the-gpos-set). It keeps a note of what each one was, so a host can be put back. Registry preferences would stay on the host after the GPO goes.
+5. Under Computer Configuration, Policies, Windows Settings, Scripts (Startup/Shutdown), open Startup. On the PowerShell Scripts tab, add `wef/Set-HyperiWefHost.ps1`. It turns on three logs Windows ships off and lets Event Log Readers read two more, see [What the GPOs set](wef.md#what-the-gpos-set). It keeps a note of what each one was, so a host can be put back.
+
+   Where hosts can't run scripts, use Preferences, Windows Settings, Registry instead, under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WINEVT\Channels\<log>`. These stay on a host after the GPO goes:
+
+   - Set `Enabled` = 1 (DWORD, Update) for `Microsoft-Windows-DriverFrameworks-UserMode/Operational`, `Microsoft-Windows-LSA/Operational` and `Microsoft-Windows-TaskScheduler/Operational`.
+   - Set `ChannelAccess` (String) for `Microsoft-Windows-SMBClient/Operational` and `Microsoft-Windows-SMBServer/Audit` to what the log has now, with `(A;;0x1;;;S-1-5-32-573)` added at the end. `wevtutil gl <log>` shows it as `channelAccess`. Type the value by hand: Set-GPPrefRegistryValue drops its last bracket.
 6. Under Policies, Administrative Templates, Windows Components, Event Log Service, Security, enable "Specify the maximum log file size (KB)" and set 196608. That is 192 MB. Skip this where hosts have a larger log, as the policy would shrink it.
 
 The 2.x SOP also turned on WinRM listeners, inbound rules for 5985 and 5986, and a "Configure log access" step that re-applied the defaults. Leave them out: the host connects out to the collector.

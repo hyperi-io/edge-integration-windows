@@ -444,7 +444,7 @@ if ($Uninstall) {
 
 $plans = [ordered]@{}
 if ($wef) {
-    # The second value marks a host that audits by this policy, which Set-HyperiRunKeyAudit.ps1 looks for on its way out.
+    # Each policy marks its hosts under HyperI, for the script that puts a host back.
     $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1'
     $plans[$auditName] = @{
         Comment = 'Advanced audit policy for Windows Event Forwarding.'
@@ -479,6 +479,7 @@ if ($wef) {
         Comment = 'Windows Event Forwarding client.'
         Plan    = @(
             for ($i = 0; $i -lt $SubscriptionManager.Count; $i++) { [ordered]@{ Kind = 'Policy'; Key = $ForwardingKey; Name = "$($i + 1)"; Type = 'String'; Value = $SubscriptionManager[$i] } }
+            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\SecEdit\GptTmpl.inf'; Encoding = 'Unicode'; Extension = $SecurityExtension; Content = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\Software\HyperI\WefPolicy\Applied=4,1' }
             [ordered]@{ Kind = 'File'; Path = 'Preferences\Services\Services.xml'; Encoding = 'UTF8'; Extension = $ServicesExtension; Content = $services }
             if ($ScriptBlocks -or $scripts) { [ordered]@{ Kind = 'Policy'; Key = $ScriptBlockKey; Name = 'EnableScriptBlockLogging'; Type = 'DWord'; Value = [int]$scripts } }
             if ($CommandLines) { [ordered]@{ Kind = 'Policy'; Key = $CommandLineKey; Name = 'ProcessCreationIncludeCmdLine_Enabled'; Type = 'DWord'; Value = [int]($CommandLines -eq 'true') } }

@@ -19,7 +19,7 @@ hyperi_windows_tls_check_minutes: 60
 hyperi_windows_check_forwarding: false
 # A task file of yours, run last on each host, which fails when its events didn't arrive.
 hyperi_windows_arrival_check: ""
-# Where the installers go. Only administrators can write under Program Files.
+# Where the installers go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
 hyperi_windows_dest: 'C:\Program Files\HyperI\Integration'
 
 # Shared with the other endpoint integrations and hyperi-agent.

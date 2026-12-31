@@ -8,7 +8,9 @@ argument_specs:
         choices: [present, absent]
         default: present
       hyperi_wef_gpo_profiles:
-        description: The profiles the group policies are for. Empty takes hyperi_profiles_all.
+        description: >-
+          The profiles the group policies are for. Empty takes hyperi_profiles_all without tls-check, as the
+          hyperi_windows role installs that one. Name it here to install it by policy.
         type: raw
         default: []
       hyperi_wef_gpo_collectors:
@@ -24,7 +26,7 @@ argument_specs:
         type: int
         default: 192
       hyperi_wef_gpo_powershell_log_size_mb:
-        description: The most PowerShell's log may hold where script blocks are on.
+        description: The least PowerShell's log may hold where script blocks are on. A larger log stays as it is.
         type: int
         default: 64
       hyperi_wef_gpo_command_lines:
@@ -64,8 +66,8 @@ argument_specs:
         default: {}
       hyperi_script_blocks:
         description: >-
-          true records the text of every PowerShell script, which can hold a password. Empty records it with high and jump.
-          false leaves the scripts Windows warns of.
+          true records the text of every PowerShell script, which can hold a password. Empty records it with
+          high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
         type: raw
         default: ""
       hyperi_tls_check_profile:

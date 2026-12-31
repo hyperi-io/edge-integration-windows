@@ -1,6 +1,6 @@
 # What each kind of server sends
 
-A server's job gives it logs that other hosts don't have. This page says which events `Install-HyperiWecServer.ps1` collects from each kind and what the server needs first. For the rollout itself see [Windows Event Forwarding](wef.md).
+A server's job gives it logs that other hosts don't have. `Install-HyperiWecServer.ps1` collects them by profile. For the rollout itself see [Windows Event Forwarding](wef.md).
 
 `-Profiles` is what every host sends: a level (`low`, `medium` or `high`, and `medium` with none named), and `tls-check` where you want the TLS check's results. `-ProfileGroups` gives an AD group's hosts more, and domain controllers get theirs with nothing named:
 

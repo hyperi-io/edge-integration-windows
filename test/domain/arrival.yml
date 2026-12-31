@@ -121,10 +121,13 @@
       changed_when: true
 
     # A host whose policies go before it restarts has no other trace of them.
-    - name: Check that the audit policy left its mark
+    - name: Check that both policies left their marks
       ansible.windows.win_powershell:
         error_action: stop
-        script: if ((Get-Item -LiteralPath HKLM:\SOFTWARE\HyperI\AuditPolicy).GetValue('Applied') -ne 1) { throw 'It has another value' }
+        script: |
+          foreach ($name in 'AuditPolicy', 'WefPolicy') {
+              if ((Get-Item -LiteralPath "HKLM:\SOFTWARE\HyperI\$name").GetValue('Applied') -ne 1) { throw "$name has another value" }
+          }
 
     - name: Restart, so the forwarding client can read the Security log
       ansible.windows.win_reboot:
@@ -200,13 +203,20 @@
         src: ../arrival/Get-Arrived.ps1
         dest: C:\arrival\
 
-    - name: Wait for the TLS check's daily record and its summary
+    - name: Wait for the TLS check's results, its summary and its daily record
       ansible.windows.win_powershell:
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
-          # The record for each part of Windows and the summary, by their event ids.
-          while ($missing = @(2003, 6002 | Where-Object { -not (Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance'; Id = $_ } -MaxEvents 1 -ErrorAction SilentlyContinue) })) {
-              if ((Get-Date) -gt $deadline) { throw "The TLS check sent no event $($missing -join ' and no ')" }
+          $kinds = {
+              Get-WinEvent -FilterHashtable @{ LogName = 'ForwardedEvents'; ProviderName = 'HyperI-Compliance'; Id = 2003, 6002 } -ErrorAction SilentlyContinue | ForEach-Object {
+                  $record = $_.Properties[0].Value | ConvertFrom-Json
+                  if ($record.class_uid -eq 6002) { 'daily record' }
+                  elseif ($record.finding_info.uid -like '*/summary/*') { 'summary' }
+                  else { 'result' }
+              }
+          }
+          while ($missing = @('result', 'summary', 'daily record' | Where-Object { @(& $kinds) -notcontains $_ })) {
+              if ((Get-Date) -gt $deadline) { throw "The TLS check sent no $($missing -join ' and no ')" }
               Start-Sleep -Seconds 5
           }

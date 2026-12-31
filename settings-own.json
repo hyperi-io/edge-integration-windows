@@ -35,7 +35,7 @@
     {"name": "update_linked", "why": "Whether a linked group policy may change"},
     {"name": "skip_preflight", "why": "Makes the group policies before the collector is up"},
     {"name": "audit_replication", "why": "Audits directory replication on domain controllers"},
-    {"name": "audit_directory_changes", "why": "Audits changes to users, groups and policies in the directory"},
+    {"name": "audit_directory_changes", "why": "Audits changes to users, groups, computers and DNS records in the domain"},
     {"name": "domain_controller_readers", "why": "Lets domain controllers forward their Security log"},
     {"name": "remove_domain_audit", "why": "Takes the two directory audits off"},
     {"name": "remove_from_hosts", "why": "Makes the group policy that puts hosts back"},

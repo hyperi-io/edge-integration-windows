@@ -16,7 +16,7 @@ before goes in HKLM\SOFTWARE\HyperI\RunKeyAudit.
 Put the keys' audit entries back as they were. Where somebody has changed them since, only this
 script's own entry goes. A host audits nothing once the policy that set its audit settings is
 gone, so where no setting is on it also sets the ones Windows ships with. It changes nothing on
-a host that never had that policy.
+a host that never had that policy and never ran this script.
 #>
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]

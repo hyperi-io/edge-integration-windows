@@ -40,8 +40,8 @@ argument_specs:
         default: {}
       hyperi_script_blocks:
         description: >-
-          true sends the text of every PowerShell script, which can hold a password. Empty sends it from high and jump.
-          false leaves the scripts Windows warns of.
+          true sends the text of every PowerShell script, which can hold a password. Empty sends it from
+          high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
         type: raw
         default: ""
       hyperi_noise_filter:

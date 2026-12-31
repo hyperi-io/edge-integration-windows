@@ -3,7 +3,7 @@
 Compare an AD group with a list of computers, and make and fill it with -Fill.
 
 .DESCRIPTION
-Install-HyperiWecServer.ps1 sends a profile's events to the hosts of an AD group. This says which
+Install-HyperiWecServer.ps1 takes a profile's events from the hosts of an AD group. This says which
 computers of the list aren't in the group and which others are, and changes nothing.
 
 -Fill makes the group where the domain has none of its name, and puts in and takes out computers

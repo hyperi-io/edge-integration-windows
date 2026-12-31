@@ -777,8 +777,7 @@ def test_image_load_rules_read_no_stored_name(config: Path) -> None:
         for event in ET.parse(config).getroot().iter("ImageLoad")
         for node in event.iter()
     }
-    # Sysmon checks each file it loads for SignatureStatus, which the CPU of 200
-    # program starts didn't show: +35% on Server 2022, where the levels before had +54%.
+    # SignatureStatus has Sysmon check each file, at a cost Measure-Sysmon.ps1 shows.
     assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded", "SignatureStatus"}
 
 

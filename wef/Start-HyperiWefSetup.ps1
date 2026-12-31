@@ -415,7 +415,7 @@ function Get-DeployedGpo {
     try {
         Import-Module GroupPolicy -ErrorAction Stop
         $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). A run updates one that isn't linked, and stops at one that is or that it didn't make." }
+        if ($found) { return "Already in AD: $($found -join ', '). A run updates one that isn't linked. It stops where a linked one would change, or somebody else made or edited one." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }

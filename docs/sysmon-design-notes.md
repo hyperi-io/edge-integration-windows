@@ -37,7 +37,7 @@ DCSync is a directory replication request, logged as Security event 4662 when Di
 
 ## Rule names and order
 
-Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last with the other broad rules, such as any executable written and any start of a shell.
+Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last with the other broad rules, such as any executable written and any start of a shell. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks.
 
 `FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any other use of `reg.exe`. The rules on the event log's and security services' keys come before the one on any `Start` value, which keeps their T1685 tags. An overlay's rule with a technique goes ahead of the level's, so a program `w3wp.exe` starts is tagged as a web shell's. One without a technique goes after the level's named rules and hides no other's name. A last rule with no name, such as medium's for every process start, stays last.
 
