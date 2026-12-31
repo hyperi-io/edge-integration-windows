@@ -20,7 +20,11 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <FileCreate onmatch="include">
-        <TargetFilename condition="contains any" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode\extensions\extensions.json;\.vscode-insiders\extensions\extensions.json;\.vscode-oss\extensions\extensions.json;\.cursor\extensions\extensions.json;\.windsurf\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode-insiders\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode-oss\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.cursor\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.windsurf\extensions\extensions.json</TargetFilename>
         <TargetFilename condition="end with" name="rule=developer_editor_task">\.vscode\tasks.json</TargetFilename>
         <TargetFilename condition="end with" name="rule=developer_editor_task">.code-workspace</TargetFilename>
         <TargetFilename condition="end with" name="rule=developer_agent_settings">\.vscode\mcp.json</TargetFilename>

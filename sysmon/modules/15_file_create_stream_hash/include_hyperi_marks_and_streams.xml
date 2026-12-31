@@ -5,11 +5,11 @@
       <FileCreateStreamHash onmatch="include">
         <Rule groupRelation="and" name="technique_id=T1564.004,technique_name=NTFS File Attributes">
           <TargetFilename condition="not end with">:Zone.Identifier</TargetFilename>
-          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:;.txt:;.log:;.dat:;.ini:;.xml:;.json:;.tmp:;.pdf:;.docx:;.xlsx:;.ppt:;.pptx:;.jpg:;.png:</TargetFilename>
+          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:;.txt:;.log:;.dat:;.ini:;.xml:;.json:;.tmp:;.pdf:;.docx:;.xlsx:;.ppt:;.pptx:;.jpg:;.png:</TargetFilename>
         </Rule>
         <Rule groupRelation="and">
           <TargetFilename condition="end with">:Zone.Identifier</TargetFilename>
-          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:</TargetFilename>
+          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:</TargetFilename>
         </Rule>
       </FileCreateStreamHash>
     </RuleGroup>

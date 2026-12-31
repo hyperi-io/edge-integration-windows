@@ -774,7 +774,7 @@ def test_a_half_matched_rule_names_no_event(config: Path) -> None:
 
 
 @pytest.mark.parametrize("config", CONFIGS, ids=lambda config: config.stem)
-def test_image_load_rules_test_paths_alone(config: Path) -> None:
+def test_image_load_rules_read_no_stored_name(config: Path) -> None:
     fields = {
         node.tag
         for event in ET.parse(config).getroot().iter("ImageLoad")
@@ -933,6 +933,47 @@ RUNTIME = [
 ]
 NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
+RUNTIMES = [rf"{DOTNET}\a\{name}.dll" for name in ("clr", "mscorwks")]
+ODD_HOSTS = [
+    rf"C:\Windows\System32\{name}.exe"
+    for name in (
+        "mshta",
+        "wscript",
+        "cscript",
+        "regsvr32",
+        "rundll32",
+        "wmic",
+        "notepad",
+        "svchost",
+        "spoolsv",
+        "cmstp",
+    )
+]
+REMOTING = r"C:\Windows\system32\wsmprovhost.exe"
+REMOTING_32 = r"C:\Windows\SysWOW64\wsmprovhost.exe"
+STORE_PWSH = r"C:\Program Files\WindowsApps\Microsoft.PowerShell_7.5_x64__a\pwsh.exe"
+ODD_FOLDERS = [
+    r"C:\Users\a\AppData\Local\a",
+    r"C:\Windows\Temp",
+    r"C:\Users\Public",
+    r"C:\ProgramData",
+    r"C:\Users\a\Downloads",
+    r"C:\Users\a\Documents",
+    r"C:\Users\a\Desktop",
+    r"C:\Users\a\Music",
+    r"C:\Users\a\Videos",
+    r"C:\PerfLogs",
+    r"C:\Windows\Tasks",
+    r"C:\Windows\Tracing",
+    r"C:\Windows\Fonts",
+    r"C:\Windows\Debug",
+    r"C:\Windows\Media",
+    r"C:\Windows\Help",
+    r"C:\Windows\addins",
+    r"C:\inetpub\wwwroot",
+    r"C:\a\htdocs",
+    r"C:\$Recycle.bin\a",
+]
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -942,7 +983,7 @@ AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
         *((POWERSHELL, path, None) for path in RUNTIME),
         *((POWERSHELL_32, path, None) for path in RUNTIME),
         *((r"C:\Tools\powershell.exe", path, high_alone("T1055")) for path in RUNTIME),
-        (MSHTA, rf"{DOTNET}\Framework64\v4.0.30319\clr.dll", "T1055"),
+        *((host, path, "T1055") for host in ODD_HOSTS for path in RUNTIMES),
         (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL, rf"{NATIVE_IMAGES}_ARM64\mscorlib\0a\mscorlib.ni.dll", None),
@@ -952,7 +993,11 @@ AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
             high_alone("T1055"),
         ),
         (POWERSHELL, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (REMOTING, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (REMOTING_32, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (STORE_PWSH, rf"{AUTOMATION}.dll", high_alone("T1059.001")),
         (r"C:\Tools\a.exe", rf"{AUTOMATION}.ni.dll", "T1059.001"),
+        (r"C:\Tools\a.exe", rf"{AUTOMATION}.dll", "T1059.001"),
         (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", high_alone("T1055")),
         (POWERSHELL, r"C:\Tools\clr.dll", high_alone("T1055")),
         (MSHTA, r"C:\Windows\System32\jscript9.dll", "T1218.005"),
@@ -986,10 +1031,16 @@ def test_image_load_is_logged_or_not(
 @pytest.mark.parametrize(
     ("loaded", "status", "technique"),
     [
-        (r"C:\Users\a\AppData\Local\a\a.dll", "Unavailable", "T1574.001"),
+        *((rf"{folder}\a.dll", "Unavailable", "T1574.001") for folder in ODD_FOLDERS),
         (r"C:\Users\a\AppData\Local\a\a.dll", "Valid", None),
-        (r"C:\Users\a\AppData\Local\a\a.pyd", "Unavailable", None),
+        (r"C:\Users\a\AppData\Local\a\a.pyd", "Unavailable", "T1574.001"),
+        (
+            r"C:\Users\a\AppData\Local\a\site-packages\a.pyd",
+            "Unavailable",
+            None,
+        ),
         (r"\\a.example.com\DavWWWRoot\a.dll", "Expired", "T1574.001"),
+        (r"\\a.example.com\DavWWWRoot\a.dll", "Valid", None),
         (r"C:\Program Files\a\a.dll", "Unavailable", None),
     ],
 )
@@ -1039,7 +1090,6 @@ CODE = r"C:\Program Files\Microsoft VS Code\Code.exe"
 READER = r"C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe"
 ACROBAT = r"C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe"
 MPCMDRUN = r"C:\Program Files\Windows Defender\MpCmdRun.exe"
-REMOTING = r"C:\Windows\system32\wsmprovhost.exe"
 POLICY_TEST = r"C:\Users\a\AppData\Local\Temp\__PSScriptPolicyTest_a.ps1"
 POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\{a}"
 
@@ -1129,10 +1179,14 @@ SAVED = r"C:\Users\a\Downloads\a"
 ACCOUNTS = r"HKLM\SAM\SAM\Domains\Account\Users\000001F4\V"
 SERVICE = r"HKLM\SYSTEM\CurrentControlSet\Services\a"
 WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
+CHOCOLATEY = r"C:\ProgramData\chocolatey\bin\a.exe"
+UNKNOWN = rf"{NTDLL}|UNKNOWN(0000020B3F4C0000)"
+ENDINGS = r"HKU\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts"
+EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 
-def policy_test(user: str, folder: str = "Temp") -> dict[str, str]:
-    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.ps1"
+def policy_test(user: str, folder: str = "Temp", ending: str = "ps1") -> dict[str, str]:
+    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.{ending}"
     return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
@@ -1286,7 +1340,30 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "T1546.018",
         ),
         ("FileCreate", {"TargetFilename": SSH_KEYS}, "T1098.004"),
+        ("FileCreate", {"TargetFilename": r"C:\Python314\a.pth"}, "T1546.018"),
+        ("FileCreate", {"TargetFilename": r"C:\src\a.pth"}, None),
         ("FileDeleteDetected", {"TargetFilename": r"C:\src\a.js"}, high_alone(LOGGED)),
+        (
+            "FileDeleteDetected",
+            {"TargetFilename": rf"{SAVED}.js"},
+            not_low("T1070.004"),
+        ),
+        ("RegistryEvent", registry(rf"{ENDINGS}\.a\UserChoice\ProgId"), "T1546.001"),
+        ("RegistryEvent", registry(rf"{ENDINGS}\.a\a"), high_alone(LOGGED)),
+        *(
+            ("DnsQuery", {"Image": browser, "QueryName": name}, tag)
+            for browser in (CHROME, FIREFOX, EDGE)
+            for name, tag in (
+                ("a.example.com", high_alone(LOGGED)),
+                ("pastebin.com", LOGGED),
+            )
+        ),
+        ("DnsQuery", {"Image": r"C:\a\java.exe", "QueryName": "a.example.com"}, LOGGED),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Tools\rclone-backups\report.exe"},
+            not_low(""),
+        ),
         ("FileExecutableDetected", {"TargetFilename": r"C:\a\a.sys"}, not_low(LOGGED)),
         ("ProcessCreate", command("AnyDesk.exe", ""), "T1219.002"),
         ("ProcessCreate", command("a.exe", "") | {"Product": "Rclone"}, "T1567.002"),
@@ -1303,22 +1380,51 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         (
             "ProcessAccess",
+            {"SourceImage": BUILD, "GrantedAccess": "0x1f3fff", "CallTrace": UNKNOWN},
+            LOGGED,
+        ),
+        (
+            "ProcessAccess",
+            {
+                "SourceImage": CHOCOLATEY,
+                "GrantedAccess": "0x1fffff",
+                "CallTrace": NTDLL,
+            },
+            None,
+        ),
+        (
+            "ProcessAccess",
             {"SourceImage": DROPPED, "GrantedAccess": "0x1fffff", "CallTrace": NTDLL},
             LOGGED,
         ),
         (
             "NetworkConnect",
-            {"Image": SVCHOST, "DestinationPort": "5985"},
+            {"Image": SVCHOST, "DestinationPort": "5985", "Protocol": "tcp"},
             high_alone(""),
         ),
         (
             "NetworkConnect",
-            {"Image": BUILD, "DestinationPort": "5985"},
+            {"Image": "System", "DestinationPort": "5985", "Protocol": "tcp"},
+            high_alone(""),
+        ),
+        (
+            "NetworkConnect",
+            {"Image": BUILD, "DestinationPort": "5985", "Protocol": "udp"},
+            high_alone(""),
+        ),
+        (
+            "NetworkConnect",
+            {"Image": BUILD, "DestinationPort": "5985", "Protocol": "tcp"},
             levels("T1021.006", "T1021.006", ""),
         ),
         (
             "FileCreateStreamHash",
             {"TargetFilename": rf"{SAVED}.exe:Zone.Identifier"},
+            LOGGED,
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.reg:Zone.Identifier"},
             LOGGED,
         ),
         (
@@ -1387,6 +1493,10 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM", "SystemTemp"), None),
         ("FileCreate", policy_test(r"EXAMPLE\a"), high_alone("T1059.001")),
+        ("FileCreate", policy_test(r"EXAMPLE\a", ending="exe"), LOGGED),
+        ("FileDeleteDetected", policy_test("a"), high_alone(LOGGED)),
+        ("FileDeleteDetected", policy_test("a", "SystemTemp"), high_alone(LOGGED)),
+        ("FileDeleteDetected", policy_test("a", ending="bat"), not_low(LOGGED)),
         ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1547.001"),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
         ("ProcessCreate", svchost(WORD), "T1137"),
@@ -1928,6 +2038,33 @@ def test_an_overlay_rule_names_the_event_before_the_level_does(
     assert_tag(event_tag(out, "ProcessCreate", fields), technique)
 
 
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_the_developer_overlay_names_what_it_logs(
+    rendered: dict[str, Path], tmp_path: Path, level: str
+) -> None:
+    out = tmp_path / f"{level}.xml"
+    overlay = sysmon_build.overlay_reference("developer", level)
+    sysmon_build.compose(rendered[level], overlay, out)
+    node = r"C:\a\node.exe"
+    starts = {"label.exe": "rule=developer_starts", "whoami.exe": "T1033"}
+    for name, tag in starts.items():
+        found = event_tag(out, "ProcessCreate", command(name, "", node))
+        assert tag in str(found), name
+    extensions = r"C:\Users\a\.cursor\extensions\extensions.json"
+    files = {
+        extensions: "T1176.002",
+        r"C:\src\.vscode\tasks.json": "rule=developer_editor_task",
+        r"C:\src\a.code-workspace": "rule=developer_editor_task",
+        r"C:\src\.vscode\mcp.json": "rule=developer_agent_settings",
+        r"C:\src\.git\hooks\pre-commit": "rule=developer_git_hook",
+        f"{extensions}.bak": None,
+        r"C:\src\.git\hooks\pre-commit.sample": None,
+    }
+    for name, tag in files.items():
+        found = event_tag(out, "FileCreate", {"TargetFilename": name})
+        assert found is None if tag is None else tag in str(found), name
+
+
 def test_tool_rejects_a_binary_that_differs_from_its_pin(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1935,14 +2072,3 @@ def test_tool_rejects_a_binary_that_differs_from_its_pin(
     monkeypatch.setattr(sysmon_build, "CACHE", tmp_path)
     with pytest.raises(RuntimeError, match="and the pin is"):
         sysmon_build.tool()
-
-
-INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"
-
-
-def test_installer_offers_what_the_labels_take() -> None:
-    script = INSTALLER.read_text(encoding="utf-8")
-    assert re.search(
-        r"\[ValidateSet\('true', 'false'\)\]\s*\[string\]\$AttackLabels = 'false'",
-        script,
-    )

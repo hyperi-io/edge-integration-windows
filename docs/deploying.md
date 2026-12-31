@@ -30,7 +30,7 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 |---|---|
 | `ConfigFileHash` | The SHA256 of the level's config file, in upper case |
 | `OverlayFileHash` | The same for each overlay, joined with commas |
-| `Profiles` | The level, then each overlay, joined with commas |
+| `Profiles` | The level or `custom`, then each overlay, joined with commas |
 | `AttackLabels` | `true` or `false`, as `-AttackLabels` |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:

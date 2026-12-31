@@ -51,7 +51,9 @@ Each of those names ends in `rule=` and the module's file, bar the AI agent hook
 
 Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One `OriginalFileName` test makes Sysmon check the signature of the files Windows loads, whatever their name. On fresh GitHub runners that was 48 files on Windows Server 2022 and 24 on 2025. With path tests alone it was none.
 
-The cost is that a Windows library copied under another name isn't logged. The build turns sysmon-modular's `OriginalFileName` includes into path tests. It stops on one in an exclusion, because a file of that name in any folder would then be excluded. `test_image_load_rules_test_paths_alone` fails on any other field.
+The cost is that a Windows library copied under another name isn't logged. The build turns sysmon-modular's `OriginalFileName` includes into path tests. It stops on one in an exclusion, because a file of that name in any folder would then be excluded. `test_image_load_rules_read_no_stored_name` fails on any other field.
+
+Two rules also test `SignatureStatus`, for libraries in folders a user can write and on shares, so Sysmon checks those signatures again. In 18 everyday jobs that took image loads at low and medium from 456 to 5. The CPU of 200 program starts didn't show it: +35% on Windows Server 2022, and +54% with the levels before.
 
 ## The installer trusts nothing it did not check
 

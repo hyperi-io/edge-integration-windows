@@ -196,6 +196,13 @@ def test_fit_overlay(level: str, made: list[str], detected: list[str]) -> None:
             id="a technique goes first and no technique last",
         ),
         pytest.param(
+            [include("ImageLoad", image("b", T), image("d"))],
+            [include("ImageLoad", image("c", "rule=x"), image("e"))],
+            [f"image b [{T}]", "image c [rule=x]", "image d", "image e"],
+            ["none"],
+            id="a name goes ahead of a last rule with none",
+        ),
+        pytest.param(
             [exclude("ImageLoad", image("b"))],
             [include("ImageLoad", image("a", T))],
             ["none"],

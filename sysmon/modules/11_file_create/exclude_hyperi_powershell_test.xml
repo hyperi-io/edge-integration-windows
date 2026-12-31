@@ -6,6 +6,12 @@
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.ps1</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.psm1</TargetFilename>
         </Rule>
       </FileCreate>
     </RuleGroup>

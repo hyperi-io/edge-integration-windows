@@ -528,7 +528,6 @@ module,source,low,medium,high,reviewed,reason
 3_network_connection_initiated/include_hyperi_winrm.xml,hyperi,y,y,n,y,"Connections to WinRM, bar event forwarding's own. Off at high, which logs every connection"
 11_file_create/exclude_hyperi_powershell_test.xml,hyperi,y,y,n,y,"The test file Windows PowerShell writes each time it starts, by full path and name. High logs it"
 26_file_delete_detected/exclude_hyperi_powershell_test.xml,hyperi,y,y,n,y,"The test file Windows PowerShell deletes each time it starts, by full path and name. High logs it"
-17_18_pipe_event/exclude_hyperi_powershell_pipe.xml,hyperi,y,y,n,y,"The pipe each Windows PowerShell opens for itself, by full path and name. High logs it"
 11_file_create/include_developer_files.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): editor extensions and tasks, agent settings and git hooks"
 1_process_creation/include_developer_starts.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): what installs, editors and agents start"
 3_network_connection_initiated/exclude_none.xml,hyperi,n,n,n,y,Connections overlay only (sysmon/overlays.yaml)

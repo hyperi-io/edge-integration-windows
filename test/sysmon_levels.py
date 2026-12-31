@@ -204,23 +204,37 @@ def fit_overlay(root: ET.Element, level: str, off: Sequence[str]) -> None:
             filtering(root).remove(group)
 
 
+def join(have: ET.Element, new: ET.Element) -> None:
+    """Put an overlay's include rules in the level's include filter.
+
+    A rule with an ATT&CK technique goes ahead of the level's, so its name wins.
+    One without goes after them, so it hides no technique, but ahead of a last
+    rule with no name, which at medium matches every program.
+    """
+    named = [item for item in items(new) if "technique_id=" in name_of(item)]
+    others = [item for item in items(new) if item not in named]
+    level = items(have)
+    last = len(have)
+    if level and not name_of(level[-1]):
+        last = list(have).index(level[-1])
+    have[last:last] = copy.deepcopy([item for item in others if name_of(item)])
+    have.extend(copy.deepcopy([item for item in others if not name_of(item)]))
+    have[:0] = copy.deepcopy(named)
+
+
 def add_overlay(config: ET.Element, overlay: ET.Element) -> None:
     """Put an overlay on a config, as the installer does.
 
-    A rule with an ATT&CK technique goes ahead of the level's, so its name wins.
-    One without goes after them, so it hides no technique. It joins only an
-    include filter the level has, because a new one would narrow an event the
-    level logs in full. An empty exclude filter logs the event in full, and one
-    with rules replaces the level's filters.
+    Include rules join only an include filter the level has, because a new one
+    would narrow an event the level logs in full. An empty exclude filter logs the
+    event in full, and one with rules replaces the level's filters.
     """
     for new in [b for group in filtering(overlay) for b in items(group)]:
         event = new.tag
         have = blocks(config, event, "include")
         if new.get("onmatch") == "include":
             if have:
-                named = [i for i in items(new) if "technique_id=" in name_of(i)]
-                have[0][:0] = copy.deepcopy(named)
-                have[0].extend(copy.deepcopy([i for i in items(new) if i not in named]))
+                join(have[0], new)
             continue
         gone = have + (blocks(config, event, "exclude") if items(new) else [])
         for group in list(filtering(config)):

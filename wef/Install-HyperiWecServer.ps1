@@ -630,7 +630,7 @@ $remove = {
                     $shared = $hklm.OpenSubKey('SOFTWARE\HyperI')
                     $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
                     if ($shared) { $shared.Dispose() }
-                    if ($empty) { $hklm.DeleteSubKey('SOFTWARE\HyperI') }
+                    if ($empty) { $hklm.DeleteSubKey('SOFTWARE\HyperI', $false) }
                 }
                 $actions['Saved settings'] = "${verb}Remove"
             }

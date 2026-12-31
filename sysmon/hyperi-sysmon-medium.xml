@@ -15,7 +15,7 @@
         <TargetFilename condition="end with" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\sitecustomize.py</TargetFilename>
         <Rule groupRelation="and">
           <TargetFilename condition="end with">.pth</TargetFilename>
-          <TargetFilename condition="contains" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\site-packages\</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\site-packages\;\Python3</TargetFilename>
         </Rule>
         <TargetFilename condition="end with" name="technique_id=T1098.004,technique_name=SSH Authorized Keys,rule=include_hyperi_start_files">\administrators_authorized_keys</TargetFilename>
         <TargetFilename condition="end with" name="AI agent configuration: Codex">\.codex\config.toml</TargetFilename>
@@ -1963,11 +1963,12 @@
         <!-- PuTTY's terminal and its tunnel program have the same product name. -->
         <OriginalFileName condition="is" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">Plink</OriginalFileName>
         <Product condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage,rule=include_hyperi_remote_tools">Rclone;MEGAsync;WinSCP;AzCopy</Product>
-        <Image condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage,rule=include_hyperi_remote_tools">\rclone;\megasync;\restic;\azcopy;\winscp;\croc.exe</Image>
+        <Image condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage,rule=include_hyperi_remote_tools">\rclone.exe;\megasync.exe;\restic.exe;\restic_;\azcopy.exe;\winscp.exe;\winscp.com;\croc.exe</Image>
+        <!-- ligolo-ng's own program is agent.exe, so its folder counts. -->
         <Product condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">cloudflared;ngrok;Tailscale</Product>
-        <Image condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">\cloudflared;\ngrok;\chisel;\frpc;\frps;\ligolo;\tailscale;\gost.exe;\devtunnel;\plink.exe;\zrok</Image>
+        <Image condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">\cloudflared.exe;\cloudflared-windows;\ngrok.exe;\chisel.exe;\chisel_;\frpc.exe;\frps.exe;\ligolo;\tailscale.exe;\tailscaled.exe;\gost.exe;\devtunnel.exe;\plink.exe;\zrok.exe</Image>
         <Product condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software,rule=include_hyperi_remote_tools">AnyDesk;ScreenConnect;TeamViewer;Quick Assist;RustDesk;MeshCentral;AteraAgent;Splashtop;LogMeIn;Supremo</Product>
-        <Image condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software,rule=include_hyperi_remote_tools">\AnyDesk;\ScreenConnect.;\TeamViewer;\QuickAssist.exe;\rustdesk;\MeshAgent;\AteraAgent;\SRServer.exe;\tacticalrmm;\RemotePCHost;\LogMeIn;\Supremo;\BASupSrvc</Image>
+        <Image condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software,rule=include_hyperi_remote_tools">\AnyDesk.exe;\AnyDesk-;\ScreenConnect.;\TeamViewer.exe;\TeamViewer_;\QuickAssist.exe;\rustdesk.exe;\rustdesk-;\MeshAgent.exe;\AteraAgent.exe;\SRServer.exe;\tacticalrmm.exe;\RemotePCHost.exe;\LogMeIn.exe;\LogMeInRescue;\Supremo.exe;\SupremoService.exe;\BASupSrvc</Image>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">sethc.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">utilman.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">osk.exe</ParentImage>
@@ -2846,7 +2847,7 @@
         </Rule>
         <!-- 0x1fffff is every right, which Windows asks for too each time a program starts another. Only an administrator can write Chocolatey's folder. -->
         <Rule groupRelation="and">
-          <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;C:\PerfLogs\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
+          <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
           <SourceImage condition="not begin with">C:\ProgramData\chocolatey\</SourceImage>
           <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
         </Rule>
@@ -3215,6 +3216,12 @@
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
           <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.ps1</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.psm1</TargetFilename>
         </Rule>
       </FileCreate>
     </RuleGroup>
@@ -3348,11 +3355,11 @@
         <TargetFilename condition="end with" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_nextron_streams">:newads</TargetFilename>
         <Rule groupRelation="and">
           <TargetFilename condition="not end with">:Zone.Identifier</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_hyperi_marks_and_streams">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:;.txt:;.log:;.dat:;.ini:;.xml:;.json:;.tmp:;.pdf:;.docx:;.xlsx:;.ppt:;.pptx:;.jpg:;.png:</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_hyperi_marks_and_streams">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:;.txt:;.log:;.dat:;.ini:;.xml:;.json:;.tmp:;.pdf:;.docx:;.xlsx:;.ppt:;.pptx:;.jpg:;.png:</TargetFilename>
         </Rule>
         <Rule groupRelation="and">
           <TargetFilename condition="end with">:Zone.Identifier</TargetFilename>
-          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:</TargetFilename>
+          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:</TargetFilename>
         </Rule>
       </FileCreateStreamHash>
     </RuleGroup>
@@ -3535,10 +3542,6 @@
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Microsoft Office\root\Office16\OUTLOOK.EXE</Image>
           <PipeName condition="is">\MsFteWds</PipeName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <PipeName condition="begin with">\PSHost.</PipeName>
         </Rule>
       </PipeEvent>
     </RuleGroup>
@@ -4139,15 +4142,7 @@
           <Image condition="end with">\SearchApp.exe</Image>
         </Rule>
         <Rule groupRelation="and">
-          <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
-          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is any">C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe</Image>
-          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
-        </Rule>
-        <Rule groupRelation="and">
-          <Image condition="is any">C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe;C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
+          <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe;C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe;C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
           <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
         </Rule>
       </DnsQuery>
@@ -4165,7 +4160,13 @@
         <TargetFilename condition="contains all">C:\Windows\Prefetch;.pf</TargetFilename>
         <Rule groupRelation="and">
           <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
-          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="contains any">\Temp\__PSScriptPolicyTest_;C:\Windows\SystemTemp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.ps1</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains any">\Temp\__PSScriptPolicyTest_;C:\Windows\SystemTemp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.psm1</TargetFilename>
         </Rule>
       </FileDeleteDetected>
     </RuleGroup>
@@ -5166,6 +5167,7 @@
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_nextron_tools_and_paths">wsl.exe</Image>
         <Image condition="image">wt.exe</Image>
         <Rule groupRelation="and">
+          <Protocol condition="is">tcp</Protocol>
           <DestinationPort condition="is any">5985;5986</DestinationPort>
           <Image condition="is not">C:\Windows\System32\svchost.exe</Image>
           <Image condition="is not" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_hyperi_winrm">System</Image>
@@ -5312,23 +5314,29 @@
         <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL,rule=include_nextron_dll_hijack">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
         <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL,rule=include_nextron_dll_hijack">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
         <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\clr.dll</ImageLoaded>
+          <ImageLoaded condition="contains any">\clr.dll;\mscorwks.dll</ImageLoaded>
           <Image condition="contains any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_odd_libraries">\mshta.exe;\wscript.exe;\cscript.exe;\regsvr32.exe;\rundll32.exe;\wmic.exe;\notepad.exe;\svchost.exe;\spoolsv.exe;\cmstp.exe</Image>
         </Rule>
         <!-- The programs left out are in folders only an administrator can write. -->
         <Rule groupRelation="and">
-          <ImageLoaded condition="contains">System.Management.Automation.</ImageLoaded>
-          <Image condition="excludes any" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_hyperi_odd_libraries">C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\;C:\Program Files\PowerShell\;C:\Windows\System32\wsmprovhost.exe</Image>
+          <ImageLoaded condition="contains any">\System.Management.Automation.dll;\System.Management.Automation.ni.dll</ImageLoaded>
+          <Image condition="excludes any" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_hyperi_odd_libraries">C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\;C:\Program Files\PowerShell\;C:\Program Files\WindowsApps\Microsoft.PowerShell_;C:\Windows\System32\wsmprovhost.exe;C:\Windows\SysWOW64\wsmprovhost.exe</Image>
         </Rule>
         <!-- A share is in no folder list, and WebDAV has the same form. -->
         <Rule groupRelation="and">
           <ImageLoaded condition="begin with">\\</ImageLoaded>
           <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
         </Rule>
-        <!-- Python's own modules end in .pyd, 55 of them in one import of pandas. -->
+        <!-- A Python package's modules end in .pyd, 55 of them in one import of pandas. -->
         <Rule groupRelation="and">
-          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;C:\PerfLogs\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
+          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
           <ImageLoaded condition="not end with">.pyd</ImageLoaded>
+          <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
+        </Rule>
+        <Rule groupRelation="and">
+          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
+          <ImageLoaded condition="end with">.pyd</ImageLoaded>
+          <ImageLoaded condition="excludes">\site-packages\</ImageLoaded>
           <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
         </Rule>
       </ImageLoad>

@@ -244,7 +244,7 @@ if ($Uninstall) {
         $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
         $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
         if ($shared) { $shared.Dispose() }
-        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
+        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI', $false) }
         $changes.Add('saved results')
     }
     $records = 0

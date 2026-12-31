@@ -23,7 +23,8 @@ Sysmon rules is skipped with a line. hyperi-profiles.json beside this script has
 Overlays or services to leave out of -Profiles.
 
 .PARAMETER ConfigPath
-A Sysmon config of your own to load in place of the level's. Overlays still go on it.
+A Sysmon config of your own to load in place of the level's. Overlays still go on it,
+in their form for the level named.
 
 .PARAMETER SysmonSource
 The HTTPS URL of Sysmon.zip, or a path to Sysmon.zip, to the Sysmon executable,
@@ -50,16 +51,18 @@ Accept the Sysinternals licence terms on behalf of the organisation that runs
 this host.
 
 .OUTPUTS
-An object with Action (Installed, Upgraded, ConfigUpdated, Unchanged,
+An object with Action (Installed, Upgraded, ConfigUpdated, Recorded, Unchanged,
 Uninstalled or NotInstalled), the Sysmon Version, BuiltIn, the ConfigHash
-now loaded, Profiles (the level, then each overlay), AttackLabels, and
+now loaded, Profiles (the level, or custom for -ConfigPath, then each overlay),
+AttackLabels, and
 RestartNeeded, true while the Sysmon log is not there yet. -Uninstall returns Action, Version,
 ConfigHash and Kept alone.
 Where Windows' built-in Sysmon is running, the script loads the config into it
 and neither downloads nor replaces Sysmon.
 After a run that leaves the config loaded, HKLM\SOFTWARE\HyperI\Sysmon holds
-ConfigFileHash (the SHA256 of the level's config file), Profiles and AttackLabels,
-for deployment tools to detect the install by.
+ConfigFileHash (the SHA256 of the level's config file), OverlayFileHash (that of each
+overlay's file, in the order of Profiles), Profiles and AttackLabels, for deployment
+tools to detect the install by. Recorded means that this was all that differed.
 
 .EXAMPLE
 .\Install-HyperiSysmon.ps1 -AcceptEula
@@ -77,6 +80,7 @@ param(
     [string[]]$LeaveOut = @(),
 
     [Parameter(ParameterSetName = 'Install')]
+    [ValidateNotNullOrEmpty()]
     [string]$ConfigPath,
 
     [Parameter(ParameterSetName = 'Install')]
@@ -204,36 +208,38 @@ function Add-Overlay {
     # An overlay include joins the level's include filter for that event, only where one exists, so it never
     # narrows an event the level logs in full. An overlay's empty exclude logs the event in full, and one with
     # rules replaces the level's filters.
-    param([string]$ConfigFile, [string]$Level, [string]$Name)
+    param([string]$ConfigFile, [string]$OverlayFile)
 
-    $overlayPath = Join-Path $PSScriptRoot "overlays\$Level\hyperi-overlay-$Name.xml"
-    if (-not (Test-Path -LiteralPath $overlayPath)) {
-        throw "Overlay file not found: $overlayPath"
-    }
     $document = New-Object Xml.XmlDocument
     $document.PreserveWhitespace = $true
     $document.Load($ConfigFile)
     $overlay = New-Object Xml.XmlDocument
-    $overlay.Load($overlayPath)
+    $overlay.Load($OverlayFile)
     $filtering = $document.SelectSingleNode('/Sysmon/EventFiltering')
     foreach ($filter in @($overlay.SelectNodes('/Sysmon/EventFiltering/RuleGroup/*'))) {
-        $eventName = $filter.LocalName
-        $levelInclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='include']")
+        # A config of the site's own can have a filter outside a group, or two in one.
+        $includes = @($filtering.SelectNodes("descendant::$($filter.LocalName)[@onmatch='include']"))
+        $excludes = @($filtering.SelectNodes("descendant::$($filter.LocalName)[@onmatch='exclude']"))
         $rules = @($filter.SelectNodes('*'))
         if ($filter.GetAttribute('onmatch') -eq 'exclude') {
-            if ($levelInclude) { [void]$filtering.RemoveChild($levelInclude.ParentNode) }
-            $levelExclude = $filtering.SelectSingleNode("RuleGroup/$eventName[@onmatch='exclude']")
-            if ($levelExclude -and $rules) { [void]$filtering.RemoveChild($levelExclude.ParentNode) }
-            if (-not $levelExclude -or $rules) { [void]$filtering.AppendChild($document.ImportNode($filter.ParentNode, $true)) }
+            foreach ($old in $includes + @($excludes | Where-Object { $rules })) {
+                $group = $old.ParentNode
+                [void]$group.RemoveChild($old)
+                if ($group.LocalName -eq 'RuleGroup' -and -not $group.SelectSingleNode('*')) { [void]$group.ParentNode.RemoveChild($group) }
+            }
+            if (-not $excludes -or $rules) { [void]$filtering.AppendChild($document.ImportNode($filter.ParentNode, $true)) }
         }
-        elseif ($levelInclude) {
-            # A rule with a technique goes ahead of the level's, as Sysmon names an event after the first that matches.
-            # One without goes last, so it hides no technique.
-            $first = $levelInclude.FirstChild
+        elseif ($includes) {
+            # Sysmon names an event after the first rule that matches. So one with a technique goes ahead of the
+            # level's. Any other goes after them, where it hides no technique, but ahead of a last rule with no
+            # name, which at medium matches every program.
+            $first = $includes[0].FirstChild
+            $last = $includes[0].SelectSingleNode('*[last()][not(descendant-or-self::*[@name])]')
             foreach ($rule in $rules) {
                 $new = $document.ImportNode($rule, $true)
-                if ($rule.SelectSingleNode("descendant-or-self::*[contains(@name, 'technique_id=')]")) { [void]$levelInclude.InsertBefore($new, $first) }
-                else { [void]$levelInclude.AppendChild($new) }
+                if ($rule.SelectSingleNode("descendant-or-self::*[contains(@name, 'technique_id=')]")) { [void]$includes[0].InsertBefore($new, $first) }
+                elseif ($last -and $rule.SelectSingleNode('descendant-or-self::*[@name]')) { [void]$includes[0].InsertBefore($new, $last) }
+                else { [void]$includes[0].AppendChild($new) }
             }
         }
     }
@@ -324,9 +330,9 @@ function Get-BuiltInSysmonPath {
 
 function Get-Sha256 {
     # Get-FileHash returns nothing while the whole session is in a preview, as Ansible's check mode is.
-    param([string]$Path)
+    param([byte[]]$Bytes)
     $sha = [Security.Cryptography.SHA256]::Create()
-    try { return [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($Path))).Replace('-', '') }
+    try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-', '') }
     finally { $sha.Dispose() }
 }
 
@@ -341,9 +347,7 @@ function Get-RulesHash {
     # A direct edit of the Rules value logs no Sysmon event and leaves ConfigHash as it was.
     $value = Get-ItemProperty -LiteralPath $DriverParameters -Name Rules -ErrorAction SilentlyContinue
     if (-not $value) { return '' }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { return ([BitConverter]::ToString($sha.ComputeHash([byte[]]$value.Rules)) -replace '-', '') }
-    finally { $sha.Dispose() }
+    return Get-Sha256 -Bytes $value.Rules
 }
 
 function Get-LocalMachine {
@@ -388,7 +392,7 @@ function Remove-State {
         $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
         $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
         if ($shared) { $shared.Dispose() }
-        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI') }
+        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI', $false) }
     }
     finally { $machine.Dispose() }
     if ($feature -eq 'true' -and -not $All) { Save-State -Record @{ FeatureTurnedOn = $feature } }
@@ -438,7 +442,7 @@ function Invoke-Sysmon {
     }
     if ($Arguments -contains '-u') {
         # The service process, and the SysmonDrv driver marked for deletion, can outlive -u by a few seconds.
-        for ($wait = 0; $wait -lt 30; $wait++) {
+        for ($wait = 0; $wait -lt 60; $wait++) {
             $null = & sc.exe query SysmonDrv 2>&1
             # sc.exe exits 1060 once a service no longer exists, drivers included.
             $driverGone = $LASTEXITCODE -eq 1060
@@ -511,10 +515,20 @@ if ($Uninstall) {
             if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($installed.Name)")) { Remove-State }
             throw
         }
+        $left = @($installed.Name, 'SysmonDrv' | Where-Object { Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$_" })
+        if ($left) { throw "Sysmon's uninstall ended, and $($left -join ' and ') is still there. Restart this host, then run this again." }
         $action = 'Uninstalled'
     }
-    if ($feature -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Turn off, as an install turned it on')) { $null = Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -WarningAction SilentlyContinue }
-    if (($feature -or (Get-Recorded -Name ConfigFileHash)) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) { Remove-State -All }
+    $off = -not $feature
+    if ($feature -and $PSCmdlet.ShouldProcess('Sysmon optional feature', 'Turn off, as an install turned it on')) {
+        $null = Disable-WindowsOptionalFeature -Online -FeatureName Sysmon -NoRestart -WarningAction SilentlyContinue
+        $off = $true
+        $action = 'Uninstalled'
+    }
+    if (($feature -or (Get-Recorded -Name ConfigFileHash)) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Remove')) {
+        Remove-State -All:$off
+        $action = 'Uninstalled'
+    }
     # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
     $there = @($events, ($events -replace '\\System32\\', '\Sysnative\') | Where-Object { Test-Path -LiteralPath $_ })
     return [pscustomobject]@{ Action = $action; Version = $null; ConfigHash = ''; Kept = $(if ($there) { $events }) }
@@ -523,7 +537,8 @@ if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
 $loaded = @(Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut))
-if (-not $ConfigPath) { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
+$overlayFiles = @($loaded | Select-Object -Skip 1 | ForEach-Object { Join-Path $PSScriptRoot "overlays\$($loaded[0])\hyperi-overlay-$_.xml" })
+if ($ConfigPath) { $loaded[0] = 'custom' } else { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
 
 $staging = New-StagingDirectory
 $locks = @()
@@ -533,16 +548,21 @@ try {
     Copy-Item -LiteralPath (Resolve-Path -LiteralPath $ConfigPath).Path -Destination $config -WhatIf:$false
     # A read-only -ConfigPath makes a read-only copy, which nothing below could edit.
     [IO.File]::SetAttributes($config, [IO.FileAttributes]::Normal)
-    $configFileHash = Get-Sha256 -Path $config
-    foreach ($name in $loaded | Select-Object -Skip 1) { Add-Overlay -ConfigFile $config -Level $loaded[0] -Name $name }
+    $configFileHash = Get-Sha256 -Bytes ([IO.File]::ReadAllBytes($config))
+    $overlayFileHash = @(foreach ($file in $overlayFiles) {
+            if (-not (Test-Path -LiteralPath $file)) { throw "Overlay file not found: $file" }
+            Add-Overlay -ConfigFile $config -OverlayFile $file
+            Get-Sha256 -Bytes ([IO.File]::ReadAllBytes($file))
+        }) -join ','
     if ($AttackLabels -eq 'false') { Remove-AttackLabel -ConfigFile $config }
     $locks += Lock-File -Path $config
-    $wanted = Get-Sha256 -Path $config
+    $wanted = Get-Sha256 -Bytes ([IO.File]::ReadAllBytes($config))
 
     # A built-in Sysmon is Windows' to service, so it only ever gets our config loaded.
     $installed = Get-InstalledSysmon
     $standalone = $installed -and -not $installed.BuiltIn
     $action = 'Unchanged'
+    $declined = $false
     $builtIn = Get-BuiltInSysmonPath
     $feature = "$(Get-Recorded -Name FeatureTurnedOn)"
     if ($UseBuiltIn -and -not $builtIn) {
@@ -588,6 +608,7 @@ try {
             Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-c', $config
             $action = 'ConfigUpdated'
         }
+        else { $declined = $true }
     }
 
     $now = Get-InstalledSysmon
@@ -597,9 +618,13 @@ try {
             throw "Sysmon reports config hash $(Get-LoadedConfigHash), and $ConfigPath is $wanted."
         }
     }
-    $record = [ordered]@{ RulesHash = "$(Get-RulesHash)"; ConfigFileHash = $configFileHash; Profiles = $loaded -join ','; AttackLabels = $AttackLabels; FeatureTurnedOn = $feature }
+    $record = [ordered]@{ RulesHash = "$(Get-RulesHash)"; ConfigFileHash = $configFileHash; OverlayFileHash = $overlayFileHash; Profiles = $loaded -join ','; AttackLabels = $AttackLabels; FeatureTurnedOn = $feature }
     $stale = @($record.Keys | Where-Object { $record[$_] -cne (Get-Recorded -Name $_) })
-    if ($now -and (Get-LoadedConfigHash) -eq $wanted -and $stale -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) { Save-State -Record $record }
+    # A declined reload can leave rules somebody edited, and the record would then vouch for them.
+    if ($now -and -not $declined -and (Get-LoadedConfigHash) -eq $wanted -and $stale -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Record the loaded config')) {
+        Save-State -Record $record
+        if ($action -eq 'Unchanged') { $action = 'Recorded' }
+    }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }

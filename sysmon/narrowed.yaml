@@ -3,7 +3,8 @@
 # Single rules, written as sysmon/attack.csv matches them: field[condition]text,
 # in lower case, with && between the conditions of one rule.
 left_out:
-  # Labels ordinary commands T1027, and each start logs by other rules.
+  # Labels ordinary commands T1027. Medium logs each start anyway, and low the
+  # ones another rule names.
   - module: "1_process_creation/include_suspicious_powershell.xml"
     levels: ["low", "medium"]
     rules:
@@ -31,7 +32,8 @@ left_out:
     rules:
       - 'targetobject[begin with]hklm\sam\'
 
-  # Sysmon hashes the file as if it were a stream, and event 11 has logged it.
+  # Each matches a plain file, which Sysmon hashes as if it were a stream. Event 11
+  # logs the scripts among them, .jse in drop folders alone.
   - module: "15_file_create_stream_hash/include_nextron_streams.xml"
     levels: ["low", "medium"]
     rules:
@@ -51,7 +53,7 @@ left_out:
       - "targetfilename[end with].js"
       - "targetfilename[end with].jse"
 
-  # Java's own servers and tools connect all day. The start and its lookups log.
+  # Java's own servers and tools connect all day. Their lookups log.
   - module: "3_network_connection_initiated/include_native_windows_tools.xml"
     levels: ["low", "medium"]
     rules:
@@ -74,7 +76,8 @@ left_out:
       - 'image[contains]\appdata\local\'
       - 'image[contains]c:\windows\syswow64'
 
-  # A program in a profile logs as it starts.
+  # A program in a profile logs as it starts: at medium every one, at low those
+  # under \AppData\Local\ and in the shared profiles.
   - module: "5_process_ended/include_users_and_temp_folders.xml"
     levels: ["low", "medium"]
     rules:
@@ -84,9 +87,6 @@ left_out:
   - module: "22_dns_query/include_suspicious_processes.xml"
     levels: ["low"]
     rules:
-      - "image[image]java.exe"
-      - "image[image]javaw.exe"
-      - "image[image]javaws.exe"
       - 'image[begin with]c:\users'
       - 'image[begin with]c:\programdata'
       - 'image[contains]\appdata\local\'

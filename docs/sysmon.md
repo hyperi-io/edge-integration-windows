@@ -53,7 +53,7 @@ Run the installer from an elevated Windows PowerShell session, in a copy of the 
 
 Windows won't run a downloaded script by default. `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` allows it for that one window, unless a group policy sets it.
 
-Overlays still go on a config of your own. `-AcceptEula` accepts the terms for the organisation that runs the host. `-UseBuiltIn` uninstalls a Sysinternals Sysmon first.
+Overlays still go on a config of your own, in their form for the level you name. `-AcceptEula` accepts the terms for the organisation that runs the host. `-UseBuiltIn` uninstalls a Sysinternals Sysmon first.
 
 We never ship the Sysmon binary. The script downloads it from Microsoft, or takes the copy an administrator put at `-SysmonSource`: an HTTPS URL, or a path to `Sysmon.zip`, the executable or a folder holding it. Either way it checks the Authenticode signature chains to Microsoft Root Certificate Authority 2010 or 2011 before running it.
 
@@ -63,7 +63,7 @@ It can run on a schedule. Absent, it installs. Older than the binary it was give
 
 Sysmon 15.31 can run without its rules for a few seconds after it loads a config. Process starts are then logged with no rule name, and file events are missed. On test hosts that started processes nonstop, 4 of 960 loads did this and each lasted under 4 seconds.
 
-The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `Profiles`, `RestartNeeded` and `AttackLabels`. `-Uninstall` returns the first two, `ConfigHash` and `Kept`, the file with the events it left. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
+The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Recorded` where only its own registry values differed, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `Profiles`, `RestartNeeded` and `AttackLabels`. `-Uninstall` returns the first two, `ConfigHash` and `Kept`, the file with the events it left. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## Profiles
 
@@ -110,7 +110,7 @@ Labels are off unless the run asks for them. The configs have both parts. With l
 
 ## What it logs
 
-Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that.
+Each level logs everything the level below it does. `test_heavier_level_logs_what_the_lighter_does` holds it to that.
 
 Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 
@@ -133,11 +133,11 @@ Low has events 26 and 29 off because they cost the most CPU: Sysmon hashes each 
 
 Sysmon sees lookups made through the Windows DNS client only. A DNS server's query log, its debug log or analytic channel, is read by [hyperi-agent](https://github.com/hyperi-io/hyperi-agent), because WEF can carry neither. What each level logs of DNS:
 
-- low: lookups by script hosts and tools attackers use, and of the tunnelling, dynamic DNS and paste services it names.
+- low: lookups by script hosts, Java and tools attackers use, and of the tunnelling, dynamic DNS and paste services it names.
 - medium: as high, without those by SentinelOne and Windows Search, and those by Chrome, Edge and Firefox bar the same services.
 - high: every lookup except those by Defender for Endpoint (`MsSense.exe`) and those of OCSP and CRL hosts, the local machine and Windows' connectivity check.
 
-Low and medium leave out reverse lookups. What medium and high leave out by name goes for every program, so PowerShell looking up an OCSP host shows at low alone.
+Low and medium leave out reverse lookups. A name a level leaves out is left out for every program and at every level below, so no level logs PowerShell looking up an OCSP host.
 
 ## What it costs
 

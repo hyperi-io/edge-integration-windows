@@ -17,6 +17,9 @@ param()
 
 BeforeDiscovery {
     $Levels = 'low', 'medium', 'high'
+    $Overlays = foreach ($file in Get-ChildItem -Path (Join-Path $PSScriptRoot '..\sysmon\overlays\*\*.xml')) {
+        @{ Level = $file.Directory.Name; File = "$($file.Directory.Name)\$($file.Name)" }
+    }
 
     # Trigger and Match get one argument: Marker, unique to the test, Level, and
     # ProcessId, the process that ran the trigger. Match gets the Event fields too.
@@ -429,6 +432,20 @@ BeforeDiscovery {
             }
         }
         @{
+            Name    = 'library with no signature in a temp folder'
+            EventId = 7
+            Fires   = 'low', 'medium', 'high'
+            Trigger = {
+                param($t)
+                $path = Join-Path $env:TEMP "$($t.Marker).dll"
+                Add-Type -TypeDefinition "public class $($t.Marker) { }" -OutputAssembly $path
+                # It loads the file, finds nothing to register and exits.
+                Start-Process -FilePath "$env:SystemRoot\System32\regsvr32.exe" -ArgumentList '/s', "`"$path`"" -WindowStyle Hidden -Wait
+                Remove-Item -LiteralPath $path
+            }
+            Match   = { param($t) $t.Event.ImageLoaded -like "*\$($t.Marker).dll" }
+        }
+        @{
             Name    = 'remote support tool, by its file name'
             EventId = 1
             Fires   = 'low', 'medium', 'high'
@@ -576,7 +593,7 @@ BeforeAll {
         param([hashtable]$Arguments)
         $since = (Get-Date).AddSeconds(-1)
         $result = & $script:Installer @Arguments -AcceptEula
-        if ($result.Action -ne 'Unchanged') {
+        if ($result.Action -notin 'Unchanged', 'Recorded') {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $match = { param($t) "$($t.Event.ConfigurationFileHash)" -match $t.Hash }
             $applied = Get-SysmonEvent -Id 16 -Since $since -Match $match -Test @{ Hash = $result.ConfigHash } -WaitSeconds 30
@@ -707,14 +724,15 @@ Describe 'connections overlay at low' {
         $script:Applied.Profiles | Should -Be 'low', 'connections'
         $since = (Get-Date).AddSeconds(-1)
         $curl = Start-Process -FilePath "$env:SystemRoot\System32\curl.exe" -ArgumentList '-s', '-o', 'NUL', '-m', '10', 'https://1.1.1.1/' -NoNewWindow -Wait -PassThru
+        if ($curl.ExitCode -in 7, 28) { throw "no TCP connection to 1.1.1.1:443 (curl exit $($curl.ExitCode))" }
         $match = { param($t) $t.Event.DestinationIp -eq '1.1.1.1' -and $t.Event.ProcessId -eq $t.CurlId }
         Get-SysmonEvent -Id 3 -Since $since -Match $match -Test @{ CurlId = $curl.Id } -WaitSeconds 20 | Should -Not -BeNullOrEmpty
     }
 }
 
-Describe 'developer overlay at low' {
+Describe 'developer overlay at <_>' -ForEach 'low', 'medium' {
     BeforeAll {
-        $script:Applied = Install-Sysmon @{ Profiles = 'low', 'developer'; AttackLabels = 'true' }
+        $script:Applied = Install-Sysmon @{ Profiles = $_, 'developer'; AttackLabels = 'true' }
         # A copy of cmd.exe under Node's name stands in for it.
         $script:Folder = Join-Path $env:SystemDrive ('hp' + [guid]::NewGuid().ToString('N').Substring(0, 12))
         New-Item -ItemType Directory -Path (Join-Path $script:Folder '.vscode') | Out-Null
@@ -851,6 +869,8 @@ Describe 'Install-HyperiSysmon records what it loaded' {
         $state = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon'
         $state.ConfigFileHash | Should -Be (Get-FileHash -LiteralPath (Join-Path $script:Sysmon 'hyperi-sysmon-low.xml') -Algorithm SHA256).Hash
         $state.Profiles | Should -Be 'low,database,dns-lookups,web'
+        $files = 'database', 'dns-lookups', 'web' | ForEach-Object { Join-Path $script:Sysmon "overlays\low\hyperi-overlay-$_.xml" }
+        $state.OverlayFileHash | Should -Be ((Get-FileHash -LiteralPath $files -Algorithm SHA256).Hash -join ',')
         $state.AttackLabels | Should -Be 'true'
     }
 
@@ -870,9 +890,16 @@ Describe 'Install-HyperiSysmon records what it loaded' {
         (Get-ItemProperty -LiteralPath $record).ConfigFileHash | Should -Be 'edited'
     }
 
+    It 'says so when the record was all it put right' {
+        $asked = @{ Profiles = 'low', 'web', 'dns-lookups', 'mssql'; AttackLabels = 'true' }
+        (& $script:Installer @asked -AcceptEula).Action | Should -Be 'Recorded'
+        (& $script:Installer @asked -AcceptEula).Action | Should -Be 'Unchanged'
+    }
+
     It 'stops at <What>' -ForEach @(
         @{ What = 'a name that is no profile'; Asked = @{ Profiles = 'webserver' }; Said = 'webserver is no profile*' }
         @{ What = 'a level left out'; Asked = @{ LeaveOut = 'medium' }; Said = '-LeaveOut takes no level*' }
+        @{ What = 'an empty path'; Asked = @{ ConfigPath = '' }; Said = '*ConfigPath*' }
     ) {
         { & $script:Installer @Asked -AcceptEula } | Should -Throw $Said
     }
@@ -927,7 +954,9 @@ Describe 'Install-HyperiSysmon -AttackLabels false' {
         $loaded = Get-LoadedText
         $loaded | Should -Match 'whoami2\.exe'
         $loaded | Should -Not -Match 'technique_id='
-        (& $script:Installer -ConfigPath $own -Profiles low, web -AcceptEula).Action | Should -Be 'Unchanged'
+        $again = & $script:Installer -ConfigPath $own -Profiles low, web -AcceptEula
+        $again.Action | Should -Be 'Unchanged'
+        $again.Profiles | Should -Be 'custom', 'web'
     }
 
     It 'takes a technique written with spaces off, and a name that is a technique alone' {
@@ -1000,6 +1029,34 @@ Describe 'Install-HyperiSysmon when a step fails' {
     AfterAll {
         Remove-Item -LiteralPath $script:Work -Recurse -Force
         & $script:Installer -Profiles low -AcceptEula | Out-Null
+    }
+
+    It 'puts every rule of <File> on the level' -ForEach $Overlays {
+        $config = Join-Path $script:Work 'composed.xml'
+        Copy-Item -LiteralPath (Join-Path $script:Sysmon "hyperi-sysmon-$Level.xml") -Destination $config
+        $before = [xml](Get-Content -LiteralPath $config -Raw)
+        $path = Join-Path $script:Sysmon "overlays\$File"
+        Add-Overlay -ConfigFile $config -OverlayFile $path
+        $after = [xml](Get-Content -LiteralPath $config -Raw)
+        foreach ($filter in ([xml](Get-Content -LiteralPath $path -Raw)).SelectNodes('/Sysmon/EventFiltering/RuleGroup/*')) {
+            $place = "//$($filter.LocalName)[@onmatch='$($filter.GetAttribute('onmatch'))']"
+            if ($filter.GetAttribute('onmatch') -eq 'include' -and -not $before.SelectSingleNode($place)) {
+                $after.SelectSingleNode($place) | Should -BeNullOrEmpty -Because "$($filter.LocalName) is logged in full"
+                continue
+            }
+            $after.SelectSingleNode($place) | Should -Not -BeNullOrEmpty
+            $there = @($after.SelectNodes("$place/*") | ForEach-Object { $_.OuterXml })
+            foreach ($rule in $filter.SelectNodes('*')) { $there | Should -Contain $rule.OuterXml }
+        }
+    }
+
+    It 'keeps the other event of a group that has two' {
+        $config = Join-Path $script:Work 'two.xml'
+        '<Sysmon schemaversion="4.50"><EventFiltering><RuleGroup groupRelation="or"><RawAccessRead onmatch="include"/><DriverLoad onmatch="exclude"/></RuleGroup></EventFiltering></Sysmon>' | Set-Content -LiteralPath $config
+        Add-Overlay -ConfigFile $config -OverlayFile (Join-Path $script:Sysmon 'overlays\low\hyperi-overlay-directory.xml')
+        $after = [xml](Get-Content -LiteralPath $config -Raw)
+        $after.SelectSingleNode('//DriverLoad') | Should -Not -BeNullOrEmpty
+        @($after.SelectNodes('//RawAccessRead')).ForEach({ $_.GetAttribute('onmatch') }) | Should -Be 'exclude'
     }
 
     It 'reads the built-in Sysmon by a path a 32-bit PowerShell can open' {
@@ -1278,6 +1335,13 @@ Describe 'Install-HyperiSysmon -UseBuiltIn beside the Sysinternals Sysmon' -Skip
         $script:Second.Action | Should -Be 'Installed'
         (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon').ConfigFileHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
+    }
+
+    It 'turns the feature off again with -Uninstall' {
+        (& $script:Installer -Uninstall).Action | Should -Be 'Uninstalled'
+        (Get-WindowsOptionalFeature -Online -FeatureName Sysmon).State | Should -BeIn 'Disabled', 'DisablePending'
+        Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Sysmon' | Should -BeFalse
+        (& $script:Installer -Uninstall).Action | Should -Be 'NotInstalled'
     }
 }
 
