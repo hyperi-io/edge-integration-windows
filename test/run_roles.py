@@ -14,22 +14,25 @@ ABSENT = [
     "hyperi_tls_check_state=absent",
     "hyperi_wec_server_state=absent",
 ]
-# With no domain, subscriptions stay inactive and each run starts them again.
-RETRIED = "Set up, update or remove the collector's subscriptions"
+# Windows can't start a subscription for a domain's computers outside a domain.
+NEEDS_DOMAIN = "windows_collectors"
 
 
-def inventory(host: str, user: str, key: str, work: Path) -> str:
-    """Return an inventory that puts one host in every group of site.yml."""
+def inventory(given: argparse.Namespace, work: Path) -> str:
+    """Return an inventory with one host in each group of site.yml it can test."""
     groups = re.findall(
         r"^  hosts: (\w+)$", (ROOT / "site.yml").read_text(encoding="utf-8"), re.M
     )
+    if not given.domain:
+        groups.remove(NEEDS_DOMAIN)
     lines = ["all:", "  children:"]
     lines += [f"    {group}: {{hosts: {{target: {{}}}}}}" for group in groups]
     lines += [
         "  vars:",
-        f"    ansible_host: {host}",
-        f"    ansible_user: {user}",
-        f"    ansible_ssh_private_key_file: {key}",
+        f"    ansible_host: {given.host}",
+        f"    ansible_port: {given.port}",
+        f"    ansible_user: {given.user}",
+        f"    ansible_ssh_private_key_file: {given.key}",
         "    ansible_connection: ssh",
         "    ansible_shell_type: cmd",
         "    ansible_ssh_common_args: >-",
@@ -84,20 +87,19 @@ def main() -> None:
     """Run the four plays and stop at the first that isn't what it should be."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=22)
+    parser.add_argument("--domain", action="store_true", help="it is in a domain")
     parser.add_argument("--user", required=True)
     parser.add_argument("--key", required=True)
     given = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         hosts = work / "hosts.yml"
-        hosts.write_text(
-            inventory(given.host, given.user, given.key, work), encoding="utf-8"
-        )
+        hosts.write_text(inventory(given, work), encoding="utf-8")
         installed = play(hosts)
-        if len(installed) < 3:
-            raise SystemExit(f"The first run changed only {sorted(installed)}")
-        again = play(hosts) - {RETRIED}
-        if again:
+        if not installed:
+            raise SystemExit("The first run changed nothing")
+        if again := play(hosts):
             raise SystemExit(f"The second run changed {sorted(again)}")
         play(hosts, *ABSENT)
         if left := play(hosts, *ABSENT):

@@ -52,6 +52,30 @@ Roll out in stages: a few test hosts, then servers, then workstations, then doma
 
 4. Restart each host once the GPOs apply. NETWORK SERVICE picks up its Event Log Readers membership at the restart.
 
+## Running it again, and removal
+
+Both scripts can run any number of times, and a second run changes only what differs.
+
+`New-HyperiWefGpo.ps1` writes a mark in each GPO's comment, with the version it left. What a run does depends on the GPO it finds:
+
+| The GPO | A run |
+|---|---|
+| Holds what the run asks for | leaves it alone, linked or not |
+| Holds something else and isn't linked | updates it in place |
+| Holds something else and is linked | stops, and changes it with `-UpdateLinked` |
+| Was edited by hand, or isn't this script's | stops, and replaces those settings with `-UpdateLinked` |
+
+A stopped run changes none of them. Hosts take an update to a linked GPO at their next refresh, so `-UpdateLinked` belongs in your change window. The same settings have to be given each time, as a run without `-SecurityLogSizeMB` takes that size out again.
+
+To remove the lot, unlink the GPOs, wait for the hosts to refresh, then:
+
+```powershell
+.\New-HyperiWefGpo.ps1 -Uninstall
+.\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com -Uninstall
+```
+
+The first deletes the GPOs it made, and none while one is still linked. The second removes the HyperI subscriptions. It leaves the collector service, WinRM and the ForwardedEvents log, as other subscriptions use them.
+
 ## Domain changes
 
 Three switches of `New-HyperiWefGpo.ps1` change the domain and not a GPO. Without `-SubscriptionManager` they do that alone, for a domain whose GPOs are already there.
@@ -71,7 +95,7 @@ The audit policy GPO applies `wef/hyperi-windows-audit-policy.csv` and forces su
 
 The WEF client GPO sets the subscription manager, sets WinRM to start automatically, and adds NETWORK SERVICE to Event Log Readers, so WinRM can read the Security and Sysmon logs. It adds the group membership without replacing the group's other members.
 
-It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. `New-HyperiWefGpo.ps1` never changes a GPO you already have, so add a missing log to it by hand with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
+It turns on the CAPI2, DriverFrameworks-UserMode, LSA and TaskScheduler Operational logs, which Windows ships off and the subscription reads. Where you made the GPO by hand, add a missing log to it with [step 5 of the manual](wef-manual.md#the-wef-client-gpo). It lets Event Log Readers read the SMBClient and CAPI2 Operational logs, which Windows ships without that access. DNS-Client Operational stays off, because it logs every lookup. Turn it on where you want DNS lookups with `wevtutil sl Microsoft-Windows-DNS-Client/Operational /e:true`.
 
 A host's own logs are the only buffer while the collector is away. The host sends what they still hold once it's back. `New-HyperiWefGpo.ps1 -SecurityLogSizeMB` sets the largest size of the Security log and no other. Windows ships it at 20 MB (about 70 minutes at 5 KB a second). For a longer outage, multiply the busiest rate by the outage and add half again. At that rate 8 hours needs about 215 MB.
 

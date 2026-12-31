@@ -534,7 +534,7 @@ Describe 'Install-HyperiWecServer' {
 Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
         # Stand-ins for the domain: SYSVOL is a share on this host, and the directory is this table.
-        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Logs = @(); Values = @(); Audit = @{}; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
+        $GpoStandIn = @{ Made = @{}; Objects = @{}; Object = $null; Links = @{}; Shared = $false; Logs = @(); Values = @(); Audit = @{}; AuditWrites = 0; Classes = @{ user = [guid]::NewGuid(); group = [guid]::NewGuid(); computer = [guid]::NewGuid(); 'msDS-GroupManagedServiceAccount' = [guid]::NewGuid(); dnsNode = [guid]::NewGuid() } }
         $share = Join-Path $TestDrive 'sysvol'
         New-Item -ItemType Directory -Path $share | Out-Null
         New-SmbShare -Name 'SYSVOL' -Path $share -FullAccess "$env:USERDOMAIN\$env:USERNAME" | Out-Null
@@ -573,7 +573,7 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
                 if ($GpoStandIn.Audit.ContainsKey($args[1])) { $acl.SetSecurityDescriptorBinaryForm($GpoStandIn.Audit[$args[1]]) }
                 $acl
             }
-            'Set-Acl'                  = { $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
+            'Set-Acl'                  = { $GpoStandIn.AuditWrites++; $GpoStandIn.Audit[$args[1]] = $args[3].GetSecurityDescriptorBinaryForm() }
             'Set-GPRegistryValue'      = { $GpoStandIn.Values += "$($args[5] -replace '\A.*\\Windows\\(?=EventLog)') $($args[7]) $($args[9]) $($args[11])" }
             'Set-GPPrefRegistryValue'  = { if ("$($args[7]) $($args[11]) $($args[13]) $($args[15])" -eq 'Update Enabled DWord 1') { $GpoStandIn.Logs += $args[9] -replace '\A.*\\Channels\\' } }
             'Set-ADObject'             = { foreach ($name in $args[5].Keys) { $args[3].$name = $args[5][$name] } }
@@ -761,6 +761,10 @@ Describe 'New-HyperiWefGpo -TlsCheck' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' 
             "$($births[0].ActiveDirectoryRights), $($births[0].AuditFlags), $($births[0].InheritanceType)" | Should -Be 'CreateChild, DeleteChild, Success, All' -Because $class
         }
         (& $rules $zones).Count | Should -Be 2
+
+        $writes = $GpoStandIn.AuditWrites
+        & $script:GpoScript -AuditReplication -AuditDirectoryChanges -WarningAction SilentlyContinue
+        $GpoStandIn.AuditWrites | Should -Be $writes -Because 'every entry is there already'
 
         $made = $GpoStandIn.Made.Count
         & $script:GpoScript -RemoveDomainAudit -AuditReplication -AuditDirectoryChanges -WarningVariable undone -WarningAction SilentlyContinue | Should -BeNullOrEmpty

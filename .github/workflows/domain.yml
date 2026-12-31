@@ -64,3 +64,5 @@ jobs:
           version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
           uv run --project test --no-sync ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
           uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
+      - name: Install and remove with each role
+        run: uv run --project test --no-sync test/run_roles.py --port 2210 --user Administrator --key /vm/key --domain

@@ -240,8 +240,9 @@ function Add-MachineSetting {
 function Edit-DomainAudit {
     param([string]$Path, [object[]]$Rules)
     $acl = Get-Acl -Path $Path -Audit
+    $before = $acl.GetSecurityDescriptorSddlForm('Audit')
     foreach ($rule in $Rules) { if ($RemoveDomainAudit) { $acl.RemoveAuditRuleSpecific($rule) } else { $acl.AddAuditRule($rule) } }
-    Set-Acl -Path $Path -AclObject $acl
+    if ($acl.GetSecurityDescriptorSddlForm('Audit') -ne $before) { Set-Acl -Path $Path -AclObject $acl }
     if (-not $RemoveDomainAudit) { return }
     $left = @(foreach ($entry in $acl.GetAuditRules($true, $false, [Security.Principal.SecurityIdentifier])) {
             $Rules | Where-Object {
