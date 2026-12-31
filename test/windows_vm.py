@@ -78,6 +78,12 @@ LOGS = (
     "Windows/Setup/State/State.ini",
     "Windows/System32/winevt/Logs/System.evtx",
 )
+# What tells Windows it's a guest. Without it each clock read leaves the VM, and a busy
+# host can stop a processor for longer than Windows allows.
+HYPERV = (
+    "hv-relaxed,hv-vapic,hv-spinlocks=0xfff,hv-vpindex,hv-runtime,hv-time,hv-synic,"
+    "hv-stimer,hv-frequencies,hv-tlbflush,hv-ipi"
+)
 OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"
 GATEWAY = "10.99.0.1"
@@ -178,7 +184,7 @@ def start(disk: Path, number: int, memory: int, cores: int) -> None:
         # Windows puts an idle host with no sign-in to sleep where it can.
         *("-global", "ICH9-LPC.disable_s3=1"),
         *("-global", "ICH9-LPC.disable_s4=1"),
-        *("-cpu", "host", "-smp", str(cores), "-m", f"{memory}G"),
+        *("-cpu", f"host,{HYPERV}", "-smp", str(cores), "-m", f"{memory}G"),
         *("-drive", f"if=pflash,format=raw,readonly=on,file={code}"),
         *("-drive", f"if=pflash,format=raw,file={variables}"),
         *("-device", "ich9-ahci,id=ahci"),

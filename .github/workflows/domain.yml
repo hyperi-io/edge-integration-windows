@@ -98,12 +98,19 @@ jobs:
       - name: Show the receiver's log
         if: failure() && matrix.test == 'arrival'
         run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics
-      - name: Picture the screens
+      - name: Picture the screens and the processors
         if: failure()
         run: |
-          for socket in /vm/*.sock; do
-            printf 'info status\nscreendump %s\n' "${socket%.sock}.ppm" | sudo socat - "UNIX-CONNECT:$socket" || true
+          # A processor at the same address in every reading has stopped.
+          for reading in 1 2 3; do
+            for socket in /vm/*.sock; do
+              echo "--- $socket, reading $reading"
+              printf 'info status\ninfo registers -a\nscreendump %s\n' "${socket%.sock}-$reading.ppm" |
+                sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -aE '^(CPU|RIP|VM status)' || true
+            done
+            sleep 25
           done
+          sudo dmesg | grep -iE 'kvm|br0|tap' | tail -n 40 || true
           sudo chmod -R a+rX /vm/*.ppm /vm/*-logs || true
           free -m
           df -h /
