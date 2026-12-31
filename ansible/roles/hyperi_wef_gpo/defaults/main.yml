@@ -29,7 +29,7 @@ hyperi_wef_gpo_fill_ad_groups: false
 hyperi_wef_gpo_dest: 'C:\Program Files\HyperI\WefGpo'
 # The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
 hyperi_ad_groups: {}
-# true records the text of every PowerShell script, which can hold a password, and false none. Empty records it with high and jump.
+# true records the text of every PowerShell script, which can hold a password. Empty records it with high and jump. false leaves the scripts Windows warns of.
 hyperi_script_blocks: ""
 
 # Shared with the other endpoint integrations and hyperi-agent.

@@ -30,7 +30,9 @@ FILES = {
 def lay_out(source: Path, target: Path) -> None:
     """Write the collection's files from a tree of this repo."""
     shutil.copytree(source / "ansible", target, dirs_exist_ok=True)
-    shutil.copytree(source / "shared" / "ansible", target / "shared")
+    (target / "shared").mkdir()
+    for name in ("profiles.yml", "names.json"):
+        shutil.copy(source / "shared" / "ansible" / name, target / "shared")
     shutil.copytree(source / "LICENSES", target / "LICENSES")
     shutil.copy(source / "LICENSE", target)
     shutil.copy(source / "NOTICE", target)

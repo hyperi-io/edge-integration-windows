@@ -480,7 +480,10 @@ $configure = {
             Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
-        foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ })) {
+        $recorded = @(if ($state) { $state.GetValueNames() })
+        foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ -and $recorded -contains $_ })) {
+            # Its events may be those of the one that failed.
+            if ($failed) { Format-Step "Subscription $stale" 'Unchanged, as another one failed. Run this again.'; continue }
             if (-not $Preview) {
                 Invoke-Native wecutil.exe 'ds', $stale | Out-Null
                 $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -510,7 +513,9 @@ $remove = {
 
     # Read from the registry, as wecutil only answers once the collector service runs.
     $all = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName })
-    $ours = @($all | Where-Object { $_ -like "$Prefix*" })
+    $state = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' -ErrorAction SilentlyContinue
+    $recorded = @(if ($state) { $state.GetValueNames() })
+    $ours = @($all | Where-Object { $_ -like "$Prefix*" -and $recorded -contains $_ })
     if ($ours -and -not $Preview) { Start-Service -Name Wecsvc }
     $actions = [ordered]@{}
     foreach ($id in $ours) {

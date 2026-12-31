@@ -389,6 +389,8 @@ function Set-GpoPlan {
     }
     if ($Existing) {
         # What an earlier run set and this one doesn't, such as a second collector. Last, so a host that refreshes meanwhile always has a collector.
+        $scripts = @($Plan | Where-Object { $_.Kind -ne 'Policy' } | ForEach-Object { Split-Path $_.Path -Leaf })
+        Get-ChildItem -LiteralPath (Join-Path (Get-GpoFolder -Gpo $Gpo) 'Machine\Scripts\Startup') -File -ErrorAction SilentlyContinue | Where-Object { $scripts -notcontains $_.Name } | Remove-Item
         foreach ($key in $PolicyKeys) {
             $wanted = @($Plan | Where-Object { $_.Kind -eq 'Policy' -and $_.Key -eq $key } | ForEach-Object { $_.Name })
             $there = @(try { Get-GPRegistryValue -Server $server -Guid $Gpo.Id -Key $key -ErrorAction Stop } catch { Write-Verbose "Nothing at $key`: $_" })

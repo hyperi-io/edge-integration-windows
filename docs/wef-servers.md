@@ -19,7 +19,7 @@ A server's job gives it logs that other hosts don't have. This page says which e
 | `jump` | `sshd`, `rd-gateway` | by group |
 
 - Name the overlay or one service of it. `high` for one group sends that group the high level.
-- `no-sysmon=<group>` is for hosts without Sysmon, whose program starts then come from the Security log.
+- `no-sysmon=<group>` is for hosts without Sysmon, whose program starts then come from the Security log. With no level above `low` in the command it sends Defender's setting changes alone.
 - `-LeaveOut` takes one off, such as `-LeaveOut dns-server`.
 - `wef/hyperi-profiles.json` has every name the endpoint integrations share. One with nothing to forward here is skipped with a line, and any other name stops the run.
 - Give the groups on every run, as one without a group removes that group's subscription.
@@ -54,7 +54,7 @@ The DNS Server Audit log records changes made through the DNS server. A record w
 
 ## Certificate and federation servers
 
-The medium level forwards AD CS events (4868 to 4900) and the high level forwards AD FS security audits. Every level has the OCSP responder's 5122 to 5124. Both land in the Security log, so they need no extra subscription. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
+The medium level forwards AD CS events (4868 to 4900), and every level has the OCSP responder's 5122 to 5124. AD FS security audits need the servers' AD group: `-ProfileGroups 'ad-fs=CORP\Federation'`. The audit policy GPO turns on Audit Certification Services and Audit Application Generated, but each server must turn on its own auditing too:
 
 - On each certification authority, run `certutil -setreg CA\AuditFilter 127`, then `certutil -setreg policy\EditFlags +EDITF_AUDITCERTTEMPLATELOAD`, then `Restart-Service certsvc`. Without an audit filter the CA logs none of these events. The second command turns on 4899 and 4900, written when a changed template is next used to enrol.
 - On each AD FS server, check that Success audits and Failure audits are ticked, under AD FS Management, Edit Federation Service Properties, Events. `(Get-AdfsProperties).LogLevel` lists them as SuccessAudits and FailureAudits, and Server 2022 sets both by default. AD FS also needs the "Generate security audits" user right, which setup grants to NT SERVICE\adfssrv ([Microsoft](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/troubleshooting/ad-fs-tshoot-logging)). A sign-in then logs 1202, and a wrong password 1203.

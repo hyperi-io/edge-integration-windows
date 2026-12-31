@@ -20,7 +20,7 @@ Both exit 0 on success and 1 on any failure. A host needs a restart in three cas
 - The built-in Sysmon is turned on but its `sysmon.exe` isn't there yet. The run exits 1. Restart, then run it again.
 - Windows can't delete the old Sysmon's service. The run exits 1 and the host has no Sysmon. Restart, then run it again ([when a run fails](sysmon.md#when-a-run-fails)).
 
-`-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off.
+`-ExecutionPolicy Bypass` applies to that one PowerShell process. Where policy is `AllSigned`, sign `Install-HyperiSysmon.ps1` with your own code-signing certificate and leave the switch off. A host that enforces App Control needs a policy that trusts these scripts, with Ansible too.
 
 ## Configuration Manager and Intune
 
@@ -125,7 +125,7 @@ These have the same name and meaning in hyperi-agent and the Linux and macOS int
 Two more are shared by the roles here:
 
 - `hyperi_ad_groups` names the AD group of each inventory group. The collector sends that group's events to it.
-- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` and `jump` do. A script can hold a password.
+- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` and `jump` do. A script can hold a password. With `false` hosts still send the scripts Windows itself warns of, as every level has those.
 
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 

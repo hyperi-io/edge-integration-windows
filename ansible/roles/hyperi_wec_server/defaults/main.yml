@@ -17,7 +17,7 @@ hyperi_wec_server_read_existing_events: false
 hyperi_wec_server_dest: 'C:\Program Files\HyperI\WecServer'
 # The AD group of each inventory group's hosts. Those of webservers send what hyperi_profiles_webservers names.
 hyperi_ad_groups: {}
-# true sends the text of every PowerShell script, which can hold a password, and false sends none. Empty sends it from high and jump.
+# true sends the text of every PowerShell script, which can hold a password. Empty sends it from high and jump. false leaves the scripts Windows warns of.
 hyperi_script_blocks: ""
 
 # Shared with the other endpoint integrations and hyperi-agent.

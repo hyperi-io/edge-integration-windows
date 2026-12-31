@@ -1,5 +1,7 @@
 # Build artefacts
 *.zip
+/hyperi-windows-*.tar.gz
+*.sha256
 *.intunewin
 
 # Downloaded binaries. Sysmon and every other installer is fetched at install

@@ -40,7 +40,7 @@ jobs:
         run: npm ci --prefix .github/release --ignore-scripts
 
       - name: Install ansible-galaxy
-        run: uv sync --project test --locked --group lint
+        run: uv sync --project test --locked --group ansible
 
       - name: App token
         id: bot

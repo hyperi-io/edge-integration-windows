@@ -110,7 +110,7 @@ Labels are off unless the run asks for them. The configs have both parts. With l
 
 ## What it logs
 
-Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell, and every lookup of the tunnelling and paste services it names. Medium and high leave out OCSP and CRL hosts, the local machine and Windows' connectivity check, whatever the program. Medium leaves out reverse lookups too, and every lookup by Chrome, Firefox, SentinelOne and Windows Search. So a browser's lookup of `pastebin.com` is logged at low and high but not at medium.
+Each level logs everything the level below it does, except some DNS lookups. `test_heavier_level_logs_what_the_lighter_does` holds it to that. Low logs every lookup by the programs it names, such as PowerShell, and every lookup of the tunnelling and paste services it names. Medium and high leave out OCSP and CRL hosts, the local machine and Windows' connectivity check, whatever the program. Medium also leaves out the lookups of SentinelOne and Windows Search, and those of Chrome, Edge and Firefox bar the same tunnelling and paste services. Low and medium leave out reverse lookups.
 
 Medium logs every process start bar its exclusions. High does the same for network connections, remote threads and named pipes, and logs every WMI event and raw disk read. The rules themselves are in `sysmon/hyperi-sysmon-<level>.xml`.
 

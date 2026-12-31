@@ -61,7 +61,8 @@
 
     - name: Remove the TLS check's installer
       ansible.windows.win_file:
-        path: "{{ hyperi_windows_dest }}\\tls"
+        path: "{{ hyperi_windows_dest }}\\{{ item }}"
         state: absent
+      loop: [tls, shared]
       changed_when: false
       when: not hyperi_windows_tls_check_on | bool

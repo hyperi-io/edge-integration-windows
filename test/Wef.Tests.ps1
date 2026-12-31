@@ -1070,29 +1070,44 @@ Describe 'Collector on Windows Server 2019 and later' {
         Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' | Should -BeTrue
     }
 
+    It 'keeps the old subscriptions where a change fails' {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'ss') { & cmd.exe /c exit 5 } else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }
+        try { $steps = & $installer -DeliveryMode Normal -Confirm:$false }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        try {
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Failed: *'
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-urgent' }).Action | Should -BeLike 'Unchanged, as another one failed*'
+            @(& wecutil.exe es) | Should -Contain 'hyperi-wef-urgent'
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+    }
+
     It 'removes what it made, and puts the rest back once no other subscription is left' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         $other = Join-Path $TestDrive 'other.xml'
         $folder = Join-Path $TestDrive 'written'
         $of = { param($Steps, $Like) $Steps | Where-Object { $_.Step -like $Like } | ForEach-Object { $_.Action } | Sort-Object -Unique }
         & $installer -SubscriptionPath $folder | Out-Null
-        [IO.File]::WriteAllText($other, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>site-own<'))
-        # Saved, and not started, as this runner has no domain.
+        [IO.File]::WriteAllText($other, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>hyperi-wef-own<'))
+        # Named like ours and not in this script's notes. Saved, and not started, as this runner has no domain.
         & cmd.exe /c "wecutil.exe cs `"$other`" 2>nul"
         New-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' -DisplayName 'HyperI WEF collector (TCP 5985)' -Direction Inbound -Protocol TCP -LocalPort 5985 -Action Allow -Profile Domain -ErrorAction SilentlyContinue | Out-Null
         try {
             $before = @(& wecutil.exe es)
-            $before | Should -Contain 'site-own'
+            $before | Should -Contain 'hyperi-wef-own'
             & $of (& $installer -Uninstall -WhatIf) 'Subscription *' | Should -Be 'Would Remove'
             @(& wecutil.exe es) | Should -Be $before
             $steps = & $installer -Uninstall -Confirm:$false
             & $of $steps 'Subscription *' | Should -Be 'Remove'
             & $of $steps 'Collector settings' | Should -BeLike 'Unchanged, as other subscriptions use them (1 left)*'
-            @(& wecutil.exe es) | Should -Be 'site-own'
+            @(& wecutil.exe es) | Should -Be 'hyperi-wef-own'
             (Get-Service -Name Wecsvc).Status | Should -Be 'Running'
             # Another subscription still needs the port.
             Get-NetFirewallRule -Name 'HyperI-WEC-HTTP-In' | Should -Not -BeNullOrEmpty
-            & wecutil.exe ds site-own
+            & wecutil.exe ds hyperi-wef-own
             $steps = & $installer -Uninstall -Confirm:$false
             & $of $steps 'Firewall 5985' | Should -Be 'Remove the rule this script added'
             Get-CollectorState | Should -Be $script:Was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
@@ -1100,7 +1115,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             & $of (& $installer -Uninstall -Confirm:$false) 'Subscriptions' | Should -Be 'Unchanged, none there'
         }
         finally {
-            & cmd.exe /c 'wecutil.exe ds site-own 2>nul'
+            & cmd.exe /c 'wecutil.exe ds hyperi-wef-own 2>nul'
             & $installer -Confirm:$false | Out-Null
         }
     }

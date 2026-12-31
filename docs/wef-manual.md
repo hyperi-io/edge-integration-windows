@@ -72,8 +72,9 @@ On a domain member server, at an elevated prompt:
 
    - `hyperi-wef-urgent.xml` delivers the queries marked urgent every 5 minutes.
    - `hyperi-wef.xml` delivers the rest every 2 hours, as Microsoft advises for large estates.
-   - `hyperi-wef-ad-ds.xml`, `hyperi-wef-dns-server.xml` and their `-urgent` halves are for Domain Controllers alone.
-   - `-ProfileGroups` adds a pair for [each kind of server](wef-servers.md) you name, such as `hyperi-wef-iis.xml` for your web servers' group.
+   - `hyperi-wef-ad-ds` and `hyperi-wef-dns-server` files are for Domain Controllers alone.
+   - `-ProfileGroups` adds files for [each kind of server](wef-servers.md) you name, such as `hyperi-wef-iis.xml` for your web servers' group.
+   - Each has an `-urgent` file, an ordinary one or both, as its queries need.
 
    The first two are source-initiated and allow Domain Computers and Domain Controllers.
 

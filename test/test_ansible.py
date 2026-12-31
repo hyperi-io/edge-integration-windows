@@ -224,7 +224,7 @@ def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
     (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
     (folder / "hosts.yml").write_text(json.dumps({"all": top}), encoding="utf-8")
     command = [
-        *("uv", "tool", "run", "--python", CORES[core]),
+        *("uv", "tool", "run", "--exclude-newer", "7 days", "--python", CORES[core]),
         *("--from", f"ansible-core=={core}", "ansible-playbook"),
         *("-i", "hosts.yml", "play.yml"),
         # The shared cases are about every OS, and this role about one.

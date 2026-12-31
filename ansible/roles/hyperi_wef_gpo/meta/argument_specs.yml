@@ -63,7 +63,9 @@ argument_specs:
         type: dict
         default: {}
       hyperi_script_blocks:
-        description: true records the text of every PowerShell script, which can hold a password, and false none. Empty records it with high and jump.
+        description: >-
+          true records the text of every PowerShell script, which can hold a password. Empty records it with high and jump.
+          false leaves the scripts Windows warns of.
         type: raw
         default: ""
       hyperi_tls_check_profile:

@@ -86,6 +86,7 @@ def test_no_windows_binary_is_tracked() -> None:
         ("shared/rules", "export-ignore", "set"),
         ("shared/scripts", "export-ignore", "set"),
         ("scripts", "export-ignore", "set"),
+        ("settings-own.json", "export-ignore", "set"),
         ("test", "export-ignore", "set"),
     ],
 )

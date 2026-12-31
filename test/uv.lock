@@ -274,12 +274,14 @@ name = "edge-integration-windows-harness"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "jinja2" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
+ansible = [
+    { name = "ansible-core" },
+]
 lint = [
     { name = "actionlint-py" },
     { name = "ansible-lint" },
@@ -290,12 +292,12 @@ lint = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jinja2", specifier = ">=3.1.6" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 
 [package.metadata.requires-dev]
+ansible = [{ name = "ansible-core", specifier = ">=2.22.1" }]
 lint = [
     { name = "actionlint-py", specifier = ">=1.7.12.25" },
     { name = "ansible-lint", specifier = ">=26.11" },

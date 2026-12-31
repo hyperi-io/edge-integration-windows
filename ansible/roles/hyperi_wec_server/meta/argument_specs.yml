@@ -39,7 +39,9 @@ argument_specs:
         type: dict
         default: {}
       hyperi_script_blocks:
-        description: true sends the text of every PowerShell script, which can hold a password, and false sends none. Empty sends it from high and jump.
+        description: >-
+          true sends the text of every PowerShell script, which can hold a password. Empty sends it from high and jump.
+          false leaves the scripts Windows warns of.
         type: raw
         default: ""
       hyperi_noise_filter:

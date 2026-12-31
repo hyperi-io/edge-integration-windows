@@ -19,14 +19,15 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          param([string]$Path)
+          param([string]$Path, [string]$Prefix)
           $Ansible.Changed = $false
-          $checks = @(& $Path -Stage Host)
+          $checks = @(& $Path -Stage Host -Prefix $Prefix)
           $Ansible.Result = @($checks | ForEach-Object { "$($_.Result) $($_.Check): $($_.Detail)" })
           $failed = @($checks | Where-Object { $_.Result -eq 'Fail' } | ForEach-Object { "$($_.Check): $($_.Detail)" })
           if ($failed) { throw ($failed -join "`n") }
         parameters:
           Path: "{{ hyperi_windows_dest }}\\wef\\Test-HyperiWefSetup.ps1"
+          Prefix: "{{ hyperi_wef_gpo_prefix | default('HyperI') }}"
 
 - name: Run your own arrival check
   ansible.builtin.include_tasks: "{{ hyperi_windows_arrival_check }}"
