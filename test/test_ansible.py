@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 import collection_build
+import run_roles
 
 ROOT = Path(__file__).parent.parent
 ROLES = ROOT / "ansible" / "roles"
@@ -284,3 +285,18 @@ def test_the_roles_take_every_shared_setting_between_them() -> None:
     taken = {name for role in NAMES for name in options(role)}
     # Hosts send to the collector a group policy names, so there is no receiver.
     assert SETTINGS.keys() - taken == {"hyperi_receiver_address"}
+
+
+def test_a_log_windows_adds_is_no_leftover() -> None:
+    before = {"log Windows PowerShell True 1 O:BA", "service WinRM Manual"}
+    after = {
+        "log Windows PowerShell True 2 O:BA",
+        "log Microsoft-Windows-AppXDeployment-Server/Operational True 1 O:BA",
+        "log HyperI-TLS/Operational True 1 O:BA",
+        "service Sysmon64 Auto",
+    }
+    assert run_roles.left_behind(before, after) == {
+        "log Windows PowerShell True 2 O:BA",
+        "log HyperI-TLS/Operational True 1 O:BA",
+        "service Sysmon64 Auto",
+    }

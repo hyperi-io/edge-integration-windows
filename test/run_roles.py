@@ -129,6 +129,19 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
     return set(result.stdout.splitlines())
 
 
+def left_behind(before: set[str], after: set[str]) -> set[str]:
+    """Return the lines a removal left, without the logs Windows adds by itself."""
+    log = re.compile(r"log (.+?) (?:True|False) ")
+    there = {found[1] for line in before if (found := log.match(line))}
+    return {
+        line
+        for line in after - before
+        if not (found := log.match(line))
+        or found[1] in there
+        or re.search("HyperI|Sysmon", line)
+    }
+
+
 def main() -> None:
     """Run every play, then say which weren't what they should be."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -163,10 +176,11 @@ def main() -> None:
             if bool(changed) != changes:
                 wrong.append(f"The {name} changed {sorted(changed)}")
         after = state(given, work) - HELD
-        if before != after:
-            left = "\n".join(f"+ {line}" for line in sorted(after - before))
-            gone = "\n".join(f"- {line}" for line in sorted(before - after))
-            wrong.append(f"The removal left the host changed:\n{left}\n{gone}")
+        left, gone = left_behind(before, after), before - after
+        if left or gone:
+            lines = [f"+ {line}" for line in sorted(left)]
+            lines += [f"- {line}" for line in sorted(gone)]
+            wrong.append("\n".join(["The removal left the host changed:", *lines]))
         if wrong:
             raise SystemExit("\n".join(wrong))
         print(f"The host is as it was, by {len(before)} lines of its state")

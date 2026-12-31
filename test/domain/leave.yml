@@ -43,6 +43,10 @@
           }
           $before = @(Get-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8)
           $after = @(C:\arrival\Get-HostState.ps1)
+          # Windows adds logs of its own at any time.
+          $line = '^log (.+?) (True|False) .*$'
+          $logs = @($before -match $line -replace $line, '$1')
+          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' })
           $changed = @(Compare-Object -ReferenceObject $before -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
           if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
           "As before, by $($before.Count) lines"

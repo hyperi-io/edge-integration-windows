@@ -323,6 +323,10 @@ $configure = {
         }
     }
 
+    # Windows marks a collector at its first subscription and leaves the mark when the last one goes.
+    $made = Get-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -ErrorAction SilentlyContinue
+    if (-not $Preview -and -not ($made -and ($made.SubKeyCount -or $made.GetValueNames() -contains 'SubscriptionWasCreated'))) { Save-Before 'First subscription' 'None' }
+
     # Read first, as wecutil's quick config turns this log on.
     $log = Get-WinEvent -ListLog ForwardedEvents
     $wecsvc = Get-Service -Name Wecsvc
@@ -562,6 +566,9 @@ $remove = {
                     if ($status -eq 'Stopped') { Stop-Service -Name Wecsvc }
                 }
                 $actions['Collector service'] = "${verb}Set to $type and $status, as before"
+            }
+            if ($before.ContainsKey('First subscription') -and -not $Preview) {
+                Remove-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\EventCollector\Subscriptions' -Name SubscriptionWasCreated -ErrorAction SilentlyContinue
             }
             if ($before.ContainsKey('WinRM')) {
                 $type, $status, $listened, $rulesOn = $before['WinRM']
