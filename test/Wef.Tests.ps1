@@ -269,7 +269,7 @@ Describe 'Test-HyperiWefSetup' {
     It 'says what to do for each subscription as it stands' {
         $now = Get-Date
         $logged = { param($Id, $Name, $Seconds, $Record = 0) [pscustomobject]@{ Id = $Id; RecordId = $Record; TimeCreated = $now.AddSeconds(-$Seconds); Message = "event $Id for $Name"; Properties = @([pscustomobject]@{ Value = $Name }) } }
-        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls' 3), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
+        $log = [Collections.Generic.List[object]]@((& $logged 100 'hyperi-wef' 1), (& $logged 101 'hyperi-wef-urgent' 2), (& $logged 102 'hyperi-wef-tls-check' 3), (& $logged 104 'http://a' 5), (& $logged 105 'http://b' 6), (& $logged 104 'http://b' 7), (& $logged 107 'none' 8), (& $logged 103 'hyperi-wef-old' 9 2), (& $logged 100 'hyperi-wef-old' 9 1), (& $logged 104 'http://new.example.com' 1))
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
             if ($asked.LogName -eq 'Microsoft-Windows-Forwarding/Operational') { $log | Where-Object { $_.Id -in $asked.Id } }
@@ -300,9 +300,9 @@ Describe 'Test-HyperiWefSetup' {
         $urgent = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-urgent' }
         $urgent.Result | Should -Be 'Warn'
         $urgent.Detail | Should -BeLike '*restart*'
-        $tls = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-tls' }
+        $tls = $result | Where-Object { $_.Check -eq 'Subscription hyperi-wef-tls-check' }
         $tls.Result | Should -Be 'Warn'
-        $tls.Detail | Should -BeLike '*event 102 for hyperi-wef-tls'
+        $tls.Detail | Should -BeLike '*event 102 for hyperi-wef-tls-check'
         $forwarding = @($result | Where-Object { $_.Check -eq 'Forwarding' })
         $forwarding.Count | Should -Be 3 -Because 'each collector has a line'
         ($forwarding | Where-Object { $_.Detail -like 'Reached a at *' }).Result | Should -Be 'Pass'
@@ -424,7 +424,7 @@ Describe 'Install-HyperiWecServer' {
         @{ Level = 'high'; File = 'hyperi-wef-high.xml'; Name = 'hyperi-wef' }
     ) {
         $folder = Join-Path $TestDrive "split-$Level"
-        & $script:Installer -Level $Level -SubscriptionPath $folder | Out-Null
+        & $script:Installer -Profiles $Level -SubscriptionPath $folder | Out-Null
         # A host can't create a subscription with no queries (event 102, error 15001), so none is written.
         foreach ($subscriptionFile in Get-ChildItem -LiteralPath $folder -Filter *.xml) { @((Get-Written -Folder $folder -Id $subscriptionFile.BaseName).Ids).Count | Should -BeGreaterThan 0 }
         $urgent = Get-Written -Folder $folder -Id "$Name-urgent"
@@ -453,7 +453,7 @@ Describe 'Install-HyperiWecServer' {
     ) {
         $folder = Join-Path $TestDrive "single-$Mode"
         & $script:Installer -DeliveryMode $Mode -ContentFormat Events -SubscriptionPath $folder | Out-Null
-        @(Get-ChildItem -LiteralPath $folder -Filter *.xml).Count | Should -Be 2
+        (Get-ChildItem -LiteralPath $folder -Filter *.xml).BaseName | Should -Be 'hyperi-wef', 'hyperi-wef-ad-ds', 'hyperi-wef-dns-server'
         $written = Get-Written -Folder $folder -Id 'hyperi-wef'
         [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-medium.xml') -Raw
         $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
@@ -461,23 +461,56 @@ Describe 'Install-HyperiWecServer' {
         $written.Root.ContentFormat | Should -Be 'Events'
     }
 
-    It 'sends the <Overlay> overlay to <Allowed> only' -ForEach @(
-        @{ Overlay = 'dc'; Parameter = 'DnsServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-Windows-DNSServer/Audit'; Allowed = '(A;;GA;;;DD)(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'webserver'; Parameter = 'WebServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Microsoft-IIS-Configuration/Operational'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'sql'; Parameter = 'SqlServerGroup'; Value = 'S-1-5-21-1-2-3-1234'; Path = 'Application'; Allowed = '(A;;GA;;;S-1-5-21-1-2-3-1234)' }
-        @{ Overlay = 'tls'; Parameter = 'TlsCheck'; Value = $true; Path = 'HyperI-Compliance'; Allowed = '(A;;GA;;;DC)(A;;GA;;;DD)' }
+    It 'sends each query once, to every group whose list has it: <Case>' -ForEach @(
+        @{ Case = 'nothing named'; Asked = @{}; Sent = @{ 'ad-ds' = 'DD'; 'dns-server' = 'DD' }; Level = 'medium' }
+        @{ Case = 'services and a level'; Level = 'low'; Asked = @{ Profiles = 'low,tls-check'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'file=S-1-5-21-1-2-3-3', 'high=S-1-5-21-1-2-3-4', 'no-sysmon=S-1-5-21-1-2-3-5', 'dns-server=S-1-5-21-1-2-3-6' }
+            Sent = @{ 'tls-check' = 'DC', 'DD'; 'ad-ds' = 'DD'; 'dns-server' = 'DD', 'S-1-5-21-1-2-3-6'; iis = 'S-1-5-21-1-2-3-1'; sshd = 'S-1-5-21-1-2-3-2'; 'file-server' = 'S-1-5-21-1-2-3-3'; high = 'S-1-5-21-1-2-3-4'; 'no-sysmon-high' = 'S-1-5-21-1-2-3-5' } }
+        @{ Case = 'the highest level for every host'; Level = 'high'; Asked = @{ Profiles = 'high', 'low'; ProfileGroups = 'file=S-1-5-21-1-2-3-3'; LeaveOut = 'dns' }
+            Sent = @{ 'ad-ds' = 'DD'; 'file-server' = 'S-1-5-21-1-2-3-3' } }
     ) {
-        $folder = Join-Path $TestDrive $Overlay
-        $asked = @{ $Parameter = $Value }
-        & $script:Installer @asked -SubscriptionPath $folder | Out-Null
-        $written = Get-Written -Folder $folder -Id "hyperi-wef-$Overlay"
-        [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-overlay-$Overlay.xml") -Raw
-        $written.Ids.Count | Should -Be @($source.QueryList.Query).Count
-        $written.Query.QueryList.Query.Path | Should -Contain $Path
-        $written.Root.Delivery.Batching.MaxLatencyTime | Should -Be '300000'
-        $written.Root.AllowedSourceDomainComputers | Should -Be "O:NSG:NSD:$Allowed"
-        # The TLS check's first results are in its log before a host can join, and no other overlay sends old events.
-        $written.Root.ReadExistingEvents | Should -Be $(if ($Overlay -eq 'tls') { 'true' } else { 'false' })
+        $folder = Join-Path $TestDrive ([guid]::NewGuid())
+        & $script:Installer @Asked -SubscriptionPath $folder | Out-Null
+        $want = @{}
+        foreach ($list in $Sent.Keys) {
+            [xml]$source = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-$list.xml") -Raw
+            foreach ($query in @($source.QueryList.Query)) { $want[$query.Id] = @($want[$query.Id]) + $Sent[$list] | Where-Object { $_ } | Sort-Object -Unique }
+        }
+        [xml]$base = Get-Content -LiteralPath (Join-Path $script:Wef "hyperi-wef-$Level.xml") -Raw
+        foreach ($query in $base.QueryList.Query) { $want[$query.Id] = 'DC', 'DD' }
+        $got = @{}
+        foreach ($file in Get-ChildItem -LiteralPath $folder -Filter *.xml) {
+            $written = Get-Written -Folder $folder -Id $file.BaseName
+            $open = @([regex]::Matches($written.Root.AllowedSourceDomainComputers, 'GA;;;([^)]+)\)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+            # The TLS check's first results are in its log before a host can join, and no other list sends old events.
+            $written.Root.ReadExistingEvents | Should -Be "$($file.BaseName -like 'hyperi-wef-tls-check*')".ToLowerInvariant()
+            foreach ($id in $written.Ids) { $got.ContainsKey($id) | Should -BeFalse -Because "query $id is in two subscriptions"; $got[$id] = $open }
+        }
+        foreach ($id in $want.Keys) { "$id $($got[$id])" | Should -Be "$id $($want[$id])" }
+        $got.Count | Should -Be $want.Count
+    }
+
+    It 'writes the same subscriptions for the same profiles in any order' {
+        $texts = foreach ($asked in @{ Profiles = 'medium', 'tls-check'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'high=S-1-5-21-1-2-3-4' }, @{ Profiles = 'tls-check', 'low', 'medium'; ProfileGroups = 'high=S-1-5-21-1-2-3-4', 'sshd=S-1-5-21-1-2-3-2', 'iis=S-1-5-21-1-2-3-1' }) {
+            $folder = Join-Path $TestDrive ([guid]::NewGuid())
+            & $script:Installer @asked -SubscriptionPath $folder | Out-Null
+            @(Get-ChildItem -LiteralPath $folder -Filter *.xml | Sort-Object Name | ForEach-Object { "$($_.Name)`n$([IO.File]::ReadAllText($_.FullName))" }) -join "`n"
+        }
+        $texts[0] | Should -Be $texts[1]
+    }
+
+    It 'stops on <Asked.Values>' -ForEach @(
+        @{ Asked = @{ Profiles = 'webs' }; Said = 'webs is no profile*' }
+        @{ Asked = @{ ProfileGroups = 'webs=S-1-5-21-1-2-3-1' }; Said = 'webs is no profile*' }
+        @{ Asked = @{ ProfileGroups = 'web' }; Said = '-ProfileGroups takes profile=group*' }
+        @{ Asked = @{ Profiles = 'medium,web' }; Said = 'web reads logs only its own servers have*' }
+        @{ Asked = @{ LeaveOut = 'medium' }; Said = '-LeaveOut takes no level*' }
+    ) {
+        { & $script:Installer @Asked -SubscriptionPath (Join-Path $TestDrive 'never') } | Should -Throw $Said
+    }
+
+    It 'says which profile has nothing to forward' {
+        $said = & $script:Installer -Profiles medium, connections -SubscriptionPath (Join-Path $TestDrive 'nothing') 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] }
+        "$said" | Should -Be 'connections has no events to forward here, so it is skipped.'
     }
 
     It 'writes no subscription file under -WhatIf' {
@@ -504,14 +537,14 @@ Describe 'Install-HyperiWecServer' {
             @{ When = 'with one left out'; Asked = @{ NoiseFilterExcept = 'win-one' }; Want = @('win-two') }
             @{ When = 'with both left out in one text'; Asked = @{ NoiseFilterExcept = 'win-one, win-two' }; Want = @() }
             @{ When = 'with a name it does not have'; Asked = @{ NoiseFilterExcept = 'win-three' }; Want = 'win-one', 'win-two' }
-            @{ When = 'switched off'; Asked = @{ NoiseFilter = 'Off' }; Want = @() }
+            @{ When = 'switched off'; Asked = @{ NoiseFilter = 'false' }; Want = @() }
         ) {
             Get-Noise $Asked | Should -Be ($Want -join ',')
         }
 
         It 'keeps the suppressions that are part of a query when it is off' {
             $folder = Join-Path $TestDrive 'off'
-            & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilter Off -DeliveryMode Normal -SubscriptionPath $folder | Out-Null
+            & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilter false -DeliveryMode Normal -SubscriptionPath $folder | Out-Null
             (Get-Written -Folder $folder -Id 'hyperi-wef').Query.SelectNodes('//Suppress').Count | Should -Be $script:Own
         }
 
@@ -519,14 +552,6 @@ Describe 'Install-HyperiWecServer' {
             $said = & (Join-Path $script:Noisy 'Install-HyperiWecServer.ps1') -NoiseFilterExcept 'win-three' -SubscriptionPath (Join-Path $TestDrive 'unknown') 3>&1 | Where-Object { $_ -is [Management.Automation.WarningRecord] }
             "$said" | Should -BeLike '*win-three*'
         }
-    }
-
-    It 'leaves out the webserver, sql and tls overlays unasked' {
-        $folder = Join-Path $TestDrive 'no-groups'
-        & $script:Installer -SubscriptionPath $folder | Out-Null
-        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-webserver.xml') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-sql.xml') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $folder 'hyperi-wef-tls.xml') | Should -BeFalse
     }
 }
 
@@ -881,35 +906,32 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
     }
 
-    It 'filters noise as asked, and keeps the choice on a run that does not name it' {
+    It 'filters noise as each run asks, and remembers nothing' {
         $noisy = Copy-NoisyWef -To (Join-Path $TestDrive 'collector')
         $said = {
             param([hashtable]$Asked)
             $steps = @(& (Join-Path $noisy 'Install-HyperiWecServer.ps1') @Asked -Confirm:$false 3>$null)
             # A subscription for a domain's computers can't start on a runner with no domain.
             $steps | Where-Object { $_.Step -eq 'Connect or configure' } | ForEach-Object { "$($_.Step): $($_.Action)" } | Should -BeNullOrEmpty
-            ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action
             $runs = Get-Drop -Query (@(& wecutil.exe es | Where-Object { $_ -like 'hyperi-wef*' } | ForEach-Object { & wecutil.exe gs $_ /f:xml }) -join "`n")
             $check = & (Join-Path $noisy 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
             $check.Detail | Should -BeLike "*noise: $(if ($runs) { $runs -replace ',', ', ' } else { 'nothing' })."
             $runs
         }
         try {
-            (& $said @{ NoiseFilter = 'On'; NoiseFilterExcept = @() })[1] | Should -Be 'win-one,win-two'
-            & $said @{ NoiseFilter = 'Off'; NoiseFilterExcept = 'win-one' } | Should -Be 'Set to Off, without win-one', ''
-            & $said @{} | Should -Be 'Unchanged, Off, without win-one', ''
-            & $said @{ NoiseFilter = 'On' } | Should -Be 'Set to On, without win-one', 'win-two'
-            & $said @{ NoiseFilterExcept = @() } | Should -Be 'Set to On', 'win-one,win-two'
+            & $said @{ NoiseFilterExcept = 'win-one' } | Should -Be 'win-two'
+            & $said @{ NoiseFilter = 'false' } | Should -Be ''
+            & $said @{} | Should -Be 'win-one,win-two'
         }
-        finally { & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilter On -NoiseFilterExcept @() -Confirm:$false | Out-Null }
+        finally { & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null }
     }
 
     It 'changes no saved setting under -WhatIf' {
         $saved = { $key = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'; try { ($key.GetValueNames() | Sort-Object | ForEach-Object { "$_=$($key.GetValue($_))" }) -join '; ' } finally { $key.Dispose() } }
         $before = & $saved
-        $before | Should -Match 'NoiseFilter=On.*Rules='
-        $steps = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilter Off -WhatIf
-        ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action | Should -Be 'Would Set to Off'
+        $before | Should -Match 'Rules='
+        $steps = & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Profiles high -WhatIf
+        ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -Be 'Would Change'
         & $saved | Should -Be $before
     }
 
@@ -920,7 +942,6 @@ Describe 'Collector on Windows Server 2019 and later' {
         try {
             $steps = @(& (Join-Path $noisy 'Install-HyperiWecServer.ps1') -ComputerName localhost -NoiseFilterExcept win-one -Confirm:$false)
             $steps | Where-Object { $_.Step -eq 'Connect or configure' } | ForEach-Object { $_.Action } | Should -BeNullOrEmpty
-            ($steps | Where-Object { $_.Step -eq 'Noise filter' }).Action | Should -Be 'Set to On, without win-one'
             $checks = @(& (Join-Path $noisy 'Test-HyperiWefSetup.ps1') -Stage Collector -ComputerName localhost)
             $checks.Server | Sort-Object -Unique | Should -Be $env:COMPUTERNAME
             $rules = $checks | Where-Object { $_.Check -eq 'Event rules' }
@@ -929,7 +950,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
         finally {
             Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy
-            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -NoiseFilterExcept @() -Confirm:$false | Out-Null
+            & (Join-Path $script:Wef 'Install-HyperiWecServer.ps1') -Confirm:$false | Out-Null
         }
     }
 
@@ -977,7 +998,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         $pin = Get-Content -LiteralPath (Join-Path $script:Wef '..\shared\pin.json') -Raw | ConvertFrom-Json
         $check = & (Join-Path $script:Wef 'Test-HyperiWefSetup.ps1') -Stage Collector | Where-Object { $_.Check -eq 'Event rules' }
         $check.Result | Should -Be 'Pass'
-        $files = 'hyperi-wef-medium.xml', 'hyperi-wef-overlay-dc.xml' | ForEach-Object { Get-Content -LiteralPath (Join-Path $script:Wef $_) -Raw }
+        $files = 'hyperi-wef-medium.xml', 'hyperi-wef-ad-ds.xml', 'hyperi-wef-dns-server.xml' | ForEach-Object { Get-Content -LiteralPath (Join-Path $script:Wef $_) -Raw }
         $noise = [regex]::Matches($files -join "`n", '<!-- noise (\S+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
         $noise | Should -Not -BeNullOrEmpty
         $check.Detail | Should -BeLike "*$($pin.version)*noise: $($noise -join ', ')."

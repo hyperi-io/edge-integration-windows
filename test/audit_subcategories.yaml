@@ -39,7 +39,6 @@ events:
   Other Policy Change Events: [6145]
   Other System Events: [5025, 5027, 5028, 5029, 5030, 5035, 5037]
   Process Creation: [4688]
-  Process Termination: [4689]
   Registry: [4657]
   Security Group Management: [4727, 4728, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4737, 4754, 4755, 4756, 4757, 4758, 4764]
   Security State Change: [4616, 4621]

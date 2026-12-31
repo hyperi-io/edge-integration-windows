@@ -147,8 +147,17 @@ def test_level_files_match_the_source() -> None:
 
 
 def test_every_query_is_in_a_file() -> None:
-    names = {rule["collect"] for rule in wef_build.queries()}
-    assert names == {*wef_build.LEVELS, *wef_build.OVERLAYS}
+    held = {rule["id"] for rules in wef_build.lists().values() for rule in rules}
+    assert held == {rule["id"] for rule in wef_build.queries()}
+
+
+def test_a_list_is_there_for_each_name_that_has_one() -> None:
+    names = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    brought = {name for lists in names["profiles"].values() for name in lists}
+    levels = {*names["levels"], *(f"no-sysmon-{level}" for level in names["levels"])}
+    assert brought | levels == {path.stem[len("hyperi-wef-") :] for path in SELECTIONS}
+    assert names["profiles"]["web"] == names["profiles"]["iis"] == ["iis"]
+    assert names["profiles"]["proxy"] == []
 
 
 @pytest.mark.parametrize(

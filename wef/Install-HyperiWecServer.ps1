@@ -7,13 +7,12 @@ Configures this server, or the servers in -ComputerName over WinRM. On each it
 starts the Windows Event Collector service, makes sure WinRM listens on HTTP
 5985 with its firewall rule on, lets the collector service share WinRM's URLs,
 sizes the ForwardedEvents log, and creates source-initiated subscriptions from
-a wef/ event selection level for Domain Computers and Domain Controllers. One
-more, hyperi-wef-dc, has the dc overlay from Domain Controllers and
--DnsServerGroup alone, as a host with no DNS Server role lacks the DNS server's
-logs and would report them unreadable. docs/wef-servers.md lists what it forwards.
--WebServerGroup and -SqlServerGroup add hyperi-wef-webserver and
-hyperi-wef-sql, the webserver and sql overlays, for that group's hosts.
--TlsCheck adds hyperi-wef-tls, the TLS check's results. Hosts
+the event lists in wef/. Every domain host is sent the level's list. The hosts
+of an AD group are sent their profile's list besides, in a subscription of its own,
+as a host without the service would report its logs unreadable. A query that two of
+those lists have goes in one subscription open to both groups, so no host sends an
+event twice. Domain controllers are a group Windows knows, so they get theirs with
+nothing named. docs/wef-servers.md says what each list has. Hosts
 authenticate with Kerberos through the collector's computer account, so no
 keytab or SPN is needed.
 
@@ -29,8 +28,19 @@ A second run changes only what differs. Each result names the server it ran on.
 .PARAMETER ComputerName
 Collector servers to configure over WinRM. Empty means this server.
 
-.PARAMETER Level
-low, medium or high: wef/hyperi-wef-<level>.xml. Each level holds the one below.
+.PARAMETER Profiles
+What every host sends: a level (low, medium or high, and medium with none named) and
+the profiles that suit any host, such as tls-check. The list adds up in any order, and
+the highest level counts. A name with no events here is skipped with a line.
+
+.PARAMETER ProfileGroups
+What the hosts of an AD group send besides, each as profile=group, with the group's name
+or SID: 'iis=CORP\Web servers', 'high=CORP\Tier 0'. no-sysmon=<group> is for hosts
+without Sysmon, whose program starts come from the Security log.
+
+.PARAMETER LeaveOut
+Profiles to leave out whatever brings them. ad-ds and dns-server are the lists domain
+controllers get by themselves.
 
 .PARAMETER LogSizeGB
 The ForwardedEvents log's maximum size.
@@ -49,32 +59,12 @@ as HyperCollector 2.x did. Normal batches for 15 minutes.
 RenderedText sends each event's message text. Events sends the binary form,
 about 60% of the size, with no message text.
 
-.PARAMETER DnsServerGroup
-An AD group, by name or SID, of DNS servers that are not domain controllers, to
-join hyperi-wef-dc beside the domain controllers.
-
-.PARAMETER WebServerGroup
-An AD group, by name or SID, of IIS servers, sent the webserver overlay in
-hyperi-wef-webserver. Each needs its IIS-Configuration Operational log on and
-readable by Event Log Readers: docs/wef-servers.md, Web and SQL servers.
-
-.PARAMETER SqlServerGroup
-An AD group, by name or SID, of SQL Server hosts, sent the sql overlay in
-hyperi-wef-sql.
-
-.PARAMETER TlsCheck
-Take the TLS check's results from every domain host, in hyperi-wef-tls. A host
-that joins sends what that log already holds. One without the check can't join:
-docs/tls.md.
-
 .PARAMETER NoiseFilter
-On or Off: whether hosts leave out the events hyperi-agent's shared rules call
-noise. On from the first run. Without it each collector keeps its last choice.
+true or false: whether hosts leave out the events hyperi-agent's shared rules call noise.
 
 .PARAMETER NoiseFilterExcept
-Ids of noise rules to leave out of the filter, so hosts send those events. Each
-id is in a comment beside its rule in wef/. Without it each collector keeps its
-last list, and an empty list clears it.
+Ids of noise rules to leave out of the filter, so hosts send those events. Each id is in
+a comment beside its rule in wef/.
 
 .PARAMETER SubscriptionPath
 Write the subscription XML files into this folder and change nothing else.
@@ -87,6 +77,9 @@ WinRM and its listener, the URL grants, and the ForwardedEvents log with its siz
 .EXAMPLE
 .\Install-HyperiWecServer.ps1 -ComputerName wec1.example.com, wec2.example.com -LogSizeGB 8
 
+.EXAMPLE
+.\Install-HyperiWecServer.ps1 -Profiles medium, tls-check -ProfileGroups 'iis=CORP\Web servers', 'mssql=CORP\SQL servers'
+
 .NOTES
 A PowerShell port of the WEC server screen of the C# WEF wizard in DFE/XDR 2.1
 (https://github.com/hyperi-io/edge-wef-wizard). It runs in Windows PowerShell 5.1 with nothing to
@@ -97,8 +90,11 @@ build or install. Why: docs/architecture.md.
 param(
     [string[]]$ComputerName,
 
-    [ValidateSet('low', 'medium', 'high')]
-    [string]$Level = 'medium',
+    [string[]]$Profiles = @(),
+
+    [string[]]$ProfileGroups = @(),
+
+    [string[]]$LeaveOut = @(),
 
     [ValidateRange(1, 1024)]
     [int]$LogSizeGB = 4,
@@ -111,18 +107,10 @@ param(
     [ValidateSet('RenderedText', 'Events')]
     [string]$ContentFormat = 'RenderedText',
 
-    [string]$DnsServerGroup,
+    [ValidateSet('true', 'false')]
+    [string]$NoiseFilter = 'true',
 
-    [string]$WebServerGroup,
-
-    [string]$SqlServerGroup,
-
-    [switch]$TlsCheck,
-
-    [ValidateSet('On', 'Off')]
-    [string]$NoiseFilter,
-
-    [string[]]$NoiseFilterExcept,
+    [string[]]$NoiseFilterExcept = @(),
 
     [string]$SubscriptionPath,
 
@@ -133,27 +121,106 @@ Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
 $name = 'hyperi-wef'
-$file = "hyperi-wef-$($Level.ToLowerInvariant()).xml"
-[xml]$selection = Get-Content -LiteralPath (Join-Path $PSScriptRoot $file) -Raw -Encoding UTF8
 $latency = @{ Urgent = 300000; Bulk = 7200000 }
 
+function Get-Name {
+    # powershell -File passes a,b as one text.
+    param([string[]]$Value)
+    @($Value -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Get-GroupAce {
+    param([string]$Group)
+    $sid = if ($Group -match '^S-1-\d+(-\d+)+$') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
+    return "(A;;GA;;;$sid)"
+}
+
+$known = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'hyperi-profiles.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$levels = @($known.levels)
+$brings = @{}
+foreach ($property in $known.profiles.PSObject.Properties) { $brings[$property.Name] = @($property.Value) }
+
+$asked = @(Get-Name $Profiles | ForEach-Object { $_.ToLowerInvariant() })
+$left = @(Get-Name $LeaveOut | ForEach-Object { $_.ToLowerInvariant() })
+$grouped = @(foreach ($entry in Get-Name $ProfileGroups) {
+        $of, $group = $entry -split '=', 2
+        if (-not $of -or -not $group) { throw "-ProfileGroups takes profile=group, such as 'iis=CORP\Web servers', and got '$entry'." }
+        [pscustomobject]@{ Profile = $of.Trim().ToLowerInvariant(); Ace = Get-GroupAce $group.Trim() }
+    })
+$groupedNames = @($grouped | ForEach-Object { $_.Profile })
+foreach ($one in $asked + $left + @($groupedNames | Where-Object { $_ -ne 'no-sysmon' })) {
+    if ($levels -notcontains $one -and -not $brings.ContainsKey($one)) { throw "$one is no profile. docs/wef-servers.md lists the names." }
+}
+foreach ($one in $left) { if ($levels -contains $one) { throw "-LeaveOut takes no level. Name a lower one in -Profiles." } }
+$leftLists = @($left | ForEach-Object { $brings[$_] })
+$level = @($levels | Where-Object { $asked -contains $_ }) | Select-Object -Last 1
+if (-not $level) { $level = 'medium' }
+
+# Each list and who is sent it. DC is Domain Computers and DD Domain Controllers.
+$everyone = '(A;;GA;;;DC)', '(A;;GA;;;DD)'
+$audience = [ordered]@{}
+function Add-Audience {
+    param([string]$List, [string[]]$Aces)
+    if ($leftLists -contains $List) { return }
+    $audience[$List] = @(@($audience[$List]) + $Aces | Where-Object { $_ } | Select-Object -Unique)
+}
+foreach ($list in 'ad-ds', 'dns-server') { Add-Audience $list '(A;;GA;;;DD)' }
+$top = @($levels | Where-Object { $_ -eq $level -or $groupedNames -contains $_ }) | Select-Object -Last 1
+foreach ($entry in $grouped) {
+    $lists = if ($levels -contains $entry.Profile) { $entry.Profile } elseif ($entry.Profile -eq 'no-sysmon') { "no-sysmon-$top" } else { $brings[$entry.Profile] }
+    foreach ($list in $lists) { Add-Audience $list $entry.Ace }
+}
+if ($asked -contains 'tls-check') { Add-Audience 'tls-check' $everyone }
+foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
+    $lists = @($brings[$one] | Where-Object { $leftLists -notcontains $_ })
+    if (-not $lists) { Write-Warning "$one has no events to forward here, so it is skipped."; continue }
+    $open = @($lists | Where-Object { -not $audience.Contains($_) })
+    if ($open.Count -eq $lists.Count) { throw "$one reads logs only its own servers have, so name their AD group: -ProfileGroups '$($lists[0])=<group>'." }
+    if ($open) { Write-Warning "$one also stands for $($open -join ' and '), which needs an AD group in -ProfileGroups." }
+}
+
+function Get-ListQuery {
+    param([string]$List)
+    [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot "hyperi-wef-$List.xml") -Raw -Encoding UTF8
+    @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
+}
+
+# A query every host is sent goes in no other subscription. Each other one goes where every list that has it is sent.
+$parts = [ordered]@{ '' = [pscustomobject]@{ Lists = @($level); Aces = $everyone; Queries = @(Get-ListQuery $level) } }
+$sent = @{}
+foreach ($query in $parts[''].Queries) { $sent[$query.Id] = $true }
+$holders = [ordered]@{}
+foreach ($list in $audience.Keys) {
+    foreach ($query in Get-ListQuery $list) {
+        if ($sent.ContainsKey($query.Id)) { continue }
+        if (-not $holders.Contains($query.Id)) { $holders[$query.Id] = [pscustomobject]@{ Query = $query; Lists = @() } }
+        $holders[$query.Id].Lists += $list
+    }
+}
+foreach ($holder in $holders.Values) {
+    $lists = @($holder.Lists | Sort-Object)
+    $key = $lists -join '-'
+    if (-not $parts.Contains($key)) { $parts[$key] = [pscustomobject]@{ Lists = $lists; Aces = @($lists | ForEach-Object { $audience[$_] } | Select-Object -Unique); Queries = @() } }
+    $parts[$key].Queries += $holder.Query
+}
+
 function Get-QueryText {
-    # The QueryList holding the given queries of one selection file, for a subscription's CDATA section.
-    param([xml]$Document, [object[]]$Queries)
-    $list = $Document.CreateElement('QueryList')
-    foreach ($query in $Queries) { [void]$list.AppendChild($query.Clone()) }
+    # The QueryList holding the given queries, for a subscription's CDATA section.
+    param([object[]]$Queries)
+    $document = New-Object Xml.XmlDocument
+    $list = $document.CreateElement('QueryList')
+    foreach ($query in $Queries) { [void]$list.AppendChild($document.ImportNode($query, $true)) }
     $text = $list.OuterXml
     if ($text.Contains(']]>')) { throw "A wef/ selection holds ]]>, which ends the subscription's CDATA section" }
     return $text
 }
 
 function Get-SubscriptionXml {
-    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing, [string]$Source = $file, [string]$Allowed = 'O:NSG:NSD:(A;;GA;;;DC)(A;;GA;;;DD)')
+    param([string]$Id, [string]$Query, [string]$Mode, [int]$Latency, [string]$Format, [bool]$Existing, [string]$Source, [string]$Allowed)
     # Custom mode sets the batch time and heartbeat, which Microsoft says should match.
     $delivery = if ($Mode -eq 'Custom') {
         "<Delivery Mode=`"Push`"><Batching><MaxLatencyTime>$Latency</MaxLatencyTime></Batching><PushSettings><Heartbeat Interval=`"$Latency`"/></PushSettings></Delivery>"
     }
-    # DC is Domain Computers and DD Domain Controllers.
     @"
 <Subscription xmlns="http://schemas.microsoft.com/2006/03/windows/events/subscription">
   <SubscriptionId>$Id</SubscriptionId>
@@ -177,55 +244,31 @@ $Query
 "@
 }
 
-$queries = @($selection.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
-# A query is urgent when it holds an <!-- urgent --> comment.
-$urgent = @($queries | Where-Object { @($_.ChildNodes | Where-Object { $_.NodeType -eq 'Comment' -and $_.Value.Trim() -eq 'urgent' }).Count })
-$bulk = @($queries | Where-Object { $urgent -notcontains $_ })
 $subscriptions = [ordered]@{}
-switch ($DeliveryMode) {
-    'Split' {
-        # A subscription with no queries fails on every host (event 102, error 15001), so an empty half is left out.
-        if ($urgent) { $subscriptions["$name-urgent"] = Get-SubscriptionXml -Id "$name-urgent" -Query (Get-QueryText $selection $urgent) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $ReadExistingEvents }
-        if ($bulk) { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $bulk) -Mode Custom -Latency $latency.Bulk -Format $ContentFormat -Existing $ReadExistingEvents }
-    }
-    default { $subscriptions[$name] = Get-SubscriptionXml -Id $name -Query (Get-QueryText $selection $queries) -Mode $DeliveryMode -Format $ContentFormat -Existing $ReadExistingEvents }
-}
-function Get-GroupAce {
-    param([string]$Group)
-    $sid = if ($Group -match '^S-1-\d+(-\d+)+$') { $Group } else { ([Security.Principal.NTAccount]$Group).Translate([Security.Principal.SecurityIdentifier]).Value }
-    return "(A;;GA;;;$sid)"
-}
-
-# Each overlay goes to its own hosts only: a host without a selected log reports it unreadable (event 101), or fails to join where that is the only log (event 102).
-$overlays = [ordered]@{ dc = '(A;;GA;;;DD)' }
-if ($DnsServerGroup) { $overlays.dc += Get-GroupAce $DnsServerGroup }
-if ($WebServerGroup) { $overlays.webserver = Get-GroupAce $WebServerGroup }
-if ($SqlServerGroup) { $overlays.sql = Get-GroupAce $SqlServerGroup }
-if ($TlsCheck) { $overlays.tls = '(A;;GA;;;DC)(A;;GA;;;DD)' }
-foreach ($overlay in $overlays.Keys) {
-    $source = "hyperi-wef-overlay-$overlay.xml"
-    [xml]$document = Get-Content -LiteralPath (Join-Path $PSScriptRoot $source) -Raw -Encoding UTF8
-    $overlayQueries = @($document.QueryList.ChildNodes | Where-Object { $_.Name -eq 'Query' })
-    # The check writes its first results before a host can join hyperi-wef-tls, as the log is new too.
-    $existing = $ReadExistingEvents -or $overlay -eq 'tls'
-    $subscriptions["$name-$overlay"] = Get-SubscriptionXml -Id "$name-$overlay" -Query (Get-QueryText $document $overlayQueries) -Mode Custom -Latency $latency.Urgent -Format $ContentFormat -Existing $existing -Source $source -Allowed "O:NSG:NSD:$($overlays[$overlay])"
+foreach ($key in $parts.Keys) {
+    $part = $parts[$key]
+    $id = if ($key) { "$name-$key" } else { $name }
+    $common = @{ Format = $ContentFormat; Source = $part.Lists -join ', '; Allowed = "O:NSG:NSD:$($part.Aces -join '')" }
+    # The check writes its first results before a host can join, as the log is new too.
+    $common.Existing = $ReadExistingEvents -or $key -eq 'tls-check'
+    if ($DeliveryMode -ne 'Split') { $subscriptions[$id] = Get-SubscriptionXml -Id $id -Query (Get-QueryText $part.Queries) -Mode $DeliveryMode @common; continue }
+    # A query is urgent when it holds an <!-- urgent --> comment.
+    $urgent = @($part.Queries | Where-Object { @($_.ChildNodes | Where-Object { $_.NodeType -eq 'Comment' -and $_.Value.Trim() -eq 'urgent' }).Count })
+    $bulk = @($part.Queries | Where-Object { $urgent -notcontains $_ })
+    # A subscription with no queries fails on every host (event 102, error 15001), so an empty half is left out.
+    if ($urgent) { $subscriptions["$id-urgent"] = Get-SubscriptionXml -Id "$id-urgent" -Query (Get-QueryText $urgent) -Mode Custom -Latency $latency.Urgent @common }
+    if ($bulk) { $subscriptions[$id] = Get-SubscriptionXml -Id $id -Query (Get-QueryText $bulk) -Mode Custom -Latency $latency.Bulk @common }
 }
 
 $noise = @([regex]::Matches(@($subscriptions.Values) -join '', '<!-- noise ([a-z0-9-]+) -->') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-# powershell -File passes a,b as one text.
-$NoiseFilterExcept = @($NoiseFilterExcept -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Sort-Object -Unique)
+$NoiseFilterExcept = @(Get-Name $NoiseFilterExcept | Sort-Object -Unique)
 foreach ($id in $NoiseFilterExcept) { if ($noise -notcontains $id) { Write-Warning "No noise rule in these subscriptions is named $id." } }
 
-# The subscriptions with the noise rules a site turned off taken out. Each collector runs it on its own choice.
-$removeNoise = {
-    param([string[]]$Xmls, [string]$Filter, [string[]]$Except)
-    $ids = if ($Filter -eq 'Off') { '[a-z0-9-]+' } else { @($Except | Where-Object { $_ } | ForEach-Object { [regex]::Escape($_) }) -join '|' }
-    if (-not $ids) { return $Xmls }
-    return $Xmls -replace "<!-- noise (?:$ids) -->\s*<Suppress [^>]*>[^<]*</Suppress>", ''
-}
+# The noise rules a site turned off go from every subscription.
+$gone = if ($NoiseFilter -eq 'false') { '[a-z0-9-]+' } else { @($NoiseFilterExcept | ForEach-Object { [regex]::Escape($_) }) -join '|' }
+if ($gone) { foreach ($id in @($subscriptions.Keys)) { $subscriptions[$id] = $subscriptions[$id] -replace "<!-- noise (?:$gone) -->\s*<Suppress [^>]*>[^<]*</Suppress>", '' } }
 
 if ($SubscriptionPath) {
-    foreach ($id in @($subscriptions.Keys)) { $subscriptions[$id] = & $removeNoise -Xmls $subscriptions[$id] -Filter $NoiseFilter -Except $NoiseFilterExcept }
     foreach ($id in $subscriptions.Keys) {
         $outFile = Join-Path $SubscriptionPath "$id.xml"
         if ($PSCmdlet.ShouldProcess($outFile, 'Write subscription file')) {
@@ -239,7 +282,7 @@ if ($SubscriptionPath) {
 
 # Runs on each collector, here or over WinRM, so it takes everything it needs as arguments.
 $configure = {
-    param([string[]]$Ids, [string[]]$Xmls, [string]$Prefix, [int64]$Bytes, [bool]$Preview, [string]$NoiseFilter, [string[]]$NoiseExcept, [bool]$NoiseExceptGiven, [string]$RemoveNoise, [string]$Rules)
+    param([string[]]$Ids, [string[]]$Xmls, [string]$Prefix, [int64]$Bytes, [bool]$Preview, [string]$Rules)
     Set-StrictMode -Version 3.0
     $ErrorActionPreference = 'Stop'
     $verb = if ($Preview) { 'Would ' } else { '' }
@@ -334,18 +377,8 @@ $configure = {
     $state = $null
     try {
         $state = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec')
-        $keptFilter = if ($state -and $state.GetValue('NoiseFilter') -eq 'Off') { 'Off' } else { 'On' }
-        $keptExcept = @(if ($state) { "$($state.GetValue('NoiseFilterExcept'))" -split ',' | Where-Object { $_ } })
-        if (-not $NoiseFilter) { $NoiseFilter = $keptFilter }
-        $NoiseExcept = @(if ($NoiseExceptGiven) { $NoiseExcept | Where-Object { $_ } } else { $keptExcept })
-        $Xmls = @(& ([scriptblock]::Create($RemoveNoise)) -Xmls $Xmls -Filter $NoiseFilter -Except $NoiseExcept)
-        $shown = "$NoiseFilter$(if ($NoiseExcept) { ", without $($NoiseExcept -join ', ')" })"
-        if ($NoiseFilter -eq $keptFilter -and ($NoiseExcept -join ',') -eq ($keptExcept -join ',')) { Format-Step 'Noise filter' "Unchanged, $shown" }
-        else { Format-Step 'Noise filter' "${verb}Set to $shown" }
         if (-not $Preview) {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-            $key.SetValue('NoiseFilter', $NoiseFilter)
-            $key.SetValue('NoiseFilterExcept', $NoiseExcept -join ',')
             # Written back once every subscription has these rules.
             $key.DeleteValue('Rules', $false)
             $key.Dispose()
@@ -410,7 +443,7 @@ $configure = {
                 $key.DeleteValue($stale, $false)
                 $key.Dispose()
             }
-            Format-Step "Subscription $stale" "${verb}Remove, not in this level and mode"
+            Format-Step "Subscription $stale" "${verb}Remove, not in these profiles and this mode"
         }
         if ($Rules -and -not $Preview -and -not $failed) {
             $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -473,7 +506,7 @@ foreach ($target in $targets) {
     if (-not $preview -and -not $PSCmdlet.ShouldProcess($target, $(if ($Uninstall) { 'Remove the HyperI subscriptions' } else { 'Configure the Windows Event Collector' }))) { continue }
     # Every HyperI subscription starts hyperi-wef, so switching selection or mode removes the old ones.
     $run = if ($Uninstall) { $remove } else { $configure }
-    $arguments = if ($Uninstall) { @('hyperi-wef', $preview) } else { @([string[]]@($subscriptions.Keys), [string[]]@($subscriptions.Values), 'hyperi-wef', ([int64]$LogSizeGB * 1GB), $preview, $NoiseFilter, $NoiseFilterExcept, $PSBoundParameters.ContainsKey('NoiseFilterExcept'), $removeNoise.ToString(), $rules) }
+    $arguments = if ($Uninstall) { @('hyperi-wef', $preview) } else { @([string[]]@($subscriptions.Keys), [string[]]@($subscriptions.Values), 'hyperi-wef', ([int64]$LogSizeGB * 1GB), $preview, $rules) }
     try {
         if ($ComputerName) { Invoke-Command -ComputerName $target -ScriptBlock $run -ArgumentList $arguments | Select-Object Server, Step, Action }
         else { & $run @arguments }

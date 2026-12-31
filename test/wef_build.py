@@ -1,8 +1,9 @@
 """Generate the WEF selections and the technique lookup from the rules in shared/.
 
-A level file holds its own queries and every lower level's, an overlay file its own
-alone. Each has the noise drops in it, marked with their id so the collector's
-installer can take them out.
+A level file holds its own queries and every lower level's, a service file the ones
+its service or overlay names. A query that needs a host without Sysmon is in a file of
+its own. Each file has the noise drops in it, marked with their id so the collector's
+installer can take them out. hyperi-profiles.json says which files a profile brings.
 """
 
 import csv
@@ -17,7 +18,7 @@ ROOT = Path(__file__).parent.parent
 SHARED = ROOT / "shared"
 WEF = ROOT / "wef"
 LEVELS = ("low", "medium", "high")
-OVERLAYS = ("dc", "webserver", "sql", "tls")
+TLS_CHECK = "tls-check"
 
 type Rule = Mapping[str, Any]
 
@@ -25,7 +26,7 @@ type Rule = Mapping[str, Any]
 TLS_QUERY: Rule = {
     "id": "win-tls-check",
     "query_id": 74,
-    "collect": "tls",
+    "collect": [TLS_CHECK],
     "select": [{"channel": "HyperI-Compliance", "xpath": "*"}],
     "why": "HyperI TLS check: each result, the hourly summary and the daily product "
     "record, one JSON text an event. Only its own account and administrators can "
@@ -36,7 +37,7 @@ TLS_QUERY: Rule = {
 KEYS = {
     "collect": {
         *("id", "query_id", "collect", "urgent", "needs", "select", "suppress"),
-        *("why", "ref"),
+        *("without", "why", "ref"),
     },
     "noise": {
         *("id", "rev", "source", "channel", "provider", "event_ids", "match"),
@@ -44,7 +45,7 @@ KEYS = {
     },
     "labels": {
         *("id", "source", "channel", "provider", "provider_prefix", "event_ids"),
-        *("label", "why"),
+        *("label", "goals", "why"),
     },
 }
 PARTS = {
@@ -78,6 +79,58 @@ def rules(kind: str) -> list[Rule]:
 def queries() -> list[Rule]:
     """Return every query, in the order of the ids Windows sees."""
     return sorted([*rules("collect"), TLS_QUERY], key=lambda rule: rule["query_id"])
+
+
+def profiles(kind: str) -> list[Rule]:
+    """Return the shared profile names of one kind, `labels` or `services`."""
+    path = SHARED / "rules" / "profiles" / f"{kind}.json"
+    return json.loads(path.read_text(encoding="utf-8"))[kind]
+
+
+def lists() -> dict[str, list[Rule]]:
+    """Return the queries of each list, by the end of its file's name."""
+    found = queries()
+    files = {}
+    for at, level in enumerate(LEVELS):
+        held = [rule for rule in found if {*LEVELS[: at + 1]} & {*rule["collect"]}]
+        files[level] = [rule for rule in held if "without" not in rule]
+        files[f"no-sysmon-{level}"] = [rule for rule in held if "without" in rule]
+    for service in profiles("services"):
+        if "windows" in service["on"]:
+            mine = {service["id"], *service["overlays"]}
+            files[service["id"]] = [rule for rule in found if mine & {*rule["collect"]}]
+    files[TLS_CHECK] = [rule for rule in found if TLS_CHECK in rule["collect"]]
+    return {name: held for name, held in files.items() if held}
+
+
+def names() -> str:
+    """Return hyperi-profiles.json: each shared name and the lists it brings here."""
+    have = lists()
+    found: dict[str, list[str]] = {}
+    for label in profiles("labels"):
+        if overlay := label.get("overlay"):
+            found[overlay] = [overlay] if overlay in have else []
+    for service in profiles("services"):
+        mine = [service["id"]] if service["id"] in have else []
+        found[service["id"]] = mine
+        for overlay in service["overlays"]:
+            found[overlay] += mine
+    lines = [
+        f"    {json.dumps(name)}: {json.dumps(brought)}"
+        for name, brought in sorted(found.items())
+    ]
+    return "\n".join(
+        [
+            "{",
+            '  "about": "Written by test/wef_build.py from shared/rules/profiles.",',
+            f'  "levels": {json.dumps(LEVELS)},',
+            '  "profiles": {',
+            ",\n".join(lines),
+            "  }",
+            "}",
+            "",
+        ]
+    )
 
 
 def drops() -> list[Rule]:
@@ -187,24 +240,23 @@ def lookup() -> str:
 
 def outputs() -> dict[Path, str]:
     """Return each generated file's path and text."""
-    found, noise = queries(), drops()
-    files = {}
-    for at, level in enumerate(LEVELS):
-        wanted = LEVELS[: at + 1]
-        title = f"{level} level: the {', '.join(wanted)} queries"
-        picked = [rule for rule in found if rule["collect"] in wanted]
-        files[WEF / f"hyperi-wef-{level}.xml"] = render(title, picked, noise)
-    for overlay in OVERLAYS:
-        title = f"{overlay} overlay, added to any level"
-        picked = [rule for rule in found if rule["collect"] == overlay]
-        files[WEF / f"hyperi-wef-overlay-{overlay}.xml"] = render(title, picked, noise)
+    noise = drops()
+    files = {
+        WEF / f"hyperi-wef-{name}.xml": render(name, picked, noise)
+        for name, picked in lists().items()
+    }
     files[WEF / "hyperi-wef-attack.csv"] = lookup()
+    files[WEF / "hyperi-profiles.json"] = names()
     return files
 
 
 def main() -> None:
-    """Write the generated files."""
-    for path, text in outputs().items():
+    """Write the generated files, and delete a list no profile has now."""
+    written = outputs()
+    for path in WEF.glob("hyperi-wef-*.xml"):
+        if path not in written:
+            path.unlink()
+    for path, text in written.items():
         path.write_text(text, encoding="utf-8", newline="\n")
 
 
