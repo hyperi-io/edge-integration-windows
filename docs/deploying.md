@@ -1,23 +1,17 @@
 # Deploying
 
-The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `dns/` and `overlays/`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
+The Sysmon package is the `sysmon` folder from the release zip: the installer, the level configs, `overlays/` and `hyperi-profiles.json`. It holds no Sysmon binary. Each host downloads Sysmon from Microsoft, or reads it from a share you name with `-SysmonSource`, which every computer account must be able to read.
 
-Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible role runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a medium host:
+Configuration Manager and Intune run the same two commands as SYSTEM, from the package folder, and the Ansible collection runs the same installer, so a host ends up the same whichever tool deploys it. The install command for a web server at the medium level:
 
 ```console
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -AcceptEula
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiSysmon.ps1 -Profiles medium,web -AcceptEula
 ```
 
 The uninstall command:
 
 ```console
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiSysmon.ps1 -Uninstall
-```
-
-`-File` hands `dc,webserver` to the script as one string, which `-Overlay` rejects. For more than one overlay, use `-Command`:
-
-```console
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& .\Install-HyperiSysmon.ps1 -ConfigPath .\hyperi-sysmon-medium.xml -Overlay dc,webserver -AcceptEula"
 ```
 
 Both exit 0 on success and 1 on any failure. A host needs a restart in three cases:
@@ -34,10 +28,9 @@ Both detect the install by registry. After a run that leaves the config loaded, 
 
 | Value | Holds |
 |---|---|
-| `ConfigFileHash` | The SHA256 of the `-ConfigPath` file, in upper case. |
-| `DnsTier` | The `-DnsTier` value, or empty. |
-| `Overlay` | The `-Overlay` values, sorted and joined with commas, or empty. |
-| `AttackLabels` | `on` or `off`: the `-AttackLabels` value, else the host's last choice, else `off`. |
+| `ConfigFileHash` | The SHA256 of the level's config file, in upper case |
+| `Profiles` | The level, then each overlay, joined with commas |
+| `AttackLabels` | `true` or `false`, as `-AttackLabels` |
 
 Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which this prints:
 
@@ -45,7 +38,7 @@ Detect on `ConfigFileHash` equal to the hash of the level file you deploy, which
 (Get-FileHash .\hyperi-sysmon-medium.xml -Algorithm SHA256).Hash
 ```
 
-Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add `DnsTier`, `Overlay` and `AttackLabels` clauses when the command passes them. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
+Add a second clause that the key `SYSTEM\CurrentControlSet\Services\SysmonDrv` exists. That puts back a Sysmon someone uninstalled by hand. Add a `Profiles` clause too. It holds `medium,web` for the command above, where `iis` counts as `web`. Add one for `AttackLabels` when the command passes it. A release with a changed config has a different hash. The old detection then fails and the tool runs the install again. `-Uninstall` removes the key.
 
 In Configuration Manager, create an application with a Script Installer deployment type. Point the content location at the `sysmon` folder and use the two commands above. Set the detection method to a registry setting:
 
@@ -71,29 +64,78 @@ Deploy the application as Required to keep it on. To repair drift between deploy
 
 ## Ansible
 
-The `hyperi_sysmon` role copies the installer, the level config, `dns/` and `overlays/` to `C:\Program Files\HyperI\Sysmon`, which only administrators can write to, then runs the installer. It reports changed when the installer's `Action` is anything but `Unchanged`. It needs the `ansible.windows` collection:
+Each release has a collection, `hyperi.windows`. It needs ansible-core 2.16 or later and brings in `ansible.windows`:
 
 ```console
-ansible-galaxy collection install -r collections/requirements.yml
-ansible-playbook -i environments/example/hosts.yml site.yml -e hyperi_sysmon_accept_eula=true
+ansible-galaxy collection install https://github.com/hyperi-io/edge-integration-windows/releases/download/v<version>/hyperi-windows-<version>.tar.gz
 ```
 
-| Variable | Default | Does |
-|---|---|---|
-| `hyperi_sysmon_level` | `medium` | `low`, `medium` or `high`. |
-| `hyperi_sysmon_dns_tier` | empty | `targeted`, `standard` or `full`. Empty keeps the level's. |
-| `hyperi_sysmon_overlays` | `[]` | Any of `dc`, `webserver` and `sql`. |
-| `hyperi_sysmon_attack_labels` | empty | `on` or `off`, as `-AttackLabels`. Empty keeps a host's last choice. A host that never had one is off. |
-| `hyperi_sysmon_source` | Microsoft's `Sysmon.zip` URL | Where each host gets Sysmon, as `-SysmonSource`. |
-| `hyperi_sysmon_use_builtin` | `false` | `true` turns on Windows' built-in Sysmon and uses it, as `-UseBuiltIn`. |
-| `hyperi_sysmon_accept_eula` | `false` | Must be `true`: accepts the Sysinternals licence terms for your organisation. |
-| `hyperi_sysmon_state` | `present` | `absent` uninstalls Sysmon and removes the folder. |
+Put each host in `windows` and in a group for each job it does. A group's profiles go in `hyperi_profiles_<group>`, and a host gets the lists of all its groups. They add up in any order and the highest level counts.
 
-The example inventory reaches hosts over OpenSSH, which Windows Server 2019 and later include. WinRM works too, with `ansible_connection: psrp`. The role skips its install task in check mode.
+```yaml
+# inventories/production/hosts.yml
+all:
+  children:
+    windows: { hosts: { web01.example.com: , db01.example.com: , dc01.example.com: } }
+    windows_collectors: { hosts: { wec01.example.com: } }
+    windows_gpo: { hosts: { dc01.example.com: } }
+    webservers: { hosts: { web01.example.com: } }
+    sqlservers: { hosts: { db01.example.com: } }
+```
+
+```yaml
+# inventories/production/group_vars/all.yml
+hyperi_profiles_all: [medium, tls-check]
+hyperi_windows_accept_eula: true
+hyperi_wef_gpo_collectors: [wec01.example.com]
+hyperi_ad_groups:
+  webservers: CORP\HyperI web
+  sqlservers: CORP\HyperI SQL
+# inventories/production/group_vars/webservers.yml
+hyperi_profiles_webservers: [web]
+# inventories/production/group_vars/sqlservers.yml
+hyperi_profiles_sqlservers: [mssql]
+```
+
+```console
+ansible-playbook -i inventories/production hyperi.windows.fleet --check
+ansible-playbook -i inventories/production hyperi.windows.fleet
+```
+
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first host that fails. A host that doesn't answer is named at the end and the run exits with an error.
+
+`-e hyperi_hosts=canary` runs it for another group. The [group policies](wef.md#setting-it-up) are made and never linked, because linking is your change control step.
+
+### Settings
+
+These have the same name and meaning in hyperi-agent and the Linux and macOS integrations:
+
+| Setting | Default | Does |
+|---|---|---|
+| `hyperi_profiles_<group>` | none, which is `medium` | Levels, overlays and services for a group's hosts |
+| `hyperi_leave_out` | `[]` | Overlays and services no host gets |
+| `hyperi_attack_labels` | `false` | Puts the MITRE ATT&CK technique in a Sysmon rule name |
+| `hyperi_noise_filter` | `true` | Leaves out the events the shared rules call noise |
+| `hyperi_noise_filter_except` | `[]` | Noise rules to turn off, by id |
+| `hyperi_tls_check_profile` | `cnsa2` | What `tls-check` compares with: a name or your own mapping |
+| `hyperi_forward` | `true` | `false` where hyperi-agent reports the TLS check |
+
+Two more are shared by the roles here:
+
+- `hyperi_ad_groups` names the AD group of each inventory group. The collector sends that group's events to it.
+- `hyperi_script_blocks` says whether PowerShell logs the text of every script and hosts send it, `true` or `false`. Left empty, `high` and `jump` do. A script can hold a password.
+
+Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
+
+The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match them to the inventory. It changes a group it made and no other. A host sees a new group after a restart.
+
+The collection reaches hosts over OpenSSH, which Windows Server 2019 and later include, with `ansible_connection: ssh` and `ansible_shell_type: cmd`. WinRM works too, with `ansible_connection: psrp`.
+
+An update is a newer collection and another run. A second run of the same one changes nothing.
 
 ## TLS check
 
-The [TLS check](tls.md) is a package of its own: the `tls` folder with `shared/compliance/compliance.json` copied into it, and your `profile.json` if you have one. Add `-ProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
+The [TLS check](tls.md) is a package of its own: the `tls` folder with `shared/compliance/compliance.json` copied into it, and your `profile.json` if you have one. Add `-TlsCheckProfilePath .\profile.json` to the install command for that one. The install and uninstall commands, run as SYSTEM:
 
 ```console
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-HyperiTlsCheck.ps1
@@ -106,8 +148,28 @@ Both exit 0 on success and 1 on a failure, with no restart. The install exits 1 
 $folder = 'C:\Program Files\HyperI\TlsCheck'
 $task = Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck -ErrorAction SilentlyContinue
 if ((Get-FileHash "$folder\Invoke-HyperiTlsCheck.ps1" -ErrorAction SilentlyContinue).Hash -eq '<hash>' -and
-    $task.State -in 'Ready', 'Running', 'Queued' -and $task.Actions.Arguments -like '*-ProfileName cnsa2 -IntervalSeconds 3600' -and
+    $task.State -in 'Ready', 'Running', 'Queued' -and $task.Actions.Arguments -like '*-TlsCheckProfile cnsa2 -IntervalSeconds 3600' -and
     -not (Test-Path "$folder\profile.json")) { 'Installed' }
 ```
 
-`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `$folder\profile.json` in place of the last test, or a changed profile isn't deployed. The Ansible role doesn't install the check.
+`(Get-FileHash .\Invoke-HyperiTlsCheck.ps1).Hash` prints the hash. With a profile of your own, compare the hash of `$folder\profile.json` in place of the last test, or a changed profile isn't deployed. In Ansible, `tls-check` in a group's profiles installs it.
+
+## Removing it
+
+Every part comes off again and puts back what it changed. A setting somebody has changed since stays, and the output names it. Take the parts off in this order:
+
+1. Unlink the group policies. Windows then takes their own settings off each host by itself.
+2. Run `New-HyperiWefGpo.ps1 -RemoveFromHosts` and link the policy it makes, `HyperI removal`, in their place. At its next start each host turns its event logs back, takes NETWORK SERVICE out of Event Log Readers and removes the Run key auditing and the TLS check.
+3. Once every host has restarted, unlink that one and run `New-HyperiWefGpo.ps1 -Uninstall`. It deletes the policies. Add `-AuditReplication`, `-AuditDirectoryChanges` and `-DomainControllerReaders` where you used them, and it undoes those in the domain.
+4. Run `Install-HyperiSysmon.ps1 -Uninstall` on each host.
+5. Run `Install-HyperiWecServer.ps1 -Uninstall` on each collector. The events in ForwardedEvents stay. While another subscription is left, the collector's services and firewall rules stay too.
+
+A Linux collector's account goes with `New-HyperiCollectorIdentity.ps1 -Uninstall -CollectorFqdn <name>`.
+
+With Ansible, unlink the group policies and run this once. It does the rest on every host it reaches, and then you can take the hosts out of the inventory:
+
+```console
+ansible-playbook -i inventories/production hyperi.windows.fleet -e hyperi_windows_state=absent -e hyperi_wec_server_state=absent -e hyperi_wef_gpo_state=absent
+```
+
+AD groups that `hyperi_wef_gpo_fill_ad_groups` made stay, as something else may use them by then.

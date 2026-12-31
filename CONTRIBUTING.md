@@ -64,15 +64,16 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 
 | Path | Holds |
 |---|---|
-| `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall`, DNS tiers and overlays |
-| `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
+| `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall` and how overlays join a level |
+| `sysmon/hyperi-sysmon-*.xml`, `sysmon/overlays/`, `*/hyperi-profiles.json` | Generated configs. Never edit them by hand |
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.yaml`, `sysmon/attack.csv`, `sysmon/sources.yaml` | What the configs are built from, which module each level takes, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
 | `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from the hyperi-agent release or commit that `shared/pin.json` names. Never edit them here |
 | `scripts/regenerate-shared.sh` | Writes the WEF files, the Sysmon configs and the TLS check's hash from `shared/` |
-| `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
+| `ansible/` | The `hyperi.windows` collection. `test/collection_build.py` builds it |
+| `test/domain/` | Tests on a real domain, in VMs on a GitHub runner |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
 
 ### Commands that test a change
@@ -82,7 +83,8 @@ cd test
 uv run --locked python sysmon_build.py render
 uv run --locked --group lint pytest -q
 uv run --locked --group lint ruff check .
-cd .. && uv run --project test --locked --group lint ansible-lint
+cd .. && uv run --project test --locked --group lint python test/collection_build.py --folder <folder>/ansible_collections/hyperi/windows
+env ANSIBLE_COLLECTIONS_PATH=<folder> uv run --project test --locked --group lint ansible-lint
 ```
 
 `render` after a change to anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. After a change in `shared/`, run `scripts/regenerate-shared.sh`. Where `shared/rules/workflow/shared-files.yml` changed, copy it into `.github/workflows/` too.

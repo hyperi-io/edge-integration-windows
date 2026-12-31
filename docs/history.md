@@ -17,15 +17,54 @@ Where each 2.x part went:
 
 | In HyperCollector 2.x | Here | Status |
 |---|---|---|
-| WEF event selections, default and basic | The low, medium and high levels and the overlays in `wef/`, with domain controller auditing added | Migrated |
+| WEF event selections, default and basic | The low, medium and high levels and each server's list in `wef/`, with domain controller auditing added | Migrated |
 | Advanced audit policy CSV | `wef/hyperi-windows-audit-policy.csv` | Migrated |
-| Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron, the ACSC and the 2.x config, plus DNS tiers and overlays. See [Sysmon](sysmon.md) | Migrated |
+| Sysmon config `hs-sysmon.xml` | Three levels merged from sysmon-modular, Nextron, the ACSC and the 2.x config, plus overlays. See [Sysmon](sysmon.md) | Migrated |
 | Sysmon deploy script and bundled `Sysmon64.exe` | `sysmon/Install-HyperiSysmon.ps1`, which downloads Sysmon from Microsoft and never ships it, deployed by Configuration Manager, Intune or Ansible. See [Deploying](deploying.md) | Migrated |
 | WEF procedure (PDF): the audit and WEF client group policies | `wef/New-HyperiWefGpo.ps1` and the setup window, and [Setting up WEF by hand](wef-manual.md) in place of the PDF | Migrated, lab test pending |
 | WEF procedure (PDF): building a Windows WEC server | EdgeStream Hub is the WEF collector | Replaced |
 | NXLog CE on a WEC server | Goes with the WEC server | Replaced |
 | NXLog CE on a standalone host | A route to the hub for hosts outside a domain: WEF over TLS, or hyperi-agent | Open |
 | Beats installer | None. The installer is specific to HyperSec's hosted service, and the hub takes Beats a site already runs | Not migrating |
+
+## Endpoint alignment
+
+hyperi-agent and the Linux, macOS and Windows integrations each grew by themselves, some over years and with different teams. So one setting had up to four names. Endpoint alignment gives them the same settings, words and labels, and hyperi-agent keeps the shared lists. The old names here are gone, with no aliases:
+
+| Script | Was | Now |
+|---|---|---|
+| Sysmon | `-ConfigPath` with a level's file | `-Profiles low`, `medium` or `high` |
+| Sysmon | `-Overlay dc`, `webserver`, `sql` | `-Profiles directory`, `web`, `database` |
+| Sysmon | `-DnsTier full` | `-Profiles dns-lookups` |
+| Sysmon | `-DnsTier targeted`, `standard` | What low and medium log |
+| Sysmon | `-AttackLabels on`, `off` | `-AttackLabels true`, `false` |
+| Collector | `-Level` | `-Profiles` |
+| Collector | `-DnsServerGroup <group>` | `-ProfileGroups 'dns-server=<group>'` |
+| Collector | `-WebServerGroup <group>` | `-ProfileGroups 'iis=<group>'` |
+| Collector | `-SqlServerGroup <group>` | `-ProfileGroups 'mssql=<group>'` |
+| Collector | `-NoiseFilter On`, `Off` | `-NoiseFilter true`, `false` |
+| Collector, GPOs | `-TlsCheck` | `-Profiles tls-check` |
+| GPOs | `-TlsProfileName`, `-TlsProfilePath` | `-TlsCheckProfile`, `-TlsCheckProfilePath` |
+| TLS check | `-ProfileName`, `-ProfilePath` | `-TlsCheckProfile`, `-TlsCheckProfilePath` |
+| Collector identity | `-Remove` | `-Uninstall` |
+
+The subscriptions `hyperi-wef-dc`, `-webserver`, `-sql` and `-tls` are now named after the profile, such as `hyperi-wef-iis`. A run of the collector script removes the old ones.
+
+The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.windows` collection](deploying.md#ansible):
+
+| Was | Now |
+|---|---|
+| `hyperi_sysmon_level`, `_overlays`, `_dns_tier` | `hyperi_profiles_<group>` |
+| `hyperi_sysmon_attack_labels` | `hyperi_attack_labels` |
+| `hyperi_sysmon_accept_eula` | `hyperi_windows_accept_eula` |
+| `hyperi_sysmon_source` | `hyperi_windows_sysmon_source` |
+| `hyperi_sysmon_use_builtin` | `hyperi_windows_use_builtin` |
+| `hyperi_sysmon_state`, `_dest` | `hyperi_windows_state`, `_dest` |
+
+Two things work differently as well:
+
+- No installer remembers a choice. The ATT&CK labels and the noise filter are what the run asks for, so the command or the inventory says what a host has.
+- Removing any part puts back what it changed, see [Removing it](deploying.md#removing-it).
 
 ## Version trail
 

@@ -4,7 +4,7 @@
 
 Note: every tab that changes something has **Preview only** ticked when it opens. A preview shows what would change and changes nothing. Untick it to apply.
 
-Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an OU is your change-board step, outside the app.
+Note: the GPO tab creates the GPOs unlinked, two by default and a third with `tls-check`. Linking them to an OU is your change-board step, outside the app.
 
 ## Steps
 
@@ -18,7 +18,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Collector choice and prerequisites](images/setup-app/windows-header.png)
 
-3. On **Windows collector**, tick the collector servers, or type their names. Pick the event level, see [Delivery and format](wef-events.md#delivery-and-format), and the ForwardedEvents log size. Leave **DNS server group** empty unless some DNS servers aren't domain controllers, see [DNS servers](wef-servers.md#dns-servers). To collect the hourly [TLS check](tls.md), tick the last switch on every run, as a run without it removes that subscription.
+3. On **Windows collector**, tick the collector servers, or type their names. **Every host sends** takes a level, see [Delivery and format](wef-events.md#delivery-and-format), and `tls-check` for the hourly [TLS check](tls.md). **AD groups that send more** takes [each kind of server](wef-servers.md) and its group. Give all of them on every run, as a run without one removes its subscription.
 
    ![Windows collector tab](images/setup-app/1-windows-windows-collector-fields.png)
 
@@ -26,7 +26,7 @@ Note: the GPO tab creates the GPOs unlinked, two by default. Linking them to an 
 
    ![Windows collector output](images/setup-app/1-windows-windows-collector-output.png)
 
-5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers. **Add a third GPO that reports each host's TLS settings hourly** creates the GPO for the TLS check, with its default profile. Where the first two GPOs exist, or for a profile of your own, [run the script](tls.md#install-it) instead.
+5. On **Group policy**, choose the collector. **Sets** shows the subscription manager value the client GPO will carry. Tick the domain controller switches if the GPOs will reach domain controllers. In **Profiles**, `tls-check` adds the GPO for the TLS check with its default profile. Where the first two GPOs exist, or for a profile of your own, [run the script](tls.md#install-it) instead.
 
    ![Group policy tab](images/setup-app/2-windows-group-policy-fields.png)
 

@@ -42,8 +42,8 @@ It returns `Action` `Installed` and `LastResult` 0. The log then holds the first
 
 | Parameter | Does |
 |---|---|
-| `-ProfileName` | `cnsa2`, the default, or `cnsa2-strict` |
-| `-ProfilePath` | A profile of your own, in place of `-ProfileName` |
+| `-TlsCheckProfile` | `cnsa2`, the default, or `cnsa2-strict` |
+| `-TlsCheckProfilePath` | A profile of your own, in place of `-TlsCheckProfile` |
 | `-IntervalMinutes` | How often it runs, 5 to 60. The default is 60 and the GPO always books that |
 | `-Uninstall` | Removes the task, its account, files, results and log |
 | `-WhatIf` | Shows what it would do |
@@ -51,14 +51,14 @@ It returns `Action` `Installed` and `LastResult` 0. The log then holds the first
 For a domain, create a GPO that runs the installer at startup:
 
 ```powershell
-..\wef\New-HyperiWefGpo.ps1 -TlsCheck
+..\wef\New-HyperiWefGpo.ps1 -Profiles tls-check
 ```
 
-`-TlsProfileName` picks the other built-in profile, and `-TlsProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run `Unblock-File` on the release's two `tls` scripts and `compliance.json`, then copy them over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+`-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run `Unblock-File` on the release's two `tls` scripts and `compliance.json`, then copy them over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
-To remove it, unlink the GPO first, as a startup puts the check back. Then run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder on each host. Windows holds the account's user folder until a restart. Run the uninstall again after one to delete it.
+To remove it, unlink the GPO first, as a startup puts the check back. The [removal GPO](deploying.md#removing-it) then takes it off each host. On one host, run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. Windows holds the account's user folder until a restart. Run the uninstall again after one to delete it.
 
-To see every result for a host, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-ProfileName cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
+To see every result for a host, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-TlsCheckProfile cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
 
 ## What it reads
 
@@ -108,7 +108,7 @@ The log has three kinds of record:
 
 Between daily runs an unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout of [record.schema.json](../shared/compliance/schema/record.schema.json). `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver how often to expect a summary. Alert after a few missed ones, as a host with the check removed sends no more records.
 
-To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
+To collect the log, name `tls-check` in `-Profiles` on every run of `Install-HyperiWecServer.ps1`, beside the level the collector has. It adds a subscription of its own, `hyperi-wef-tls-check`. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-tls-check.xml`.
 
 ## What stops misuse
 

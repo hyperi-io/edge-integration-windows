@@ -13,23 +13,23 @@ Sysmon drops an event that matches an exclusion, and malware picks its own file 
 
 Three more stay although any program can match them:
 
-- a DNS name whose owner is trusted, and in the `standard` tier reverse lookups, both covered below
+- a DNS name whose owner is trusted, and at medium reverse lookups, both covered below
 - a process opened with one of four access masks that can only query it or wait for it to end
 - a registry key being created, as the value set in it is logged. Keys that work empty are logged: `MiniNt`, which stops the event log, and those that register an AMSI, credential or pre-logon provider, a browser helper object, an Internet Explorer bar or a shell handler such as a context menu
 
 `test_no_exclusion_is_loose` fails on an exclusion with none of these. Where an upstream module has one, a copy in `sysmon/modules/` (most are named `*_pinned.xml`) pins it to an install path, or the module isn't used. None of the exclusions the HyperCollector 2.x config added are here, as they trusted something an attacker can set.
 
-[LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level or DNS tier, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
+[LOLBAS](https://lolbas-project.github.io/) lists signed Windows binaries attackers run, because they ship with Windows or common software. An exclusion that trusts one by image, at a path LOLBAS documents, hides the activity it is listed for. `test_no_exclusion_trusts_a_lolbas_binary` fails on any such exclusion at any level, image loads of its libraries such as `comsvcs.dll` included. LOLBAS is GPL-3.0, so the test reads it at a pinned commit and nothing of it is copied in. It is why the Defender exclusion is a copy without `MpCmdRun.exe`, `ConfigSecurityPolicy.exe` and `OfflineScannerShell.exe`, and why `conhost.exe` is excluded for its exact normal command line and nothing else.
 
 ## What is logged in full
 
 Some events are cheaper to log whole than to filter well. Every driver load (event 6) is logged with its hashes, and so is every `.sys` file written (event 29). Known-bad drivers are matched against [LOLDrivers](https://www.loldrivers.io/) downstream, in the hub or SIEM, which also catches a driver written before LOLDrivers listed it. Hashes are md5, sha256 and IMPHASH.
 
-Raw disk reads (event 9) cost CPU on a busy disk, so high and the `dc` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
+Raw disk reads (event 9) cost CPU on a busy disk, so high and the `directory` overlay log them and low and medium do not. A copy of `ntds.dit` read through the raw volume shows up as one.
 
-DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. The `standard` tier excludes reverse lookups for their volume, so DNS tunnelling through a reverse zone an attacker owns needs `full`, or a program `targeted` names. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
+DNS exclusions are for names an attacker can't use: OCSP and CRL hosts, the local machine and Windows' connectivity check (`msftncsi.com`). An exclusion of one program's lookups names it at its install path, as for Defender for Endpoint. Medium excludes reverse lookups for their volume, so DNS tunnelling through a reverse zone an attacker owns needs `high` or the `dns-lookups` overlay. Lookups of other Microsoft names, Office 365, CDNs and advertising stay logged, because attackers host payloads and command channels there too.
 
-Overlays add, never remove. An overlay's include rules join a level's include filter for that event, ahead of its rules, where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs that event in full, which is how `dc` turns on raw disk reads. Any exclusion rule fails the build. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
+Overlays add, never remove. An overlay's include rules join a level's include filter for that event, where the level has one. Where the level logs the event in full, an include filter would narrow it to the overlay's rules, so none is added. An empty exclude in an overlay logs that event in full, which is how `directory` turns on raw disk reads. An exclude with rules takes the place of the level's filters, which is how `dns-lookups` logs what high does. Each overlay is built once a level, as low has event 29 off and an overlay logs an executable there as a file create. `compose()` in `test/sysmon_build.py` and `Add-Overlay` in the installer apply the same rules.
 
 DCSync is a directory replication request, logged as Security event 4662 when Directory Service Access auditing is on. That belongs in the WEF event selection.
 
@@ -37,7 +37,7 @@ DCSync is a directory replication request, logged as Security event 4662 when Di
 
 Sysmon tags an event with the `RuleName` of the first include rule that matches it. Medium and high log every process start through a catch-all, `1_process_creation/include_every_process.xml`. Merged ahead of the tagged rules, it would match first and every process start would lose its tag. `CATCH_ALL` in `test/sysmon_build.py` merges it last with the other broad rules, such as every named pipe, any file in the Windows folder and any start of a shell. `whoami.exe` then keeps its T1033 tag at every level, which a fire test checks.
 
-`FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any other use of `reg.exe`. The rules on the event log's and security services' keys come before the one on any `Start` value, which keeps their T1685 tags. An overlay's rules go ahead of the level's. A program `w3wp.exe` starts is then tagged as a web shell's.
+`FIRST` merges the rules that name one technique ahead of the broad ones, such as `reg save` of the SAM hive (T1003.002) before any other use of `reg.exe`. The rules on the event log's and security services' keys come before the one on any `Start` value, which keeps their T1685 tags. An overlay's rule with a technique goes ahead of the level's, so a program `w3wp.exe` starts is tagged as a web shell's. One without a technique goes last and hides no other's name.
 
 Sysmon also takes a name from a condition that matched when the rest of its rule didn't. So the build puts an `and` rule's name on its last condition, which `test_a_half_matched_rule_names_no_event` checks.
 
