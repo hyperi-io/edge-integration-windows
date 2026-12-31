@@ -68,17 +68,29 @@
   hosts: member_servers
   gather_facts: false
   tasks:
-    - name: Join the domain
-      ansible.windows.win_powershell:
-        error_action: stop
-        script: |
-          param([string]$Password)
-          $secure = ConvertTo-SecureString -String $Password -AsPlainText -Force
-          $credential = New-Object Management.Automation.PSCredential('CORP\Administrator', $secure)
-          Add-Computer -DomainName corp.example.com -OUPath 'OU=Servers,DC=corp,DC=example,DC=com' -Credential $credential -Force
-        parameters:
-          Password: "{{ ansible_become_password }}"
-      no_log: true
+    - name: Join the domain, or show what Windows logged about it
+      block:
+        - name: Join the domain
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              param([string]$Password)
+              $secure = ConvertTo-SecureString -String $Password -AsPlainText -Force
+              $credential = New-Object Management.Automation.PSCredential('CORP\Administrator', $secure)
+              Add-Computer -DomainName corp.example.com -OUPath 'OU=Servers,DC=corp,DC=example,DC=com' -Credential $credential -Force
+            parameters:
+              Password: "{{ ansible_become_password }}"
+          no_log: true
+      rescue:
+        - name: Read the join's log
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: Get-Content -LiteralPath C:\Windows\debug\NetSetup.LOG -Tail 60
+          register: arrival_join
+
+        - name: Fail with it
+          ansible.builtin.fail:
+            msg: "{{ arrival_join.output }}"
 
     - name: Restart into the domain
       ansible.windows.win_reboot:
