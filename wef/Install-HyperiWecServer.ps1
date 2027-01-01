@@ -398,8 +398,8 @@ $configure = {
     $listener = @(Get-HttpListener)
     $noted = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' -ErrorAction SilentlyContinue
     $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
-    # A run killed in quick config noted what was there before it, and nothing after.
-    $halted = $noted -and $noted.GetValue('WinRM') -and $noted.GetValue('LocalAccountTokenFilterPolicy') -and -not ($notes -and $notes.GetValue('WinRM'))
+    # A run killed in quick config left its mark, and what was there before the first one is noted.
+    $halted = $noted -and $noted.GetValue('Quick config')
     if ($listener -and $winrm.Status -eq 'Running' -and -not $halted) { Format-Step 'WinRM listener' 'Unchanged' }
     else {
         if (-not $Preview) {
@@ -420,8 +420,9 @@ $configure = {
                 Save-Note Before 'WinRM listener' $listener
                 Save-Note Before 'WinRM rules' $rulesOn
                 Save-Note Before 'LocalAccountTokenFilterPolicy' $(if ($null -eq $filter) { 'None' } else { "$filter" })
-                # Last, as it says the others are there.
                 Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
+                # Last, as it says the others are there.
+                Save-Note Before 'Quick config' 'Started'
             }
             # Client Windows refuses quick config while any network is Public. The firewall rules below are set per profile.
             try { Set-WSManQuickConfig -Force -SkipNetworkProfileCheck | Out-Null }
@@ -434,6 +435,7 @@ $configure = {
                 Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
                 Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
                 Save-Note After 'WinRM listener' @(Get-HttpListener | Where-Object { $listener -notcontains $_ -or $mine -contains $_ })
+                Remove-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' -Name 'Quick config'
             }
         }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
@@ -710,7 +712,7 @@ $remove = {
             }
             if ($before.ContainsKey('WinRM')) {
                 $type, $status, $listened = $before['WinRM']
-                if ($before.ContainsKey('LocalAccountTokenFilterPolicy') -and -not $after.ContainsKey('WinRM')) {
+                if ($before.ContainsKey('Quick config')) {
                     # The setup was killed in quick config, so what is new since is its own.
                     $after['WinRM listener'] = @(Get-HttpListener | Where-Object { $before['WinRM listener'] -notcontains $_ })
                     Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { $before['WinRM rules'] -notcontains $_.Name } | ForEach-Object { $after["Firewall rule $($_.Name)"] = 'True' }

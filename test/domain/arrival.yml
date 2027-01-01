@@ -166,8 +166,8 @@
             error_action: stop
             script: |
               $deadline = (Get-Date).AddMinutes(10)
-              # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
-              $wanted = 'hyperi-wef', 'windows'
+              # The Windows collector's subscriptions and dfe-receiver's. Windows doesn't write an event 104 for every contact.
+              $wanted = 'hyperi-wef', 'hyperi-wef-developer', 'windows'
               $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
               while ($true) {
                   $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })

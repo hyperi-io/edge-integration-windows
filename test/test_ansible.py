@@ -717,19 +717,27 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
     (modules / "win_powershell.py").write_text(NO_POWERSHELL, encoding="utf-8")
     source = tmp_path / "Sysmon.zip"
     source.write_text("first", encoding="utf-8")
-    sysmon = {"name": "hyperi.windows.hyperi_windows", "tasks_from": "sysmon"}
+    role = {"name": "hyperi.windows.hyperi_windows"}
+    sysmon = {"ansible.builtin.include_role": {**role, "tasks_from": "sysmon"}}
+    # As the role's main tasks have them, and the host that goes last has no Sysmon.
+    sysmon["when"] = "hyperi_windows_sysmon | default(true)"
+    downloads = {"ansible.builtin.include_role": {**role, "tasks_from": "downloads"}}
     folder = "{{ hostvars.localhost.hyperi_windows_sysmon_made }}"
     tasks = [
-        {"ansible.builtin.include_role": sysmon},
+        sysmon,
+        downloads,
         {"ansible.builtin.copy": {"content": "second", "dest": str(source)}},
         {"ansible.builtin.debug": {"msg": f"FOLDER {folder} END"}},
     ]
     play = {"hosts": "all", "gather_facts": False, "serial": 1, "tasks": tasks}
+    # Not the order Ansible lists the play's hosts in.
+    play["order"] = "reverse_inventory"
     (tmp_path / "play.yml").write_text(json.dumps([play]), encoding="utf-8")
     hosts = {
         name: {
             "ansible_connection": "local",
             "hyperi_windows_dest": str(tmp_path / name),
+            "hyperi_windows_sysmon": name != "a",
         }
         for name in ("a", "b", "c")
     }
@@ -742,8 +750,8 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
     url = f"hyperi_windows_sysmon_url={source.as_uri()}"
     code, output = ansible(core, tmp_path, tmp_path, "play.yml", "-e", url)
     assert code == 0, output
-    got = [tmp_path / f"{name}\\sysmon\\Sysmon.zip" for name in hosts]
-    assert [path.read_text(encoding="utf-8") for path in got] == ["first"] * 3
+    got = [tmp_path / f"{name}\\sysmon\\Sysmon.zip" for name in ("b", "c")]
+    assert [path.read_text(encoding="utf-8") for path in got] == ["first"] * 2
     used = set(re.findall(r"FOLDER (\S+) END", output))
     assert len(used) == 1
     assert not Path(used.pop()).exists()

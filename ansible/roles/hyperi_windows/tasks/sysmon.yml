@@ -11,7 +11,7 @@
   ansible.builtin.set_fact:
     hyperi_windows_sysmon_url: >-
       {{ hyperi_windows_sysmon_source if not hyperi_windows_absent | bool and not hyperi_windows_use_built_in | bool
-         and hyperi_windows_sysmon_source is match('https://') else '' }}
+         and hyperi_windows_sysmon_source is match('https://', ignorecase=true) else '' }}
 
 - name: Download each Sysmon once, for every host
   delegate_to: localhost
@@ -20,7 +20,7 @@
   check_mode: false
   vars:
     hyperi_windows_sysmon_urls: >-
-      {{ ansible_play_batch | map('extract', hostvars, 'hyperi_windows_sysmon_url') | select('defined') | select | unique }}
+      {{ ansible_play_batch | map('extract', hostvars, 'hyperi_windows_sysmon_url') | select('defined') | select | unique(case_sensitive=true) }}
     ansible_connection: local
     ansible_shell_type: sh
     ansible_become: false
@@ -58,21 +58,6 @@
     dest: "{{ hyperi_windows_dest }}\\sysmon\\Sysmon.zip"
   register: hyperi_windows_zip_copied
   when: hyperi_windows_sysmon_url | length > 0
-
-- name: Delete the downloads after the last batch
-  ansible.builtin.file:
-    path: "{{ hyperi_windows_sysmon_folder }}"
-    state: absent
-  delegate_to: localhost
-  run_once: true
-  check_mode: false
-  changed_when: false
-  when: hyperi_windows_sysmon_folder is directory and ansible_play_hosts | last in ansible_play_batch
-  vars:
-    ansible_connection: local
-    ansible_shell_type: sh
-    ansible_become: false
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
 
 - name: Install, update or uninstall Sysmon
   ansible.windows.win_powershell:

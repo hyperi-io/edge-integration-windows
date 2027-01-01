@@ -54,12 +54,12 @@ function Invoke-AuditPol {
     if ($LASTEXITCODE) { throw "auditpol.exe $($ArgumentList[0]) exited $LASTEXITCODE. $output" }
 }
 
-function Test-Auditing {
-    # By the numbers in a backup, as auditpol's words are in the host's language.
+function Get-Audited {
+    # The subcategories this host audits, by the numbers in a backup, as auditpol's words are in the host's language.
     $file = Join-Path ([IO.Path]::GetTempPath()) "hyperi-audit-$([guid]::NewGuid().ToString('N')).csv"
     try {
         Invoke-AuditPol '/backup', "/file:$file"
-        return [bool](Select-String -LiteralPath $file -Pattern '\{[0-9a-fA-F-]{36}\},[^,]*,[^,]*,[1-3]\s*$' -Quiet)
+        return Select-String -LiteralPath $file -Pattern '(\{[0-9a-fA-F-]{36}\}),[^,]*,[^,]*,[1-3]\s*$' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     }
     finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue -WhatIf:$false }
 }
@@ -71,10 +71,12 @@ function Reset-AuditPolicy {
     $mark = $machine.OpenSubKey($PolicyKey)
     $halted = $mark -and $mark.GetValue('Restoring')
     if ($mark) { $mark.Dispose() }
-    if (-not $halted -and (Test-Auditing)) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
-    if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
     $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
     $one = @($Success) + @(if ($server) { $ServerSuccess })
+    # Somebody else's, where that run can't have set it.
+    $theirs = @(Get-Audited | Where-Object { -not $halted -or ($one + $Both) -notcontains $_ })
+    if ($theirs.Count) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
+    if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
     $mark = $machine.CreateSubKey($PolicyKey)
     try {
         $mark.SetValue('Restoring', 1)

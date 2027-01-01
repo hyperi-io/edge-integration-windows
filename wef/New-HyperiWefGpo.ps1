@@ -453,7 +453,9 @@ if ($Uninstall) {
 $plans = [ordered]@{}
 if ($wef) {
     # Each policy marks its hosts under HyperI, for the script that puts a host back.
-    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1'
+    $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1',
+    # A host that read login files before takes its daily task off where this is 0.
+    "MACHINE\Software\HyperI\AuditPolicy\LoginFileReads=4,$([int][bool]$LoginFileReads)"
     $audits = @(if ($asked -contains 'compliance') { 'compliance' }) + @(if ($LoginFileReads) { 'login-files' })
     $auditScripts = @('Set-HyperiRunKeyAudit.ps1') + @(if ($LoginFileReads) { 'Set-HyperiLoginFileAudit.ps1' })
     $auditLines = for ($i = 0; $i -lt $auditScripts.Count; $i++) { "${i}CmdLine=$($auditScripts[$i])"; "${i}Parameters=" }

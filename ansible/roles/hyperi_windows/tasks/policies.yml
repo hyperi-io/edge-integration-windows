@@ -27,7 +27,7 @@
       Mark: "{{ item.marks }}"
       Settings: { Uninstall: true }
   loop:
-    - { script: Set-HyperiLoginFileAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\LoginFileAudit'] }
+    - { script: Set-HyperiLoginFileAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\LoginFileAudit', 'C:\Program Files\HyperI\LoginFileAudit'] }
     - { script: Set-HyperiRunKeyAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\AuditPolicy', 'HKLM:\SOFTWARE\HyperI\RunKeyAudit'] }
     - { script: Set-HyperiWefHost.ps1, marks: ['HKLM:\SOFTWARE\HyperI\WefPolicy', 'HKLM:\SOFTWARE\HyperI\WefHost'] }
   loop_control:

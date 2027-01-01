@@ -8,17 +8,20 @@ so that Security event 4663 names the program that read it once the audit policy
 Only the audit entry changes, never who can open the file.
 
 It books itself daily as the system, for new people and files, from C:\Program Files\HyperI\LoginFileAudit.
-The audit policy GPO made with -LoginFileReads runs it at startup. A second run changes only what differs.
+The audit policy GPO made with -LoginFileReads runs it at startup. Once that policy no longer asks for it, the
+daily run takes everything off again. A second run changes only what differs.
 HKLM\SOFTWARE\HyperI\LoginFileAudit notes each file it changed. Needs administrator rights.
 
-People control these folders, so each file is opened once and everything is done by that handle. A link, a file
-with a second name and anything that isn't where it was asked for are left out, and the output names them.
+People control these folders, so each file is opened once and everything is done by that handle. Windows is told to
+follow no link on the way, as one to another computer would have this host sign in there. A link and a file with a
+second name are left out, and the output names them.
 
 .PARAMETER FilesOnly
 Look at the files and book nothing, which is what the daily task does.
 
 .PARAMETER Uninstall
-Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays.
+Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays, and
+so does one that somebody has changed since.
 
 .EXAMPLE
 .\Set-HyperiLoginFileAudit.ps1
@@ -69,16 +72,23 @@ $LoginFiles = @(
     'AppData\Roaming\terraform.d\credentials.tfrc.json'
 )
 $StateKey = 'SOFTWARE\HyperI\LoginFileAudit'
+# The audit policy GPO says here whether it asks for this.
+$PolicyKey = 'SOFTWARE\HyperI\AuditPolicy'
 $ProgramFolder = Join-Path $env:ProgramFiles 'HyperI\LoginFileAudit'
 $ScriptName = 'Set-HyperiLoginFileAudit.ps1'
 $TaskFolder = '\HyperI'
 $TaskName = 'LoginFileAudit'
-# Task Scheduler's own numbers: create or update, and log on as the system.
+# Task Scheduler's own numbers: create or update, log on as the system, and a daily trigger.
 $CreateOrUpdate = 6
 $LogonServiceAccount = 5
+$DailyTrigger = 2
 $NotThere = 0x80070002, 0x80070003
-# Windows' own: a file, or a folder on the way to it, isn't there.
+# Windows' own: a file, or a folder on the way to it, isn't there, and a link is on the way.
 $FileNotFound = 2, 3
+$LinkOnTheWay = 4395
+$access = 'O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+
+if ($Uninstall -and -not (Test-Path -LiteralPath "HKLM:\$StateKey") -and -not (Test-Path -LiteralPath $ProgramFolder)) { return }
 
 $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
 $rule = New-Object Security.AccessControl.FileSystemAuditRule($everyone, 'ReadData', 'None', 'None', 'Success')
@@ -95,10 +105,14 @@ namespace HyperI
     // .NET can only reach a file's audit list by its path, which can lead elsewhere a moment later.
     public sealed class AuditedFile : IDisposable
     {
-        const uint AccessSystemSecurity = 0x01000000, ShareAll = 7, OpenExisting = 3, SaclInformation = 8;
-        const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+        const uint AccessSystemSecurity = 0x01000000, Synchronize = 0x00100000, ReadAttributes = 0x80;
+        const uint ShareAll = 7, OpenExisting = 3, SaclInformation = 8, BackupSemantics = 0x02000000;
+        // For NtOpenFile: wait for each call, don't wait for a lock's owner, and open a link itself.
+        const uint OpenOptions = 0x20 | 0x100 | 0x4000 | 0x00200000;
+        const uint CaseInsensitive = 0x40, DontReparse = 0x1000;
         const uint DirectoryOrLink = 0x10 | 0x400;
-        const int InsufficientBuffer = 122;
+        const int InsufficientBuffer = 122, LinkOnTheWay = 4395;
+        const uint ReparsePointEncountered = 0xC000050B;
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct FileInformation
@@ -111,6 +125,19 @@ namespace HyperI
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct Privilege { public uint Count; public long Id; public uint Attributes; }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct Name { public ushort Length, Size; public IntPtr Text; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Place { public int Length; public IntPtr Folder, Name; public uint Attributes; public IntPtr Security, Quality; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Outcome { public IntPtr Status, Information; }
+
+        [DllImport("ntdll.dll")]
+        static extern uint NtOpenFile(out SafeFileHandle file, uint access, ref Place place, out Outcome outcome, uint share, uint options);
+        [DllImport("ntdll.dll")]
+        static extern int RtlNtStatusToDosError(uint status);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
         static extern SafeFileHandle CreateFileW(string path, uint access, uint share, IntPtr security, uint how, uint flags, IntPtr template);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, ExactSpelling = true)]
@@ -134,27 +161,63 @@ namespace HyperI
 
         readonly SafeFileHandle handle;
         public readonly string Path;
+        // Which file on which disk, whatever its name.
+        public readonly string Id;
         public readonly uint Links;
-        public readonly bool IsPlain;
+        public readonly bool IsPlain, IsFolder;
 
         // With `follow` a link in the path is followed, for a folder that administrators alone can replace.
         public AuditedFile(string path, bool follow)
         {
-            uint flags = BackupSemantics | (follow ? 0 : OpenReparsePoint);
-            handle = CreateFileW(path, AccessSystemSecurity, ShareAll, IntPtr.Zero, OpenExisting, flags, IntPtr.Zero);
-            if (handle.IsInvalid) throw new Win32Exception();
+            handle = follow ? Follow(path) : Open(path);
             try
             {
                 FileInformation information;
                 if (!GetFileInformationByHandle(handle, out information)) throw new Win32Exception();
+                Id = String.Format("{0:x8}:{1:x8}{2:x8}", information.Volume, information.IndexHigh, information.IndexLow);
                 Links = information.Links;
                 IsPlain = (information.Attributes & DirectoryOrLink) == 0;
+                IsFolder = (information.Attributes & DirectoryOrLink) == 0x10;
                 var text = new StringBuilder(32768);
                 uint length = GetFinalPathNameByHandleW(handle, text, (uint)text.Capacity, 0);
                 if (length == 0 || length >= text.Capacity) throw new Win32Exception();
                 Path = text.ToString();
             }
             catch { handle.Dispose(); throw; }
+        }
+
+        static SafeFileHandle Follow(string path)
+        {
+            SafeFileHandle found = CreateFileW(path, ReadAttributes, ShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero);
+            if (found.IsInvalid) throw new Win32Exception();
+            return found;
+        }
+
+        // From the disk's own folder, \\?\C:\, as Windows refuses links only below a folder it was given.
+        static SafeFileHandle Open(string path)
+        {
+            string below = path.Substring(7);
+            IntPtr text = Marshal.StringToHGlobalUni(below), name = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(Name)));
+            try
+            {
+                var size = (ushort)(below.Length * 2);
+                Marshal.StructureToPtr(new Name { Length = size, Size = size, Text = text }, name, false);
+                using (SafeFileHandle disk = Follow(path.Substring(0, 7)))
+                {
+                    var place = new Place { Length = Marshal.SizeOf(typeof(Place)), Folder = disk.DangerousGetHandle(), Name = name, Attributes = CaseInsensitive | DontReparse };
+                    SafeFileHandle found;
+                    Outcome outcome;
+                    uint status = NtOpenFile(out found, AccessSystemSecurity | Synchronize | ReadAttributes, ref place, out outcome, ShareAll, OpenOptions);
+                    if (status == ReparsePointEncountered) throw new Win32Exception(LinkOnTheWay);
+                    if (status >= 0x80000000) throw new Win32Exception(RtlNtStatusToDosError(status));
+                    return found;
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+                Marshal.FreeHGlobal(text);
+            }
         }
 
         public byte[] Read()
@@ -203,52 +266,130 @@ function New-Result {
     [pscustomobject]@{ Step = $Step; Action = $Action; Detail = $Detail }
 }
 
+function Test-FixedDisk {
+    param([string]$Path)
+    $Path -match '^[A-Za-z]:\\' -and (New-Object IO.DriveInfo($Path.Substring(0, 1))).DriveType -eq 'Fixed'
+}
+
 function Get-ProfileFolder {
-    # Each person's profile, as Windows itself names it. Only an administrator can put a link in its place.
+    # Each person's profile, or a result that says why one is left out.
     $list = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList')
     try {
         foreach ($sid in $list.GetSubKeyNames() -match '^S-1-(5-21|12-1)-[\d-]+$') {
             $key = $list.OpenSubKey($sid)
-            try { $path = [string]$key.GetValue('ProfileImagePath') } finally { $key.Dispose() }
+            try { $path = ([string]$key.GetValue('ProfileImagePath')).TrimEnd('\') } finally { $key.Dispose() }
             if (-not $path) { continue }
-            try { $folder = New-Object HyperI.AuditedFile($path, $true) } catch { continue }
-            $real = $folder.Path
-            $folder.Dispose()
-            if ($real -match '^\\\\\?\\([A-Za-z]:)\\' -and (New-Object IO.DriveInfo($Matches[1])).DriveType -eq 'Fixed') { $real }
+            if (-not (Test-FixedDisk $path)) { New-Result $path 'LeftOut' 'It is not on a disk of this computer'; continue }
+            try {
+                # An administrator can have moved the folder that holds the profiles.
+                $above = New-Object HyperI.AuditedFile("\\?\$([IO.Path]::GetDirectoryName($path))", $true)
+                $above.Dispose()
+                $real = Join-Path $above.Path.Substring(4) ([IO.Path]::GetFileName($path))
+                if (-not (Test-FixedDisk $real)) { New-Result $path 'LeftOut' 'It is not on a disk of this computer'; continue }
+                $folder = New-Object HyperI.AuditedFile("\\?\$real", $false)
+                $folder.Dispose()
+                if ($folder.IsFolder) { $real } else { New-Result $real 'LeftOut' 'It is a link' }
+            }
+            catch {
+                $why = $_.Exception.GetBaseException()
+                # Windows keeps the entry of a profile whose folder somebody deleted.
+                if ($why -is [ComponentModel.Win32Exception] -and $FileNotFound -contains $why.NativeErrorCode) { continue }
+                New-Result $path 'Skipped' $why.Message
+            }
         }
     }
     finally { $list.Dispose() }
 }
 
-function Edit-AuditEntry {
-    # Adds the audit entry to a file or takes it off, and returns what was done, or nothing where there is no file.
-    [CmdletBinding(SupportsShouldProcess)]
-    param([string]$Path, [switch]$Remove)
-    $shown = $Path.Substring(4)
-    try { $file = New-Object HyperI.AuditedFile($Path, $false) }
+function Open-LoginFile {
+    # The file, or a result that says why not, or nothing where there is none.
+    param([string]$Path)
+    try { return New-Object HyperI.AuditedFile("\\?\$Path", $false) }
     catch {
         $why = $_.Exception.GetBaseException()
-        if ($why -is [ComponentModel.Win32Exception] -and $FileNotFound -contains $why.NativeErrorCode) { return }
-        return New-Result $shown 'Skipped' $why.Message
+        $code = if ($why -is [ComponentModel.Win32Exception]) { $why.NativeErrorCode }
+        if ($FileNotFound -contains $code) { return }
+        if ($code -eq $LinkOnTheWay) { return New-Result $Path 'LeftOut' 'A link is on the way to it' }
+        return New-Result $Path 'Skipped' $why.Message
     }
+}
+
+function Get-AuditList {
+    param([HyperI.AuditedFile]$File)
+    $security = New-Object Security.AccessControl.FileSecurity
+    $held = $File.Read()
+    if ($held.Count) { $security.SetSecurityDescriptorBinaryForm($held, 'Audit') }
+    return $security
+}
+
+function Format-AuditList {
+    param([Security.AccessControl.FileSecurity]$Security)
+    $text = $Security.GetSecurityDescriptorSddlForm('Audit')
+    # A note can't hold an empty line.
+    if ($text) { $text } else { 'None' }
+}
+
+function Add-AuditEntry {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Path, [Microsoft.Win32.RegistryKey]$Notes)
+    $file = Open-LoginFile $Path
+    if (-not $file) { return }
+    if ($file -isnot [HyperI.AuditedFile]) { return $file }
     try {
-        if ($file.Path -ne $Path) { return New-Result $shown 'LeftOut' "A link leads to $($file.Path.Substring(4))" }
-        if (-not $file.IsPlain) { return New-Result $shown 'LeftOut' 'It is a link or a folder' }
-        if ($file.Links -ne 1) { return New-Result $shown 'LeftOut' 'It has a second name on this disk' }
-        $security = New-Object Security.AccessControl.FileSecurity
-        $held = $file.Read()
-        if ($held.Count) { $security.SetSecurityDescriptorBinaryForm($held, 'Audit') }
+        if (-not $file.IsPlain) { return New-Result $Path 'LeftOut' 'It is a link or a folder' }
+        if ($file.Links -ne 1) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
+        $security = Get-AuditList $file
         $there = @($security.GetAuditRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
                 $_.IdentityReference -eq $everyone -and ($_.FileSystemRights -band $rule.FileSystemRights) -eq $rule.FileSystemRights -and
                 ($_.AuditFlags -band $rule.AuditFlags)
             })
-        if ([bool]$there.Count -ne [bool]$Remove) { return New-Result $shown 'Unchanged' }
-        if (-not $PSCmdlet.ShouldProcess($shown, $(if ($Remove) { 'Take its audit entry off' } else { 'Audit each read' }))) { return }
-        if ($Remove) { [void]$security.RemoveAuditRule($rule) } else { $security.AddAuditRule($rule) }
+        if ($there.Count) { return New-Result $Path 'Unchanged' }
+        if (-not $PSCmdlet.ShouldProcess($Path, 'Audit each read')) { return }
+        $before = Format-AuditList $security
+        $security.AddAuditRule($rule)
+        # Noted first, so a run that ends between the two leaves nothing a removal would miss.
+        $Notes.SetValue($Path, [string[]]($file.Id, $before, (Format-AuditList $security)), 'MultiString')
         $file.Write($security.GetSecurityDescriptorBinaryForm())
-        return New-Result $shown $(if ($Remove) { 'Removed' } else { 'Added' })
+        # As Windows gives it back, which can be the same list in other words.
+        $Notes.SetValue($Path, [string[]]($file.Id, $before, (Format-AuditList (Get-AuditList $file))), 'MultiString')
+        return New-Result $Path 'Added'
     }
-    catch { return New-Result $shown 'Skipped' $_.Exception.GetBaseException().Message }
+    catch { return New-Result $Path 'Skipped' $_.Exception.GetBaseException().Message }
+    finally { $file.Dispose() }
+}
+
+function Remove-AuditEntry {
+    # Undoes one note and deletes it. One that couldn't be undone stays for the next removal.
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$Path, [Microsoft.Win32.RegistryKey]$Notes)
+    if (-not $PSCmdlet.ShouldProcess($Path, 'Take its audit entry off')) { return }
+    $id, $before, $after = $Notes.GetValue($Path)
+    $file = Open-LoginFile $Path
+    if (-not $file) {
+        $Notes.DeleteValue($Path)
+        return
+    }
+    if ($file -isnot [HyperI.AuditedFile]) {
+        if ($file.Action -eq 'Skipped') { $file.Action = 'Failed' } else { $Notes.DeleteValue($Path) }
+        return $file
+    }
+    try {
+        if ($file.Id -ne $id) {
+            $Notes.DeleteValue($Path)
+            return New-Result $Path 'LeftOut' 'Another file has taken its place'
+        }
+        $security = Get-AuditList $file
+        $now = Format-AuditList $security
+        $security.RemoveAuditRuleSpecific($rule)
+        # Windows joined the entry to one of the site's own, which goes back as it was.
+        if ($now -ceq $after -and $before -ne 'None' -and (Format-AuditList $security) -cne $before) { $security.SetSecurityDescriptorSddlForm($before, 'Audit') }
+        $gone = (Format-AuditList $security) -cne $now
+        if ($gone) { $file.Write($security.GetSecurityDescriptorBinaryForm()) }
+        $Notes.DeleteValue($Path)
+        if ($gone) { return New-Result $Path 'Removed' }
+        return New-Result $Path 'Forgotten' 'Somebody has changed its audit entries since, so they stay'
+    }
+    catch { return New-Result $Path 'Failed' $_.Exception.GetBaseException().Message }
     finally { $file.Dispose() }
 }
 
@@ -258,28 +399,47 @@ function Get-JobTask {
     catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { throw } }
 }
 
-if ($Uninstall) {
-    $failed = $false
-    $notes = $machine.OpenSubKey($StateKey, $true)
+function Test-JobTask {
+    # Whether it is the one this script books. An ordinary account can add a task to a folder it finds open.
+    param($Scheduler, $Task, [string]$Command, [string]$Arguments)
+    if (-not $Task -or -not $Task.Enabled) { return $false }
+    foreach ($one in $Scheduler.GetFolder($TaskFolder), $Task) { if ($one.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { return $false } }
+    if (([xml]$Task.Xml).Task.Principals.Principal.UserId -ne 'S-1-5-18') { return $false }
+    $triggers, $actions = $Task.Definition.Triggers, $Task.Definition.Actions
+    if ($triggers.Count -ne 1 -or $actions.Count -ne 1) { return $false }
+    $when, $what = $triggers.Item(1), $actions.Item(1)
+    return $when.Type -eq $DailyTrigger -and $when.Enabled -and $when.DaysInterval -eq 1 -and -not $when.EndBoundary -and
+    $what.Path -eq $Command -and $what.Arguments -eq $Arguments
+}
+
+function Remove-Everything {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([switch]$FromTask)
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
-    # First, or a run of it could put the entries back.
-    if ((Get-JobTask $scheduler) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
+    $task = Get-JobTask $scheduler
+    if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
+        # A run of it could put entries back.
+        if (-not $FromTask) {
+            $task.Enabled = $false
+            $task.Stop(0)
+            $deadline = (Get-Date).AddMinutes(1)
+            while ($task.GetInstances(0).Count) {
+                if ((Get-Date) -gt $deadline) { throw "The task $TaskFolder\$TaskName doesn't stop. Run this again." }
+                Start-Sleep -Milliseconds 200
+            }
+        }
         $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)
         # Other HyperI tasks keep the folder.
         try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
         New-Result 'Daily task' 'Removed'
     }
+    $left = 0
+    $notes = $machine.OpenSubKey($StateKey, $true)
     if ($notes) {
         try {
-            foreach ($path in $notes.GetValueNames()) {
-                $done = Edit-AuditEntry "\\?\$path" -Remove
-                # One left out has become a link or the like, and the file it was is gone.
-                $stays = $done -and $done.Action -eq 'Skipped'
-                if ($stays) { $done.Action = 'Failed'; $failed = $true }
-                $done
-                if (-not $stays -and -not $WhatIfPreference) { $notes.DeleteValue($path) }
-            }
+            foreach ($path in $notes.GetValueNames()) { Remove-AuditEntry $path $notes }
+            $left = $notes.ValueCount
         }
         finally { $notes.Dispose() }
     }
@@ -290,7 +450,7 @@ if ($Uninstall) {
         New-Result $ProgramFolder 'Removed'
     }
     # With a file left the notes stay, for the next removal.
-    if ($notes -and -not $failed -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Delete')) {
+    if ($notes -and -not $left -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Delete')) {
         $machine.DeleteSubKeyTree($StateKey, $false)
         # The HyperI key goes with the last thing in it.
         $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
@@ -298,10 +458,17 @@ if ($Uninstall) {
         if ($shared) { $shared.Dispose() }
         if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI', $false) }
     }
-    return
 }
 
-if (-not $FilesOnly) {
+if ($Uninstall) { return Remove-Everything }
+
+if ($FilesOnly) {
+    $policy = $machine.OpenSubKey($PolicyKey)
+    $asked = if ($policy) { $policy.GetValue('LoginFileReads') }
+    if ($policy) { $policy.Dispose() }
+    if ($asked -eq 0 -and $null -ne $asked) { return Remove-Everything -FromTask }
+}
+else {
     $target = Join-Path $ProgramFolder $ScriptName
     $text = [IO.File]::ReadAllText($PSCommandPath)
     if (-not (Test-Path -LiteralPath $target) -or [IO.File]::ReadAllText($target) -cne $text) {
@@ -318,10 +485,8 @@ if (-not $FilesOnly) {
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
     $task = Get-JobTask $scheduler
-    $action = if ($task) { ([xml]$task.Xml).Task.Actions.Exec }
-    if (-not $task -or -not $task.Enabled -or $action.Command -ne $command -or $action.Arguments -ne $arguments) {
-        if ($PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Book it daily')) {
-            $definition = @"
+    if (-not (Test-JobTask $scheduler $task $command $arguments) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Book it daily')) {
+        $definition = @"
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>HyperI</Author>
@@ -351,35 +516,29 @@ if (-not $FilesOnly) {
   </Actions>
 </Task>
 "@
-            # Administrators alone, as any account can add a task to a folder it finds open.
-            $access = 'O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
-            try { $folder = $scheduler.GetFolder($TaskFolder) }
-            catch { $folder = $scheduler.GetFolder('\').CreateFolder($TaskFolder.TrimStart('\'), $access) }
-            # The TLS check gives its own account a place in this list.
-            if ($folder.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { $folder.SetSecurityDescriptor($access, 0) }
-            try { $folder.DeleteTask($TaskName, 0) }
-            catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { throw } }
-            [void]$folder.RegisterTask($TaskName, $definition, $CreateOrUpdate, 'SYSTEM', [Type]::Missing, $LogonServiceAccount, 'O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)')
-            New-Result 'Daily task' $(if ($task) { 'Updated' } else { 'Added' })
-        }
+        # Administrators alone.
+        try { $folder = $scheduler.GetFolder($TaskFolder) }
+        catch { $folder = $scheduler.GetFolder('\').CreateFolder($TaskFolder.TrimStart('\'), $access) }
+        # The TLS check gives its own account a place in this list.
+        if ($folder.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { $folder.SetSecurityDescriptor($access, 0) }
+        try { $folder.DeleteTask($TaskName, 0) }
+        catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { throw } }
+        [void]$folder.RegisterTask($TaskName, $definition, $CreateOrUpdate, 'SYSTEM', [Type]::Missing, $LogonServiceAccount, 'O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)')
+        New-Result 'Daily task' $(if ($task) { 'Updated' } else { 'Added' })
     }
 }
 
 # The key also says that this script ran here, where nobody has a login file yet.
-if (-not $machine.OpenSubKey($StateKey) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Create')) { $machine.CreateSubKey($StateKey).Dispose() }
+if (-not (Test-Path -LiteralPath "HKLM:\$StateKey") -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Create')) { $machine.CreateSubKey($StateKey).Dispose() }
 $notes = $machine.OpenSubKey($StateKey, $true)
 try {
     foreach ($folder in Get-ProfileFolder) {
-        foreach ($one in $LoginFiles) {
-            $path = "$folder\$one"
-            $note = $path.Substring(4)
-            $noted = $notes -and $null -ne $notes.GetValue($note)
-            # Noted first, so a run that ends between the two leaves nothing a removal would miss.
-            if ($notes -and -not $noted -and -not $WhatIfPreference) { $notes.SetValue($note, 1, 'DWord') }
-            $done = Edit-AuditEntry $path
-            if ($notes -and -not $WhatIfPreference -and (-not $done -or ($done.Action -ne 'Added' -and -not $noted))) { $notes.DeleteValue($note, $false) }
-            $done
-        }
+        # A result, for a profile that is left out.
+        if ($folder -isnot [string]) { $folder; continue }
+        foreach ($one in $LoginFiles) { Add-AuditEntry "$folder\$one" $notes }
     }
 }
-finally { if ($notes) { $notes.Dispose() } }
+finally {
+    if ($notes) { $notes.Dispose() }
+    $machine.Dispose()
+}

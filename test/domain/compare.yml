@@ -16,6 +16,8 @@
               Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
       $changed = @(Compare-Object -ReferenceObject $lines -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
       if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
+      # The test that events arrive saved it.
+      if ((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit) { throw 'The login file still has an audit entry' }
       "As before, by $($lines.Count) lines"
     parameters:
       Before: "{{ domain_before }}"
