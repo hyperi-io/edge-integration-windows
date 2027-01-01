@@ -1,7 +1,8 @@
 ---
 # Present to make or update the group policies, absent to delete them once none is linked.
 hyperi_wef_gpo_state: present
-# The profiles the group policies are for. Empty takes hyperi_profiles_all without tls-check, as the hyperi_windows role installs that one. Name it here to install it by policy.
+# The profiles the group policies are for. Empty takes hyperi_profiles_all without tls-check, as the hyperi_windows role installs that one.
+# Name it here to install it by policy.
 hyperi_wef_gpo_profiles: []
 # The collectors hosts send to, by full name, each on HTTP 5985. A value that starts Server= is used as it is.
 hyperi_wef_gpo_collectors: []
@@ -29,7 +30,8 @@ hyperi_wef_gpo_fill_ad_groups: false
 hyperi_wef_gpo_dest: 'C:\Program Files\HyperI\WefGpo'
 # The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
 hyperi_ad_groups: {}
-# true records the text of every PowerShell script, which can hold a password. Empty records it with high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
+# true records the text of every PowerShell script, which can hold a password. Empty records it with high, jump, sshd and rd-gateway.
+# false leaves the scripts Windows warns of.
 hyperi_script_blocks: ""
 
 # Shared with the other endpoint integrations and hyperi-agent.

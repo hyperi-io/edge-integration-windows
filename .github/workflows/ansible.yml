@@ -9,7 +9,6 @@ on:
       - "sysmon/**"
       - "wef/**"
       - "tls/**"
-      - "shared/ansible/**"
       - "shared/compliance/compliance.json"
       - "collections/**"
       - "test/collection_build.py"

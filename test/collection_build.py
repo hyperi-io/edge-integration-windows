@@ -36,9 +36,6 @@ def lay_out(source: Path, target: Path) -> None:
     if target.exists() and any(target.iterdir()):
         raise FileExistsError(f"{target} has files. Delete it first")
     shutil.copytree(source / "ansible", target, dirs_exist_ok=True)
-    (target / "shared").mkdir()
-    for name in ("profiles.yml", "names.json"):
-        shutil.copy(source / "shared" / "ansible" / name, target / "shared")
     shutil.copytree(source / "LICENSES", target / "LICENSES")
     shutil.copy(source / "LICENSE", target)
     shutil.copy(source / "NOTICE", target)

@@ -84,7 +84,7 @@ def test_no_windows_binary_is_tracked() -> None:
         ("shared/compliance/cases", "export-ignore", "set"),
         ("shared/compliance/examples", "export-ignore", "set"),
         ("ansible/roles", "export-ignore", "unspecified"),
-        ("shared/ansible/names.json", "export-ignore", "unspecified"),
+        ("ansible/shared/names.json", "export-ignore", "unspecified"),
         ("LICENSES", "export-ignore", "unspecified"),
         ("shared/rules", "export-ignore", "set"),
         ("shared/scripts", "export-ignore", "set"),

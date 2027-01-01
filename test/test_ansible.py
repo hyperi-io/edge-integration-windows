@@ -20,8 +20,9 @@ import run_roles
 ROOT = Path(__file__).parent.parent
 ROLES = ROOT / "ansible" / "roles"
 NAMES = sorted(path.name for path in ROLES.iterdir())
-SHARED = ROOT / "shared" / "ansible"
-CASES = json.loads((SHARED / "cases.json").read_text(encoding="utf-8"))["cases"]
+CASES = json.loads((ROOT / "test" / "ansible_cases.json").read_text(encoding="utf-8"))[
+    "cases"
+]
 LIST = ROOT / "shared" / "rules" / "settings.json"
 SETTINGS = json.loads(LIST.read_text(encoding="utf-8"))["settings"]
 # Each ansible-core release, and a Python its control node runs on.
