@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.7](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.6...v2.8.7) (2027-01-01)
+
+### Bug Fixes
+
+* endpoint alignment and Ansible roles ([f600360](https://github.com/hyperi-io/edge-integration-windows/commit/f60036000d11e67989c290d6cf4a397a59843947))
+
 ## [2.8.6](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.5...v2.8.6) (2026-12-31)
 
 ### Bug Fixes
