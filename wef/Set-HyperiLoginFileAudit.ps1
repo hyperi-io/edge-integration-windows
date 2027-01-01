@@ -324,7 +324,11 @@ function Get-AuditList {
     # As Windows holds it, as .NET's own classes would join our entry to one of the site's.
     param([HyperI.AuditedFile]$File)
     $security = New-Object Security.AccessControl.RawSecurityDescriptor($File.Read(), 0)
-    if ($null -eq $security.SystemAcl) { $security.SystemAcl = New-Object Security.AccessControl.RawAcl(2, 1) }
+    if ($null -eq $security.SystemAcl) {
+        $security.SystemAcl = New-Object Security.AccessControl.RawAcl(2, 1)
+        # .NET leaves the list out of what it writes without this.
+        $security.SetFlags($security.ControlFlags -bor [Security.AccessControl.ControlFlags]::SystemAclPresent)
+    }
     return $security
 }
 
@@ -336,10 +340,10 @@ function Write-AuditList {
 }
 
 function Test-ReadAudit {
-    # Whether an entry has Windows log each read, whoever added it.
+    # Whether an entry has Windows log each read, whoever added it. PowerShell can't compare AceFlags until it is a number.
     param($Ace)
     $Ace -is [Security.AccessControl.CommonAce] -and -not $Ace.IsCallback -and $Ace.AceQualifier -eq 'SystemAudit' -and $Ace.SecurityIdentifier -eq $everyone -and
-    ($Ace.AccessMask -band $entry.AccessMask) -and ($Ace.AceFlags -band $entry.AceFlags) -and -not ($Ace.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly)
+    ($Ace.AccessMask -band $entry.AccessMask) -and ([int]$Ace.AceFlags -band [int]$entry.AceFlags) -and -not ([int]$Ace.AceFlags -band [int][Security.AccessControl.AceFlags]::InheritOnly)
 }
 
 function Add-AuditEntry {

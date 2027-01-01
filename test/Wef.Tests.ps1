@@ -780,6 +780,7 @@ Describe 'Set-HyperiLoginFileAudit' {
         }
         # By number, as Windows has two names for the right to read.
         $script:Ours = 'S-1-1-0 1 Success'
+        $script:Booked = @{ TaskPath = '\HyperI\'; TaskName = 'LoginFileAudit' }
     }
 
     BeforeEach {
@@ -967,11 +968,22 @@ Describe 'Set-HyperiLoginFileAudit' {
     }
 
     It 'books its task again where <What>' -ForEach @(
-        @{ What = 'it runs once'; Change = { Set-ScheduledTask @booked -Trigger (New-ScheduledTaskTrigger -Once -At '2020-01-01') } }
-        @{ What = 'it starts in years'; Change = { Set-ScheduledTask @booked -Trigger (New-ScheduledTaskTrigger -Daily -At '2035-01-01') } }
-        @{ What = 'it runs as a group'; Change = { Set-ScheduledTask @booked -Principal (New-ScheduledTaskPrincipal -GroupId 'BUILTIN\Administrators') } }
-        @{ What = 'it runs another program'; Change = { Set-ScheduledTask @booked -Action (New-ScheduledTaskAction -Execute 'cmd.exe') } }
-        @{ What = 'it is turned off'; Change = { Disable-ScheduledTask @booked } }
+        @{ What = 'it runs once'; Change = { Set-ScheduledTask @script:Booked -Trigger (New-ScheduledTaskTrigger -Once -At '2020-01-01') } }
+        @{ What = 'it starts in years'; Change = { Set-ScheduledTask @script:Booked -Trigger (New-ScheduledTaskTrigger -Daily -At '2035-01-01') } }
+        @{ What = 'it runs as a group'; Change = {
+                $scheduler = New-Object -ComObject Schedule.Service
+                $scheduler.Connect()
+                $folder = $scheduler.GetFolder('\HyperI')
+                $definition = $folder.GetTask('LoginFileAudit').Definition
+                $definition.Principal.UserId = ''
+                $definition.Principal.GroupId = 'S-1-5-32-544'
+                $definition.Principal.LogonType = 4
+                # Changes the task that is there, as 4, for a group, which is 4 too.
+                $folder.RegisterTaskDefinition('LoginFileAudit', $definition, 4, $null, $null, 4)
+            }
+        }
+        @{ What = 'it runs another program'; Change = { Set-ScheduledTask @script:Booked -Action (New-ScheduledTaskAction -Execute 'cmd.exe') } }
+        @{ What = 'it is turned off'; Change = { Disable-ScheduledTask @script:Booked } }
         @{ What = 'any user could change it'; Change = {
                 $scheduler = New-Object -ComObject Schedule.Service
                 $scheduler.Connect()
@@ -980,7 +992,6 @@ Describe 'Set-HyperiLoginFileAudit' {
         }
     ) {
         & $script:LoginScript | Out-Null
-        $booked = @{ TaskPath = '\HyperI\'; TaskName = 'LoginFileAudit' }
         & $Change | Out-Null
         $book = { & $script:LoginScript | Where-Object { $_.Step -eq 'Daily task' } }
         (& $book).Action | Should -Be 'Updated'
