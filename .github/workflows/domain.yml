@@ -47,7 +47,7 @@ jobs:
           sudo apt-get install -yq --no-install-recommends aria2
           aria2c -q -x 16 -s 16 -k 20M --file-allocation=none -d /vm -o server.vhdx "$IMAGE" &
           download=$!
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted
           wait "$download"
           qemu-img info /vm/server.vhdx
           df -h /
@@ -104,20 +104,7 @@ jobs:
       - name: Picture the screens and the processors
         if: failure()
         run: |
-          # A processor at the same address in every reading has stopped.
-          for reading in 1 2 3; do
-            for socket in /vm/*.sock; do
-              echo "--- $socket, reading $reading"
-              printf 'info status\ninfo registers -a\nscreendump %s\n' "${socket%.sock}-$reading.ppm" |
-                sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -aE '^(CPU|RIP|VM status)' || true
-              if [ "$reading" = 1 ]; then
-                # Where in the machine's memory its first processor is, which tells the firmware from Windows.
-                rip=$(printf 'info registers\n' | sudo socat -t 2 - "UNIX-CONNECT:$socket" | sed -n 's/^RIP=\([0-9a-f]*\).*/\1/p')
-                printf 'x/8i 0x%s\ngva2gpa 0x%s\n' "$rip" "$rip" | sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -a 0x || true
-              fi
-            done
-            sleep 25
-          done
+          sudo python3 test/windows_vm.py look --folder /vm || true
           sudo dmesg | grep -iE 'kvm|br0|tap' | tail -n 40 || true
           sudo python3 test/windows_vm.py logs --folder /vm || true
           sudo chmod -R a+rX /vm/*.ppm /vm/*-logs /vm/*-part || true
