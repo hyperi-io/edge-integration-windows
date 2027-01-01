@@ -65,6 +65,8 @@ def test_a_repeat_counts_from_the_first_marked_event_on() -> None:
     new = Event(log="Security", id=4624, record=9, marked=False)
     assert twice([old, old, event(5), new, new]) == [new]
     assert twice([event(5), event(5)]) == [event(5)]
+    subscribed = Event(log="Security", id=111, record=None, marked=False)
+    assert twice([event(5), subscribed, subscribed]) == []
 
 
 def test_the_places_differ_by_the_marked_events_alone() -> None:
