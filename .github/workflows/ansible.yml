@@ -3,8 +3,22 @@ name: ansible
 # Runs each role against the runner itself: Ansible in WSL, Windows over OpenSSH.
 
 on:
+  pull_request:
+    paths: &tested
+      - "ansible/**"
+      - "sysmon/**"
+      - "wef/**"
+      - "tls/**"
+      - "shared/ansible/**"
+      - "shared/compliance/compliance.json"
+      - "collections/**"
+      - "test/collection_build.py"
+      - "test/run_roles.py"
+      - "test/Get-HostState.ps1"
+      - ".github/workflows/ansible.yml"
   push:
-    branches: ["test/ansible-*"]
+    branches: [main]
+    paths: *tested
   workflow_dispatch:
 
 permissions:
@@ -12,7 +26,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   roles:

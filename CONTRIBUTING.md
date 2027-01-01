@@ -98,6 +98,8 @@ The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmo
 
 The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `shared/compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
 
+A change to `ansible/` or a script it runs starts `ansible.yml`, which installs, installs again and removes with each role on Windows Server 2022 and 2025. `domain.yml` makes a domain of Windows VMs, checks that events reach a Windows collector and dfe-receiver, and takes everything off again. It runs each night and when dispatched, never on a pull request, as a VM under nested KVM sometimes freezes.
+
 The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
 
 ### What tends to bite

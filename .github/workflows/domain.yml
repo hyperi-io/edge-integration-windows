@@ -3,8 +3,9 @@ name: domain
 # Tests what needs a real domain, on Windows Server VMs under KVM.
 
 on:
-  push:
-    branches: ["test/domain-*"]
+  # Microsoft's image and dfe-receiver change without a commit here.
+  schedule:
+    - cron: "17 14 * * *"
   workflow_dispatch:
 
 permissions:
