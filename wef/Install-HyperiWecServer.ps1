@@ -396,18 +396,33 @@ $configure = {
 
     $winrm = Get-Service -Name WinRM
     $listener = @(Get-HttpListener)
-    if ($listener -and $winrm.Status -eq 'Running') { Format-Step 'WinRM listener' 'Unchanged' }
+    $noted = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Before' -ErrorAction SilentlyContinue
+    $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
+    # A run killed in quick config noted what was there before it, and nothing after.
+    $halted = $noted -and $noted.GetValue('WinRM') -and $noted.GetValue('LocalAccountTokenFilterPolicy') -and -not ($notes -and $notes.GetValue('WinRM'))
+    if ($listener -and $winrm.Status -eq 'Running' -and -not $halted) { Format-Step 'WinRM listener' 'Unchanged' }
     else {
         if (-not $Preview) {
             $rulesOn = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' } | ForEach-Object { $_.Name })
-            Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
             # A listener an earlier run made stays noted as this script's.
-            $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
             $mine = @(if ($notes) { $notes.GetValue('WinRM listener') })
             # Quick config also sets LocalAccountTokenFilterPolicy to 1, giving local admins full rights remotely, so it is put back.
             $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
             $system = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
             $filter = $system.GetValue('LocalAccountTokenFilterPolicy', $null)
+            if ($halted) {
+                $listener = @($noted.GetValue('WinRM listener'))
+                $rulesOn = @($noted.GetValue('WinRM rules'))
+                $was = @($noted.GetValue('LocalAccountTokenFilterPolicy'))[0]
+                $filter = if ($was -ne 'None') { [int]$was }
+            }
+            else {
+                Save-Note Before 'WinRM listener' $listener
+                Save-Note Before 'WinRM rules' $rulesOn
+                Save-Note Before 'LocalAccountTokenFilterPolicy' $(if ($null -eq $filter) { 'None' } else { "$filter" })
+                # Last, as it says the others are there.
+                Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
+            }
             # Client Windows refuses quick config while any network is Public. The firewall rules below are set per profile.
             try { Set-WSManQuickConfig -Force -SkipNetworkProfileCheck | Out-Null }
             finally {
@@ -695,6 +710,17 @@ $remove = {
             }
             if ($before.ContainsKey('WinRM')) {
                 $type, $status, $listened = $before['WinRM']
+                if ($before.ContainsKey('LocalAccountTokenFilterPolicy') -and -not $after.ContainsKey('WinRM')) {
+                    # The setup was killed in quick config, so what is new since is its own.
+                    $after['WinRM listener'] = @(Get-HttpListener | Where-Object { $before['WinRM listener'] -notcontains $_ })
+                    Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { $before['WinRM rules'] -notcontains $_.Name } | ForEach-Object { $after["Firewall rule $($_.Name)"] = 'True' }
+                    $filter = $before['LocalAccountTokenFilterPolicy'][0]
+                    $system = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+                    if (-not $Preview) {
+                        if ($filter -eq 'None') { Remove-ItemProperty -LiteralPath $system -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue }
+                        else { Set-ItemProperty -LiteralPath $system -Name LocalAccountTokenFilterPolicy -Value ([int]$filter) -Type DWord }
+                    }
+                }
                 # Only what a setup noted as its own, as somebody can have added the rest.
                 $off = { "$($_.Enabled)" -eq 'True' -and $after.ContainsKey("Firewall rule $($_.Name)") }
                 $kept = @()

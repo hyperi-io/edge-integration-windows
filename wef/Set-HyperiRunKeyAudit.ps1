@@ -67,24 +67,26 @@ function Test-Auditing {
 function Reset-AuditPolicy {
     [CmdletBinding(SupportsShouldProcess)]
     param()
-    if (Test-Auditing) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
+    # A mark says that a run stopped with some of it done.
+    $mark = $machine.OpenSubKey($PolicyKey)
+    $halted = $mark -and $mark.GetValue('Restoring')
+    if ($mark) { $mark.Dispose() }
+    if (-not $halted -and (Test-Auditing)) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
     if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
     $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
     $one = @($Success) + @(if ($server) { $ServerSuccess })
+    $mark = $machine.CreateSubKey($PolicyKey)
     try {
+        $mark.SetValue('Restoring', 1)
         Invoke-AuditPol '/set', "/subcategory:$($one -join ',')", '/success:enable', '/failure:disable'
         Invoke-AuditPol '/set', "/subcategory:$($Both -join ',')", '/success:enable', '/failure:enable'
+        # The audit policy GPO's security setting, which Windows leaves behind.
+        $lsa = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Lsa', $true)
+        try { $lsa.DeleteValue('SCENoApplyLegacyAuditPolicy', $false) }
+        finally { $lsa.Dispose() }
+        $mark.DeleteValue('Restoring')
     }
-    catch {
-        # Back to nothing audited, so the next run does all of it again.
-        $why = $_
-        Invoke-AuditPol '/set', "/subcategory:$(($one + $Both) -join ',')", '/success:disable', '/failure:disable'
-        throw $why
-    }
-    # The audit policy GPO's security setting, which Windows leaves behind.
-    $lsa = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Lsa', $true)
-    try { $lsa.DeleteValue('SCENoApplyLegacyAuditPolicy', $false) }
-    finally { $lsa.Dispose() }
+    finally { $mark.Dispose() }
     [pscustomobject]@{ Key = 'Audit policy'; Action = 'Restored' }
 }
 

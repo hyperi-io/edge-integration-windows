@@ -507,6 +507,7 @@ Describe 'Set-HyperiRunKeyAudit' {
             }
             try { { & $run -Uninstall } | Should -Throw 'auditpol.exe /set exited 87*' }
             finally { Remove-Item -Path 'function:auditpol.exe' }
+            (Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\AuditPolicy').GetValue('Restoring') | Should -Be 1
             $done = @(& $run -Uninstall)
             ($done | Where-Object { $_.Key -eq 'Audit policy' }).Action | Should -Be 'Restored'
             $now = @{}
@@ -1642,6 +1643,31 @@ Describe 'Collector on Windows Server 2019 and later' {
             Remove-WSManInstance -ResourceURI winrm/config/Listener -SelectorSet @{ Address = 'IP:127.0.0.1'; Transport = 'HTTP' }
             Stop-Service -Name WinRM -Force
             Set-Service -Name WinRM -StartupType $type
+            & $installer -Confirm:$false | Out-Null
+        }
+    }
+
+    It 'undoes a setup that was killed in WinRM quick config, <Name>' -ForEach @(
+        @{ Name = 'by a removal'; Again = $false }
+        @{ Name = 'by another setup and a removal'; Again = $true }
+    ) {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        $was = Get-CollectorState
+        $was | Should -Not -Match 'Listener \S+\+HTTP\b'
+        try {
+            & $installer -Confirm:$false | Out-Null
+            # What a power cut leaves: no note after quick config, and the policy it sets.
+            $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After'
+            $notes.GetValueNames() | Where-Object { $_ -match '\A(WinRM|Firewall rule)' } | ForEach-Object { Remove-ItemProperty -LiteralPath $notes.PSPath -Name $_ }
+            New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+            if ($Again) { & $installer -Confirm:$false | Out-Null }
+            $steps = & $installer -Uninstall -Confirm:$false
+            Get-CollectorState | Should -Be $was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') | Should -BeNullOrEmpty
+        }
+        finally {
+            Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue
             & $installer -Confirm:$false | Out-Null
         }
     }
