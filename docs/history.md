@@ -61,6 +61,22 @@ The Ansible role `hyperi_sysmon` is now `hyperi_windows`, in the [`hyperi.window
 | `hyperi_sysmon_use_builtin` | `hyperi_windows_use_built_in` |
 | `hyperi_sysmon_state`, `_dest` | `hyperi_windows_state`, `_dest` |
 
+The shared levels also ask for fewer events of low value. A detection that reads one of these needs a change:
+
+| Events | Were sent from | Now |
+|---|---|---|
+| 4688, a program started | medium | Hosts without Sysmon, in the `no-sysmon` group |
+| 4634, a service's logoff | medium | Nowhere |
+| 5140, a share opened | medium | Administrators' shares at medium, the rest at high, and both on file servers |
+| What AppLocker allowed | medium | Nowhere. What it blocked is at low, and what it would block at medium |
+| 4104, a script PowerShell warns of | low | Its first part at low, all of it at high |
+| 4689, a program ended | high | Nowhere |
+| 800, 4105 and 4106 from PowerShell | high | Nowhere. 4103 and 4104 say more |
+| 3008, a DNS lookup | high | Nowhere. Sysmon logs lookups with the program |
+| CAPI2's 11, 70 and 90 | high | Nowhere |
+| RRAS, NPS and AD FS | high | Servers in the `rras`, `nps` and `ad-fs` groups |
+| EMET | medium | Nowhere. Microsoft ended EMET in 2018 |
+
 Two things work differently:
 
 - No installer remembers a choice. The ATT&CK labels and the noise filter are what the run asks for, so the command or the inventory says what a host has.
