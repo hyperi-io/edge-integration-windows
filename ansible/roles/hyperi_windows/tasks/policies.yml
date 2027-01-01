@@ -4,7 +4,7 @@
   ansible.windows.win_powershell:
     error_action: stop
     script: |
-      $ours = 'AuditPolicy', 'RunKeyAudit', 'LoginFileAudit', 'WefPolicy', 'WefHost' | ForEach-Object { "HKLM:\SOFTWARE\HyperI\$_" } | Where-Object { Test-Path -LiteralPath $_ }
+      $ours = 'AuditPolicy', 'RunKeyAudit', 'LoginFileAudit', 'WefPolicy', 'WefHost' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }
       if (-not $ours -or -not (Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain) { return }
       # It can ask whether to restart.
       $said = 'n' | & gpupdate.exe /target:computer /force
