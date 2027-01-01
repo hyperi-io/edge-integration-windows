@@ -273,20 +273,49 @@
               Start-Sleep -Seconds 5
           }
 
-    - name: Wait for the read of the login file, with the program's name
-      ansible.windows.win_powershell:
-        error_action: stop
-        script: |
-          $deadline = (Get-Date).AddMinutes(10)
-          $read = {
-              # Filtered here, as Get-Arrived.ps1 does.
-              Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+    - name: Wait for the read of the login file, and show both ends where it doesn't come
+      block:
+        - name: Wait for the read of the login file, with the program's name
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              $deadline = (Get-Date).AddMinutes(10)
+              $read = {
+                  # Filtered here, as Get-Arrived.ps1 does.
+                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+                      $data = @{}
+                      ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
+                      $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+                  }
+              }
+              while (-not (& $read)) {
+                  if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
+                  Start-Sleep -Seconds 5
+              }
+      rescue:
+        - name: List what the host wrote and sent
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              auditpol.exe /get /category:"Object Access"
+              Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663 } -MaxEvents 20 -ErrorAction SilentlyContinue | ForEach-Object {
                   $data = @{}
                   ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
-                  $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+                  "$($_.TimeCreated) $($data.ObjectName) by $($data.ProcessName)"
               }
-          }
-          while (-not (& $read)) {
-              if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
-              Start-Sleep -Seconds 5
-          }
+              Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
+          delegate_to: "{{ groups['member_servers'] | first }}"
+          become: false
+          register: arrival_read_host
+
+        - name: List what the collector has of it
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              wecutil.exe gr hyperi-wef-developer
+              Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Group-Object Id | Sort-Object Count -Descending | Select-Object -First 30 | ForEach-Object { "$($_.Name) x $($_.Count)" }
+          register: arrival_read_collector
+
+        - name: Fail with both
+          ansible.builtin.fail:
+            msg: "{{ ['The host:'] + arrival_read_host.output + ['The collector:'] + arrival_read_collector.output }}"
