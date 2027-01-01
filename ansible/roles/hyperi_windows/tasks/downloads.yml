@@ -9,6 +9,7 @@
     ansible_shell_type: sh
     ansible_become: false
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    hyperi_windows_last: "{{ ansible_play_hosts | difference(hostvars.localhost.hyperi_windows_sysmon_done) | length == 0 }}"
   block:
     - name: Note the hosts that have
       ansible.builtin.set_fact:
@@ -20,6 +21,10 @@
         path: "{{ hyperi_windows_sysmon_folder }}"
         state: absent
       changed_when: false
-      when: >-
-        hyperi_windows_sysmon_folder is directory
-        and ansible_play_hosts | difference(hostvars.localhost.hyperi_windows_sysmon_done) | length == 0
+      when: hyperi_windows_sysmon_folder is directory and hyperi_windows_last | bool
+
+    - name: Start again for a play after this one
+      ansible.builtin.set_fact:
+        hyperi_windows_sysmon_done: []
+      delegate_facts: true
+      when: hyperi_windows_last | bool

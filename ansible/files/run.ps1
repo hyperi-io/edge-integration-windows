@@ -7,7 +7,7 @@ param([string]$Path, [hashtable]$Settings, [string[]]$Mark, [bool]$Stale)
 # In check mode nothing was copied, and an older script on the host can't say what the new one would do.
 if ($Ansible.CheckMode -and ($Stale -or -not (Test-Path -LiteralPath $Path))) {
     # A removal has work to do where one of its marks is.
-    $Ansible.Changed = if ($Settings.Uninstall) { [bool]@($Mark | Where-Object { $_ -and (Test-Path -Path $_) }).Count } else { $true }
+    $Ansible.Changed = if ($Settings.Uninstall) { [bool]@($Mark | Where-Object { $_ -and (Test-Path -Path ([Environment]::ExpandEnvironmentVariables($_))) }).Count } else { $true }
     if ($Settings.Uninstall -and -not $Mark) { $Ansible.Result = @("Warning: $(Split-Path -Path $Path -Leaf) isn't on this host, so a preview can't say what the removal deletes.") }
     return
 }

@@ -1,5 +1,14 @@
 ---
 # Takes the group policies off the member server, and checks that it is as it was before they came.
+- name: Check that the login file has its audit entry, so each removal has one to take off
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Look for it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: if (-not (Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit) { throw 'The login file has no audit entry' }
+
 - name: Swap the group policies for the one that puts hosts back
   hosts: domain_controllers
   gather_facts: false
@@ -79,6 +88,10 @@
           $deadline = (Get-Date).AddMinutes(10)
           while ($left = 'WefHost', 'TlsCheck', 'LoginFileAudit', 'RunKeyAudit' | Where-Object { -not (Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_") }) {
               if ((Get-Date) -gt $deadline) { throw "The start-up scripts never left $($left -join ', ')" }
+              Start-Sleep -Seconds 5
+          }
+          while (-not (Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit) {
+              if ((Get-Date) -gt $deadline) { throw 'The login file got no audit entry' }
               Start-Sleep -Seconds 5
           }
 

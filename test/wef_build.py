@@ -111,9 +111,10 @@ def lists() -> dict[str, list[Rule]]:
         if "overlay" in label and label["kind"] != "service":
             overlay = label["overlay"]
             files[overlay] = [rule for rule in found if overlay in rule["collect"]]
+    bare = {f"no-sysmon-{level}" for level in LEVELS}
     for name, picked in files.items():
         held = [rule["id"] for rule in picked if "without" in rule]
-        if held and not name.startswith("no-sysmon-"):
+        if held and name not in bare:
             raise ValueError(f"{held} in {name} would go to hosts with Sysmon too")
     files["script-blocks"] = [rule for rule in found if rule["id"] == SCRIPT_BLOCKS]
     return {name: held for name, held in files.items() if held}

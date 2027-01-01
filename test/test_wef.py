@@ -484,3 +484,17 @@ def test_the_flow_test_marker_is_in_every_level() -> None:
     low = ET.parse(WEF / "hyperi-wef-low.xml").getroot()
     selects = " ".join((rule.text or "") for query in low for rule in query)
     assert "HyperI-WEF-Test" in selects
+
+
+@pytest.mark.parametrize("name", ["developer", "dns-server"])
+def test_only_the_lists_for_it_take_a_query_for_hosts_without_sysmon(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    bare = wef_build.lists()[name][0]["id"]
+    rules = [
+        {**rule, "without": "sysmon"} if rule["id"] == bare else rule
+        for rule in wef_build.queries()
+    ]
+    monkeypatch.setattr(wef_build, "queries", lambda: rules)
+    with pytest.raises(ValueError, match=f"in {name} would go to hosts with Sysmon"):
+        wef_build.lists()

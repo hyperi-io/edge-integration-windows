@@ -102,8 +102,8 @@ Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscr
 - Most of these reads are a tool reading its own file: 2 events for each `npm` command, 1 or 2 for `aws`, `docker` or `kubectl`. One program reading several tools' files is the odd case, and backup tools and secret scanners do it too.
 - A file made since the last run isn't logged until the next one.
 - The collector's `developer` list asks for event 4663 on any file, so entries of your own on other files come too.
-- A later run of `New-HyperiWefGpo.ps1` without the switch turns it off. Each host takes its entries and the task off at the task's next run.
-- Files a tool keeps elsewhere by a setting or an environment variable aren't covered, and neither are a profile's files on a server share.
+- A later run of `New-HyperiWefGpo.ps1` without the switch turns it off, and so does unlinking the policy. Each host takes its entries off at the task's next run, and the task goes once every file is done.
+- Files a tool keeps elsewhere by a setting or an environment variable aren't covered. Neither are a profile's files on a server share, or profiles on a volume mounted as a folder.
 
 ## Checking a host
 

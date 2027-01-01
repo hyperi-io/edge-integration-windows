@@ -8,8 +8,8 @@ so that Security event 4663 names the program that read it once the audit policy
 Only the audit entry changes, never who can open the file.
 
 It books itself daily as the system, for new people and files, from C:\Program Files\HyperI\LoginFileAudit.
-The audit policy GPO made with -LoginFileReads runs it at startup. Once that policy no longer asks for it, the
-daily run takes everything off again. A second run changes only what differs.
+The audit policy GPO made with -LoginFileReads runs it at startup. Once that policy is gone, the daily run takes
+everything off again. A second run changes only what differs.
 HKLM\SOFTWARE\HyperI\LoginFileAudit notes each file it changed. Needs administrator rights.
 
 People control these folders, so each file is opened once and everything is done by that handle. Windows is told to
@@ -18,6 +18,10 @@ second name are left out, and the output names them.
 
 .PARAMETER FilesOnly
 Look at the files and book nothing, which is what the daily task does.
+
+.PARAMETER ByPolicy
+Take everything off where the audit policy GPO no longer asks for this, which is what the daily task of a host under
+that policy does.
 
 .PARAMETER Uninstall
 Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays, and
@@ -32,6 +36,9 @@ so does one that somebody has changed since.
 param(
     [Parameter(Mandatory, ParameterSetName = 'Files')]
     [switch]$FilesOnly,
+
+    [Parameter(ParameterSetName = 'Files')]
+    [switch]$ByPolicy,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch]$Uninstall
@@ -72,8 +79,8 @@ $LoginFiles = @(
     'AppData\Roaming\terraform.d\credentials.tfrc.json'
 )
 $StateKey = 'SOFTWARE\HyperI\LoginFileAudit'
-# The audit policy GPO says here whether it asks for this.
-$PolicyKey = 'SOFTWARE\HyperI\AuditPolicy'
+# The audit policy GPO asks for this here.
+$PolicyKey = 'SOFTWARE\Policies\HyperI\LoginFileAudit'
 $ProgramFolder = Join-Path $env:ProgramFiles 'HyperI\LoginFileAudit'
 $ScriptName = 'Set-HyperiLoginFileAudit.ps1'
 $TaskFolder = '\HyperI'
@@ -91,7 +98,7 @@ $access = 'O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
 if ($Uninstall -and -not (Test-Path -LiteralPath "HKLM:\$StateKey") -and -not (Test-Path -LiteralPath $ProgramFolder)) { return }
 
 $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
-$rule = New-Object Security.AccessControl.FileSystemAuditRule($everyone, 'ReadData', 'None', 'None', 'Success')
+$entry = New-Object Security.AccessControl.CommonAce('SuccessfulAccess', 'SystemAudit', [int][Security.AccessControl.FileSystemRights]::ReadData, $everyone, $false, $null)
 
 Add-Type -TypeDefinition @'
 using System;
@@ -223,8 +230,7 @@ namespace HyperI
         public byte[] Read()
         {
             uint needed;
-            if (GetKernelObjectSecurity(handle, SaclInformation, null, 0, out needed)) return new byte[0];
-            if (Marshal.GetLastWin32Error() != InsufficientBuffer) throw new Win32Exception();
+            if (!GetKernelObjectSecurity(handle, SaclInformation, null, 0, out needed) && Marshal.GetLastWin32Error() != InsufficientBuffer) throw new Win32Exception();
             var descriptor = new byte[needed];
             if (!GetKernelObjectSecurity(handle, SaclInformation, descriptor, needed, out needed)) throw new Win32Exception();
             return descriptor;
@@ -315,18 +321,25 @@ function Open-LoginFile {
 }
 
 function Get-AuditList {
+    # As Windows holds it, as .NET's own classes would join our entry to one of the site's.
     param([HyperI.AuditedFile]$File)
-    $security = New-Object Security.AccessControl.FileSecurity
-    $held = $File.Read()
-    if ($held.Count) { $security.SetSecurityDescriptorBinaryForm($held, 'Audit') }
+    $security = New-Object Security.AccessControl.RawSecurityDescriptor($File.Read(), 0)
+    if ($null -eq $security.SystemAcl) { $security.SystemAcl = New-Object Security.AccessControl.RawAcl(2, 1) }
     return $security
 }
 
-function Format-AuditList {
-    param([Security.AccessControl.FileSecurity]$Security)
-    $text = $Security.GetSecurityDescriptorSddlForm('Audit')
-    # A note can't hold an empty line.
-    if ($text) { $text } else { 'None' }
+function Write-AuditList {
+    param([HyperI.AuditedFile]$File, [Security.AccessControl.RawSecurityDescriptor]$Security)
+    $bytes = New-Object byte[] $Security.BinaryLength
+    $Security.GetBinaryForm($bytes, 0)
+    $File.Write($bytes)
+}
+
+function Test-ReadAudit {
+    # Whether an entry has Windows log each read, whoever added it.
+    param($Ace)
+    $Ace -is [Security.AccessControl.CommonAce] -and -not $Ace.IsCallback -and $Ace.AceQualifier -eq 'SystemAudit' -and $Ace.SecurityIdentifier -eq $everyone -and
+    ($Ace.AccessMask -band $entry.AccessMask) -and ($Ace.AceFlags -band $entry.AceFlags) -and -not ($Ace.AceFlags -band [Security.AccessControl.AceFlags]::InheritOnly)
 }
 
 function Add-AuditEntry {
@@ -339,19 +352,16 @@ function Add-AuditEntry {
         if (-not $file.IsPlain) { return New-Result $Path 'LeftOut' 'It is a link or a folder' }
         if ($file.Links -ne 1) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
         $security = Get-AuditList $file
-        $there = @($security.GetAuditRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object {
-                $_.IdentityReference -eq $everyone -and ($_.FileSystemRights -band $rule.FileSystemRights) -eq $rule.FileSystemRights -and
-                ($_.AuditFlags -band $rule.AuditFlags)
-            })
-        if ($there.Count) { return New-Result $Path 'Unchanged' }
+        if (@($security.SystemAcl | Where-Object { Test-ReadAudit $_ }).Count) { return New-Result $Path 'Unchanged' }
         if (-not $PSCmdlet.ShouldProcess($Path, 'Audit each read')) { return }
-        $before = Format-AuditList $security
-        $security.AddAuditRule($rule)
+        $security.SystemAcl.InsertAce(0, $entry)
         # Noted first, so a run that ends between the two leaves nothing a removal would miss.
-        $Notes.SetValue($Path, [string[]]($file.Id, $before, (Format-AuditList $security)), 'MultiString')
-        $file.Write($security.GetSecurityDescriptorBinaryForm())
-        # As Windows gives it back, which can be the same list in other words.
-        $Notes.SetValue($Path, [string[]]($file.Id, $before, (Format-AuditList (Get-AuditList $file))), 'MultiString')
+        $Notes.SetValue($Path, $file.Id)
+        try { Write-AuditList $file $security }
+        catch {
+            $Notes.DeleteValue($Path)
+            throw
+        }
         return New-Result $Path 'Added'
     }
     catch { return New-Result $Path 'Skipped' $_.Exception.GetBaseException().Message }
@@ -363,7 +373,6 @@ function Remove-AuditEntry {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$Path, [Microsoft.Win32.RegistryKey]$Notes)
     if (-not $PSCmdlet.ShouldProcess($Path, 'Take its audit entry off')) { return }
-    $id, $before, $after = $Notes.GetValue($Path)
     $file = Open-LoginFile $Path
     if (-not $file) {
         $Notes.DeleteValue($Path)
@@ -374,20 +383,22 @@ function Remove-AuditEntry {
         return $file
     }
     try {
-        if ($file.Id -ne $id) {
+        if ($file.Id -ne $Notes.GetValue($Path)) {
             $Notes.DeleteValue($Path)
             return New-Result $Path 'LeftOut' 'Another file has taken its place'
         }
         $security = Get-AuditList $file
-        $now = Format-AuditList $security
-        $security.RemoveAuditRuleSpecific($rule)
-        # Windows joined the entry to one of the site's own, which goes back as it was.
-        if ($now -ceq $after -and $before -ne 'None' -and (Format-AuditList $security) -cne $before) { $security.SetSecurityDescriptorSddlForm($before, 'Audit') }
-        $gone = (Format-AuditList $security) -cne $now
-        if ($gone) { $file.Write($security.GetSecurityDescriptorBinaryForm()) }
+        $list = $security.SystemAcl
+        $at = 0
+        while ($at -lt $list.Count -and $list[$at] -ne $entry) { $at++ }
+        if ($at -eq $list.Count) {
+            $Notes.DeleteValue($Path)
+            return New-Result $Path 'Forgotten' 'Somebody has changed its audit entries since, so they stay'
+        }
+        $list.RemoveAce($at)
+        Write-AuditList $file $security
         $Notes.DeleteValue($Path)
-        if ($gone) { return New-Result $Path 'Removed' }
-        return New-Result $Path 'Forgotten' 'Somebody has changed its audit entries since, so they stay'
+        return New-Result $Path 'Removed'
     }
     catch { return New-Result $Path 'Failed' $_.Exception.GetBaseException().Message }
     finally { $file.Dispose() }
@@ -403,15 +414,19 @@ function Test-JobTask {
     # Whether it is the one this script books. An ordinary account can add a task to a folder it finds open.
     param($Scheduler, $Task, [string]$Command, [string]$Arguments)
     if (-not $Task -or -not $Task.Enabled) { return $false }
-    if ($Scheduler.GetFolder($TaskFolder).GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { return $false }
-    # Windows adds the task's own account to the list, and keeps no mark that it is closed to the folder's.
-    if ($Task.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:[A-Z]*(\(A;[^;]*;[^;]*;;;(SY|BA)\))+$') { return $false }
-    if (([xml]$Task.Xml).Task.Principals.Principal.UserId -ne 'S-1-5-18') { return $false }
-    $triggers, $actions = $Task.Definition.Triggers, $Task.Definition.Actions
-    if ($triggers.Count -ne 1 -or $actions.Count -ne 1) { return $false }
-    $when, $what = $triggers.Item(1), $actions.Item(1)
-    return $when.Type -eq $DailyTrigger -and $when.Enabled -and $when.DaysInterval -eq 1 -and -not $when.EndBoundary -and
-    $what.Path -eq $Command -and $what.Arguments -eq $Arguments
+    # One somebody has changed can lack any of these.
+    try {
+        if ($Scheduler.GetFolder($TaskFolder).GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { return $false }
+        # Windows adds the task's own account to the list, and keeps no mark that it is closed to the folder's.
+        if ($Task.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:[A-Z]*(\(A;[^;]*;[^;]*;;;(SY|BA)\))+$') { return $false }
+        if (([xml]$Task.Xml).Task.Principals.Principal.UserId -ne 'S-1-5-18') { return $false }
+        $triggers, $actions = $Task.Definition.Triggers, $Task.Definition.Actions
+        if ($triggers.Count -ne 1 -or $actions.Count -ne 1) { return $false }
+        $when, $what = $triggers.Item(1), $actions.Item(1)
+        return $when.Type -eq $DailyTrigger -and $when.Enabled -and $when.DaysInterval -eq 1 -and -not $when.EndBoundary -and
+        [datetime]$when.StartBoundary -le (Get-Date) -and $what.Path -eq $Command -and $what.Arguments -eq $Arguments
+    }
+    catch { return $false }
 }
 
 function Remove-Everything {
@@ -420,21 +435,15 @@ function Remove-Everything {
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
     $task = Get-JobTask $scheduler
-    if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
-        # A run of it could put entries back.
-        if (-not $FromTask) {
-            $task.Enabled = $false
-            $task.Stop(0)
-            $deadline = (Get-Date).AddMinutes(1)
-            while ($task.GetInstances(0).Count) {
-                if ((Get-Date) -gt $deadline) { throw "The task $TaskFolder\$TaskName doesn't stop. Run this again." }
-                Start-Sleep -Milliseconds 200
-            }
+    # A run of it could put entries back.
+    if ($task -and -not $FromTask -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Stop task')) {
+        $task.Enabled = $false
+        $task.Stop(0)
+        $deadline = (Get-Date).AddMinutes(1)
+        while ($task.GetInstances(0).Count) {
+            if ((Get-Date) -gt $deadline) { throw "The task $TaskFolder\$TaskName doesn't stop. Run this again." }
+            Start-Sleep -Milliseconds 200
         }
-        $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)
-        # Other HyperI tasks keep the folder.
-        try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
-        New-Result 'Daily task' 'Removed'
     }
     $left = 0
     $notes = $machine.OpenSubKey($StateKey, $true)
@@ -444,6 +453,14 @@ function Remove-Everything {
             $left = $notes.ValueCount
         }
         finally { $notes.Dispose() }
+    }
+    # Nothing else starts this again, so the task stays until every file is done.
+    if ($FromTask -and $left) { return }
+    if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
+        $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)
+        # Other HyperI tasks keep the folder.
+        try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
+        New-Result 'Daily task' 'Removed'
     }
     if ((Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Delete')) {
         Remove-Item -LiteralPath $ProgramFolder -Recurse -Force
@@ -462,13 +479,21 @@ function Remove-Everything {
     }
 }
 
+function Test-Policy {
+    # Windows takes this value away with the policy that set it.
+    $policy = $machine.OpenSubKey($PolicyKey)
+    if (-not $policy) { return $false }
+    try { return $policy.GetValue('Enabled') -eq 1 } finally { $policy.Dispose() }
+}
+
 if ($Uninstall) { return Remove-Everything }
 
 if ($FilesOnly) {
-    $policy = $machine.OpenSubKey($PolicyKey)
-    $asked = if ($policy) { $policy.GetValue('LoginFileReads') }
-    if ($policy) { $policy.Dispose() }
-    if ($asked -eq 0 -and $null -ne $asked) { return Remove-Everything -FromTask }
+    if ($ByPolicy -and -not (Test-Policy)) {
+        # Windows deletes its policies and writes them again when one of them changes.
+        Start-Sleep -Seconds 10
+        if (-not (Test-Policy)) { return Remove-Everything -FromTask }
+    }
 }
 else {
     $target = Join-Path $ProgramFolder $ScriptName
@@ -483,7 +508,7 @@ else {
         }
     }
     $command = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
-    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$target`" -FilesOnly"
+    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$target`" -FilesOnly$(if (Test-Policy) { ' -ByPolicy' })"
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
     $task = Get-JobTask $scheduler

@@ -723,16 +723,20 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
     sysmon["when"] = "hyperi_windows_sysmon | default(true)"
     downloads = {"ansible.builtin.include_role": {**role, "tasks_from": "downloads"}}
     folder = "{{ hostvars.localhost.hyperi_windows_sysmon_made }}"
+    later = "{{ ansible_play_name }} {{ inventory_hostname }}"
+    got = "{{ lookup('file', hyperi_windows_dest ~ '\\sysmon\\Sysmon.zip') }}"
     tasks = [
         sysmon,
         downloads,
-        {"ansible.builtin.copy": {"content": "second", "dest": str(source)}},
+        {"ansible.builtin.copy": {"content": later, "dest": str(source)}},
         {"ansible.builtin.debug": {"msg": f"FOLDER {folder} END"}},
+        {"ansible.builtin.debug": {"msg": f"GOT {got} END"}, "when": sysmon["when"]},
     ]
     play = {"hosts": "all", "gather_facts": False, "serial": 1, "tasks": tasks}
     # Not the order Ansible lists the play's hosts in.
     play["order"] = "reverse_inventory"
-    (tmp_path / "play.yml").write_text(json.dumps([play]), encoding="utf-8")
+    plays = [{"name": name, **play} for name in ("one", "two")]
+    (tmp_path / "play.yml").write_text(json.dumps(plays), encoding="utf-8")
     hosts = {
         name: {
             "ansible_connection": "local",
@@ -750,11 +754,11 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
     url = f"hyperi_windows_sysmon_url={source.as_uri()}"
     code, output = ansible(core, tmp_path, tmp_path, "play.yml", "-e", url)
     assert code == 0, output
-    got = [tmp_path / f"{name}\\sysmon\\Sysmon.zip" for name in ("b", "c")]
-    assert [path.read_text(encoding="utf-8") for path in got] == ["first"] * 2
+    # The last host of the first play changed the source before the second one.
+    assert re.findall(r"GOT (.+?) END", output) == ["first"] * 2 + ["one a"] * 2
     used = set(re.findall(r"FOLDER (\S+) END", output))
-    assert len(used) == 1
-    assert not Path(used.pop()).exists()
+    assert len(used) == 2
+    assert not [path for path in used if Path(path).exists()]
 
 
 def options(role: str) -> dict[str, dict[str, Any]]:
