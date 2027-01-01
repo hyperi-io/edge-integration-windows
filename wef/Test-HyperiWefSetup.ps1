@@ -290,7 +290,7 @@ function Test-Endpoint {
             elseif ($reached -and $reached.TimeCreated -lt $boot) { New-Check 'Forwarding' Warn "Last reached $collector at $($reached.TimeCreated). Nothing shows it has since this host restarted at $boot." }
             elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
             elseif ($failed.Message -match '\b2150859263\b') {
-                $unmade = @($made | Group-Object { $_.Properties[0].Value } | Where-Object { $_.Group[0].Id -eq 102 })
+                $unmade = @($made | Group-Object { $_.Properties[0].Value } | Where-Object { $_.Group[0].Id -eq 102 -and $_.Group[0].TimeCreated -gt $boot })
                 # The event doesn't say whose subscription it was.
                 $named = if ($unmade.Count -eq 1 -and $collectors.Count -eq 1) { $unmade[0].Name } else { '<subscription>' }
                 New-Check 'Forwarding' Fail "$collector takes nothing from this host, because the host couldn't make one of its subscriptions (event 102). On the collector, turn that one off with 'wecutil ss $named /e:false', and the others start again within a few minutes. That stops it for every host, so put it right and turn it on again with /e:true. $($failed.Message)"
@@ -311,7 +311,7 @@ function Test-Endpoint {
     if ($collectors.Count -and -not $made) { New-Check 'Subscription' Warn 'The log has no event 100 to 103, so nothing shows that a collector gave this host a subscription.' }
     elseif ($collectors.Count -and -not @($made | Group-Object { $_.Properties[0].Value } | Where-Object {
                 # With several collectors a 102 can be about one, and another's works.
-                $_.Group[0].Id -in 100, 101 -or ($_.Group[0].Id -eq 102 -and $collectors.Count -gt 1 -and @($_.Group | Where-Object { $_.Id -ne 102 } | Select-Object -First 1 | Where-Object { $_.Id -ne 103 -and $_.TimeCreated -gt $boot }))
+                $_.Group[0].Id -in 100, 101 -or ($_.Group[0].Id -eq 102 -and $collectors.Count -gt 1 -and @($_.Group | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot }))
             })) { New-Check 'Subscription' Warn 'This host has left every subscription it had (event 103) or could not make it (event 102), so it sends nothing.' }
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {

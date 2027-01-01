@@ -183,7 +183,10 @@ OWN = [
         "an AD group for no inventory group",
         WEC,
         host={"hyperi_ad_groups": {"webservers": r"CORP\Web servers"}},
-        error="names webservers, which needs a Windows host and one hyperi_profiles",
+        error=(
+            "names webservers, which needs a Windows host"
+            " and one hyperi_profiles_webservers"
+        ),
     ),
     case(
         "an inventory group with one host that has no list",
@@ -249,6 +252,8 @@ OWN = [
             (r"CORP\Web", r"corp\web", {"error": "one AD group under two names"}),
             (r"EU\Web", r"CORP\Web", {"profiles": ["medium"]}),
             ("S-1-5-21-1-2-3-1104", r"CORP\Web", {"error": "by name and by SID"}),
+            (r"CORP\S-1-5-21-1-2-3-4", r"CORP\Web", {"error": "by name and by SID"}),
+            ("S-1-Web", r"CORP\Web", {"profiles": ["medium"]}),
             ("S-1-5-21-1-2-3-1104", "S-1-5-21-1-2-3-1105", {"profiles": ["medium"]}),
         )
     ),

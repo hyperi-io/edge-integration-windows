@@ -46,6 +46,9 @@ param(
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+# A 32-bit PowerShell sees other keys in place of some of these.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { throw 'Run this from the 64-bit PowerShell.' }
+
 $StateKey = 'SOFTWARE\HyperI\WefHost'
 # The WEF client GPO sets it, as its preferences change a host before this script first runs.
 $PolicyKey = 'SOFTWARE\HyperI\WefPolicy'
@@ -144,7 +147,7 @@ $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry6
 $notes = $machine.OpenSubKey($StateKey, $true)
 try {
     if ($Uninstall) {
-        if (-not $notes -and -not $machine.OpenSubKey($PolicyKey)) { return Format-Step 'Event logs' 'NotInstalled' }
+        if (-not $notes -and -not (Test-Path -LiteralPath "HKLM:\$PolicyKey")) { return Format-Step 'Event logs' 'NotInstalled' }
         if (Test-Forwarding) { return Format-Step 'Forwarding' 'Unchanged' 'A policy still has this host forward, so its logs, WinRM and Event Log Readers stay as they are. Take the policy off, then run this again.' }
         foreach ($name in @(if ($notes) { $notes.GetValueNames() })) { Restore-Value -Notes $notes -Name $name }
         Remove-Reader

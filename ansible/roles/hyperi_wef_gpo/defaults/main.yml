@@ -8,7 +8,7 @@ hyperi_wef_gpo_profiles: []
 hyperi_wef_gpo_collectors: []
 # The start of each group policy's name.
 hyperi_wef_gpo_prefix: HyperI
-# The least each host's Security log holds. A larger one stays, and 0 leaves each host's own size.
+# The least each host's Security log holds. A host's own larger size stays, and 0 leaves each host's own size.
 hyperi_wef_gpo_security_log_size_mb: 192
 # The least PowerShell's log may hold where script blocks are on. A host's own larger size stays.
 hyperi_wef_gpo_powershell_log_size_mb: 64

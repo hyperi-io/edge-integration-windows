@@ -29,8 +29,11 @@
           so the hosts of one would be taken for strangers in the other. Give it one name.
 
     - name: Check that the AD groups go all by name or all by SID
+      vars:
+        # The installers drop a domain in front of a SID.
+        hyperi_wef_gpo_sid: '(?i)(.*\\)?S-1-\d+(-\d+)+$'
       ansible.builtin.assert:
-        that: hyperi_ad_groups.values() | select('match', '(?i)S-1-') | length in [0, hyperi_ad_groups | length]
+        that: hyperi_ad_groups.values() | select('match', hyperi_wef_gpo_sid) | length in [0, hyperi_ad_groups | length]
         quiet: true
         fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
 

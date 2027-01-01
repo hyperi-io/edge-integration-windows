@@ -53,13 +53,16 @@
 - name: Wait for WinRM to come back
   ansible.builtin.wait_for_connection:
     delay: 20
-    timeout: 120
+    timeout: "{{ 60 if hyperi_wec_server_deaf else 600 }}"
   register: hyperi_wec_server_back
   # A server that had no WinRM listener before the setup has none now.
-  failed_when: false
-  when: >-
-    hyperi_wec_server_absent | bool and not ansible_check_mode
-    and hyperi_wec_server_ran.result | default([], true) | select('mapping') | selectattr('Step', 'equalto', 'This WinRM session') | length > 0
+  failed_when: hyperi_wec_server_back.msg is defined and not hyperi_wec_server_deaf
+  vars:
+    hyperi_wec_server_ended: >-
+      {{ hyperi_wec_server_ran.result | default([], true) | select('mapping') | selectattr('Step', 'equalto', 'This WinRM session')
+         | map(attribute='Action') | list }}
+    hyperi_wec_server_deaf: "{{ hyperi_wec_server_ended | select('search', 'answers no more') | length > 0 }}"
+  when: hyperi_wec_server_absent | bool and not ansible_check_mode and hyperi_wec_server_ended | length > 0
 
 - name: Say what to delete by hand
   ansible.builtin.debug:

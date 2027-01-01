@@ -460,7 +460,12 @@ function Invoke-PolicyRefresh {
     # A 32-bit PowerShell sees the same Policies key.
     $managers = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
     if (-not $managers -or -not $managers.ValueCount) { return }
-    # Without waiting, as this can run in a start-up script, inside Windows' own policy processing.
+    # Windows drops a refresh asked for while its start-up scripts run, and then a restart of WinRM does the same.
+    if (Get-Process -Name gpscript -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq 0 }) {
+        try { Restart-Service -Name WinRM -Force -WarningAction SilentlyContinue }
+        catch { Write-Warning "WinRM didn't restart. Restart this host, or its forwarding never reads the new log. $($_.Exception.Message)" }
+        return
+    }
     & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
     if ($LASTEXITCODE) { Write-Warning "gpupdate.exe failed with $LASTEXITCODE. Restart this host, or its forwarding never reads the new log." }
 }
@@ -483,6 +488,7 @@ function Switch-Sysmon {
         catch { throw "Another program holds $Installed open, so Sysmon was left as it was. Close it and run again.`n$($_.Exception.Message)" }
         # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
         Remove-State
+        $script:changing = $true
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
@@ -611,7 +617,6 @@ try {
     elseif ($toBuiltIn -or ($standalone -and $sourceVersion -gt $installed.Version)) {
         $change = if ($toBuiltIn) { 'Change to the built-in Sysmon' } else { 'Upgrade' }
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
-            $changing = $true
             Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging
             $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }
         }
@@ -652,8 +657,8 @@ try {
     }
 }
 finally {
-    # An upgrade makes the log again, and so does one that fails and puts the old Sysmon back.
-    if ($changing -and (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue)) { Invoke-PolicyRefresh }
     foreach ($lock in $locks) { $lock.Dispose() }
     Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue -WhatIf:$false
+    # An upgrade makes the log again, and so does one that fails and puts the old Sysmon back.
+    if ($changing -and (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue)) { Invoke-PolicyRefresh }
 }

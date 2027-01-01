@@ -354,17 +354,19 @@ $configure = {
         }
     }
     function Test-Active {
+        # Nothing where Windows doesn't say.
         param([string]$Id)
         $ErrorActionPreference = 'Continue'
+        $said = @(& wecutil.exe gr $Id 2>$null | Select-Object -First 4) -join ' '
+        if ($said -notmatch 'RunTimeStatus: \w') { return }
         # Server 2025 also calls one that couldn't start active, with its error on the next line.
-        return (@(& wecutil.exe gr $Id 2>$null | Select-Object -First 4) -join ' ') -match 'RunTimeStatus: Active(?!\s+LastError: [^0])'
+        return $said -match 'RunTimeStatus: Active(?!\s+LastError: [^0])'
     }
 
-    function Test-Loss {
-        # Whether a subscription sends a query now that its new text doesn't have.
-        param([string]$Id, [string]$Text)
-        $has, $gets = ((Invoke-Native wecutil.exe 'gs', $Id, '/f:xml') -join "`n"), $Text | ForEach-Object { , @([regex]::Matches($_, '<Query Id="(\d+)"') | ForEach-Object { $_.Groups[1].Value }) }
-        return [bool]@($has | Where-Object { $gets -notcontains $_ })
+    function Get-QueryId {
+        # The queries in a subscription's text, but for the one every subscription can have.
+        param([string]$Text)
+        return [regex]::Matches($Text, '<Query Id="(\d+)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -ne '1000' }
     }
 
     # Read before Windows' own quick config, which grants Wecsvc too.
@@ -485,73 +487,81 @@ $configure = {
         # wecutil only answers once the collector service runs, which setup starts above.
         $present = if ((Get-Service -Name Wecsvc).Status -eq 'Running') { @(Invoke-Native wecutil.exe 'es') } else { @() }
         $failed = $false
-        $idle = $false
-        $unmade = ''
-        # Those that work last, as one gives up a query only once another one sends it.
-        foreach ($i in 0..($Ids.Count - 1) | Sort-Object { [int](Test-Active $Ids[$_]) }, { $_ }) {
-            $id = $Ids[$i]
-            $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
-            $recorded = if ($state) { $state.GetValue($id) } else { $null }
-            $existing = $present -contains $id
-            if ($existing -and $recorded -eq $hash) {
-                # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
-                if (Test-Active $id) { Format-Step "Subscription $id" 'Unchanged, active' }
-                else {
-                    try {
-                        if (-not $Preview) { Invoke-Native wecutil.exe 'rs', $id | Out-Null }
-                        if (-not $unmade -and -not (Test-Active $id)) { $unmade = 'idle' }
-                        Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+        $wanted = @{}
+        foreach ($i in 0..($Ids.Count - 1)) { $wanted[$Ids[$i]] = @(Get-QueryId $Xmls[$i]) }
+        # The subscriptions that have what this run asks for, and work.
+        $good = New-Object Collections.Generic.List[string]
+        $waiting = @(0..($Ids.Count - 1))
+        while ($waiting.Count) {
+            $later = New-Object Collections.Generic.List[int]
+            foreach ($i in $waiting) {
+                $id = $Ids[$i]
+                $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
+                $recorded = if ($state) { $state.GetValue($id) } else { $null }
+                $existing = $present -contains $id
+                if ($existing -and $recorded -eq $hash) {
+                    # Unchanged but inactive, as after a firewall fix: retry rather than report it fine.
+                    if (Test-Active $id) { Format-Step "Subscription $id" 'Unchanged, active'; $good.Add($id) }
+                    else {
+                        try {
+                            if (-not $Preview) {
+                                Invoke-Native wecutil.exe 'rs', $id | Out-Null
+                                if (Test-Active $id) { $good.Add($id) }
+                            }
+                            Format-Step "Subscription $id" "${verb}Retry, it was inactive"
+                        }
+                        catch { Format-Step "Subscription $id" "Failed: $($_.Exception.Message)" }
                     }
-                    catch {
-                        $idle = $true
-                        if (-not $unmade) { $unmade = 'idle' }
-                        Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
-                    }
-                }
-                continue
-            }
-            if ($existing -and ($unmade -eq 'failed' -or ($unmade -and (Test-Active $id))) -and (Test-Loss $id $Xmls[$i])) {
-                $failed = $true
-                Format-Step "Subscription $id" 'Unchanged, as a new one failed or is not active. Run this again.'
-                continue
-            }
-            $note = ''
-            if (-not $Preview) {
-                $file = [IO.Path]::GetTempFileName()
-                try {
-                    [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
-                    # Changed in place, as deleting one loses each host's place in its logs.
-                    try {
-                        if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
-                        else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
-                    }
-                    catch {
-                        # 15080: saved, and Windows couldn't start it. The next run retries it.
-                        if ($LASTEXITCODE -ne 15080) { throw }
-                        $idle = $true
-                        if (-not $existing -and -not $unmade) { $unmade = 'idle' }
-                        $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
-                    }
-                    $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
-                    $key.SetValue($id, $hash)
-                    $key.Dispose()
-                }
-                catch {
-                    # One subscription failing leaves the others to be made.
-                    $failed = $true
-                    if (-not $existing) { $unmade = 'failed' }
-                    Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
                     continue
                 }
-                finally { Remove-Item -LiteralPath $file -Force }
+                $note = ''
+                if (-not $Preview) {
+                    $file = [IO.Path]::GetTempFileName()
+                    try {
+                        # One that may be sending gives up a query only once the one that takes it over works.
+                        if ($existing -and (Test-Active $id) -ne $false) {
+                            $lost = @(Get-QueryId ((Invoke-Native wecutil.exe 'gs', $id, '/f:xml') -join "`n") | Where-Object { $wanted[$id] -notcontains $_ })
+                            if ($Ids | Where-Object { $_ -ne $id -and $good -notcontains $_ -and ($wanted[$_] | Where-Object { $lost -contains $_ }) }) { $later.Add($i); continue }
+                        }
+                        [IO.File]::WriteAllText($file, $Xmls[$i], (New-Object Text.UTF8Encoding($false)))
+                        # Changed in place, as deleting one loses each host's place in its logs.
+                        try {
+                            if ($existing) { Invoke-Native wecutil.exe 'ss', "/c:$file" | Out-Null }
+                            else { Invoke-Native wecutil.exe 'cs', $file | Out-Null }
+                            $good.Add($id)
+                        }
+                        catch {
+                            # 15080: saved, and Windows couldn't start it. The next run retries it.
+                            if ($LASTEXITCODE -ne 15080) { throw }
+                            $note = ", saved but not active. wecutil gr $id says why, and running this again retries it"
+                        }
+                        $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
+                        $key.SetValue($id, $hash)
+                        $key.Dispose()
+                    }
+                    catch {
+                        # One subscription failing leaves the others to be made.
+                        $failed = $true
+                        Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
+                        continue
+                    }
+                    finally { Remove-Item -LiteralPath $file -Force }
+                }
+                Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
             }
-            Format-Step "Subscription $id" "$verb$(if ($existing) { 'Change' } else { 'Create' })$note"
+            # Nothing that is left can go first.
+            if ($later.Count -eq $waiting.Count) {
+                $failed = $true
+                foreach ($i in $later) { Format-Step "Subscription $($Ids[$i])" 'Unchanged, as another one failed or is not active. Run this again.' }
+                break
+            }
+            $waiting = @($later)
         }
         # A HyperI subscription left from another delivery mode would forward the same events twice.
         $recorded = @(if ($state) { $state.GetValueNames() })
         foreach ($stale in @($present | Where-Object { $_ -like "$Prefix*" -and $Ids -notcontains $_ -and $recorded -contains $_ })) {
             # Its events may be those of the one that failed or didn't start.
-            if ($failed -or ($idle -and (Test-Active $stale))) { Format-Step "Subscription $stale" 'Unchanged, as another one failed or is not active. Run this again.'; continue }
+            if ($failed -or (-not $Preview -and $good.Count -lt $Ids.Count -and (Test-Active $stale) -ne $false)) { Format-Step "Subscription $stale" 'Unchanged, as another one failed or is not active. Run this again.'; continue }
             if (-not $Preview) {
                 Invoke-Native wecutil.exe 'ds', $stale | Out-Null
                 $key = $hklm.CreateSubKey('SOFTWARE\HyperI\Wec')
@@ -731,9 +741,11 @@ $remove = {
         $id = $process.ParentProcessId
     }
     if ($carried -and $last.Count -gt 1) {
+        $listeners = @(Get-ChildItem -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener' -ErrorAction SilentlyContinue).Count
+        $deaf = $last -contains 'Stop-Service -Name WinRM -Force' -or $listeners -eq @($last -like 'Remove-Item -LiteralPath *WSMAN\Listener*').Count
         $started = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"`$ErrorActionPreference = 'Stop'; Start-Sleep -Seconds 5; $($last -join '; ')`"" }
         if ($started.ReturnValue) { throw "Windows didn't start the last steps, error $($started.ReturnValue). Run this again." }
-        [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'This WinRM session'; Action = 'Ends in 5 seconds, for the WinRM and firewall steps. Run this again after that, and it says if anything is left' }
+        [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = 'This WinRM session'; Action = "Ends in 5 seconds, for the WinRM and firewall steps. $(if ($deaf) { 'WinRM then answers no more, as before the setup' } else { 'Run this again after that, and it says if anything is left' })" }
     }
     else { foreach ($command in $last) { & ([scriptblock]::Create($command)) } }
 }

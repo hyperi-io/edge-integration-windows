@@ -22,7 +22,7 @@ argument_specs:
         description: The start of each group policy's name.
         default: HyperI
       hyperi_wef_gpo_security_log_size_mb:
-        description: The least each host's Security log holds. A larger one stays, and 0 leaves each host's own size.
+        description: The least each host's Security log holds. A host's own larger size stays, and 0 leaves each host's own size.
         type: int
         default: 192
       hyperi_wef_gpo_powershell_log_size_mb:

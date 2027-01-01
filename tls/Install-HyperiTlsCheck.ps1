@@ -202,7 +202,12 @@ function Invoke-PolicyRefresh {
     # A 32-bit PowerShell sees the same Policies key.
     $managers = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
     if (-not $managers -or -not $managers.ValueCount) { return }
-    # Without waiting, as this can run in a start-up script, inside Windows' own policy processing.
+    # Windows drops a refresh asked for while its start-up scripts run, and then a restart of WinRM does the same.
+    if (Get-Process -Name gpscript -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq 0 }) {
+        try { Restart-Service -Name WinRM -Force -WarningAction SilentlyContinue }
+        catch { Write-Warning "WinRM didn't restart. Restart this host, or its forwarding never reads the new log. $($_.Exception.Message)" }
+        return
+    }
     & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
     if ($LASTEXITCODE) { Write-Warning "gpupdate.exe failed with $LASTEXITCODE. Restart this host, or its forwarding never reads the new log." }
 }
@@ -359,7 +364,12 @@ Set-RegistryText -Path $LogKey -Name 'CustomSD' -Value $access -Type String
 Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
-Set-LogAccess -Access $access
+try { Set-LogAccess -Access $access }
+catch {
+    # So that the next run makes the log again, and has the host subscribe again.
+    if ($newLog) { Remove-Item -LiteralPath $LogKey -Recurse -ErrorAction SilentlyContinue }
+    throw
+}
 # Before the steps that can fail, as the next run finds the log there.
 if ($newLog -and (Test-Path -LiteralPath $LogKey)) { Invoke-PolicyRefresh }
 

@@ -25,6 +25,9 @@ param([switch]$Uninstall)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
+# A 32-bit PowerShell sees other keys in place of some of these.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { throw 'Run this from the 64-bit PowerShell.' }
+
 $Keys = 'Run', 'RunOnce'
 $StateKey = 'SOFTWARE\HyperI\RunKeyAudit'
 # The audit policy GPO sets it, as a host audits by that policy before this script first runs.
@@ -86,7 +89,7 @@ function Reset-AuditPolicy {
 }
 
 if ($Uninstall) {
-    if (-not ($StateKey, $PolicyKey | Where-Object { $machine.OpenSubKey($_) })) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
+    if (-not ($StateKey, $PolicyKey | Where-Object { Test-Path -LiteralPath "HKLM:\$_" })) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
     $left = 0
     $notes = $machine.OpenSubKey($StateKey, $true)
     try {

@@ -339,6 +339,7 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
         @{ What = 'an error over one it could not make'; Log = @(102, 'site-dns', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss site-dns /e:false'*" }
         @{ What = 'an error over two it could not make'; Log = @(102, 'site-dns', 6), @(102, 'site-web', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
+        @{ What = 'an error, and one it could not make before the restart'; Log = @(102, 'site-dns', 'old'), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
         @{ What = 'another collector''s answer since'; Log = @(100, 'hyperi-wef', 5), @(104, 'http://b', 4); Expected = 'Warn' }
         @{ What = 'another collector''s answer, then a subscription'; Log = @(104, 'http://b', 6), @(100, 'hyperi-wef', 5); Expected = 'Warn' }
         @{ What = 'a contact, and only a subscription it could not make'; Log = @(104, 'http://a', 4), @(102, 'hyperi-wef', 5); Expected = 'Pass' }
@@ -417,6 +418,13 @@ Describe 'Test-HyperiWefSetup' {
         $result.Check | Should -Contain 'Forwarding'
         $result.Check | Should -Contain 'Event Log Readers'
         ($result | Where-Object { $_.Check -eq 'Forwarding' }).Result | Should -Be 'Fail'
+    }
+}
+
+Describe 'A 32-bit PowerShell' {
+    It 'changes nothing with <_>' -ForEach 'Set-HyperiRunKeyAudit.ps1', 'Set-HyperiWefHost.ps1' {
+        $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "try { & '$(Join-Path $script:Wef $_)' -Uninstall } catch { `$_.Exception.Message }"
+        $said | Should -Be 'Run this from the 64-bit PowerShell.'
     }
 }
 
@@ -1244,15 +1252,39 @@ Describe 'Collector on Windows Server 2019 and later' {
         # No subscription is active here, as this runner has no domain.
         Set-Item -Path 'function:wecutil.exe' -Value {
             if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef-urgent') { '', 'Subscription: hyperi-wef-urgent', "`tRunTimeStatus: Active", "`tLastError: 0"; return }
+            if ($args[0] -eq 'rs') { & cmd.exe /c exit 0; return }
             & "$env:SystemRoot\System32\wecutil.exe" @args
             if ($args[0] -eq 'ss') { & cmd.exe /c exit 15080 }
         }
-        try { $steps = & $installer -DeliveryMode Normal -Confirm:$false }
+        # The second time Windows takes the retry, and the new one still isn't active.
+        try { $runs = foreach ($run in 1, 2) { , @(& $installer -DeliveryMode Normal -Confirm:$false) } }
         finally { Remove-Item -Path 'function:wecutil.exe' }
         try {
-            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Change, saved but not active*'
-            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-urgent' }).Action | Should -BeLike 'Unchanged, as another one failed or is not active*'
+            ($runs[0] | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Change, saved but not active*'
+            ($runs[1] | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -Be 'Retry, it was inactive'
+            foreach ($steps in $runs) { ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef-urgent' }).Action | Should -BeLike 'Unchanged, as another one failed or is not active*' }
             @(& wecutil.exe es) | Should -Contain 'hyperi-wef-urgent'
+        }
+        finally { & $installer -Confirm:$false | Out-Null }
+    }
+
+    It 'takes from a working subscription <What>' -ForEach @(
+        @{ What = 'no query before the one that gets it works'; Asked = @{}; Query = 116; Kept = $true; Action = 'Unchanged, as another one failed or is not active*' }
+        @{ What = 'what a run leaves out, whatever else is inactive'; Asked = @{ Profiles = 'high'; ScriptBlocks = 'false' }; Query = 118; Kept = $false; Action = 'Change*' }
+    ) {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -Profiles high -Confirm:$false | Out-Null
+        $sent = { (& wecutil.exe gs hyperi-wef /f:xml) -join "`n" -match "<Query Id=`"$Query`"" }
+        & $sent | Should -BeTrue
+        Set-Item -Path 'function:wecutil.exe' -Value {
+            if ($args[0] -eq 'gr' -and $args[1] -eq 'hyperi-wef') { '', 'Subscription: hyperi-wef', "`tRunTimeStatus: Active", "`tLastError: 0" }
+            else { & "$env:SystemRoot\System32\wecutil.exe" @args }
+        }
+        try { $steps = & $installer @Asked -Confirm:$false }
+        finally { Remove-Item -Path 'function:wecutil.exe' }
+        try {
+            ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike $Action -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            & $sent | Should -Be $Kept
         }
         finally { & $installer -Confirm:$false | Out-Null }
     }
@@ -1277,7 +1309,7 @@ Describe 'Collector on Windows Server 2019 and later' {
         try { $runs = foreach ($run in 1, 2) { , @(& $installer -Confirm:$false) } }
         finally { Remove-Item -Path 'function:wecutil.exe' }
         try {
-            foreach ($steps in $runs) { ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Unchanged, as a new one failed or is not active*' -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250) }
+            foreach ($steps in $runs) { ($steps | Where-Object { $_.Step -eq 'Subscription hyperi-wef' }).Action | Should -BeLike 'Unchanged, as another one failed or is not active*' -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250) }
             (& wecutil.exe gs hyperi-wef /f:xml) -join "`n" | Should -Match '<!-- urgent -->'
         }
         finally { & $installer -Confirm:$false | Out-Null }
@@ -1297,7 +1329,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             else {
                 Stop-Service -Name WinRM -Force
                 # No subscription can start here, as this runner has no domain.
-                & $installer -Confirm:$false | Where-Object { $_.Step -notlike 'Subscription *' -and $_.Action -like 'Failed*' } | Should -BeNullOrEmpty
+                & $installer -Confirm:$false | Where-Object { $_.Action -like 'Failed*' -and $_.Action -notlike 'Failed: wecutil.exe rs * exited 1337*' } | Should -BeNullOrEmpty
                 (Get-Service -Name WinRM).Status | Should -Be 'Running'
             }
             $steps = & $installer -Uninstall -Confirm:$false

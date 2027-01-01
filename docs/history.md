@@ -65,9 +65,9 @@ The shared levels also ask for fewer events of low value. A detection that reads
 
 | Events | Were sent from | Now |
 |---|---|---|
-| 4688, a program started | medium | Hosts without Sysmon, in the `no-sysmon` group |
+| 4688, a program started | medium | Hosts in the `no-sysmon` group, from medium up |
 | 4634, a service's logoff | medium | Nowhere |
-| 5140, a share opened | medium | Administrators' shares at medium, the rest at high, and both on file servers |
+| 5140, a share opened | medium | `ADMIN$` and `C$` to `F$` at medium. Others at high and on file servers, bar `IPC$`, `SYSVOL` and `NETLOGON` |
 | What AppLocker allowed | medium | Nowhere. What it blocked is at low, and what it would block at medium |
 | 4104, a script PowerShell warns of | low | Its first part at low, all of it at high |
 | 4689, a program ended | high | Nowhere |

@@ -861,6 +861,7 @@ Describe 'a run' {
             Start-Sleep -Seconds 2
             Get-Refresh -Since $since | Should -BeNullOrEmpty -Because 'a removal needs none'
             & $script:Installer | Out-Null
+            Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck | Should -Not -BeNullOrEmpty
             $deadline = (Get-Date).AddSeconds(30)
             while (-not (Get-Refresh -Since $since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
             @(Get-Refresh -Since $since).Count | Should -Be 1
