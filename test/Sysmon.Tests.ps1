@@ -1311,7 +1311,8 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
     It 'has a host that forwards subscribe again, and not for a second run' {
         $deadline = (Get-Date).AddSeconds(30)
         while (-not (Get-Refresh -Since $script:Since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-        (& $script:Installer -Profiles low -AcceptEula).Action | Should -Be 'Unchanged'
+        @(Get-Refresh -Since $script:Since).Count | Should -Be 1
+        (& $script:Installer -Profiles low -SysmonSource $script:Source -AcceptEula).Action | Should -Be 'Unchanged'
         Start-Sleep -Seconds 2
         @(Get-Refresh -Since $script:Since).Count | Should -Be 1
     }

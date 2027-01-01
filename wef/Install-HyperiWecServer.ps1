@@ -360,6 +360,13 @@ $configure = {
         return (@(& wecutil.exe gr $Id 2>$null | Select-Object -First 4) -join ' ') -match 'RunTimeStatus: Active(?!\s+LastError: [^0])'
     }
 
+    function Test-Loss {
+        # Whether a subscription sends a query now that its new text doesn't have.
+        param([string]$Id, [string]$Text)
+        $has, $gets = ((Invoke-Native wecutil.exe 'gs', $Id, '/f:xml') -join "`n"), $Text | ForEach-Object { , @([regex]::Matches($_, '<Query Id="(\d+)"') | ForEach-Object { $_.Groups[1].Value }) }
+        return [bool]@($has | Where-Object { $gets -notcontains $_ })
+    }
+
     # Read before Windows' own quick config, which grants Wecsvc too.
     $granted = [ordered]@{}
     foreach ($url in 'http://+:5985/wsman/', 'https://+:5986/wsman/') { $granted[$url] = Get-UrlGrant $url }
@@ -480,8 +487,8 @@ $configure = {
         $failed = $false
         $idle = $false
         $unmade = ''
-        # New ones first, as one that is there gives up a query only once another one has it.
-        foreach ($i in 0..($Ids.Count - 1) | Sort-Object { [int]($present -contains $Ids[$_]) }, { $_ }) {
+        # Those that work last, as one gives up a query only once another one sends it.
+        foreach ($i in 0..($Ids.Count - 1) | Sort-Object { [int](Test-Active $Ids[$_]) }, { $_ }) {
             $id = $Ids[$i]
             $hash = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Xmls[$i]))) -replace '-', ''
             $recorded = if ($state) { $state.GetValue($id) } else { $null }
@@ -492,16 +499,18 @@ $configure = {
                 else {
                     try {
                         if (-not $Preview) { Invoke-Native wecutil.exe 'rs', $id | Out-Null }
+                        if (-not $unmade -and -not (Test-Active $id)) { $unmade = 'idle' }
                         Format-Step "Subscription $id" "${verb}Retry, it was inactive"
                     }
                     catch {
                         $idle = $true
+                        if (-not $unmade) { $unmade = 'idle' }
                         Format-Step "Subscription $id" "Failed: $($_.Exception.Message)"
                     }
                 }
                 continue
             }
-            if ($existing -and ($unmade -eq 'failed' -or ($unmade -and (Test-Active $id)))) {
+            if ($existing -and ($unmade -eq 'failed' -or ($unmade -and (Test-Active $id))) -and (Test-Loss $id $Xmls[$i])) {
                 $failed = $true
                 Format-Step "Subscription $id" 'Unchanged, as a new one failed or is not active. Run this again.'
                 continue

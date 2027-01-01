@@ -58,7 +58,7 @@ function Test-Auditing {
         Invoke-AuditPol '/backup', "/file:$file"
         return [bool](Select-String -LiteralPath $file -Pattern '\{[0-9a-fA-F-]{36}\},[^,]*,[^,]*,[1-3]\s*$' -Quiet)
     }
-    finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue -WhatIf:$false }
 }
 
 function Reset-AuditPolicy {
@@ -86,7 +86,7 @@ function Reset-AuditPolicy {
 }
 
 if ($Uninstall) {
-    if (-not ($StateKey, $PolicyKey | Where-Object { Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\$_" })) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
+    if (-not ($StateKey, $PolicyKey | Where-Object { $machine.OpenSubKey($_) })) { return [pscustomobject]@{ Key = $Keys -join ', '; Action = 'NotInstalled' } }
     $left = 0
     $notes = $machine.OpenSubKey($StateKey, $true)
     try {

@@ -48,7 +48,7 @@ The scripts share one set of profile names. A run sets the profiles it is given,
 
 | Setting | Does |
 |---|---|
-| `-Profiles` | All three installers: how much to log, `low`, `medium` (default) or `high` |
+| `-Profiles` | Sysmon's and the collector's installers and the GPO script: how much to log, `low`, `medium` (default) or `high` |
 | `-Profiles medium,web` | Sysmon's installer: a level and what the host does |
 | `-SysmonSource` | Sysmon's installer: Microsoft (default) or your share |
 | `-ProfileGroups` | Collector's installer: what an AD group's hosts send too |

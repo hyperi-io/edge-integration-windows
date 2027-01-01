@@ -23,13 +23,15 @@
     - name: Check that each inventory group has hosts and one list of profiles
       vars:
         hyperi_wec_server_list: "hyperi_profiles_{{ item | regex_replace('[^A-Za-z0-9_]', '_') }}"
+        hyperi_wec_server_members: "{{ groups[item] | default([]) | intersect(groups.windows | default(groups.all)) }}"
+        hyperi_wec_server_held: "{{ hyperi_wec_server_members | map('extract', hostvars, hyperi_wec_server_list) | select('defined') | select | list }}"
       ansible.builtin.assert:
         that:
-          - groups[item] | default([]) | length > 0
-          - groups[item] | map('extract', hostvars, hyperi_wec_server_list) | select('defined') | length == groups[item] | length
-          - groups[item] | map('extract', hostvars, hyperi_wec_server_list) | unique | length == 1
+          - hyperi_wec_server_members | length > 0
+          - hyperi_wec_server_held | length == hyperi_wec_server_members | length
+          - hyperi_wec_server_held | map('sort') | unique | length == 1
         quiet: true
-        fail_msg: hyperi_ad_groups names {{ item }}, which needs a host and one {{ hyperi_wec_server_list }} for all its hosts.
+        fail_msg: hyperi_ad_groups names {{ item }}, which needs a Windows host and one {{ hyperi_wec_server_list }} for all of them.
       loop: "{{ hyperi_ad_groups | list }}"
 
     - name: Check that each AD group goes by one name
@@ -40,13 +42,19 @@
           hyperi_ad_groups has one AD group under two names, {{ hyperi_wec_server_twice | join(' and ') }},
           so the hosts of one would be taken for strangers in the other. Give it one name.
 
+    - name: Check that the AD groups go all by name or all by SID
+      ansible.builtin.assert:
+        that: hyperi_ad_groups.values() | select('match', '(?i)S-1-') | length in [0, hyperi_ad_groups | length]
+        quiet: true
+        fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
+
     - name: Check that inventory groups sharing an AD group have the same profiles
       vars:
         hyperi_wec_server_same: "{{ hyperi_ad_groups | dict2items | selectattr('value', 'equalto', item) | map(attribute='key') | list }}"
         hyperi_wec_server_lists: |-
           {% for name in hyperi_wec_server_same %}
           {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
-          {{ groups[name] | map('extract', hostvars, list) | select('defined') | first | sort | join(',') }}
+          {{ groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | first | sort | join(',') }}
           {% endfor %}
       ansible.builtin.assert:
         that: hyperi_wec_server_lists | split('\n') | select | unique | length < 2

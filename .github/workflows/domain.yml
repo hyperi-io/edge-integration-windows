@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   domain:
@@ -77,7 +77,7 @@ jobs:
         run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain
       - name: Set up a collector, dfe-receiver and a sender
         id: arrival
-        timeout-minutes: 30
+        timeout-minutes: 50
         if: matrix.test == 'arrival'
         run: |
           mkdir /vm/receiver

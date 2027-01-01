@@ -135,7 +135,7 @@ Two more are shared by the roles here:
 
 Each role has its own settings under its name, listed with their defaults in [`ansible/roles`](../ansible/roles): `hyperi_windows` for the hosts, `hyperi_wec_server` for the collectors and `hyperi_wef_gpo` for the group policies.
 
-The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match them to the inventory, bar a host in through another group. It changes no group it didn't make. A host sees a new group after a restart.
+The play lists each host that is in an inventory group and not in its AD group, or the other way round. `hyperi_wef_gpo_fill_ad_groups: true` has it make the AD groups and match them to the inventory, bar a host in through another group. It takes nobody out while a host of the inventory has no account it can find. It changes no group it didn't make. A host sees a new group after a restart.
 
 ### Several collectors or policies
 

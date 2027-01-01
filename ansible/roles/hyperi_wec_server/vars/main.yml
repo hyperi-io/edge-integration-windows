@@ -54,7 +54,7 @@ hyperi_wec_server_lines: |-
   {% endfor %}
   {% for name, group in hyperi_ad_groups.items() %}
   {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
-  {% for profile in groups[name] | map('extract', hostvars, list) | select('defined') | first %}
+  {% for profile in groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | first %}
   {{ profile }}={{ group }}
   {% endfor %}
   {% endfor %}

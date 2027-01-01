@@ -457,8 +457,8 @@ function Invoke-Sysmon {
 
 function Invoke-PolicyRefresh {
     # Windows never forwards from a log made after it subscribed, and a forced refresh of its policies has it subscribe again.
-    $local = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
-    $managers = $local.OpenSubKey('SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager')
+    # A 32-bit PowerShell sees the same Policies key.
+    $managers = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
     if (-not $managers -or -not $managers.ValueCount) { return }
     # Without waiting, as this can run in a start-up script, inside Windows' own policy processing.
     & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
@@ -547,12 +547,13 @@ if (-not $AcceptEula) {
     throw "Sysmon is licensed by Microsoft under the Sysinternals licence terms: $LicenceUrl`nRead them, then pass -AcceptEula to accept them for your organisation."
 }
 # A config of the site's own with no overlay needs no other file of this folder.
-$loaded = @(if ($ConfigPath -and -not $Profiles) { 'custom' } else { Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut) })
+$loaded = @(if ($ConfigPath -and -not $Profiles -and -not $LeaveOut) { 'custom' } else { Resolve-Profile -Asked @(Get-Name $Profiles) -Left @(Get-Name $LeaveOut) })
 $overlayFiles = @($loaded | Select-Object -Skip 1 | ForEach-Object { Join-Path $PSScriptRoot "overlays\$($loaded[0])\hyperi-overlay-$_.xml" })
 if ($ConfigPath) { $loaded[0] = 'custom' } else { $ConfigPath = Join-Path $PSScriptRoot "hyperi-sysmon-$($loaded[0]).xml" }
 
 $staging = New-StagingDirectory
 $locks = @()
+$changing = $false
 try {
     $config = Join-Path $staging 'sysmon-config.xml'
     # Staging runs under -WhatIf too, so a preview checks the same files the install would load.
@@ -602,6 +603,7 @@ try {
 
     if (-not $installed) {
         if ($PSCmdlet.ShouldProcess("Sysmon $sourceVersion", 'Install')) {
+            $changing = $true
             Invoke-Sysmon -Path $source -Arguments '-accepteula', '-i', $config
             $action = 'Installed'
         }
@@ -609,6 +611,7 @@ try {
     elseif ($toBuiltIn -or ($standalone -and $sourceVersion -gt $installed.Version)) {
         $change = if ($toBuiltIn) { 'Change to the built-in Sysmon' } else { 'Upgrade' }
         if ($PSCmdlet.ShouldProcess("Sysmon $($installed.Version) to $sourceVersion", $change)) {
+            $changing = $true
             Switch-Sysmon -Installed $installed.Path -Source $source -Config $config -Staging $staging
             $action = if ($toBuiltIn) { 'Installed' } else { 'Upgraded' }
         }
@@ -637,8 +640,6 @@ try {
         if ($action -eq 'Unchanged') { $action = 'Recorded' }
     }
     $log = Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue
-    # An upgrade takes the log away and makes it again.
-    if ($log -and $action -in 'Installed', 'Upgraded') { Invoke-PolicyRefresh }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
@@ -651,6 +652,8 @@ try {
     }
 }
 finally {
+    # An upgrade makes the log again, and so does one that fails and puts the old Sysmon back.
+    if ($changing -and (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue)) { Invoke-PolicyRefresh }
     foreach ($lock in $locks) { $lock.Dispose() }
     Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue -WhatIf:$false
 }

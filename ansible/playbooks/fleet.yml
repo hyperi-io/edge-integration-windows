@@ -70,7 +70,7 @@
 
     - name: Say who doesn't answer
       ansible.builtin.debug:
-        msg: "{{ inventory_hostname }} doesn't answer and is left out of this run"
+        msg: "{{ inventory_hostname }} doesn't answer and is left out of this run. {{ hyperi_fleet_call.msg | default('') }}"
       when: hyperi_fleet_call.ping is not defined
 
     - name: Group the hosts that answer

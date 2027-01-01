@@ -28,6 +28,12 @@
           hyperi_ad_groups has one AD group under two names, {{ hyperi_wef_gpo_twice | join(' and ') }},
           so the hosts of one would be taken for strangers in the other. Give it one name.
 
+    - name: Check that the AD groups go all by name or all by SID
+      ansible.builtin.assert:
+        that: hyperi_ad_groups.values() | select('match', '(?i)S-1-') | length in [0, hyperi_ad_groups | length]
+        quiet: true
+        fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
+
     - name: Join the profiles the group policies are for
       ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
       vars:

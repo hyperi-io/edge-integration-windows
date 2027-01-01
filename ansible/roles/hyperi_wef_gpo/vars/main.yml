@@ -29,9 +29,13 @@ hyperi_wef_gpo_needs: >-
 hyperi_wef_gpo_short: "{{ hyperi_wef_gpo_short_lines | default('', true) | split('\n') | select | list }}"
 hyperi_wef_gpo_short_lines: |-
   {% set sets = namespace(made=[]) %}
-  {% for one in ansible_play_hosts_all | map('extract', hostvars) if one.hyperi_wef_gpo_state | default('present') == 'present' %}
+  {% for one in ansible_play_hosts_all | difference([inventory_hostname]) | map('extract', hostvars)
+      if one.hyperi_wef_gpo_state | default('present') == 'present' %}
   {% set own = one.hyperi_wef_gpo_profiles | default([], true) or one.hyperi_profiles_all | default([], true) %}
-  {% set sets.made = sets.made + own | difference(one.hyperi_leave_out | default([])) %}
+  {% set own = own | difference(one.hyperi_leave_out | default([])) %}
+  {% set text = one.hyperi_script_blocks | default('') | string | lower %}
+  {% set logs = text == 'true' or (text == '' and own | intersect(hyperi_wef_gpo_scripts)) %}
+  {% set sets.made = sets.made + own | difference(hyperi_wef_gpo_scripts) + (hyperi_wef_gpo_scripts if logs else []) %}
   {% endfor %}
   {% for name in groups | difference(['all']) | sort %}
   {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}

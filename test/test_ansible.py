@@ -183,14 +183,54 @@ OWN = [
         "an AD group for no inventory group",
         WEC,
         host={"hyperi_ad_groups": {"webservers": r"CORP\Web servers"}},
-        error="names webservers, which needs a host and one hyperi_profiles_webservers",
+        error="names webservers, which needs a Windows host and one hyperi_profiles_web",
     ),
     case(
         "an inventory group with one host that has no list",
         WEC,
         groups={"web": {}},
         host={"hyperi_ad_groups": {"web": r"CORP\Web"}},
-        error="names web, which needs a host and one hyperi_profiles_web",
+        error="names web, which needs a Windows host and one hyperi_profiles_web",
+    ),
+    *(
+        case(
+            f"an inventory group with {name}",
+            WEC,
+            groups={"web": {}},
+            host={
+                "hyperi_ad_groups": {"web": r"CORP\Web"},
+                "hyperi_profiles_web": ["low", "iis"],
+            },
+            beside=beside,
+            beside_in=within,
+            **outcome,
+        )
+        for name, beside, within, outcome in (
+            (
+                "a host of another OS and no list",
+                {},
+                ["web"],
+                {"ad_groups": [r"low=CORP\Web", r"iis=CORP\Web"]},
+            ),
+            (
+                "one list in two orders",
+                {"hyperi_profiles_web": ["iis", "low"]},
+                ["web", "windows"],
+                {"profiles": ["medium"]},
+            ),
+            (
+                "a list on one host of two",
+                {},
+                ["web", "windows"],
+                {"error": "for all of them"},
+            ),
+            (
+                "an empty list on one host of two",
+                {"hyperi_profiles_web": []},
+                ["web", "windows"],
+                {"error": "for all of them"},
+            ),
+        )
     ),
     *(
         case(
@@ -208,6 +248,8 @@ OWN = [
             ("Web", r"CORP\Web", {"error": "one AD group under two names"}),
             (r"CORP\Web", r"corp\web", {"error": "one AD group under two names"}),
             (r"EU\Web", r"CORP\Web", {"profiles": ["medium"]}),
+            ("S-1-5-21-1-2-3-1104", r"CORP\Web", {"error": "by name and by SID"}),
+            ("S-1-5-21-1-2-3-1104", "S-1-5-21-1-2-3-1105", {"profiles": ["medium"]}),
         )
     ),
     case(
@@ -345,6 +387,44 @@ OWN = [
         beside={"hyperi_wef_gpo_profiles": ["compliance"]},
         policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": []},
     ),
+    *(
+        case(
+            f"a second set of group policies that {name}",
+            GPO,
+            groups={"bank": {"hyperi_profiles_bank": [asked]}},
+            beside=beside,
+            policies={"managers": [f"Server=http://wec1{WEC_PATH}"], "short": short},
+        )
+        for name, asked, beside, short in (
+            (
+                "leaves the profile out",
+                "compliance",
+                {
+                    "hyperi_wef_gpo_profiles": ["compliance"],
+                    "hyperi_leave_out": ["compliance"],
+                },
+                ["bank"],
+            ),
+            (
+                "logs no script text",
+                "high",
+                {"hyperi_wef_gpo_profiles": ["high"], "hyperi_script_blocks": False},
+                ["bank"],
+            ),
+            (
+                "logs script text for another profile",
+                "jump",
+                {"hyperi_wef_gpo_profiles": ["high"]},
+                [],
+            ),
+            (
+                "is told to log script text",
+                "high",
+                {"hyperi_script_blocks": True},
+                [],
+            ),
+        )
+    ),
     case(
         "a second set of group policies that is being deleted",
         GPO,
@@ -430,6 +510,8 @@ def run(given: Mapping[str, Any], core: str, work: Path) -> tuple[int, str]:
     }
     if "beside" in given:
         top["hosts"]["host2"] = given["beside"]
+    for name in given.get("beside_in", []):
+        top["children"][name]["hosts"]["host2"] = None
     if "own" in given:
         top["vars"]["hyperi_windows_profiles"] = given["own"]
     (folder / "play.yml").write_text(json.dumps(play(given["role"])), encoding="utf-8")
@@ -595,9 +677,12 @@ def rollouts(
 def test_a_rollout_stops_where_a_host_is_lost(
     name: str, rollouts: dict[str, tuple[int, set[str], str]]
 ) -> None:
-    _, _, passes, reached = ROLLOUTS[name]
+    wrong, _, passes, reached = ROLLOUTS[name]
     code, done, output = rollouts[name]
     assert (code == 0, done) == (passes, set(reached)), output[-4000:]
+    left = [host for host, given in wrong.items() if given in (SILENT, USELESS)]
+    said = f"didn't answer and are as they were: {', '.join(left)}"
+    assert (said in " ".join(output.split())) == bool(left)
 
 
 def options(role: str) -> dict[str, dict[str, Any]]:

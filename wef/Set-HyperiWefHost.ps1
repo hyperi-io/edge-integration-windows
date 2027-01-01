@@ -144,7 +144,7 @@ $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry6
 $notes = $machine.OpenSubKey($StateKey, $true)
 try {
     if ($Uninstall) {
-        if (-not $notes -and -not (Test-Path -LiteralPath "Registry::HKEY_LOCAL_MACHINE\$PolicyKey")) { return Format-Step 'Event logs' 'NotInstalled' }
+        if (-not $notes -and -not $machine.OpenSubKey($PolicyKey)) { return Format-Step 'Event logs' 'NotInstalled' }
         if (Test-Forwarding) { return Format-Step 'Forwarding' 'Unchanged' 'A policy still has this host forward, so its logs, WinRM and Event Log Readers stay as they are. Take the policy off, then run this again.' }
         foreach ($name in @(if ($notes) { $notes.GetValueNames() })) { Restore-Value -Notes $notes -Name $name }
         Remove-Reader

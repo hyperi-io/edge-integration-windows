@@ -847,16 +847,20 @@ Describe 'a run' {
     }
 
     It 'has a host that forwards subscribe again when it makes the log, and only then' {
+        $since = Get-Date
+        & $script:Installer -Uninstall -Purge -WarningAction SilentlyContinue | Out-Null
+        & $script:Installer | Out-Null
         $script:Forwarding = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding'
         New-Item -Path "$script:Forwarding\SubscriptionManager" -Force | Out-Null
         New-ItemProperty -LiteralPath "$script:Forwarding\SubscriptionManager" -Name 1 -Value 'Server=http://wec.invalid:5985/wsman/SubscriptionManager/WEC,Refresh=3600' | Out-Null
         try {
-            $since = Get-Date
             & $script:Installer -TlsCheckProfile cnsa2-strict | Out-Null
             Start-Sleep -Seconds 2
-            Get-Refresh -Since $since | Should -BeNullOrEmpty
+            Get-Refresh -Since $since | Should -BeNullOrEmpty -Because 'it did not forward, and then the log was there'
             & $script:Installer -Uninstall -Purge -WarningAction SilentlyContinue | Out-Null
-            (& $script:Installer).LastResult | Should -Be 0
+            Start-Sleep -Seconds 2
+            Get-Refresh -Since $since | Should -BeNullOrEmpty -Because 'a removal needs none'
+            & $script:Installer | Out-Null
             $deadline = (Get-Date).AddSeconds(30)
             while (-not (Get-Refresh -Since $since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
             @(Get-Refresh -Since $since).Count | Should -Be 1

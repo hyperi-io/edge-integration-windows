@@ -199,8 +199,8 @@ function Set-LogAccess {
 
 function Invoke-PolicyRefresh {
     # Windows never forwards from a log made after it subscribed, and a forced refresh of its policies has it subscribe again.
-    $local = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
-    $managers = $local.OpenSubKey('SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager')
+    # A 32-bit PowerShell sees the same Policies key.
+    $managers = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
     if (-not $managers -or -not $managers.ValueCount) { return }
     # Without waiting, as this can run in a start-up script, inside Windows' own policy processing.
     & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
@@ -360,6 +360,8 @@ Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
 Set-LogAccess -Access $access
+# Before the steps that can fail, as the next run finds the log there.
+if ($newLog -and (Test-Path -LiteralPath $LogKey)) { Invoke-PolicyRefresh }
 
 $stateAccess = New-Object Security.AccessControl.RegistrySecurity
 $stateAccess.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
@@ -449,7 +451,6 @@ if ($changes.Count -and $task) {
     }
     elseif ($result) { $problem = "The check is booked and its run ended with $result. The newest event in the $LogName log says why, and so does running $ScriptName -Show." }
 }
-if ($newLog -and (Test-Path -LiteralPath $LogKey)) { Invoke-PolicyRefresh }
 $action = if ($installed) { 'Installed' } elseif ($changes.Count) { 'Updated' } else { 'Unchanged' }
 [pscustomobject]@{ Action = $action; Changed = @($changes | Select-Object -Unique); LastResult = $result }
 if ($problem) { throw $problem }

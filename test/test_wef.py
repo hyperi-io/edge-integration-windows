@@ -411,10 +411,14 @@ def test_every_security_event_selected_is_audited() -> None:
     # event whose subcategory has no row here is never written.
     shared = Path(__file__).parents[1] / "shared/rules/windows-audit.json"
     table = json.loads(shared.read_text(encoding="utf-8"))["subcategories"]
-    audited = {
-        row["Subcategory GUID"][5:9].upper(): row["Inclusion Setting"].lower()
-        for row in audit_rows()
-    }
+    more = audit_rows(WEF / "hyperi-windows-audit-policy-compliance.csv")
+    audited, complied = (
+        {
+            row["Subcategory GUID"][5:9].upper(): row["Inclusion Setting"].lower()
+            for row in rows
+        }
+        for rows in (audit_rows(), [*audit_rows(), *more])
+    )
     selected: set[int] = set()
     for channel, xpath in selected_filters():
         if channel == "Security":
@@ -426,6 +430,8 @@ def test_every_security_event_selected_is_audited() -> None:
         if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
     }
     assert lost == UNAUDITED
+    ids = {row["name"]: row["id"] for row in table}
+    assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
     # The event log service writes 1100 and 1102, whatever is audited.
     written = {1100, 1102}.union(
         *(

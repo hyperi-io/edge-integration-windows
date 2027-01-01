@@ -1,6 +1,6 @@
 name: ansible
 
-# Runs each role against the runner itself: Ansible in WSL, Windows over OpenSSH.
+# Runs the hosts' role against the runner itself: Ansible in WSL, Windows over OpenSSH.
 
 on:
   pull_request:
