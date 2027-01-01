@@ -7,13 +7,15 @@ one key. The VMs share a bridge with this host, 10.99.0.1, which routes them out
 
 import argparse
 import os
+import re
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import tempfile
 import time
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from string import Template
@@ -97,6 +99,11 @@ NO_HYPERVISOR = "vmx=off,svm=off"
 OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"
 GATEWAY = "10.99.0.1"
+PROCESSOR = re.compile(
+    r"CPU#(\d+)\s.*?RIP=(\w+) RFL=(\w+) .*?CPL=(\d) .*?HLT=(\d)", re.DOTALL
+)
+INTERRUPTS_ON = 0x200
+PROMPT = b"(qemu) "
 
 
 def run(*command: str | Path) -> str:
@@ -297,6 +304,62 @@ def wait_for_ssh(address: str, key: Path, disk: Path, minutes: int) -> None:
     raise SystemExit(f"No SSH on {address} after {minutes} minutes: {said}")
 
 
+def ask(monitor: Path, command: str) -> str:
+    """Return what a VM's QEMU monitor says to a command."""
+    with socket.socket(socket.AF_UNIX) as line:
+        line.settimeout(20)
+        line.connect(str(monitor))
+        for sent in (b"", command.encode() + b"\n"):
+            line.sendall(sent)
+            said = b""
+            while not said.endswith(PROMPT):
+                part = line.recv(65536)
+                if not part:
+                    raise ConnectionError(f"{monitor} closed")
+                said += part
+    return said.decode(errors="replace")
+
+
+def frozen(readings: Sequence[str]) -> list[str]:
+    """Return the processors stuck in the kernel in every reading of their registers.
+
+    A stuck one never halts, and has interrupts off or stays at one address.
+    """
+    stuck = []
+    found = [PROCESSOR.findall(reading) for reading in readings]
+    # A VM that restarts between readings can show fewer processors in one.
+    for states in zip(*found, strict=False):
+        number, address, *_ = states[0]
+        working = all((level, halted) == ("0", "0") for *_, level, halted in states)
+        deaf = not any(int(flags, 16) & INTERRUPTS_ON for _, _, flags, *_ in states)
+        still = len({state[1] for state in states}) == 1
+        if working and (deaf or still):
+            why = "interrupts off" if deaf else "one address"
+            stuck.append(f"processor {number} at {address}, {why}")
+    return stuck
+
+
+def look(folder: Path) -> None:
+    """Picture each VM's screen and say which ones have frozen."""
+    monitors = sorted(folder.glob("*.sock"))
+    readings: dict[Path, list[str]] = {monitor: [] for monitor in monitors}
+    for reading in range(3):
+        if reading:
+            time.sleep(25)
+        for monitor in monitors:
+            try:
+                ask(monitor, f"screendump {monitor.with_suffix('')}-{reading}.ppm")
+                readings[monitor].append(ask(monitor, "info registers -a"))
+            except OSError as error:
+                print(f"{monitor.stem} doesn't answer: {error}")
+    for monitor, said in readings.items():
+        for reading in said:
+            print(monitor.stem, *PROCESSOR.findall(reading))
+        stuck = frozen(said) if len(said) == 3 else []
+        if stuck:
+            print(f"::error title=The VM {monitor.stem} froze::{'. '.join(stuck)}")
+
+
 def start_all(given: argparse.Namespace) -> None:
     """Prepare and start each VM, then wait for them all."""
     public_key = given.key.with_suffix(".pub").read_text(encoding="utf-8").strip()
@@ -320,11 +383,13 @@ def start_all(given: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    """Start VMs, or keep the logs of the ones in a folder."""
+    """Start VMs, look at the ones in a folder or keep their logs."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     logs = commands.add_parser("logs", help="power every VM off and keep its logs")
     logs.add_argument("--folder", type=Path, required=True)
+    screens = commands.add_parser("look", help="picture the VMs, name frozen ones")
+    screens.add_argument("--folder", type=Path, required=True)
     begin = commands.add_parser("start", help="start VMs and wait for them")
     begin.add_argument("vms", nargs="+", help="name:number, its address's end")
     begin.add_argument("--image", type=Path, required=True)
@@ -336,6 +401,9 @@ def main() -> None:
     given = parser.parse_args()
     if given.command == "start":
         start_all(given)
+        return
+    if given.command == "look":
+        look(given.folder)
         return
     failed = []
     for disk in sorted(given.folder.glob("*.qcow2")):
