@@ -777,6 +777,7 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
                 elseif ("$args" -match 'CN=\{(.+?)\}') { $GpoStandIn.Objects[$Matches[1]] }
                 else { $GpoStandIn.Object }
             }
+            'Get-ADGroup'              = { if ($args[3] -eq 'S-1-5-32-573') { [pscustomobject]@{ Description = 'Reads logs & "more"' } } }
             'Get-ADRootDSE'            = { [pscustomobject]@{ schemaNamingContext = 'CN=Schema,CN=Configuration,DC=example,DC=com'; configurationNamingContext = 'CN=Configuration,DC=example,DC=com'; namingContexts = 'DC=example,DC=com', 'DC=DomainDnsZones,DC=example,DC=com' } }
             # Each object's security as the directory holds it, in bytes.
             'Get-Acl'                  = {
@@ -867,6 +868,12 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $GpoStandIn.Values | Where-Object { $_ -like '*CmdLine*' } | Should -BeNullOrEmpty
         & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'No Sysmon' -CommandLines true | Out-Null
         $GpoStandIn.Values | Should -Contain 'System\Audit ProcessCreationIncludeCmdLine_Enabled DWord 1'
+    }
+
+    It 'names the group''s own description, which Windows would blank' {
+        $made = & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'Readers'
+        $groups = [xml](Get-Content -LiteralPath "\\localhost\SYSVOL\localhost\Policies\{$($made[1].Id)}\Machine\Preferences\Groups\Groups.xml" -Raw -Encoding UTF8)
+        $groups.Groups.Group.Properties.description | Should -Be 'Reads logs & "more"'
     }
 
     It 'adds what the benchmarks ask for with compliance, one line a subcategory' {

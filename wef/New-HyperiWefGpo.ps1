@@ -466,13 +466,14 @@ if ($wef) {
 </NTServices>
 '@
     # A preferences local-group item adds NETWORK SERVICE to Event Log Readers by SID and keeps the other members.
-    # It names no description, as an empty one would blank the group's own.
+    # It names the domain's own description of that group, as Windows blanks the host's where there is none.
     # Restricted Groups can't: the security extension fails to map NETWORK SERVICE back to a SID (error 1332).
     $groups = @'
 <?xml version="1.0" encoding="utf-8"?>
-<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="{changed}" uid="{uid}"><Properties action="U" newName="" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
+<Groups clsid="{3125E937-EB16-4b4c-9934-544FC6D24D26}"><Group clsid="{6D4A79E4-529C-4481-ABD0-F5BD7EA93BA7}" name="Event Log Readers (built-in)" image="2" changed="{changed}" uid="{uid}"><Properties action="U" newName="" description="{about}" deleteAllUsers="0" deleteAllGroups="0" removeAccounts="0" groupSid="S-1-5-32-573" groupName="Event Log Readers (built-in)"><Members><Member name="NT AUTHORITY\NETWORK SERVICE" action="ADD" sid="S-1-5-20"/></Members></Properties></Group>
 </Groups>
 '@
+    $about = [Security.SecurityElement]::Escape([string](Get-ADGroup -Server $server -Identity 'S-1-5-32-573' -Properties Description).Description)
     # Not the policy's own MaxSize, which would shrink a larger log.
     $sizes = @(if ($SecurityLogSizeMB) { "-SecurityLogSizeMB $SecurityLogSizeMB" }) + @(if ($scripts) { "-PowerShellLogSizeMB $PowerShellLogSizeMB" })
     $plans[$clientName] = @{
@@ -486,7 +487,7 @@ if ($wef) {
             # A script, as it notes what each log was, and Group Policy's own preferences leave their values behind.
             [ordered]@{ Kind = 'File'; Path = 'Scripts\Startup\Set-HyperiWefHost.ps1'; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiWefHost.ps1') -Raw }
             [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiWefHost.ps1`r`n0Parameters=$($sizes -join ' ')`r`n" }
-            [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups }
+            [ordered]@{ Kind = 'File'; Path = 'Preferences\Groups\Groups.xml'; Encoding = 'UTF8'; Extension = $LocalGroupsExtension; Content = $groups.Replace('{about}', $about) }
         )
     }
 }

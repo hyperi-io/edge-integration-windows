@@ -31,13 +31,13 @@ class Event:
     Attributes:
         log: The log it was written to.
         id: Its event id.
-        record: Its number in that log.
+        record: Its number in that log, or None for one the host's forwarding made.
         marked: Whether it has this run's marker.
     """
 
     log: str
     id: int
-    record: int
+    record: int | None
     marked: bool
 
 
@@ -128,15 +128,18 @@ def twice(events: list[Event]) -> list[Event]:
     """Return the events that are there more than once, from the test's first one on.
 
     A host sends a batch again whose answer its restart cut off, so older ones can be.
+    Its forwarding sends an event with no number each time it subscribes.
     """
     first: dict[str, int] = {}
     for event in events:
-        if event.marked:
+        if event.marked and event.record is not None:
             first[event.log] = min(event.record, first.get(event.log, event.record))
     return [
         event
         for event, times in Counter(events).items()
-        if times > 1 and event.record >= first.get(event.log, event.record + 1)
+        if times > 1
+        and event.record is not None
+        and event.record >= first.get(event.log, event.record + 1)
     ]
 
 
@@ -181,7 +184,7 @@ def main() -> None:
     for place, events in held.items():
         print(f"{place}: {len(events)} events from {given.computer}")
         for event, times in Counter(events).items():
-            if event.marked:
+            if event.marked or event.record is None:
                 print(f"  {event.log} {event.id}, record {event.record}: {times}")
         if absent := missing(cases, events):
             print(f"{place} never got: {', '.join(absent)}")

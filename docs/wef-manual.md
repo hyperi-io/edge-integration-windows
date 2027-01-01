@@ -28,7 +28,7 @@ The WEF client GPO points hosts at the collector and lets them read the logs the
 2. Under Computer Configuration, Policies, Administrative Templates, Windows Components, Event Forwarding, enable "Configure target Subscription Manager". Add one value: `Server=http://<collector FQDN>:5985/wsman/SubscriptionManager/WEC,Refresh=60`.
 
    ![Configure target Subscription Manager, Enabled](images/manual/client-manager.png)
-3. Under Preferences, Control Panel Settings, Local Users and Groups, add a Local Group: action Update, group `Event Log Readers (built-in)`, member `NT AUTHORITY\NETWORK SERVICE`. It keeps the group's other members. Restricted Groups fails here with error 1332, because it can't map NETWORK SERVICE back to its SID.
+3. Under Preferences, Control Panel Settings, Local Users and Groups, add a Local Group: action Update, group `Event Log Readers (built-in)`, member `NT AUTHORITY\NETWORK SERVICE`. Copy the group's description from Computer Management into it, as Windows blanks the host's otherwise. It keeps the group's other members. Restricted Groups fails here with error 1332, because it can't map NETWORK SERVICE back to its SID.
 
    ![The Event Log Readers local group item](images/manual/client-group.png)
 4. Under Preferences, Control Panel Settings, Services, add a service: startup Automatic, service name `WinRM`, service action Start service. It starts WinRM at the next policy refresh, where System Services would wait for a restart.
