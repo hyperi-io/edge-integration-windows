@@ -403,7 +403,9 @@ function Test-JobTask {
     # Whether it is the one this script books. An ordinary account can add a task to a folder it finds open.
     param($Scheduler, $Task, [string]$Command, [string]$Arguments)
     if (-not $Task -or -not $Task.Enabled) { return $false }
-    foreach ($one in $Scheduler.GetFolder($TaskFolder), $Task) { if ($one.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { return $false } }
+    if ($Scheduler.GetFolder($TaskFolder).GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:P') { return $false }
+    # Windows adds the task's own account to the list, and keeps no mark that it is closed to the folder's.
+    if ($Task.GetSecurityDescriptor(7) -notmatch '^O:BAG:SYD:[A-Z]*(\(A;[^;]*;[^;]*;;;(SY|BA)\))+$') { return $false }
     if (([xml]$Task.Xml).Task.Principals.Principal.UserId -ne 'S-1-5-18') { return $false }
     $triggers, $actions = $Task.Definition.Triggers, $Task.Definition.Actions
     if ($triggers.Count -ne 1 -or $actions.Count -ne 1) { return $false }

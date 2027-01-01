@@ -830,7 +830,7 @@ Describe 'Set-HyperiLoginFileAudit' {
             $done.Count | Should -Be 6
             Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
             Get-AuditEntry "$script:Person\.netrc" | Should -Be $script:Ours, 'S-1-5-11 2 Success'
-            $held = { $key = Get-Item -LiteralPath $script:Notes; $key.GetValueNames() | Sort-Object | ForEach-Object { "$_ $($key.GetValue($_) -join ' ')" } }
+            $held = { $key = Get-Item -LiteralPath $script:Notes; $key.GetValueNames() -like "$script:Person\*" | Sort-Object | ForEach-Object { "$_ $($key.GetValue($_) -join ' ')" } }
             $first = & $held
             @($first).Count | Should -Be 5
             $second = @(& $script:LoginScript)
@@ -949,10 +949,16 @@ Describe 'Set-HyperiLoginFileAudit' {
 
     It 'books its task again where somebody has changed it' {
         & $script:LoginScript | Out-Null
+        $book = { & $script:LoginScript | Where-Object { $_.Step -eq 'Daily task' } }
         $trigger = New-ScheduledTaskTrigger -Once -At ([datetime]'2020-01-01')
         Set-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit -Trigger $trigger | Out-Null
-        (& $script:LoginScript | Where-Object { $_.Step -eq 'Daily task' }).Action | Should -Be 'Updated'
-        & $script:LoginScript | Where-Object { $_.Step -eq 'Daily task' } | Should -BeNullOrEmpty
+        (& $book).Action | Should -Be 'Updated'
+        & $book | Should -BeNullOrEmpty
+        $scheduler = New-Object -ComObject Schedule.Service
+        $scheduler.Connect()
+        $scheduler.GetFolder('\HyperI').GetTask('LoginFileAudit').SetSecurityDescriptor('O:BAG:SYD:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;BU)', 0)
+        (& $book).Action | Should -Be 'Updated' -Because 'any user could change the task'
+        & $book | Should -BeNullOrEmpty
     }
 
     It 'takes itself off by its daily run once the policy no longer asks for it' {
