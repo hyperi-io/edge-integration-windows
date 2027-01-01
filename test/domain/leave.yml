@@ -32,7 +32,7 @@
       ansible.windows.win_reboot:
         reboot_timeout: 900
 
-    - name: Compare them
+    - name: Wait for the start-up scripts
       ansible.windows.win_powershell:
         error_action: stop
         script: |
@@ -41,21 +41,69 @@
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }
-          # It can be the last to start again.
-          (Get-Service -Name WinRM).WaitForStatus('Running', [timespan]'00:02:00')
-          $before = @(Get-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8)
-          $after = @(C:\arrival\Get-HostState.ps1)
-          # Windows adds logs of its own at any time.
-          $line = '^log (.+?) (True|False) .*$'
-          $logs = @($before -match $line -replace $line, '$1')
-          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
-                  # Windows holds the TLS check's log file and its account's folder until the restart after.
-                  Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
-          $changed = @(Compare-Object -ReferenceObject $before -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
-          if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
-          "As before, by $($before.Count) lines"
-      register: domain_left
 
-    - name: Show how much was compared
-      ansible.builtin.debug:
-        var: domain_left.output
+    - name: Compare the host with its state before the policies
+      ansible.builtin.include_tasks: compare.yml
+      vars:
+        domain_before: before.txt
+
+- name: Link the group policies again
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Swap them back
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
+          Remove-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $ou | Out-Null }
+
+- name: Have the member server take them again
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Refresh the policies
+      ansible.windows.win_command:
+        cmd: gpupdate.exe /target:computer /force
+      changed_when: true
+
+    - name: Restart, so the start-up scripts run
+      ansible.windows.win_reboot:
+        reboot_timeout: 900
+
+    - name: Wait for what they leave
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          while ($left = 'WefHost', 'TlsCheck', 'LoginFileAudit', 'RunKeyAudit' | Where-Object { -not (Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_") }) {
+              if ((Get-Date) -gt $deadline) { throw "The start-up scripts never left $($left -join ', ')" }
+              Start-Sleep -Seconds 5
+          }
+
+- name: Unlink them, and leave the rest to the role
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Unlink them
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
+
+- name: Remove everything by the role
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Remove it
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_windows
+      vars:
+        hyperi_windows_state: absent
+        hyperi_windows_purge: true
+
+    - name: Compare the host with its state before anything of ours
+      ansible.builtin.include_tasks: compare.yml
+      vars:
+        domain_before: bare.txt

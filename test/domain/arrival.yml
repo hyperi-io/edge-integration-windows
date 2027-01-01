@@ -96,10 +96,7 @@
       ansible.windows.win_reboot:
         reboot_timeout: 900
 
-- name: Install with the collection
-  ansible.builtin.import_playbook: hyperi.windows.fleet
-
-- name: Note the host's state before any policy reaches it
+- name: Note the host's state before anything of ours is on it
   hosts: member_servers
   gather_facts: false
   tasks:
@@ -108,6 +105,18 @@
         src: ../Get-HostState.ps1
         dest: C:\arrival\
 
+    - name: List it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: C:\arrival\Get-HostState.ps1 | Set-Content -LiteralPath C:\arrival\bare.txt -Encoding UTF8
+
+- name: Install with the collection
+  ansible.builtin.import_playbook: hyperi.windows.fleet
+
+- name: Note the host's state before any policy reaches it
+  hosts: member_servers
+  gather_facts: false
+  tasks:
     - name: List it
       ansible.windows.win_powershell:
         error_action: stop
@@ -206,6 +215,17 @@
           $said = $rows | Format-Table Result, Check, Detail -AutoSize | Out-String -Width 300
           if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
           $said
+
+- name: Check the host as the role does
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Run the role's check, forwarding included
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_windows
+        tasks_from: verify
+      vars:
+        hyperi_windows_check_forwarding: true
 
 - name: Read a login file as any program could
   hosts: member_servers

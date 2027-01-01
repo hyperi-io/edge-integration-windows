@@ -95,9 +95,11 @@ jobs:
       - name: Check that events arrive
         if: matrix.test == 'arrival'
         run: uv run --project test --no-sync test/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
-      - name: Check that the policies leave the sender as it was
+      - name: Check that a removal leaves the sender as it was, by policy and by the role
         if: ${{ !cancelled() && steps.arrival.outcome == 'success' }}
-        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/leave.yml
+        run: |
+          export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/leave.yml
       - name: Show the receiver's log
         if: failure() && matrix.test == 'arrival'
         run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics

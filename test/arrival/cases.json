@@ -7,5 +7,6 @@
   {"what": "the same service in the Security log", "log": "Security", "ids": [4697]},
   {"what": "a firewall rule made", "log": "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall", "any": [2004, 2097]},
   {"what": "a program started, by Sysmon", "log": "Microsoft-Windows-Sysmon/Operational", "ids": [1]},
+  {"what": "the TLS check's results and product record", "log": "HyperI-Compliance", "ids": [2003, 6002]},
   {"what": "a script block with a suspicious word", "log": "Microsoft-Windows-PowerShell/Operational", "ids": [4104]}
 ]

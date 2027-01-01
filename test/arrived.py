@@ -17,6 +17,8 @@ from pathlib import Path
 
 HERE = Path(__file__).parent / "arrival"
 FOLDER = "C:\\arrival"
+# Its events come from the check itself, and both places have to have every one.
+TLS_LOG = "HyperI-Compliance"
 KAFKA = (
     *("docker", "compose", "-f", str(HERE / "compose.yaml"), "exec", "-T", "kafka"),
     *("/opt/kafka/bin/kafka-console-consumer.sh", "--from-beginning"),
@@ -32,7 +34,7 @@ class Event:
         log: The log it was written to.
         id: Its event id.
         record: Its number in that log, or None for one the host's forwarding made.
-        marked: Whether it has this run's marker.
+        marked: Whether it has this run's marker or is the TLS check's.
     """
 
     log: str
@@ -106,7 +108,7 @@ def landed(lines: Iterable[str], computer: str, marker: str) -> list[Event]:
                 log=winlog["channel"],
                 id=int(winlog["event_id"]),
                 record=int(winlog["record_id"]),
-                marked=marker in record["message"],
+                marked=winlog["channel"] == TLS_LOG or marker in record["message"],
             )
         )
     return events

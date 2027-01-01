@@ -636,7 +636,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
 }
 
 
-def roll_out(name: str, work: Path) -> tuple[int, set[str], str]:
+def roll_out(name: str, core: str, work: Path) -> tuple[int, set[str], str]:
     """Run the fleet play over stand-in roles, and return the hosts it reached."""
     wrong, arguments, _, _ = ROLLOUTS[name]
     folder = work / re.sub(r"\W+", "-", name)
@@ -662,18 +662,18 @@ def roll_out(name: str, work: Path) -> tuple[int, set[str], str]:
         for group, hosts in members.items()
     }
     (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
-    code, output = ansible(max(CORES), folder, folder, "fleet.yml", *arguments)
+    code, output = ansible(core, folder, folder, "fleet.yml", *arguments)
     return code, {path.name[-1] for path in folder.glob("did-*")}, output
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", params=CORES)
 def rollouts(
-    tmp_path_factory: pytest.TempPathFactory,
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> dict[str, tuple[int, set[str], str]]:
     """Return every rollout's outcome by its name."""
     work = tmp_path_factory.mktemp("rollouts")
     with ThreadPoolExecutor(3) as pool:
-        done = pool.map(lambda name: roll_out(name, work), ROLLOUTS)
+        done = pool.map(lambda name: roll_out(name, request.param, work), ROLLOUTS)
         return dict(zip(ROLLOUTS, done, strict=True))
 
 
