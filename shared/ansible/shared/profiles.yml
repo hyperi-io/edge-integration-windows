@@ -1,6 +1,6 @@
 ---
 # Project:   hyperi-agent
-# File:      ansible/shared/profiles.yml
+# File:      profiles.yml, in each endpoint repo's shared Ansible folder
 # Purpose:   Joins the profiles of a host's groups, checks them and prints them
 #
 # License:   Apache-2.0 - HYPERI PTY LIMITED
@@ -67,9 +67,9 @@
         {{ [hyperi_join_top] | select | list
            + hyperi_join_rest | intersect(hyperi_join_here) | difference(hyperi_leave_out) | sort }}
       leave_out: "{{ hyperi_leave_out | intersect(hyperi_join_here) | unique | sort }}"
-      taken_off: "{{ hyperi_join_rest | intersect(hyperi_leave_out) | sort }}"
+      taken_off: "{{ hyperi_join_rest | intersect(hyperi_join_here) | intersect(hyperi_leave_out) | sort }}"
       skipped: "{{ hyperi_join_rest | difference(hyperi_join_here) | sort }}"
-      replaced: "{{ hyperi_join_groups if hyperi_join_own else [] }}"
+      replaced: "{{ hyperi_join_groups | difference(hyperi_join_own) | sort if hyperi_join_own else [] }}"
 
 - name: Print the profiles
   ansible.builtin.debug:
@@ -78,5 +78,6 @@
     lines:
       - "Profiles: {{ hyperi_joined.profiles | join(', ') or 'the default' }}"
       - "{{ 'Taken off by hyperi_leave_out: ' ~ hyperi_joined.taken_off | join(', ') if hyperi_joined.taken_off else '' }}"
+      - "{{ 'Left out: ' ~ hyperi_joined.leave_out | join(', ') if hyperi_joined.leave_out else '' }}"
       - "{{ 'Nothing here for ' ~ hyperi_join_os ~ ': ' ~ hyperi_joined.skipped | join(', ') if hyperi_joined.skipped else '' }}"
       - "{{ hyperi_join_own_name ~ ' replaces: ' ~ hyperi_joined.replaced | join(', ') if hyperi_joined.replaced else '' }}"

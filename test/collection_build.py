@@ -23,7 +23,12 @@ FILES = {
     ),
     "wef": ("*.ps1", "*.xml", "*.csv", "*.json"),
     "tls": ("*.ps1",),
-    "shared": ("pin.json", "compliance/compliance.json"),
+    "shared": (
+        "pin.json",
+        "compliance/compliance.json",
+        "ansible/shared/names.json",
+        "ansible/shared/profiles.yml",
+    ),
 }
 
 
@@ -41,7 +46,7 @@ def lay_out(source: Path, target: Path) -> None:
     shutil.copy(source / "NOTICE", target)
     # MITRE's terms go with each copy of its technique ids.
     terms = Path("shared", "attack", "LICENSE-MITRE.txt")
-    (target / terms).parent.mkdir()
+    (target / terms).parent.mkdir(parents=True)
     shutil.copy(source / terms, target / terms)
     for folder, patterns in FILES.items():
         for pattern in patterns:

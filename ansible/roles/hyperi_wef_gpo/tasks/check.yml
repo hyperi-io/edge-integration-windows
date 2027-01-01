@@ -38,10 +38,10 @@
         fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
 
     - name: Join the profiles the group policies are for
-      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      ansible.builtin.include_tasks: "{{ hyperi_wef_gpo_files }}/shared/ansible/shared/profiles.yml"
       vars:
         hyperi_join_os: windows
-        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/shared/ansible/shared/names.json') | from_json }}"
         hyperi_join_own_name: "{{ 'hyperi_wef_gpo_profiles' if hyperi_wef_gpo_profiles else 'hyperi_profiles_all' }}"
         # Hosts get the TLS check from the hyperi_windows role, so a group policy brings it only where this role's own list names it.
         hyperi_join_own: "{{ hyperi_wef_gpo_profiles or hyperi_profiles_all | default([]) | difference(['tls-check']) or ['medium'] }}"

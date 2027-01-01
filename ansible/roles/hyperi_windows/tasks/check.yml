@@ -24,10 +24,10 @@
           with schema, name and version.
 
     - name: Join the profiles of the host's groups
-      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      ansible.builtin.include_tasks: "{{ hyperi_windows_files }}/shared/ansible/shared/profiles.yml"
       vars:
         hyperi_join_os: windows
-        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', hyperi_windows_files ~ '/shared/ansible/shared/names.json') | from_json }}"
         hyperi_join_own_name: hyperi_windows_profiles
         hyperi_join_own: "{{ hyperi_windows_profiles }}"
         hyperi_join_level: medium

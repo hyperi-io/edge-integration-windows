@@ -1,7 +1,7 @@
 {
   "from": "hyperi-io/hyperi-agent",
-  "version": "v0.6.5+10",
-  "commit": "b1e5d40a8dbeaafc60c3b29408a2bfe527325c8c",
+  "version": "v0.6.5+16",
+  "commit": "476f2784905a59cc9a62ab319cfc7fe0b00177d6",
   "hold": [],
   "folders": [
     "compliance/cases",
@@ -9,6 +9,9 @@
     "rules/profiles"
   ],
   "files": {
+    "ansible/shared/cases.json": "59355f472db0381f2207c25f3ed6742a653f6aa44d73f153f6daedf3bacfc79d",
+    "ansible/shared/names.json": "388e2d7398af2de53fc1787b549946f9deeb14101ce98d8fad2137794737baea",
+    "ansible/shared/profiles.yml": "4e8686f900f0a7f31e1b63d6a4a1fc11da5766f9b509a779e00380f1061cc1ce",
     "attack/LICENSE-MITRE.txt": "738144f7fb054722a4ef9d3367c51710341dc12fc574c6ac3a41daaaecd8bf5e",
     "attack/attack.json": "c7aaae914187e6ad4c6047cb302121e50d93b2eefd159824545f12018ace1701",
     "compliance/cases/all-quotes.json": "e218b3ebc50ed29c88095468fbbbb4d4458512f8b147974a8f24bb4aeabe045f",
@@ -183,24 +186,24 @@
     "compliance/profiles/cnsa2.yaml": "3c91b159154a885dea16dcf6ef2f52373bf9b70e09f7d4a1ee520c26ef074e5f",
     "compliance/schema/profile.schema.json": "9858a423e95046eba7e8892b954d11c53a3a79a69d9ab0b999096cd0a2fdcc34",
     "compliance/schema/record.schema.json": "56faa5fc2dfb4bff7d95f7cc1e11da9cd25d33e1bd5afc176ffb20a250cd852a",
-    "rules/collect/windows.json": "72717de82a856faab2d21ca40b1cd807da0933cff6723d6f1a1c78b51682bb1b",
+    "rules/collect/windows.json": "4b56842bc0a021ba06147ba77e64256ae1e29c2d84ce0394598cb94d42054bd9",
     "rules/fields.json": "a0f58e64887b92ce1430719c5658a791960efafaa1e78433302a5878f9207581",
     "rules/labels/windows.json": "615127f8037c80dfafa18b1c39df0c61f88975f4d6b35dd3bec14e2e417bc760",
     "rules/noise/windows.json": "32c96fe6081bc5da774dc1fd0ca0908c2df58095fabf143ebdc04878ce55da1f",
     "rules/profiles/goals.json": "cd2105cf2f9f46b4bcc7e56be98e72588e2123b2566631c73013a746e1779118",
     "rules/profiles/labels.json": "6b184f97d1d1f640745348c30bfe3ac9efaf765316d092d2d0b3712724ba0805",
     "rules/profiles/schema.json": "c932d34f397f83b9540a68f6b278185ad9856067775bc094ed58a0aae18651ed",
-    "rules/profiles/services.json": "9b0eb83fd4693763d91b4331d0f20b29f77e4e8a835269f12ea8510c8c0757cb",
+    "rules/profiles/services.json": "fc5f015fbc6c5ea56b674768809975f2593c81eab56bb491614707fac2f463b0",
     "rules/profiles/standards.json": "fc9b5410ec22ef1698ea1860797696f8e23e4dad72725083c09c60104ba437c9",
     "rules/samples/windows.json": "df77df4eb1c301f4fb6fa762f73f91074062ca90f3a66d5a09e162bc78e5e851",
     "rules/schema.json": "b7cf2beaa900784bc273eb0f71184c1a068cdfbbd5ceaba6177a4f7964446c54",
-    "rules/settings.json": "ef6d34620e45964271e5053fff86123f006676ed1f73a73c9fbaabe374f333ea",
-    "rules/settings.schema.json": "f66d42daaadac9da3c61acf2a5c03697f7c8eb1dff37835b16761d15f064acb8",
-    "rules/windows-audit.json": "9e7ea90c98823183d8e34a1d0120fe1280ac94d6cbd0c26f13f8e8befb876f40",
-    "rules/workflow/shared-files.yml": "a690ab45b78267c910c0f8ec77a8dc791b21130a90b47fa96e90adc69e864cde",
+    "rules/settings.json": "c51009cb22ee3dc8d025aeabd20b4349bfd426021e82f7ba266a26990764ac3a",
+    "rules/settings.schema.json": "3066278f6f2911e70979c149a21e737a4c42dcbdebe582cb7229b0ac7962180d",
+    "rules/windows-audit.json": "be32e4b96b9d7eecd96befc5e4f80860dfc6f6c43acc5599a99152f217d3397e",
+    "rules/workflow/shared-files.yml": "c8d7156e2033951afd2f71ccceaebb7fcc97c34b03447f1c203e61644db574d6",
     "scripts/rules.py": "41add7f5e064ab4dee69019273e0e73839cb4098bc7d0f3a699202ed065a46d9",
-    "scripts/settings.py": "38a77f61b489ddd2f206991b46e2b0819a087c6e360a0bc8301f6a1ade2c1e05",
-    "scripts/shared_files.py": "e469ecfe0fe15190c6db23b52d062e901a0e501f7470b609d58002d7d4bf359b",
-    "scripts/web.py": "0e700dc16d4ef51fb39d875d949eb929de6201d84a9b7fd7c35072944ecae491"
+    "scripts/settings.py": "4a7ed7ce6bcef6000a5f9b9ae47d848b123ea38edca55c39bbfb3412c823427d",
+    "scripts/shared_files.py": "581c2e928fcbab724815b7f77d4f042f6c87c37b52f3615c2bffea83e0097df9",
+    "scripts/web.py": "c79c21aa1f3273273b111b39a64d5f28756539720d0a1adcb7972c7c779a84a8"
   }
 }

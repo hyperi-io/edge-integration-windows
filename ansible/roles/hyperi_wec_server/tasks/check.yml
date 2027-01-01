@@ -14,7 +14,7 @@
       vars:
         hyperi_wec_server_unknown: >-
           {{ hyperi_wec_server_profile_groups | list
-             | difference(lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json | list + ['no-sysmon']) }}
+             | difference(lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/shared/ansible/shared/names.json') | from_json | list + ['no-sysmon']) }}
       ansible.builtin.assert:
         that: hyperi_wec_server_unknown | length == 0
         quiet: true
@@ -68,10 +68,10 @@
       loop: "{{ hyperi_ad_groups.values() | unique }}"
 
     - name: Join the profiles every host sends
-      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      ansible.builtin.include_tasks: "{{ hyperi_wec_server_files }}/shared/ansible/shared/profiles.yml"
       vars:
         hyperi_join_os: windows
-        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', hyperi_wec_server_files ~ '/shared/ansible/shared/names.json') | from_json }}"
         # A collector's own groups say what it logs, and never what the others send.
         hyperi_join_own_name: "{{ 'hyperi_wec_server_profiles' if hyperi_wec_server_profiles else 'hyperi_profiles_all' }}"
         hyperi_join_own: "{{ hyperi_wec_server_profiles or hyperi_profiles_all | default(['medium']) }}"

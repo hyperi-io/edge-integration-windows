@@ -404,6 +404,8 @@ def selected_filters() -> list[tuple[str, str]]:
 # Refused access to shares and to the directory is far more frequent than any other
 # audit failure, so only `compliance` turns it on.
 UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
+# On where a site asks for reads of login files.
+ASKED_FOR = {("File System", "success")}
 
 
 def test_every_security_event_selected_is_audited() -> None:
@@ -429,7 +431,7 @@ def test_every_security_event_selected_is_audited() -> None:
         for outcome in ("success", "failure")
         if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
     }
-    assert lost == UNAUDITED
+    assert lost == UNAUDITED | ASKED_FOR
     ids = {row["name"]: row["id"] for row in table}
     assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
     # The event log service writes 1100 and 1102, whatever is audited.
