@@ -10,21 +10,20 @@ heavier level would log less than a lighter one.
 import csv
 import filecmp
 import itertools
+import json
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Set
 from pathlib import Path
 
-import jinja2
 import pytest
-import yaml
 
 import sysmon_build
+import sysmon_levels
 
 # Lighter level first: each heavier level logs everything the lighter one does.
 STACK = list(itertools.pairwise(sysmon_build.LEVELS))
-TIERS = list(sysmon_build.dns_tiers()["tiers"])
-TIER_STACK = list(itertools.pairwise(TIERS))
+OVERLAYS = list(sysmon_build.overlays())
 KIRO = "rule=AI hooks: Kiro"
 
 
@@ -56,16 +55,15 @@ def written(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="session")
 def rendered(written: Path) -> dict[str, Path]:
-    """Return the new build of every level and DNS tier."""
+    """Return the new build of every level."""
     places = {level: sysmon_build.reference(level) for level in sysmon_build.LEVELS}
-    places |= {f"dns-{tier}": sysmon_build.dns_reference(tier) for tier in TIERS}
     home = sysmon_build.SYSMON
     return {name: written / path.relative_to(home) for name, path in places.items()}
 
 
 def configs(folder: Path) -> set[Path]:
-    """Return the place of every built config in a folder."""
-    return {path.relative_to(folder) for path in folder.rglob("hyperi-*.xml")}
+    """Return the place of every built file in a folder."""
+    return {path.relative_to(folder) for path in folder.rglob("hyperi-*.*")}
 
 
 def rule_names(config: Path) -> list[str]:
@@ -85,7 +83,7 @@ def test_configs_are_current(written: Path) -> None:
 def test_names_without_labels_never_change(written: Path) -> None:
     # Sites search on these names, and a renamed module file would change one.
     names: set[str] = set()
-    for place in configs(written):
+    for place in (p for p in configs(written) if p.suffix == ".xml"):
         for name in rule_names(written / place):
             found = re.search(r"(?:^|,)(rule=.*)", name)
             assert found or "technique_" not in name, f"{place}: {name} has no rule="
@@ -157,15 +155,35 @@ def test_name_last_takes_the_group_name_and_skips_comments() -> None:
     assert named == [("b", "shared"), ("c", "shared"), ("d", "own")]
 
 
-@pytest.mark.parametrize("level", sysmon_build.LEVELS)
-def test_level_carries_its_default_dns_tier(
-    rendered: dict[str, Path], level: str
-) -> None:
-    tier = sysmon_build.dns_tiers()["defaults"][level]
-    dns_of_level = {
-        k: v for k, v in filters(rendered[level]).items() if k[0] == "DnsQuery"
+def test_every_overlay_is_a_shared_profile() -> None:
+    known = json.loads(sysmon_build.profiles())["profiles"]
+    assert [name for name in OVERLAYS if known.get(name) != [name]] == []
+    assert known["iis"] == ["web"]
+    assert known["tls-check"] == []
+
+
+def test_every_overlay_module_has_a_row_that_says_so() -> None:
+    rows = {module.path: module for module in sysmon_build.selection()}
+    alone = {
+        path
+        for paths in sysmon_build.overlays().values()
+        for path in paths
+        if not rows[path].levels
     }
-    assert dns_of_level == filters(rendered[f"dns-{tier}"])
+    for path in alone:
+        assert "overlay only" in rows[path].reason, path
+
+
+def test_browser_lookups_keep_the_tunnel_and_paste_sites() -> None:
+    folder = sysmon_build.SYSMON / "modules" / "22_dns_query"
+    sites = [
+        node.text
+        for node in ET.parse(folder / "include_tunnel_and_paste_services.xml").iter(
+            "QueryName"
+        )
+    ]
+    kept = ET.parse(folder / "exclude_pinned_browsers.xml").iter("QueryName")
+    assert {node.text for node in kept} == {";".join(map(str, sites))}
 
 
 def test_selection_accounts_for_every_upstream_module() -> None:
@@ -211,31 +229,32 @@ def test_selection_flags_are_y_or_n() -> None:
             assert flags <= {"y", "n"}, row["module"]
 
 
-@pytest.mark.parametrize(
-    ("lighter", "heavier"),
-    STACK + [(f"dns-{a}", f"dns-{b}") for a, b in TIER_STACK],
-)
+@pytest.mark.parametrize(("lighter", "heavier"), STACK)
 def test_heavier_level_logs_what_the_lighter_does(
     rendered: dict[str, Path], lighter: str, heavier: str
 ) -> None:
-    light, heavy = filters(rendered[lighter]), filters(rendered[heavier])
-    for event in sorted({event for event, _ in light}):
-        included, excluded = (event, "include"), (event, "exclude")
-        assert included in heavy or excluded in heavy, (
+    light, heavy = (sysmon_build.parse(rendered[level]) for level in (lighter, heavier))
+    for event in {node.tag for node in light.iter() if node.get("onmatch")}:
+        included = sysmon_levels.blocks(heavy, event, "include")
+        wanted = list(sysmon_levels.rules(light, event, "include"))
+        if not wanted and sysmon_levels.blocks(light, event, "include"):
+            continue
+        assert included or sysmon_levels.blocks(heavy, event, "exclude"), (
             f"{heavier} has no {event} filter, and {lighter} has one"
         )
-        if included in heavy:
-            # An include filter narrows the event, so the heavier one must be wider.
-            assert included in light, f"{heavier} narrows {event} with includes"
-            assert light[included] <= heavy[included], (
-                f"{heavier} drops {event} includes that {lighter} has"
+        known = list(sysmon_levels.rules(heavy, event, "include"))
+        for rule in wanted if included else []:
+            assert sysmon_levels.covered(rule, known), (
+                f"{heavier} drops {event} {sysmon_levels.tests_of(rule)}"
             )
-        if event == "DnsQuery" and included in light and included not in heavy:
-            # The heavier DNS tiers leave out lookups that `targeted` logs by name.
-            continue
-        assert heavy.get(excluded, set()) <= light.get(excluded, set()), (
-            f"{heavier} excludes {event} events that {lighter} logs"
-        )
+        left_out = [
+            sysmon_levels.tests_of(rule)
+            for rule in sysmon_levels.rules(light, event, "exclude")
+        ]
+        for rule in sysmon_levels.rules(heavy, event, "exclude"):
+            assert sysmon_levels.tests_of(rule) in left_out, (
+                f"{heavier} excludes {event} events that {lighter} logs"
+            )
 
 
 @pytest.mark.parametrize("source", sorted({d.source for d in sysmon_build.ledger()}))
@@ -248,14 +267,12 @@ def test_ledger_accounts_for_every_source_rule(source: str) -> None:
 
 
 def merged_modules() -> dict[str, Path]:
-    """Return the file of every module that a level, DNS tier or overlay merges."""
+    """Return the file of every module that a level or overlay merges."""
     modules: dict[str, Path] = {}
     for level in sysmon_build.LEVELS:
         modules.update(sysmon_build.level_modules(level))
-    for tier in TIERS:
-        modules.update(sysmon_build.dns_modules(tier))
-    for paths in sysmon_build.overlays().values():
-        modules.update({p: sysmon_build.SYSMON / "modules" / p for p in paths})
+    for name in OVERLAYS:
+        modules.update(sysmon_build.overlay_modules(name))
     return modules
 
 
@@ -266,8 +283,9 @@ def merged_modules() -> dict[str, Path]:
         set(sysmon_build.CATCH_ALL),
         sysmon_build.corrections().keys(),
         sysmon_build.attack_rows().keys(),
+        sysmon_build.narrowed().keys(),
     ],
-    ids=["FIRST", "CATCH_ALL", "corrections.yaml", "attack.csv"],
+    ids=["FIRST", "CATCH_ALL", "corrections.yaml", "attack.csv", "narrowed.yaml"],
 )
 def test_a_list_names_modules_the_build_merges(listed: Set[str]) -> None:
     assert not listed - merged_modules().keys()
@@ -288,6 +306,13 @@ def test_a_correction_whose_text_is_gone_stops_the_build(tmp_path: Path) -> None
     module = next(iter(sysmon_build.corrections()))
     with pytest.raises(ValueError, match="no longer has"):
         sysmon_build.read_module(module, source)
+
+
+def test_a_narrowed_rule_that_is_gone_stops_the_build() -> None:
+    module, rows = next(iter(sysmon_build.narrowed().items()))
+    level = next(iter(rows[0][0]))
+    with pytest.raises(ValueError, match="no longer has"):
+        sysmon_build.leave_out(module, ET.fromstring("<Sysmon/>"), level)
 
 
 NAMED = 'name="technique_id=T1003,technique_name=OS Credential Dumping"'
@@ -388,9 +413,7 @@ def condition_matches(condition: str, value: str, path: str) -> bool:
     return checks[condition]()
 
 
-@pytest.mark.parametrize(
-    "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
-)
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_no_exclusion_trusts_a_lolbas_binary(
     rendered: dict[str, Path], level: str
 ) -> None:
@@ -585,9 +608,7 @@ def loose_exclusions(root: ET.Element) -> list[str]:
     return found
 
 
-@pytest.mark.parametrize(
-    "level", list(sysmon_build.LEVELS) + [f"dns-{t}" for t in TIERS]
-)
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_no_exclusion_is_loose(rendered: dict[str, Path], level: str) -> None:
     assert loose_exclusions(ET.parse(rendered[level]).getroot()) == []
 
@@ -730,13 +751,17 @@ def test_an_image_load_exclusion_names_the_file_loaded() -> None:
 
 CONFIGS = [
     *(sysmon_build.reference(level) for level in sysmon_build.LEVELS),
-    *(sysmon_build.overlay_reference(name) for name in sysmon_build.overlays()),
+    *(
+        sysmon_build.overlay_reference(name, level)
+        for name in OVERLAYS
+        for level in sysmon_build.LEVELS
+    ),
 ]
 
 
 @pytest.mark.parametrize(
     "config",
-    [*CONFIGS, *map(sysmon_build.dns_reference, TIERS)],
+    CONFIGS,
     ids=lambda config: config.stem,
 )
 def test_a_half_matched_rule_names_no_event(config: Path) -> None:
@@ -746,13 +771,14 @@ def test_a_half_matched_rule_names_no_event(config: Path) -> None:
 
 
 @pytest.mark.parametrize("config", CONFIGS, ids=lambda config: config.stem)
-def test_image_load_rules_test_paths_alone(config: Path) -> None:
+def test_image_load_rules_read_no_stored_name(config: Path) -> None:
     fields = {
         node.tag
         for event in ET.parse(config).getroot().iter("ImageLoad")
         for node in event.iter()
     }
-    assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded"}
+    # SignatureStatus has Sysmon check each file, at a cost Measure-Sysmon.ps1 shows.
+    assert fields <= {"ImageLoad", "Rule", "Image", "ImageLoaded", "SignatureStatus"}
 
 
 @pytest.mark.parametrize(
@@ -870,6 +896,26 @@ def assert_tag(tag: str | None, technique: str | None) -> None:
         assert (found.group(1) if found else "") == technique
 
 
+type ByLevel = Mapping[str, str | None]
+
+
+def levels(low: str | None, medium: str | None, high: str | None) -> ByLevel:
+    """Return the technique of an event that the levels treat differently."""
+    return {"low": low, "medium": medium, "high": high}
+
+
+def high_alone(technique: str) -> ByLevel:
+    return levels(None, None, technique)
+
+
+def not_low(technique: str) -> ByLevel:
+    return levels(None, technique, technique)
+
+
+def at_level(technique: str | ByLevel | None, level: str) -> str | None:
+    return technique[level] if isinstance(technique, Mapping) else technique
+
+
 POWERSHELL = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 POWERSHELL_32 = r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
 MSHTA = r"C:\Windows\System32\mshta.exe"
@@ -883,6 +929,47 @@ RUNTIME = [
 ]
 NATIVE_IMAGES = r"C:\Windows\assembly\NativeImages_v4.0.30319"
 AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
+RUNTIMES = [rf"{DOTNET}\a\{name}.dll" for name in ("clr", "mscorwks")]
+ODD_HOSTS = [
+    rf"C:\Windows\System32\{name}.exe"
+    for name in (
+        "mshta",
+        "wscript",
+        "cscript",
+        "regsvr32",
+        "rundll32",
+        "wmic",
+        "notepad",
+        "svchost",
+        "spoolsv",
+        "cmstp",
+    )
+]
+REMOTING = r"C:\Windows\system32\wsmprovhost.exe"
+REMOTING_32 = r"C:\Windows\SysWOW64\wsmprovhost.exe"
+STORE_PWSH = r"C:\Program Files\WindowsApps\Microsoft.PowerShell_7.5_x64__a\pwsh.exe"
+ODD_FOLDERS = [
+    r"C:\Users\a\AppData\Local\a",
+    r"C:\Windows\Temp",
+    r"C:\Users\Public",
+    r"C:\ProgramData",
+    r"C:\Users\a\Downloads",
+    r"C:\Users\a\Documents",
+    r"C:\Users\a\Desktop",
+    r"C:\Users\a\Music",
+    r"C:\Users\a\Videos",
+    r"C:\PerfLogs",
+    r"C:\Windows\Tasks",
+    r"C:\Windows\Tracing",
+    r"C:\Windows\Fonts",
+    r"C:\Windows\Debug",
+    r"C:\Windows\Media",
+    r"C:\Windows\Help",
+    r"C:\Windows\addins",
+    r"C:\inetpub\wwwroot",
+    r"C:\a\htdocs",
+    r"C:\$Recycle.bin\a",
+]
 
 
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
@@ -891,18 +978,24 @@ AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
     [
         *((POWERSHELL, path, None) for path in RUNTIME),
         *((POWERSHELL_32, path, None) for path in RUNTIME),
-        *((r"C:\Tools\powershell.exe", path, "T1055") for path in RUNTIME),
+        *((r"C:\Tools\powershell.exe", path, high_alone("T1055")) for path in RUNTIME),
+        *((host, path, "T1055") for host in ODD_HOSTS for path in RUNTIMES),
         (POWERSHELL, rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL_32, rf"{NATIVE_IMAGES}_32\mscorlib\0a\mscorlib.ni.dll", None),
         (POWERSHELL, rf"{NATIVE_IMAGES}_ARM64\mscorlib\0a\mscorlib.ni.dll", None),
         (
             r"C:\Tools\a.exe",
             rf"{NATIVE_IMAGES}_64\mscorlib\0a\mscorlib.ni.dll",
-            "T1055",
+            high_alone("T1055"),
         ),
-        (POWERSHELL, rf"{AUTOMATION}.ni.dll", "T1059.001"),
-        (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", "T1055"),
-        (POWERSHELL, r"C:\Tools\clr.dll", "T1055"),
+        (POWERSHELL, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (REMOTING, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (REMOTING_32, rf"{AUTOMATION}.ni.dll", high_alone("T1059.001")),
+        (STORE_PWSH, rf"{AUTOMATION}.dll", high_alone("T1059.001")),
+        (r"C:\Tools\a.exe", rf"{AUTOMATION}.ni.dll", "T1059.001"),
+        (r"C:\Tools\a.exe", rf"{AUTOMATION}.dll", "T1059.001"),
+        (POWERSHELL, r"C:\Tools\mscorlib.ni.dll", high_alone("T1055")),
+        (POWERSHELL, r"C:\Tools\clr.dll", high_alone("T1055")),
         (MSHTA, r"C:\Windows\System32\jscript9.dll", "T1218.005"),
         (MSHTA, r"C:\Windows\System32\jscript9legacy.dll", "T1218.005"),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\jscript9.dll", None),
@@ -913,15 +1006,44 @@ AUTOMATION = rf"{NATIVE_IMAGES}_64\a\0a\System.Management.Automation"
             "T1003.004",
         ),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\comsvcs.dll", None),
-        (r"C:\Tools\powershell.exe", r"C:\Windows\System32\amsi.dll", "T1059.001"),
+        (
+            r"C:\Tools\powershell.exe",
+            r"C:\Windows\System32\amsi.dll",
+            high_alone("T1059.001"),
+        ),
         (POWERSHELL, r"C:\Windows\System32\amsi.dll", None),
         (r"C:\Tools\a.exe", r"C:\Windows\System32\kernel32.dll", None),
     ],
 )
 def test_image_load_is_logged_or_not(
-    level: str, image: str, loaded: str, technique: str | None
+    level: str, image: str, loaded: str, technique: str | ByLevel | None
 ) -> None:
-    fields = {"Image": image, "ImageLoaded": loaded}
+    fields = {"Image": image, "ImageLoaded": loaded, "SignatureStatus": "Valid"}
+    tag = event_tag(sysmon_build.reference(level), "ImageLoad", fields)
+    assert_tag(tag, at_level(technique, level))
+
+
+@pytest.mark.parametrize("level", ["low", "medium"])
+@pytest.mark.parametrize(
+    ("loaded", "status", "technique"),
+    [
+        *((rf"{folder}\a.dll", "Unavailable", "T1574.001") for folder in ODD_FOLDERS),
+        (r"C:\Users\a\AppData\Local\a\a.dll", "Valid", None),
+        (r"C:\Users\a\AppData\Local\a\a.pyd", "Unavailable", "T1574.001"),
+        (
+            r"C:\Users\a\AppData\Local\a\site-packages\a.pyd",
+            "Unavailable",
+            None,
+        ),
+        (r"\\a.example.com\DavWWWRoot\a.dll", "Expired", "T1574.001"),
+        (r"\\a.example.com\DavWWWRoot\a.dll", "Valid", None),
+        (r"C:\Program Files\a\a.dll", "Unavailable", None),
+    ],
+)
+def test_a_library_with_no_good_signature_logs_from_an_odd_place(
+    level: str, loaded: str, status: str, technique: str | None
+) -> None:
+    fields = {"Image": r"C:\a\a.exe", "ImageLoaded": loaded, "SignatureStatus": status}
     tag = event_tag(sysmon_build.reference(level), "ImageLoad", fields)
     assert_tag(tag, technique)
 
@@ -948,8 +1070,6 @@ AUTOMATIC = "DWORD (0x00000002)"
 TIME_PROVIDER = rf"{CONTROL}\Services\W32Time\TimeProviders\a\DllName"
 TASKMGR = r"C:\Windows\System32\Taskmgr.exe"
 LSASS = r"C:\Windows\System32\lsass.exe"
-# Where a normal call trace starts.
-NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9f0f4"
 MININT = rf"{CONTROL}\Control\MiniNt"
 WINSXS = r"C:\Windows\WinSxS\amd64_microsoft-windows-"
 SERVICING = rf"{WINSXS}servicingstack_31bf_10.0_none_1\TiWorker.exe"
@@ -964,7 +1084,6 @@ CODE = r"C:\Program Files\Microsoft VS Code\Code.exe"
 READER = r"C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe"
 ACROBAT = r"C:\Program Files (x86)\Adobe\Acrobat DC\Acrobat\Acrobat.exe"
 MPCMDRUN = r"C:\Program Files\Windows Defender\MpCmdRun.exe"
-REMOTING = r"C:\Windows\system32\wsmprovhost.exe"
 POLICY_TEST = r"C:\Users\a\AppData\Local\Temp\__PSScriptPolicyTest_a.ps1"
 POLICY = r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\GPExtensions\{a}"
 
@@ -1045,11 +1164,24 @@ def new_key(target: str) -> dict[str, str]:
 
 
 TLS_CHECK = r"C:\Program Files\HyperI\TlsCheck\Invoke-HyperiTlsCheck.ps1"
+PACKAGES = r"C:\src\venv\Lib\site-packages"
+SSH_KEYS = r"C:\ProgramData\ssh\administrators_authorized_keys"
+BUILD = r"C:\src\a.exe"
+# Where a normal call trace starts.
+NTDLL = r"C:\Windows\SYSTEM32\ntdll.dll+9d4c4"
+DROPPED = r"C:\Users\Public\a.exe"
+SAVED = r"C:\Users\a\Downloads\a"
+ACCOUNTS = r"HKLM\SAM\SAM\Domains\Account\Users\000001F4\V"
+SERVICE = r"HKLM\SYSTEM\CurrentControlSet\Services\a"
 WINDOWS_APP = r"C:\Windows\SystemApps\Microsoft.Windows.Search_1\SearchHost.exe"
+CHOCOLATEY = r"C:\ProgramData\chocolatey\bin\a.exe"
+UNKNOWN = rf"{NTDLL}|UNKNOWN(0000020B3F4C0000)"
+ENDINGS = r"HKU\S-1-5-21-1\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts"
+EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 
-def policy_test(user: str, folder: str = "Temp") -> dict[str, str]:
-    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.ps1"
+def policy_test(user: str, folder: str = "Temp", ending: str = "ps1") -> dict[str, str]:
+    target = rf"C:\Windows\{folder}\__PSScriptPolicyTest_a.{ending}"
     return {"Image": POWERSHELL, "TargetFilename": target, "User": user}
 
 
@@ -1110,7 +1242,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ),
         ("RegistryEvent", {"TargetObject": OPEN}, "T1548.002"),
         ("FileCreate", {"TargetFilename": TLS_CHECK}, "T1685"),
-        ("FileDeleteDetected", {"TargetFilename": TLS_CHECK}, "T1685"),
+        ("FileDeleteDetected", {"TargetFilename": TLS_CHECK}, not_low("T1685")),
         (
             "RegistryEvent",
             {
@@ -1182,8 +1314,141 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\mimilsa.log"}, "T1003.001"),
         ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\kiwissp.log"}, "T1547.005"),
         ("FileCreate", {"TargetFilename": CODE_POLICY}, "T1685"),
-        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.txt"}, "T1574.010"),
-        ("FileCreate", {"TargetFilename": rf"{SYSTEM32}\a.exe"}, "T1574.010"),
+        (
+            "FileCreate",
+            {"TargetFilename": rf"{SYSTEM32}\a.txt"},
+            high_alone("T1574.010"),
+        ),
+        (
+            "FileCreate",
+            {"TargetFilename": rf"{SYSTEM32}\a.exe"},
+            levels("", "", "T1574.010"),
+        ),
+        ("FileCreate", {"TargetFilename": r"C:\Users\a\Downloads\a.js"}, "T1059.007"),
+        ("FileCreate", {"TargetFilename": r"C:\Users\a\Downloads\a.py"}, "T1059.006"),
+        ("FileCreate", {"TargetFilename": r"C:\src\a.js"}, high_alone(LOGGED)),
+        ("FileCreate", {"TargetFilename": r"C:\src\a.py"}, high_alone(LOGGED)),
+        ("FileCreate", {"TargetFilename": rf"{PACKAGES}\a.pth"}, "T1546.018"),
+        (
+            "FileCreate",
+            {"TargetFilename": rf"{PACKAGES}\sitecustomize.py"},
+            "T1546.018",
+        ),
+        ("FileCreate", {"TargetFilename": SSH_KEYS}, "T1098.004"),
+        ("FileCreate", {"TargetFilename": r"C:\Python314\a.pth"}, "T1546.018"),
+        ("FileCreate", {"TargetFilename": r"C:\src\a.pth"}, None),
+        ("FileDeleteDetected", {"TargetFilename": r"C:\src\a.js"}, high_alone(LOGGED)),
+        (
+            "FileDeleteDetected",
+            {"TargetFilename": rf"{SAVED}.js"},
+            not_low("T1070.004"),
+        ),
+        ("RegistryEvent", registry(rf"{ENDINGS}\.a\UserChoice\ProgId"), "T1546.001"),
+        ("RegistryEvent", registry(rf"{ENDINGS}\.a\a"), high_alone(LOGGED)),
+        *(
+            ("DnsQuery", {"Image": browser, "QueryName": name}, tag)
+            for browser in (CHROME, FIREFOX, EDGE)
+            for name, tag in (
+                ("a.example.com", high_alone(LOGGED)),
+                ("pastebin.com", LOGGED),
+            )
+        ),
+        ("DnsQuery", {"Image": r"C:\a\java.exe", "QueryName": "a.example.com"}, LOGGED),
+        (
+            "ProcessCreate",
+            {"Image": r"C:\Tools\rclone-backups\report.exe"},
+            not_low(""),
+        ),
+        ("FileExecutableDetected", {"TargetFilename": r"C:\a\a.sys"}, not_low(LOGGED)),
+        ("ProcessCreate", command("AnyDesk.exe", ""), "T1219.002"),
+        ("ProcessCreate", command("a.exe", "") | {"Product": "Rclone"}, "T1567.002"),
+        (
+            "ProcessCreate",
+            command("a.exe", "") | {"Product": "PuTTY suite"},
+            not_low(""),
+        ),
+        ("ProcessCreate", command("a.exe", "--remote-debugging-port=1"), "T1539"),
+        (
+            "ProcessAccess",
+            {"SourceImage": BUILD, "GrantedAccess": "0x1fffff", "CallTrace": NTDLL},
+            None,
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": BUILD, "GrantedAccess": "0x1f3fff", "CallTrace": UNKNOWN},
+            LOGGED,
+        ),
+        (
+            "ProcessAccess",
+            {
+                "SourceImage": CHOCOLATEY,
+                "GrantedAccess": "0x1fffff",
+                "CallTrace": NTDLL,
+            },
+            None,
+        ),
+        (
+            "ProcessAccess",
+            {"SourceImage": DROPPED, "GrantedAccess": "0x1fffff", "CallTrace": NTDLL},
+            LOGGED,
+        ),
+        (
+            "NetworkConnect",
+            {"Image": SVCHOST, "DestinationPort": "5985", "Protocol": "tcp"},
+            high_alone(""),
+        ),
+        (
+            "NetworkConnect",
+            {"Image": "System", "DestinationPort": "5985", "Protocol": "tcp"},
+            high_alone(""),
+        ),
+        (
+            "NetworkConnect",
+            {"Image": BUILD, "DestinationPort": "5985", "Protocol": "udp"},
+            high_alone(""),
+        ),
+        (
+            "NetworkConnect",
+            {"Image": BUILD, "DestinationPort": "5985", "Protocol": "tcp"},
+            levels("T1021.006", "T1021.006", ""),
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.exe:Zone.Identifier"},
+            LOGGED,
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.reg:Zone.Identifier"},
+            LOGGED,
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.txt:Zone.Identifier"},
+            high_alone(LOGGED),
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.txt:a"},
+            levels("T1564.004", "T1564.004", LOGGED),
+        ),
+        (
+            "FileCreateStreamHash",
+            {"TargetFilename": rf"{SAVED}.exe"},
+            high_alone(LOGGED),
+        ),
+        (
+            "RegistryEvent",
+            {"TargetObject": ACCOUNTS, "Image": LSASS},
+            high_alone("T1003.002"),
+        ),
+        ("RegistryEvent", {"TargetObject": ACCOUNTS, "Image": BUILD}, "T1003.002"),
+        ("RegistryEvent", {"TargetObject": rf"{SERVICE}\FailureCommand"}, LOGGED),
+        (
+            "RegistryEvent",
+            {"TargetObject": rf"{SERVICE}\Parameters\a"},
+            high_alone(LOGGED),
+        ),
         ("RegistryEvent", {"TargetObject": FIREWALL_APPS}, "T1686.003"),
         ("FileCreate", {"TargetFilename": r"C:\a\Downloads\a.ps1"}, "T1059.001"),
         ("FileCreate", {"TargetFilename": r"C:\a\Desktop\a.docm"}, "T1059.005"),
@@ -1193,14 +1458,18 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "FileDeleteDetected",
             {"TargetFilename": SENSOR, "Image": FAKE_SENSOR},
-            "T1685",
+            not_low("T1685"),
         ),
         ("FileDeleteDetected", {"TargetFilename": SENSOR, "Image": MPCMDRUN}, None),
-        ("ProcessAccess", {"SourceImage": TEAMS, "GrantedAccess": "0x1fffff"}, "T1036"),
+        (
+            "ProcessAccess",
+            {"SourceImage": TEAMS, "GrantedAccess": "0x1fffff", "CallTrace": NTDLL},
+            high_alone("T1036"),
+        ),
         (
             "FileExecutableDetected",
             {"Image": r"C:\Windows\System32\at.exe"},
-            "T1053.002",
+            not_low("T1053.002"),
         ),
         ("FileExecutableDetected", {"Image": r"C:\a\netstat.exe"}, None),
         ("ProcessCreate", command("rundll32.exe", COMSVCS), "T1003.001"),
@@ -1212,13 +1481,17 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("ProcessCreate", command("at.exe", "\\\\a 12:00 a.exe"), "T1053.002"),
         ("ProcessCreate", command("cmd.exe", r"/c dir C:\a"), "T1083"),
         ("ProcessCreate", command("whoami.exe", "", EXPLORER), "T1033"),
-        ("ProcessCreate", command("a.exe", "--tools", EXPLORER), "T1204"),
+        ("ProcessCreate", command("a.exe", "--tools", EXPLORER), not_low("T1204")),
         ("ProcessAccess", {"TargetImage": LSASS, "GrantedAccess": "0x1"}, "T1003.001"),
         ("CreateRemoteThread", {"SourceImage": r"D:\a.exe"}, LOGGED),
         ("FileCreate", {"Image": REMOTING, "TargetFilename": POLICY_TEST}, "T1059.001"),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM"), None),
         ("FileCreate", policy_test(r"NT AUTHORITY\SYSTEM", "SystemTemp"), None),
-        ("FileCreate", policy_test(r"EXAMPLE\a"), "T1059.001"),
+        ("FileCreate", policy_test(r"EXAMPLE\a"), high_alone("T1059.001")),
+        ("FileCreate", policy_test(r"EXAMPLE\a", ending="exe"), LOGGED),
+        ("FileDeleteDetected", policy_test("a"), high_alone(LOGGED)),
+        ("FileDeleteDetected", policy_test("a", "SystemTemp"), high_alone(LOGGED)),
+        ("FileDeleteDetected", policy_test("a", ending="bat"), not_low(LOGGED)),
         ("FileCreate", {"Image": SXS_SHELL, "TargetFilename": STARTUP}, "T1547.001"),
         ("ProcessCreate", svchost(r"C:\Windows\System32\services.exe"), None),
         ("ProcessCreate", svchost(WORD), "T1137"),
@@ -1463,8 +1736,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
             command("netsh.exe", "advfirewall firewall delete rule name=a"),
             "T1686.003",
         ),
-        ("ProcessCreate", stored("a.exe", "http://a.example.com"), ""),
-        ("ProcessCreate", stored("a.exe", "--replace"), ""),
+        ("ProcessCreate", stored("a.exe", "http://a.example.com"), not_low("")),
+        ("ProcessCreate", stored("a.exe", "--replace"), not_low("")),
         (
             "ProcessCreate",
             {"Image": r"C:\Users\Public\a.exe", "CommandLine": "a http://a"},
@@ -1524,19 +1797,19 @@ def start_type(service: str, details: str) -> dict[str, str]:
     ],
 )
 def test_event_is_logged_or_not(
-    level: str, event: str, fields: Mapping[str, str], technique: str | None
+    level: str, event: str, fields: Mapping[str, str], technique: str | ByLevel | None
 ) -> None:
     tag = event_tag(sysmon_build.reference(level), event, fields)
-    assert_tag(tag, technique)
+    assert_tag(tag, at_level(technique, level))
 
 
 @pytest.mark.parametrize("level", ["low", "medium"])
 @pytest.mark.parametrize(
     ("pipe", "technique"),
-    [(r"\remcom_a", "T1570"), (r"\msagent_a", "T1021.002"), (r"\a", "")],
+    [(r"\remcom_a", "T1570"), (r"\msagent_a", "T1021.002"), (r"\a", None)],
 )
 def test_a_pipe_has_the_technique_of_its_name(
-    level: str, pipe: str, technique: str
+    level: str, pipe: str, technique: str | None
 ) -> None:
     fields = {"PipeName": pipe, "EventType": "CreatePipe"}
     tag = event_tag(sysmon_build.reference(level), "PipeEvent", fields)
@@ -1711,16 +1984,14 @@ def test_sigma_category_has_its_event(
     assert on or level in off_at, f"{level} leaves {event} off for Sigma {category}"
 
 
-OVERLAYS = list(sysmon_build.overlays())
-
-
 @pytest.mark.parametrize("name", OVERLAYS)
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_overlay_never_logs_less(
     rendered: dict[str, Path], tmp_path: Path, level: str, name: str
 ) -> None:
     out = tmp_path / f"{level}-{name}.xml"
-    sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
+    overlay = sysmon_build.overlay_reference(name, level)
+    sysmon_build.compose(rendered[level], overlay, out)
     sysmon_build.validate(out)
     # Sysmon rejects a config with Details (event 13) and NewName (event 14) rules.
     used: set[str] = set()
@@ -1742,8 +2013,8 @@ def test_overlay_never_logs_less(
 @pytest.mark.parametrize(
     ("name", "parent", "technique"),
     [
-        ("webserver", "w3wp.exe", "T1505.003"),
-        ("sql", "sqlservr.exe", "T1505.001"),
+        ("web", "w3wp.exe", "T1505.003"),
+        ("database", "sqlservr.exe", "T1505.001"),
     ],
 )
 def test_an_overlay_rule_names_the_event_before_the_level_does(
@@ -1757,8 +2028,36 @@ def test_an_overlay_rule_names_the_event_before_the_level_does(
     fields = command("whoami.exe", "", rf"C:\a\{parent}")
     assert_tag(event_tag(rendered[level], "ProcessCreate", fields), "T1033")
     out = tmp_path / f"{level}-{name}.xml"
-    sysmon_build.compose(rendered[level], sysmon_build.overlay_reference(name), out)
+    overlay = sysmon_build.overlay_reference(name, level)
+    sysmon_build.compose(rendered[level], overlay, out)
     assert_tag(event_tag(out, "ProcessCreate", fields), technique)
+
+
+@pytest.mark.parametrize("level", sysmon_build.LEVELS)
+def test_the_developer_overlay_names_what_it_logs(
+    rendered: dict[str, Path], tmp_path: Path, level: str
+) -> None:
+    out = tmp_path / f"{level}.xml"
+    overlay = sysmon_build.overlay_reference("developer", level)
+    sysmon_build.compose(rendered[level], overlay, out)
+    node = r"C:\a\node.exe"
+    starts = {"label.exe": "rule=developer_starts", "whoami.exe": "T1033"}
+    for name, tag in starts.items():
+        found = event_tag(out, "ProcessCreate", command(name, "", node))
+        assert tag in str(found), name
+    extensions = r"C:\Users\a\.cursor\extensions\extensions.json"
+    files = {
+        extensions: "T1176.002",
+        r"C:\src\.vscode\tasks.json": "rule=developer_editor_task",
+        r"C:\src\a.code-workspace": "rule=developer_editor_task",
+        r"C:\src\.vscode\mcp.json": "rule=developer_agent_settings",
+        r"C:\src\.git\hooks\pre-commit": "rule=developer_git_hook",
+        f"{extensions}.bak": None,
+        r"C:\src\.git\hooks\pre-commit.sample": None,
+    }
+    for name, tag in files.items():
+        found = event_tag(out, "FileCreate", {"TargetFilename": name})
+        assert found is None if tag is None else tag in str(found), name
 
 
 def test_tool_rejects_a_binary_that_differs_from_its_pin(
@@ -1768,54 +2067,3 @@ def test_tool_rejects_a_binary_that_differs_from_its_pin(
     monkeypatch.setattr(sysmon_build, "CACHE", tmp_path)
     with pytest.raises(RuntimeError, match="and the pin is"):
         sysmon_build.tool()
-
-
-INSTALLER = sysmon_build.SYSMON / "Install-HyperiSysmon.ps1"
-
-
-@pytest.mark.parametrize(
-    ("parameter", "names"),
-    [("Overlay", OVERLAYS), ("DnsTier", TIERS), ("AttackLabels", ["on", "off"])],
-)
-def test_installer_offers_what_the_build_writes(
-    parameter: str, names: list[str]
-) -> None:
-    script = INSTALLER.read_text(encoding="utf-8")
-    found = re.search(
-        rf"\[ValidateSet\(([^)]*)\)\]\s*\[string(?:\[\])?\]\${parameter}\b", script
-    )
-    assert found, f"no ValidateSet on -{parameter}"
-    assert sorted(re.findall(r"'([^']+)'", found.group(1))) == sorted(names)
-
-
-@pytest.mark.parametrize(
-    ("given", "passed"),
-    [
-        (True, "on"),
-        (False, "off"),
-        ("true", "on"),
-        ("on", "on"),
-        ("off", "off"),
-        ("", ""),
-        ("yes", None),
-    ],
-)
-def test_the_role_passes_its_labels_setting_on(given: object, passed: str) -> None:
-    role = sysmon_build.HERE.parent / "roles" / "hyperi_sysmon"
-    tasks = yaml.safe_load((role / "tasks" / "main.yml").read_text(encoding="utf-8"))
-    checks = tasks[0]["ansible.builtin.assert"]["that"]
-    install = next(t for t in tasks if "ansible.windows.win_powershell" in t)
-    parameters = install["ansible.windows.win_powershell"]["parameters"]
-    setting = {"hyperi_sysmon_attack_labels": given}
-    check = next(c for c in checks if "attack_labels" in c)
-    allowed = (
-        jinja2.Environment(autoescape=True)
-        .from_string(f"{{{{ {check} }}}}")
-        .render(setting)
-    )
-    assert allowed == str(passed is not None)
-    if passed is not None:
-        template = jinja2.Environment(autoescape=True).from_string(
-            parameters["AttackLabels"]
-        )
-        assert template.render(setting) == passed

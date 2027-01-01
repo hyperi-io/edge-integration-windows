@@ -1,0 +1,102 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT). The level configs also have rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): NOTICE -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">w3wp.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">httpd.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">nginx.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">php-cgi.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">tomcat8.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">tomcat9.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">tomcat10.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_children">tomcat11.exe</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_scripts">.cshtml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_scripts">.vbhtml</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_scripts">.svc</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_scripts">.phtml</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileExecutableDetected onmatch="include">
+        <Rule groupRelation="and">
+          <Image condition="image">w3wp.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">httpd.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">nginx.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">php-cgi.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat8.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat9.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat10.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat11.exe</Image>
+          <TargetFilename condition="not end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+      </FileExecutableDetected>
+    </RuleGroup>
+    <RuleGroup groupRelation="or">
+      <FileCreate onmatch="include">
+        <Rule groupRelation="and">
+          <Image condition="image">w3wp.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">httpd.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">nginx.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">php-cgi.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat8.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat9.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat10.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tomcat11.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1505.003,technique_name=Web Shell,rule=include_webserver_writes">.exe</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

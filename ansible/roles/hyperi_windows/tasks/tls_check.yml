@@ -1,0 +1,76 @@
+---
+- name: Look for the TLS check
+  ansible.windows.win_stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop:
+    - C:\Program Files\HyperI\TlsCheck
+    - C:\Windows\ServiceProfiles\HyperITlsCheck
+    - C:\Windows\System32\winevt\Logs\HyperI-Compliance.evtx
+    - "{{ hyperi_windows_dest }}\\tls"
+  register: hyperi_windows_tls_check_there
+
+- name: Look for the TLS check's log
+  ansible.windows.win_reg_stat:
+    path: "{{ hyperi_windows_tls_check_log }}"
+  register: hyperi_windows_tls_check_logs
+
+# Windows holds the account's folder and an empty log file until a restart, and a run after one deletes them.
+# A check without this role's folder came from a group policy or another tool, and only absent removes that one.
+- name: Set up or remove the TLS check
+  when: >-
+    hyperi_windows_tls_check_on | bool or hyperi_windows_absent | bool or hyperi_windows_tls_check_there.results[3].stat.exists
+    or (not hyperi_windows_tls_check_there.results[0].stat.exists
+    and ((hyperi_windows_purge | bool and hyperi_windows_tls_check_logs.exists)
+    or (not ansible_check_mode and (hyperi_windows_tls_check_there.results[1].stat.exists
+    or (hyperi_windows_tls_check_there.results[2].stat.exists and not hyperi_windows_tls_check_logs.exists)))))
+  block:
+    - name: Copy the TLS check and its lists
+      ansible.windows.win_copy:
+        # A folder goes as one zip, where each file by itself takes several connections.
+        src: "{{ hyperi_windows_files }}/{{ item }}/"
+        dest: "{{ hyperi_windows_dest }}\\{{ item }}\\"
+      loop: [tls, shared]
+      register: hyperi_windows_copied
+      changed_when: hyperi_windows_tls_check_on | bool and hyperi_windows_copied is changed
+
+    - name: Copy your own TLS profile
+      ansible.windows.win_copy:
+        content: "{{ hyperi_tls_check_profile | to_nice_json }}"
+        dest: "{{ hyperi_windows_dest }}\\tls\\profile.json"
+      register: hyperi_windows_profile_copied
+      when: hyperi_windows_tls_check_on | bool and hyperi_tls_check_profile is mapping
+
+    - name: Install, update or uninstall the TLS check
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: "{{ hyperi_windows_run }}"
+        parameters:
+          Path: "{{ hyperi_windows_dest }}\\tls\\Install-HyperiTlsCheck.ps1"
+          Mark: "{{ [hyperi_windows_tls_check_there.results[0].item] + ([hyperi_windows_tls_check_log] if hyperi_windows_purge | bool else []) }}"
+          Stale: "{{ hyperi_windows_copied is changed or hyperi_windows_profile_copied is changed }}"
+          Settings: >-
+            {{ {'Uninstall': true, 'Purge': hyperi_windows_purge | bool} if not hyperi_windows_tls_check_on | bool else
+               {'IntervalMinutes': hyperi_windows_tls_check_minutes | int}
+               | combine({'TlsCheckProfilePath': hyperi_windows_dest ~ '\\tls\\profile.json'} if hyperi_tls_check_profile is mapping
+                 else {'TlsCheckProfile': hyperi_tls_check_profile}) }}
+      register: hyperi_windows_ran
+      changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
+
+    - name: Say what the installer warns of
+      ansible.builtin.debug:
+        msg: "{{ item }}"
+      loop: "{{ hyperi_windows_ran.result | default([], true) | select('string') | list }}"
+
+    - name: Say which records stay
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} keeps {{ hyperi_windows_kept }}"
+      when: hyperi_windows_kept | length > 0
+
+    - name: Remove the TLS check's installer
+      ansible.windows.win_file:
+        path: "{{ hyperi_windows_dest }}\\{{ item }}"
+        state: absent
+      loop: [tls, shared]
+      changed_when: false
+      when: not hyperi_windows_tls_check_on | bool

@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- What an install script, an editor or an AI agent starts. npm runs a script as cmd.exe /d /s /c. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="rule=developer_starts">node.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">bun.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">deno.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">Code.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">Cursor.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">claude.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">codex.exe</ParentImage>
+        <ParentCommandLine condition="contains" name="rule=developer_starts">/d /s /c</ParentCommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

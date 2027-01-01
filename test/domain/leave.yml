@@ -1,0 +1,61 @@
+---
+# Takes the group policies off the member server, and checks that it is as it was before they came.
+- name: Swap the group policies for the one that puts hosts back
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Copy the scripts
+      ansible.windows.win_copy:
+        src: "{{ playbook_dir }}/../../{{ item }}"
+        dest: C:\repo\
+      loop: [wef, tls]
+
+    - name: Unlink the others and link it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $ou | Out-Null }
+          & C:\repo\wef\New-HyperiWefGpo.ps1 -RemoveFromHosts -Purge | Out-Null
+          New-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
+
+- name: Compare the member server with its state before
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Refresh the policies
+      ansible.windows.win_command:
+        cmd: gpupdate.exe /target:computer /force
+      changed_when: true
+
+    - name: Restart, so the start-up scripts run
+      ansible.windows.win_reboot:
+        reboot_timeout: 900
+
+    - name: Compare them
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(5)
+          while ('WefHost', 'TlsCheck' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
+              if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
+              Start-Sleep -Seconds 5
+          }
+          # It can be the last to start again.
+          (Get-Service -Name WinRM).WaitForStatus('Running', [timespan]'00:02:00')
+          $before = @(Get-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8)
+          $after = @(C:\arrival\Get-HostState.ps1)
+          # Windows adds logs of its own at any time.
+          $line = '^log (.+?) (True|False) .*$'
+          $logs = @($before -match $line -replace $line, '$1')
+          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
+                  # Windows holds the TLS check's log file and its account's folder until the restart after.
+                  Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
+          $changed = @(Compare-Object -ReferenceObject $before -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+          if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
+          "As before, by $($before.Count) lines"
+      register: domain_left
+
+    - name: Show how much was compared
+      ansible.builtin.debug:
+        var: domain_left.output

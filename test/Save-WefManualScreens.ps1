@@ -25,7 +25,7 @@ param(
     [string]$OutputFolder = (Join-Path $PSScriptRoot 'out'),
     [string]$Prefix = 'HyperI',
     [string]$OrganizationalUnit = 'WEF test',
-    [string[]]$Only
+    [ValidateSet('gpmc-gpos', 'gpmc-linked', 'audit-force', 'audit-startup', 'client-manager', 'client-group', 'client-service', 'aduc-auditing', 'forwarding-log')][string[]]$Only
 )
 
 Set-StrictMode -Version 3.0
@@ -502,7 +502,6 @@ $editor = @(
     @{ Name = 'client-manager'; Gpo = 'WEF client'; Path = 'Policies', 'Administrative Templates*', 'Windows Components', 'Event Forwarding'; Row = 'Configure target Subscription Manager' }
     @{ Name = 'client-group'; Gpo = 'WEF client'; Path = 'Preferences', 'Control Panel Settings', 'Local Users and Groups'; Height = 287 }
     @{ Name = 'client-service'; Gpo = 'WEF client'; Path = 'Preferences', 'Control Panel Settings', 'Services'; Height = 287 }
-    @{ Name = 'client-registry'; Gpo = 'WEF client'; Path = 'Preferences', 'Windows Settings', 'Registry'; Height = 287 }
 )
 foreach ($screen in $editor) {
     Invoke-Screen $screen.Name {

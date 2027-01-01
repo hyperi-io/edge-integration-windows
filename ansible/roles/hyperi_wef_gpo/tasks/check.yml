@@ -1,0 +1,55 @@
+---
+- name: Check what the group policies are to hold
+  when: hyperi_wef_gpo_state == 'present'
+  block:
+    - name: Check the collectors, sizes and switches
+      ansible.builtin.assert:
+        that:
+          - hyperi_wef_gpo_managers | length > 0
+          - hyperi_wef_gpo_security_log_size_mb | int == 0 or hyperi_wef_gpo_security_log_size_mb | int in range(20, 2097152)
+          - hyperi_wef_gpo_powershell_log_size_mb | int in range(1, 4096)
+          - hyperi_script_blocks | string | lower in ['', 'true', 'false']
+          - hyperi_wef_gpo_command_lines | string | lower in ['', 'true', 'false']
+          - >-
+            hyperi_tls_check_profile in hyperi_wef_gpo_tls_names
+            or (hyperi_tls_check_profile is mapping and ['schema', 'name', 'version'] is subset(hyperi_tls_check_profile | list))
+        quiet: true
+        fail_msg: >-
+          Name the collectors hosts send to in hyperi_wef_gpo_collectors. hyperi_wef_gpo_security_log_size_mb is 0 or 20 to 2097151,
+          and hyperi_wef_gpo_powershell_log_size_mb 1 to 4095. hyperi_script_blocks and hyperi_wef_gpo_command_lines are true, false
+          or empty, and hyperi_tls_check_profile is {{ hyperi_wef_gpo_tls_names | join(', ') }} or a mapping of your own
+          with schema, name and version.
+
+    - name: Check that each AD group goes by one name
+      ansible.builtin.assert:
+        that: hyperi_wef_gpo_twice | length == 0
+        quiet: true
+        fail_msg: >-
+          hyperi_ad_groups has one AD group under two names, {{ hyperi_wef_gpo_twice | join(' and ') }},
+          so the hosts of one would be taken for strangers in the other. Give it one name.
+
+    - name: Check that the AD groups go all by name or all by SID
+      vars:
+        # The installers drop a domain in front of a SID.
+        hyperi_wef_gpo_sid: '(?i)(.*\\)?S-1-\d+(-\d+)+$'
+      ansible.builtin.assert:
+        that: hyperi_ad_groups.values() | select('match', hyperi_wef_gpo_sid) | length in [0, hyperi_ad_groups | length]
+        quiet: true
+        fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
+
+    - name: Join the profiles the group policies are for
+      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      vars:
+        hyperi_join_os: windows
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        hyperi_join_own_name: "{{ 'hyperi_wef_gpo_profiles' if hyperi_wef_gpo_profiles else 'hyperi_profiles_all' }}"
+        # Hosts get the TLS check from the hyperi_windows role, so a group policy brings it only where this role's own list names it.
+        hyperi_join_own: "{{ hyperi_wef_gpo_profiles or hyperi_profiles_all | default([]) | difference(['tls-check']) or ['medium'] }}"
+        hyperi_join_level: medium
+
+    - name: Say which hosts need group policies of their own
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }} has a profile that needs more than these group policies set. Make a second set with another
+          hyperi_wef_gpo_prefix and hyperi_wef_gpo_profiles, and link it to those hosts.
+      loop: "{{ hyperi_wef_gpo_short }}"

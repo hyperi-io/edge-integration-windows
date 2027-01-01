@@ -1,0 +1,21 @@
+<Sysmon schemaversion="4.50">
+  <!-- Files that make an editor, an AI agent or git run something. Installing an extension, a clone and a settings change write them too. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">\.vscode\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">\.vscode-insiders\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">\.vscode-oss\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">\.cursor\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions">\.windsurf\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_editor_task">\.vscode\tasks.json</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_editor_task">.code-workspace</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_agent_settings">\.vscode\mcp.json</TargetFilename>
+        <Rule groupRelation="and" name="rule=developer_git_hook">
+          <TargetFilename condition="contains">\.git\hooks\</TargetFilename>
+          <TargetFilename condition="not end with">.sample</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

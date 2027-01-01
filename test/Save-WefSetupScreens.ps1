@@ -69,7 +69,12 @@ try {
             Save-Window -Form $form -Path (Join-Path $crops "$slug-fields.png") -Control @($page.Controls.Find('Content', $true)[0])
             $page.Controls.Find('Run', $true)[0].PerformClick()
             Save-Window -Form $form -Path (Join-Path $OutputFolder "$slug-run.png")
-            Save-Window -Form $form -Path (Join-Path $crops "$slug-output.png") -Control @($form.Controls.Find('Output', $true)[0])
+            # The window's own pane is too low for a whole run.
+            $output = $form.Controls.Find('Output', $true)[0]
+            $height = $output.Height
+            $output.Height = 420
+            Save-Window -Form $form -Path (Join-Path $crops "$slug-output.png") -Control @($output)
+            $output.Height = $height
         }
     }
 }

@@ -4,12 +4,12 @@ version = "0.0.0"
 description = "Build and checks for the edge-integration-windows Sysmon configs, event selections and audit policy"
 requires-python = ">=3.14"
 dependencies = [
-    "jinja2>=3.1.6",
     "pytest>=9.2",
     "pyyaml>=6.0.4",
 ]
 
 [dependency-groups]
+ansible = ["ansible-core>=2.22.1"]
 lint = [
     "actionlint-py>=1.7.12.25",
     "ansible-lint>=26.11",

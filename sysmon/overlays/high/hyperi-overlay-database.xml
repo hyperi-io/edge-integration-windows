@@ -1,0 +1,22 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT). The level configs also have rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): NOTICE -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures,rule=include_sql_children">sqlservr.exe</ParentImage>
+        <ParentImage condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures,rule=include_sql_children">SQLAGENT.EXE</ParentImage>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileExecutableDetected onmatch="include">
+        <Image condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures,rule=include_sql_writes">sqlservr.exe</Image>
+        <Image condition="image" name="technique_id=T1505.001,technique_name=SQL Stored Procedures,rule=include_sql_writes">SQLAGENT.EXE</Image>
+      </FileExecutableDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

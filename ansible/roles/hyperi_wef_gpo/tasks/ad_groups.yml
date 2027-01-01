@@ -1,0 +1,35 @@
+---
+- name: Compare or fill the AD groups
+  when: hyperi_ad_groups | length > 0 and not hyperi_wef_gpo_absent | bool
+  block:
+    - name: Copy the script that reads an AD group
+      ansible.windows.win_copy:
+        src: "{{ hyperi_wef_gpo_files }}/wef/Sync-HyperiWefGroup.ps1"
+        dest: "{{ hyperi_wef_gpo_dest }}\\wef\\"
+
+    - name: Compare or fill each AD group
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: "{{ hyperi_wef_gpo_run }}"
+        parameters:
+          Path: "{{ hyperi_wef_gpo_dest }}\\wef\\Sync-HyperiWefGroup.ps1"
+          Settings:
+            Group: "{{ item }}"
+            # Every inventory group of this AD group at once, without the hosts of another OS.
+            Computer: >-
+              {{ hyperi_ad_groups | dict2items | selectattr('value', 'equalto', item) | map(attribute='key')
+                 | map('extract', groups) | flatten | unique | intersect(groups.windows | default(groups.all)) }}
+            Fill: "{{ hyperi_wef_gpo_fill_ad_groups | bool }}"
+      loop: "{{ hyperi_ad_groups.values() | unique }}"
+      register: hyperi_wef_gpo_ran
+      changed_when: hyperi_wef_gpo_ran.changed or hyperi_wef_gpo_would | bool
+
+    - name: Say where the inventory and AD differ
+      ansible.builtin.debug:
+        msg: "{{ hyperi_wef_gpo_differ }}"
+      when: hyperi_wef_gpo_differ | default('', true) != ''
+
+- name: Name the AD groups that stay
+  ansible.builtin.debug:
+    msg: "These AD groups stay, as something else may use them: {{ hyperi_ad_groups.values() | join(', ') }}"
+  when: hyperi_ad_groups | length > 0 and hyperi_wef_gpo_absent | bool

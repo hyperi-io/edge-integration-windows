@@ -13,9 +13,9 @@ hourly. A run checks nothing, says so and exits with 1 when an account that is n
 change the script, its task, a file beside it or a folder above it. It does nothing where hyperi-agent
 runs, which reports the host itself.
 
-A profile.json beside the script takes the place of -ProfileName.
+A profile.json beside the script takes the place of -TlsCheckProfile.
 
-.PARAMETER ProfileName
+.PARAMETER TlsCheckProfile
 A built-in profile, cnsa2 or cnsa2-strict.
 
 .PARAMETER IntervalSeconds
@@ -32,7 +32,7 @@ Print the records and write nothing.
 [CmdletBinding()]
 param(
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
-    [string]$ProfileName = 'cnsa2',
+    [string]$TlsCheckProfile = 'cnsa2',
 
     [ValidateRange(300, 86400)]
     [int]$IntervalSeconds = 3600,
@@ -104,14 +104,14 @@ $ClassicGroups = @('curve25519', 'nistP256', 'nistP384', 'brainpoolP256r1', 'bra
 $ProductName = 'edge-integration-windows'
 $ProductUrl = 'https://hyperi.io/open-source/edge-integration-windows/'
 $ProductVersion = '$Format:%(describe:tags=true)$' -replace '\A(\$Format.*)?\z', '0.0.0-dev' -replace '\Av', ''
-$SetTitle = 'TLS compliance'
+$SetTitle = 'TLS check'
 $LogName = 'HyperI-Compliance'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $JobAccount = 'NT SERVICE\HyperITlsCheck'
 $TaskFile = "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck"
 $AgentKey = 'SYSTEM\CurrentControlSet\Services\HyperIAgent'
 $ServiceDisabled = 4
-$ListsHash = '837db4903ccf4c431d0a0e9c160f7f245951a8ed7a773eddb99c38bb71b3978a'
+$ListsHash = '2808cedbcfab2715381cc541a1e94f2072822dabbe97f456ffd126f4e04d5eba'
 $TimeFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'"
 $TimePattern = '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
 $AclSections = [Security.AccessControl.AccessControlSections]'Owner, Access'
@@ -1480,7 +1480,7 @@ function Invoke-TlsCheck {
 $agent = Read-MachineValue -Path $AgentKey -Name 'Start'
 if ($agent.Set -and $agent.Value -ne $ServiceDisabled -and -not $Show) { exit 0 }
 
-$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $ProfileName -IntervalSeconds $IntervalSeconds -Booked:(-not $Show)
+$run = Invoke-TlsCheck -ScriptPath $PSCommandPath -ProfileName $TlsCheckProfile -IntervalSeconds $IntervalSeconds -Booked:(-not $Show)
 if ($Show) {
     foreach ($record in $run.Records) { ConvertTo-JsonText -Value $record }
 }

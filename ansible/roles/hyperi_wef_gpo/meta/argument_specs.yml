@@ -1,0 +1,81 @@
+---
+argument_specs:
+  main: &spec
+    short_description: Makes, updates or deletes the group policies that have hosts send their events, and never links one
+    options:
+      hyperi_wef_gpo_state:
+        description: Present to make or update the group policies, absent to delete them once none is linked.
+        choices: [present, absent]
+        default: present
+      hyperi_wef_gpo_profiles:
+        description: >-
+          The profiles the group policies are for. Empty takes hyperi_profiles_all without tls-check, as the
+          hyperi_windows role installs that one. Name it here to install it by policy.
+        type: raw
+        default: []
+      hyperi_wef_gpo_collectors:
+        description: The collectors hosts send to, by full name, each on HTTP 5985. A value that starts Server= is used as it is.
+        type: list
+        elements: str
+        default: []
+      hyperi_wef_gpo_prefix:
+        description: The start of each group policy's name.
+        default: HyperI
+      hyperi_wef_gpo_security_log_size_mb:
+        description: The least each host's Security log holds. A host's own larger size stays, and 0 leaves each host's own size.
+        type: int
+        default: 192
+      hyperi_wef_gpo_powershell_log_size_mb:
+        description: The least PowerShell's log may hold where script blocks are on. A host's own larger size stays.
+        type: int
+        default: 64
+      hyperi_wef_gpo_command_lines:
+        description: true puts the command line in event 4688, and it can hold a password. false takes it out. Empty leaves a host as it is.
+        type: raw
+        default: ""
+      hyperi_wef_gpo_update_linked:
+        description: Also changes a group policy that is linked or was edited by hand, whose hosts take the change at their next refresh.
+        type: bool
+        default: false
+      hyperi_wef_gpo_skip_preflight:
+        description: Makes the group policies before a collector can be reached.
+        type: bool
+        default: false
+      hyperi_wef_gpo_audit_replication:
+        description: Audits directory replication rights on the domain at once.
+        type: bool
+        default: false
+      hyperi_wef_gpo_audit_directory_changes:
+        description: Audits changes to users, groups, computers and DNS records in the domain at once.
+        type: bool
+        default: false
+      hyperi_wef_gpo_domain_controller_readers:
+        description: Lets domain controllers forward, by adding NETWORK SERVICE to the domain's Event Log Readers at once.
+        type: bool
+        default: false
+      hyperi_wef_gpo_fill_ad_groups:
+        description: Has the fleet play make the AD groups in hyperi_ad_groups and match them to the inventory. false only compares.
+        type: bool
+        default: false
+      hyperi_wef_gpo_dest:
+        description: Where the scripts go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
+        default: 'C:\Program Files\HyperI\WefGpo'
+      hyperi_ad_groups:
+        description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
+        type: dict
+        default: {}
+      hyperi_script_blocks:
+        description: >-
+          true records the text of every PowerShell script, which can hold a password. Empty records it with
+          high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
+        type: raw
+        default: ""
+      hyperi_tls_check_profile:
+        description: What tls-check compares the host's TLS settings with, a name or a mapping of your own.
+        type: raw
+        default: cnsa2
+      hyperi_leave_out:
+        description: Profiles and services to leave out, whichever group brings them.
+        type: raw
+        default: []
+  check: *spec

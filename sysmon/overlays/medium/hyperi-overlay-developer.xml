@@ -1,0 +1,38 @@
+<Sysmon schemaversion="4.91">
+  <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT). The level configs also have rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): NOTICE -->
+  <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
+  <CheckRevocation>False</CheckRevocation>
+  <DnsLookup>False</DnsLookup>
+  <ArchiveDirectory>Sysmon</ArchiveDirectory>
+  <EventFiltering>
+    <RuleGroup groupRelation="or" name="">
+      <ProcessCreate onmatch="include">
+        <ParentImage condition="image" name="rule=developer_starts">node.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">bun.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">deno.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">Code.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">Cursor.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">claude.exe</ParentImage>
+        <ParentImage condition="image" name="rule=developer_starts">codex.exe</ParentImage>
+        <ParentCommandLine condition="contains" name="rule=developer_starts">/d /s /c</ParentCommandLine>
+      </ProcessCreate>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode-insiders\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.vscode-oss\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.cursor\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_developer_files">\.windsurf\extensions\extensions.json</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_editor_task">\.vscode\tasks.json</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_editor_task">.code-workspace</TargetFilename>
+        <TargetFilename condition="end with" name="rule=developer_agent_settings">\.vscode\mcp.json</TargetFilename>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains">\.git\hooks\</TargetFilename>
+          <TargetFilename condition="not end with" name="rule=developer_git_hook">.sample</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

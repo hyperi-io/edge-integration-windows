@@ -41,10 +41,13 @@ jobs:
           ty check .
       - name: Sysmon configs current, each level holding the one below
         working-directory: test
-        run: uv run --locked --group lint pytest test_sysmon.py --tb=short
+        run: uv run --locked --group lint pytest test_sysmon.py test_sysmon_levels.py --tb=short
       - name: Event selections and audit policy well-formed, no binary tracked
         working-directory: test
-        run: uv run --locked --group lint pytest test_wef.py test_repo.py --tb=short
+        run: uv run --locked --group lint pytest test_wef.py test_repo.py test_arrived.py --tb=short
+      - name: Ansible settings and each host's profiles, on the oldest and newest ansible-core
+        working-directory: test
+        run: uv run --locked --group lint pytest test_ansible.py --tb=short
       - name: Every file made from shared/ is current
         run: |
           scripts/regenerate-shared.sh
@@ -52,12 +55,17 @@ jobs:
       - name: shellcheck
         run: shellcheck build-zip.sh scripts/*.sh
       - name: No key twice in a YAML file, where the last one would win
-        run: "yamllint -d '{rules: {key-duplicates: enable}}' sysmon/*.yaml test/*.yaml"
+        run: "yamllint -d '{rules: {key-duplicates: enable}}' sysmon ansible test/arrival test/domain"
       - name: ansible-lint
         # From GitHub, as a Galaxy outage would fail every lint.
         run: |
-          version=$(sed -n 's/^ *version: "\(.*\)"/\1/p' collections/requirements.yml)
-          ansible-galaxy collection install "git+https://github.com/ansible-collections/ansible.windows.git,$version"
+          ansible-galaxy collection install -r collections/requirements.yml
+          python test/collection_build.py --folder ~/.ansible/collections/ansible_collections/hyperi/windows
           ansible-lint --offline
+      - name: The collection's tarball
+        # The release makes the same one.
+        run: |
+          git fetch --quiet --unshallow --tags origin
+          python test/collection_build.py
       - name: actionlint
         run: actionlint

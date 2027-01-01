@@ -1,0 +1,91 @@
+---
+- name: Check what the collector is to have
+  when: hyperi_wec_server_state == 'present'
+  block:
+    - name: Check the numbers and switches
+      ansible.builtin.assert:
+        that:
+          - hyperi_wec_server_log_size_gb | int in range(1, 1025)
+          - hyperi_script_blocks | string | lower in ['', 'true', 'false']
+        quiet: true
+        fail_msg: hyperi_wec_server_log_size_gb is 1 to 1024, and hyperi_script_blocks is true, false or empty.
+
+    - name: Check the profiles of the AD groups named here
+      vars:
+        hyperi_wec_server_unknown: >-
+          {{ hyperi_wec_server_profile_groups | list
+             | difference(lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json | list + ['no-sysmon']) }}
+      ansible.builtin.assert:
+        that: hyperi_wec_server_unknown | length == 0
+        quiet: true
+        fail_msg: hyperi_wec_server_profile_groups names {{ hyperi_wec_server_unknown | join(', ') }}, which is no profile.
+
+    - name: Check that each inventory group has hosts and one list of profiles
+      vars:
+        hyperi_wec_server_list: "hyperi_profiles_{{ item | regex_replace('[^A-Za-z0-9_]', '_') }}"
+        hyperi_wec_server_members: "{{ groups[item] | default([]) | intersect(groups.windows | default(groups.all)) }}"
+        hyperi_wec_server_held: "{{ hyperi_wec_server_members | map('extract', hostvars, hyperi_wec_server_list) | select('defined') | select | list }}"
+      ansible.builtin.assert:
+        that:
+          - hyperi_wec_server_members | length > 0
+          - hyperi_wec_server_held | length == hyperi_wec_server_members | length
+          - hyperi_wec_server_held | map('sort') | unique | length == 1
+        quiet: true
+        fail_msg: hyperi_ad_groups names {{ item }}, which needs a Windows host and one {{ hyperi_wec_server_list }} for all of them.
+      loop: "{{ hyperi_ad_groups | list }}"
+
+    - name: Check that each AD group goes by one name
+      ansible.builtin.assert:
+        that: hyperi_wec_server_twice | length == 0
+        quiet: true
+        fail_msg: >-
+          hyperi_ad_groups has one AD group under two names, {{ hyperi_wec_server_twice | join(' and ') }},
+          so the hosts of one would be taken for strangers in the other. Give it one name.
+
+    - name: Check that the AD groups go all by name or all by SID
+      vars:
+        # The installers drop a domain in front of a SID.
+        hyperi_wec_server_sid: '(?i)(.*\\)?S-1-\d+(-\d+)+$'
+      ansible.builtin.assert:
+        that: hyperi_ad_groups.values() | select('match', hyperi_wec_server_sid) | length in [0, hyperi_ad_groups | length]
+        quiet: true
+        fail_msg: hyperi_ad_groups has AD groups by name and by SID, which can be one group twice. Give all of them one way.
+
+    - name: Check that inventory groups sharing an AD group have the same profiles
+      vars:
+        hyperi_wec_server_same: "{{ hyperi_ad_groups | dict2items | selectattr('value', 'equalto', item) | map(attribute='key') | list }}"
+        hyperi_wec_server_lists: |-
+          {% for name in hyperi_wec_server_same %}
+          {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
+          {{ groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | first | sort | join(',') }}
+          {% endfor %}
+      ansible.builtin.assert:
+        that: hyperi_wec_server_lists | split('\n') | select | unique | length < 2
+        quiet: true
+        fail_msg: >-
+          {{ hyperi_wec_server_same | join(' and ') }} have different profiles and one AD group, {{ item }}, which gets the events
+          of all of them. Give each an AD group of its own in hyperi_ad_groups.
+      loop: "{{ hyperi_ad_groups.values() | unique }}"
+
+    - name: Join the profiles every host sends
+      ansible.builtin.include_tasks: "{{ role_path }}/../../shared/profiles.yml"
+      vars:
+        hyperi_join_os: windows
+        hyperi_join_names: "{{ lookup('ansible.builtin.file', role_path ~ '/../../shared/names.json') | from_json }}"
+        # A collector's own groups say what it logs, and never what the others send.
+        hyperi_join_own_name: "{{ 'hyperi_wec_server_profiles' if hyperi_wec_server_profiles else 'hyperi_profiles_all' }}"
+        hyperi_join_own: "{{ hyperi_wec_server_profiles or hyperi_profiles_all | default(['medium']) }}"
+        hyperi_join_level: medium
+
+    - name: Check that a profile for some servers says which
+      ansible.builtin.assert:
+        that: hyperi_wec_server_open | length == 0
+        quiet: true
+        fail_msg: >-
+          {{ hyperi_wec_server_open | join(' and ') }} reads logs only its own servers have. Give those an inventory group with
+          the profile, and that group's AD group in hyperi_ad_groups.
+
+    - name: Say whose events nobody sends
+      ansible.builtin.debug:
+        msg: "{{ item }} has profiles with events of their own, which hosts send only once hyperi_ad_groups names its AD group."
+      loop: "{{ hyperi_wec_server_unsent }}"

@@ -1,4 +1,4 @@
-# TLS compliance
+# TLS check
 
 A scheduled task compares the TLS settings Windows gives its applications with a profile, at start and hourly. It writes the results to an event log that Windows Event Forwarding (WEF) collects. It needs no agent and changes no setting. It's off until you install it.
 
@@ -42,23 +42,24 @@ It returns `Action` `Installed` and `LastResult` 0. The log then holds the first
 
 | Parameter | Does |
 |---|---|
-| `-ProfileName` | `cnsa2`, the default, or `cnsa2-strict` |
-| `-ProfilePath` | A profile of your own, in place of `-ProfileName` |
+| `-TlsCheckProfile` | `cnsa2`, the default, or `cnsa2-strict` |
+| `-TlsCheckProfilePath` | A profile of your own, in place of `-TlsCheckProfile` |
 | `-IntervalMinutes` | How often it runs, 5 to 60. The default is 60 and the GPO always books that |
-| `-Uninstall` | Removes the task, its account, files, results and log |
+| `-Uninstall` | Removes everything but a log that has records |
+| `-Purge` | With `-Uninstall`, removes the log and its records too |
 | `-WhatIf` | Shows what it would do |
 
 For a domain, create a GPO that runs the installer at startup:
 
 ```powershell
-..\wef\New-HyperiWefGpo.ps1 -TlsCheck
+..\wef\New-HyperiWefGpo.ps1 -Profiles tls-check
 ```
 
-`-TlsProfileName` picks the other built-in profile, and `-TlsProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run `Unblock-File` on the release's two `tls` scripts and `compliance.json`, then copy them over the ones in the GPO's `Machine\Scripts\Startup` folder. A profile the GPO was made with is there as `profile.json`, and a changed one goes over it. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
+`-TlsCheckProfile` picks the other built-in profile, and `-TlsCheckProfilePath` takes one of your own. The GPO, `HyperI TLS check`, is left unlinked. Link it to one OU at a time. Hosts install the check at their next restart. For an update, run the same command from the new release with `-UpdateLinked`. Name the TLS profile again, as a run without one goes back to `cnsa2`. Configuration Manager and Intune are in [Deploying](deploying.md#tls-check).
 
-To remove it, unlink the GPO first, as a startup puts the check back. Then run `Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder on each host. Windows holds the account's user folder until a restart. Run the uninstall again after one to delete it.
+To remove it, unlink the GPO first, as a startup puts the check back. Then run `New-HyperiWefGpo.ps1 -RemoveFromHosts -Profiles tls-check` and link the GPO it makes. Each host removes the check at its next restart. On one host, run `.\Install-HyperiTlsCheck.ps1 -Uninstall` from the release's `tls` folder. The log stays, as it can hold the only copy of the results. The output's `Kept` says how many records there are. While the host still forwards, a collector gets the ones it hasn't had. Add `-Purge` to remove them too. Windows holds the account's user folder and a purged log's empty file until a restart. Run the uninstall again after one to delete them.
 
-To see every result for a host, run `Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-ProfileName cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
+To see every result for a host, run `.\Invoke-HyperiTlsCheck.ps1 -Show` elevated from `C:\Program Files\HyperI\TlsCheck`. It prints the records and writes none. Add `-TlsCheckProfile cnsa2-strict` to try the other built-in profile, where the folder has no `profile.json`.
 
 ## What it reads
 
@@ -108,7 +109,7 @@ The log has three kinds of record:
 
 Between daily runs an unchanged host sends one event an hour. Each event is one JSON record of up to 7,000 bytes, in the Open Cybersecurity Schema Framework (OCSF) layout of [record.schema.json](../shared/compliance/schema/record.schema.json). `compliance.status_id` is the result: 1 pass, 2 a warning with an end date, 3 fail, 0 unknown and 99 not applicable. `report.interval_secs` tells the receiver how often to expect a summary. Alert after a few missed ones, as a host with the check removed sends no more records.
 
-To collect the log, add `-TlsCheck` to every run of `Install-HyperiWecServer.ps1`, beside the settings the collector has. It adds a subscription of its own, `hyperi-wef-tls`, delivered every 5 minutes. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check can't join, and logs [event 102](wef.md#checking-a-host). Its other subscriptions aren't affected. A Linux collector takes the query from `wef/hyperi-wef-overlay-tls.xml`.
+To collect the log, name `tls-check` in `-Profiles` on every run of `Install-HyperiWecServer.ps1`, beside the level the collector has. It adds a subscription of its own, `hyperi-wef-tls-check`, which hosts send to in batches of up to 2 hours. Allow for that in an alert on missed summaries. A host that joins it sends what the log already holds, up to 4 MB, because the first results are written before it can join. A host without the check's log joins too, logs [event 101](wef.md#checking-a-host) and sends nothing for it. A Linux collector takes the query from `wef/hyperi-wef-tls-check.xml`. A host without the log can't join there and logs event 102.
 
 ## What stops misuse
 
@@ -123,7 +124,7 @@ Only these accounts can change each part:
 - The account is `NT SERVICE\HyperITlsCheck`. It has no password, isn't an administrator, and no other program runs as it. A disabled service of the same name holds it and never starts.
 - Each run looks at the script, its lists, your `profile.json`, its task and every folder above them. Where another account could change one, it compares no settings, sends one summary with `status_code` `untrusted` and exits with 1. An unexpected error does the same with `error`.
 - It opens no connection, pipe or port, starts no program and holds no secret. A value in a profile is compared, never run.
-- The script can't vouch for itself: one that was replaced can say anything. The [Sysmon configs](sysmon.md) log a file added to, replaced in or deleted from its folder, and a change to its results or to the registry keys of its log and service. They don't see events written to the log. A result's `report.checker_hash` is the script's hash, to compare with the release's, and the script rejects lists it wasn't built with.
+- The script can't vouch for itself: one that was replaced can say anything. The [Sysmon configs](sysmon.md) log a file added to or replaced in its folder, at medium and high one deleted from it, and a change to its results or to the registry keys of its log and service. They don't see events written to the log. A result's `report.checker_hash` is the script's hash, to compare with the release's, and the script rejects lists it wasn't built with.
 
 One risk is accepted. Windows gives every service account the right to impersonate a client that connects to it (`SeImpersonatePrivilege`). Task Scheduler can take it from a task that runs as LOCAL SERVICE, and rejects the same setting for a service's virtual account with error 0x80041316. LOCAL SERVICE is shared with Windows' services, so it stays the worse choice. The script accepts no connections, so it has no client to impersonate. [SECURITY.md](../SECURITY.md#the-tls-check) lists what to report.
 

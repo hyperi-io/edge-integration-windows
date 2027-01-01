@@ -205,11 +205,14 @@ function Test-Preflight {
         }
     }
 
-    $csv = Join-Path $PSScriptRoot 'hyperi-windows-audit-policy.csv'
-    $rows = @(Import-Csv -LiteralPath $csv)
-    $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $_.'Setting Value' -notin '0', '1', '2', '3' })
-    if ($rows.Count -and -not $bad.Count) { New-Check 'Audit policy file' Pass "$($rows.Count) subcategories" }
-    else { New-Check 'Audit policy file' Fail "$($bad.Count) malformed rows in $csv" }
+    $words = @{ '0' = 'No Auditing'; '1' = 'Success'; '2' = 'Failure'; '3' = 'Success and Failure' }
+    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv') {
+        $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot $leaf))
+        # Windows applies the number, and people read the words.
+        $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $words["$($_.'Setting Value')"] -ne $_.'Inclusion Setting' })
+        if ($rows.Count -and -not $bad.Count) { New-Check 'Audit policy file' Pass "$leaf`: $($rows.Count) subcategories" }
+        else { New-Check 'Audit policy file' Fail "$($bad.Count) malformed rows in $leaf" }
+    }
 }
 
 function Test-Endpoint {
@@ -238,13 +241,13 @@ function Test-Endpoint {
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
     else { New-Check 'Event Log Readers' Fail $missing }
 
-    # Under Stop, Windows PowerShell 5.1 ends the script on a line a program writes to stderr.
-    $ErrorActionPreference = 'Continue'
-    $applied = (& gpresult.exe /r /scope computer 2>$null) -join "`n"
-    $ErrorActionPreference = 'Stop'
+    # Windows lists the policies it filtered out here too.
+    $applied = @(Get-CimInstance -Namespace root/rsop/computer -ClassName RSOP_GPO -ErrorAction SilentlyContinue | Where-Object { $_.enabled -and $_.filterAllowed -and -not $_.accessDenied } | ForEach-Object { $_.name })
     foreach ($name in "$Prefix audit policy", "$Prefix WEF client") {
-        if ($applied -match [regex]::Escape($name)) { New-Check "GPO $name" Pass 'Applied' }
-        else { New-Check "GPO $name" Fail 'Not applied. Check it is linked to this host''s OU, then run gpupdate /force.' }
+        $another = @($applied | Where-Object { $_ -like '* audit policy' }) -join ', '
+        if ($applied -contains $name) { New-Check "GPO $name" Pass 'Applied' }
+        elseif ($name -like '* audit policy' -and $another) { New-Check "GPO $name" Warn "Not applied, and $another is. That is right where several collectors share one audit policy." }
+        else { New-Check "GPO $name" Fail 'Not applied. Check that it is linked to this host''s OU and that no filter leaves this host out, then run gpupdate /force.' }
     }
 
     # The whole log, as a collector with a short refresh would push the others' events out of a shorter list. Newest first.
@@ -267,10 +270,17 @@ function Test-Endpoint {
     $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
     # By host name, as the event's address can be that alone.
     $eventsOf = { param([string]$Collector) $contact | Where-Object { $_.Properties[0].Value -match "(?<![\w.-])$([regex]::Escape($Collector))(?!\.?[\w-])" } }
+    # Those the host still has, as it leaves its subscriptions (event 103) when the policy names another collector.
+    $joined = @($made | Group-Object { $_.Properties[0].Value } | ForEach-Object { $_.Group[0] } | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot } | Sort-Object -Property TimeCreated -Descending)
     if (-not $collectors.Count) { New-Check 'Forwarding' Fail 'No policy on this host names a collector, so the WEF client GPO has not reached it.' }
     foreach ($collector in $collectors.Keys) {
         $newest = & $eventsOf $collector | Select-Object -First 1
-        if (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
+        # Windows doesn't write a 104 for every contact, and a subscription can only be the one collector's.
+        $created = if ($collectors.Count -eq 1 -and -not ($newest -and $newest.TimeCreated -gt $boot)) { $joined | Select-Object -First 1 }
+        # A contact since the restart is then another collector's, which can have made it.
+        if ($created -and @($contact | Where-Object { $_.TimeCreated -gt $boot })) { $created = $null }
+        if ($created) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($created.TimeCreated)" }
+        elseif (-not $newest) { New-Check 'Forwarding' $(if (@($made | Where-Object { $_.Id -in 100, 101 })) { 'Warn' } else { 'Fail' }) "The policy names $collector, and the log has no event 104 or 105 for it, so nothing shows this host reached it." }
         else {
             # One value for this collector can work and another fail.
             $differs = if ($values[$collector] -gt 1) { & $eventsOf $collector | Where-Object { $_.Id -ne $newest.Id -and $_.TimeCreated -gt $boot } | Select-Object -First 1 }
@@ -279,6 +289,12 @@ function Test-Endpoint {
             if ($differs) { New-Check 'Forwarding' Warn "Reached $collector at $($reached.TimeCreated). The policy names it $($values[$collector]) times and at least one of them may not work: $($failed.Message)" }
             elseif ($reached -and $reached.TimeCreated -lt $boot) { New-Check 'Forwarding' Warn "Last reached $collector at $($reached.TimeCreated). Nothing shows it has since this host restarted at $boot." }
             elseif ($reached) { New-Check 'Forwarding' Pass "Reached $collector at $($reached.TimeCreated)" }
+            elseif ($failed.Message -match '\b2150859263\b') {
+                $unmade = @($made | Group-Object { $_.Properties[0].Value } | Where-Object { $_.Group[0].Id -eq 102 -and $_.Group[0].TimeCreated -gt $boot })
+                # The event doesn't say whose subscription it was.
+                $named = if ($unmade.Count -eq 1 -and $collectors.Count -eq 1) { $unmade[0].Name } else { '<subscription>' }
+                New-Check 'Forwarding' Fail "$collector takes nothing from this host, because the host couldn't make one of its subscriptions (event 102). On the collector, turn that one off with 'wecutil ss $named /e:false', and the others start again within a few minutes. That stops it for every host, so put it right and turn it on again with /e:true. $($failed.Message)"
+            }
             else { New-Check 'Forwarding' Fail $failed.Message }
         }
     }
@@ -286,11 +302,17 @@ function Test-Endpoint {
     $turnedDown = $events | Where-Object { $_.Id -eq 107 } | Select-Object -First 1
     if ($certificates -and $turnedDown) {
         # The event doesn't name the collector, so it is a Fail only where none has been reached since.
-        $unreached = @($certificates | Where-Object { -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
+        $since = $collectors.Count -eq 1 -and ($joined | Where-Object { $_.TimeCreated -gt $turnedDown.TimeCreated })
+        $unreached = @($certificates | Where-Object { -not $since -and -not (& $eventsOf $_ | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $turnedDown.TimeCreated }) })
         $about = if ($certificates.Count -gt 1) { " The event doesn't say which collector it is about$(if ($unreached) { ", and this host hasn't reached $($unreached -join ' or ') since" })." }
         New-Check 'Client certificate' $(if ($unreached.Count -eq $certificates.Count) { 'Fail' } else { 'Warn' }) "Event 107 at $($turnedDown.TimeCreated): $($turnedDown.Message)$about"
     }
 
+    if ($collectors.Count -and -not $made) { New-Check 'Subscription' Warn 'The log has no event 100 to 103, so nothing shows that a collector gave this host a subscription.' }
+    elseif ($collectors.Count -and -not @($made | Group-Object { $_.Properties[0].Value } | Where-Object {
+                # With several collectors a 102 can be about one, and another's works.
+                $_.Group[0].Id -in 100, 101 -or ($_.Group[0].Id -eq 102 -and $collectors.Count -gt 1 -and @($_.Group | Where-Object { $_.Id -in 100, 101 -and $_.TimeCreated -gt $boot }))
+            })) { New-Check 'Subscription' Warn 'This host has left every subscription it had (event 103) or could not make it (event 102), so it sends nothing.' }
     $whose = if ($collectors.Count -gt 1) { ' Every collector can have a subscription of this name, and the log does not say which one this was.' } else { '' }
     foreach ($group in ($made | Group-Object { $_.Properties[0].Value })) {
         $newest = $group.Group[0]
@@ -351,8 +373,9 @@ $testCollector = {
     $subscriptions = @(& wecutil.exe es 2>$null | Where-Object { $_ -like 'hyperi-wef*' })
     if (-not $subscriptions) { New-Check 'Subscription' Fail 'No hyperi-wef subscription. Run Install-HyperiWecServer.ps1.' }
     foreach ($name in $subscriptions) {
-        $status = "$(@(& wecutil.exe gr $name 2>$null | Where-Object { $_ -match 'RunTimeStatus' } | Select-Object -First 1))".Trim()
-        if ($status -match 'RunTimeStatus:\s*Active') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
+        # Server 2025 also calls one that couldn't start active, with its error on the next line.
+        $status = (@(& wecutil.exe gr $name 2>$null | Select-Object -First 4) -match 'RunTimeStatus|LastError: [^0]' | ForEach-Object { $_.Trim() }) -join ', '
+        if ($status -match '^RunTimeStatus: Active$') { New-Check "Subscription $name" Pass "$status. wecutil gr $name lists the hosts that connected." }
         else { New-Check "Subscription $name" Fail "$status. wecutil gr $name gives the error, and Install-HyperiWecServer.ps1 retries an inactive one." }
     }
     if ($subscriptions) {

@@ -1,0 +1,99 @@
+# What a level leaves out of the modules sysmon/selection.csv gives it.
+
+# Single rules, written as sysmon/attack.csv matches them: field[condition]text,
+# in lower case, with && between the conditions of one rule.
+left_out:
+  # Labels ordinary commands T1027. Medium logs each start anyway, and low the
+  # ones another rule names.
+  - module: "1_process_creation/include_suspicious_powershell.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "commandline[contains]http"
+      - "commandline[contains]replace"
+
+  # 0x1fffff is also what Windows asks for each time a .NET program starts another.
+  # include_hyperi_write_access.xml has the narrower rights that write.
+  - module: "10_process_access/include_nextron_access_patterns.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "calltrace[contains]unknown && grantedaccess[contains any]0x1028;0x1fffff"
+
+  # Explorer writes here each time a file is opened. The program picked for a
+  # file type is in include_hyperi_narrowed_keys.xml.
+  - module: "12_13_14_registry_event/include_autoruns_and_startup_keys.xml"
+    levels: ["low", "medium"]
+    rules:
+      - 'targetobject[contains]\explorer\fileexts'
+
+  # lsass.exe writes the account database for Windows, 231 events in 18 everyday
+  # jobs. Anything else that does is in include_hyperi_narrowed_keys.xml.
+  - module: "12_13_14_registry_event/include_sensitive_hive_registry_changes.xml"
+    levels: ["low", "medium"]
+    rules:
+      - 'targetobject[begin with]hklm\sam\'
+
+  # Each matches a plain file, which Sysmon hashes as if it were a stream. Event 11
+  # logs the scripts among them, .jse in drop folders alone.
+  - module: "15_file_create_stream_hash/include_nextron_streams.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "targetfilename[end with].chm"
+      - "targetfilename[end with].doc"
+      - "targetfilename[end with].jse"
+      - "targetfilename[end with].ppt"
+      - "targetfilename[end with].sct"
+      - "targetfilename[end with].wsc"
+      - "targetfilename[end with].wsf"
+
+  # npm deletes them by the thousand. include_hyperi_dropped_scripts.xml has the
+  # ones in drop folders.
+  - module: "26_file_delete_detected/include_acsc_script_and_persistence_deletes.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "targetfilename[end with].js"
+      - "targetfilename[end with].jse"
+
+  # Java's own servers and tools connect all day. Their lookups log.
+  - module: "3_network_connection_initiated/include_native_windows_tools.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "image[image]java.exe"
+      - "image[image]javaw.exe"
+      - "image[image]javaws.exe"
+
+  # Event forwarding uses them. include_hyperi_winrm.xml has every other program.
+  - module: "3_network_connection_initiated/include_ports_suspicious.xml"
+    levels: ["low", "medium"]
+    rules:
+      - "destinationport[is]5985"
+      - "destinationport[is]5986"
+
+  # Teams, browsers and updaters run from a profile, and 32-bit programs are common.
+  - module: "3_network_connection_initiated/include_suspicious_sources.xml"
+    levels: ["low", "medium"]
+    rules:
+      - 'image[begin with]c:\users'
+      - 'image[contains]\appdata\local\'
+      - 'image[contains]c:\windows\syswow64'
+
+  # A program in a profile logs as it starts: at medium every one, at low those
+  # under \AppData\Local\ and in the shared profiles.
+  - module: "5_process_ended/include_users_and_temp_folders.xml"
+    levels: ["low", "medium"]
+    rules:
+      - 'image[begin with]c:\users'
+
+  # Low is for busy servers. Medium logs nearly every lookup.
+  - module: "22_dns_query/include_suspicious_processes.xml"
+    levels: ["low"]
+    rules:
+      - 'image[begin with]c:\users'
+      - 'image[begin with]c:\programdata'
+      - 'image[contains]\appdata\local\'
+      - 'image[contains]c:\windows\syswow64'
+
+# Events a level never logs. Deleted files (26) and new programs with their hash
+# (29) cost Sysmon the most CPU for each file, nearly as much with one rule as with
+# all of them, and leaving out just one of the two saves nothing.
+never_logged:
+  low: ["FileDeleteDetected", "FileExecutableDetected"]

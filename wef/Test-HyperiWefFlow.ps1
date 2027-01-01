@@ -187,8 +187,9 @@ try {
 
     Invoke-Pilot {
         param($Name, $Text)
-        & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $Name /D $Text | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "eventcreate exited $LASTEXITCODE" }
+        $ErrorActionPreference = 'Continue'
+        $said = & eventcreate.exe /L APPLICATION /T INFORMATION /ID 900 /SO $Name /D $Text 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "eventcreate exited $LASTEXITCODE. $(($said | ForEach-Object { "$_" }) -join ' ')" }
     } -Arguments $Source, $marker
     Format-Result 'Marker' Pass "Written on $PilotHost`: $marker"
 

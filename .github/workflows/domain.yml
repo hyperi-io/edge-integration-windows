@@ -1,0 +1,134 @@
+name: domain
+
+# Tests what needs a real domain, on Windows Server VMs under KVM.
+
+on:
+  # Microsoft's image and dfe-receiver change without a commit here.
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  domain:
+    name: ${{ matrix.test }} (Windows Server 2025)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 130
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [policies, roles, arrival]
+    env:
+      # A play that names a group nobody made would run nowhere and pass.
+      ANSIBLE_HOST_PATTERN_MISMATCH: error
+      IMAGE: https://go.microsoft.com/fwlink/?linkid=2345826&clcid=0x409&culture=en-us&country=us
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install Ansible
+        run: |
+          uv sync --project test --locked --group ansible
+          uv run --project test --no-sync ansible-galaxy collection install -r collections/requirements.yml
+      - name: Download Microsoft's evaluation image, install QEMU and make room
+        run: |
+          df -h / /mnt
+          sudo mkdir -p /vm
+          sudo chown "$USER" /vm
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup &
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends aria2
+          aria2c -q -x 16 -s 16 -k 20M --file-allocation=none -d /vm -o server.vhdx "$IMAGE" &
+          download=$!
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils ovmf ntfs-3g parted socat
+          wait "$download"
+          qemu-img info /vm/server.vhdx
+          df -h /
+      - name: Start the VMs
+        env:
+          VMS: ${{ matrix.test == 'arrival' && 'dc1:10 srv1:20' || 'dc1:10' }}
+        run: |
+          VM_PASSWORD="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$VM_PASSWORD"
+          {
+            echo "VM_PASSWORD=$VM_PASSWORD"
+            echo "RECEIVER_USER=$(id -u):$(id -g)"
+            echo "RECEIVER_FILES=/vm/receiver"
+          } >> "$GITHUB_ENV"
+          ssh-keygen -q -t ed25519 -N '' -f /vm/key
+          read -ra vms <<< "$VMS"
+          sudo VM_PASSWORD="$VM_PASSWORD" python3 test/windows_vm.py start "${vms[@]}" --image /vm/server.vhdx --folder /vm --key /vm/key --dns 10.99.0.10
+      - name: Make the domain
+        timeout-minutes: 30
+        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/domain.yml
+      - name: Test the group policies
+        if: matrix.test == 'policies'
+        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/gpo.yml
+      - name: Install and remove with each role
+        timeout-minutes: 75
+        if: matrix.test == 'roles'
+        run: uv run --project test --no-sync test/run_roles.py --host 10.99.0.10 --user Administrator --key /vm/key --domain
+      - name: Set up a collector, dfe-receiver and a sender
+        id: arrival
+        timeout-minutes: 50
+        if: matrix.test == 'arrival'
+        run: |
+          mkdir /vm/receiver
+          cd /vm/receiver
+          openssl req -x509 -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -keyout ca.key -out ca.crt -days 30 -subj '/CN=Test CA' \
+            -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign'
+          openssl req -x509 -new -newkey ec -pkeyopt ec_paramgen_curve:P-384 -noenc -keyout tls.key -out tls.crt -days 30 -CA ca.crt -CAkey ca.key \
+            -subj '/CN=wec.corp.example.com' -addext 'subjectAltName=DNS:wec.corp.example.com' -addext 'basicConstraints=critical,CA:FALSE' \
+            -addext 'extendedKeyUsage=serverAuth'
+          cd "$GITHUB_WORKSPACE"
+          docker compose -f test/arrival/compose.yaml pull -q
+          uv run --project test --no-sync python test/collection_build.py --folder /vm/collections/ansible_collections/hyperi/windows
+          export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/arrival.yml
+      - name: Check that events arrive
+        if: matrix.test == 'arrival'
+        run: uv run --project test --no-sync test/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
+      - name: Check that the policies leave the sender as it was
+        if: ${{ !cancelled() && steps.arrival.outcome == 'success' }}
+        run: uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/leave.yml
+      - name: Show the receiver's log
+        if: failure() && matrix.test == 'arrival'
+        run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics
+      - name: Picture the screens and the processors
+        if: failure()
+        run: |
+          # A processor at the same address in every reading has stopped.
+          for reading in 1 2 3; do
+            for socket in /vm/*.sock; do
+              echo "--- $socket, reading $reading"
+              printf 'info status\ninfo registers -a\nscreendump %s\n' "${socket%.sock}-$reading.ppm" |
+                sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -aE '^(CPU|RIP|VM status)' || true
+              if [ "$reading" = 1 ]; then
+                # Where in the machine's memory its first processor is, which tells the firmware from Windows.
+                rip=$(printf 'info registers\n' | sudo socat -t 2 - "UNIX-CONNECT:$socket" | sed -n 's/^RIP=\([0-9a-f]*\).*/\1/p')
+                printf 'x/8i 0x%s\ngva2gpa 0x%s\n' "$rip" "$rip" | sudo socat -t 2 - "UNIX-CONNECT:$socket" | grep -a 0x || true
+              fi
+            done
+            sleep 25
+          done
+          sudo dmesg | grep -iE 'kvm|br0|tap' | tail -n 40 || true
+          sudo python3 test/windows_vm.py logs --folder /vm || true
+          sudo chmod -R a+rX /vm/*.ppm /vm/*-logs /vm/*-part || true
+          free -m
+          df -h /
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: screens-${{ matrix.test }}
+          path: |
+            /vm/*.ppm
+            /vm/*-logs/
+            /vm/*-part/
+          if-no-files-found: ignore

@@ -23,6 +23,7 @@ flowchart LR
     configs --> tls
     installer --> winhost
     gpo --> winhost
+    gpo --> hub
     tls --> winhost
     winhost --> hub
 
@@ -37,23 +38,24 @@ flowchart LR
 
 ## How data flows
 
-1. `test/sysmon_build.py` merges the Sysmon modules into three level configs, plus DNS tiers and overlays. CI fails a config that is out of date.
-2. The installer loads one level config into Sysmon on each host, with any DNS tier and overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
+1. `test/sysmon_build.py` merges the Sysmon modules into three level configs and the overlays. CI fails a config that is out of date.
+2. The installer loads one level config into Sysmon on each host, with any overlays. Configuration Manager, Intune, Ansible or an administrator runs it.
 3. The GPO scripts create the audit policy GPO and the WEF client GPO in Active Directory, and give a Linux collector its Kerberos identity. The collector script sets up a Windows one.
 4. The collector's subscriptions hold the event queries `test/wef_build.py` writes from the shared rules and its own TLS query. Each host connects out to the collector, reads its subscriptions and sends the events they select.
-5. Where it's installed, the TLS check runs hourly on the host and writes its results to a log of its own. The collector script adds a subscription for that log when it's run with `-TlsCheck`.
+5. Where it's installed, the TLS check runs hourly by default and writes its results to a log of its own. It writes none where hyperi-agent runs, as the agent reports them. The collector script adds a subscription for that log when `tls-check` is in its `-Profiles`.
 
 ## Components
 
 | Part | Role | Page |
 |---|---|---|
 | Sysmon modules | sysmon-modular modules, HyperI modules and the selection and ledger that decide what each level takes | [Sysmon design notes](sysmon-design-notes.md) |
-| Level configs | The generated low, medium and high configs, DNS tiers and overlays | [Sysmon](sysmon.md) |
+| Configs, queries and lists | The Sysmon levels and overlays, the event queries and the TLS lists | [Sysmon](sysmon.md), [What hosts send](wef-events.md) |
 | Installer | Installs, upgrades, reloads or uninstalls Sysmon, and loads the config into built-in Sysmon | [Sysmon](sysmon.md), [Deploying](deploying.md) |
-| GPO and identity scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
-| TLS check | Compares the host's TLS settings with a profile, hourly | [TLS compliance](tls.md) |
+| WEF setup scripts | The audit and WEF client GPOs, a Windows collector, a Linux collector's Kerberos identity, and the checks before and after | [WEF](wef.md) |
+| TLS check | Compares the host's TLS settings with a profile on a schedule | [TLS check](tls.md) |
 | Shared rules | The event queries, noise filter, technique labels, ATT&CK data and TLS profiles, copied from hyperi-agent into `shared/` | [Shared rules](#shared-rules) |
 | Windows host | Runs Sysmon and the WEF client. No agent | [WEF by hand](wef-manual.md) |
+| WEC collector | Receives what hosts forward | [WEF](wef.md) |
 
 ## External dependencies
 
@@ -71,7 +73,7 @@ hyperi-agent holds the rules its endpoint integrations share: which events to co
 - Each week a workflow takes the newest release, writes the files made from it with `scripts/regenerate-shared.sh`, and opens a pull request that says what changes on a host. It can't change a workflow. Copy `shared/rules/workflow/shared-files.yml` into `.github/workflows/` by hand when a test asks for it.
 - An id under `hold` in the pin leaves a noise rule out of the build. Other fixes go to hyperi-agent.
 
-Sysmon rules aren't shared, as an event gets one rule name and the order of the rules decides it.
+The levels, overlays, services and settings have the same names in hyperi-agent and the Linux and macOS integrations. Each has the ones that suit its hosts. Sysmon rules aren't shared, as an event gets one rule name and the order of the rules decides it.
 
 ## Deployment variants
 
@@ -96,8 +98,8 @@ Sysmon rules aren't shared, as an event gets one rule name and the order of the 
 
 - Figure 1, L3 Components -- edge-integration-windows (this page)
   - L4 Detail -- Sysmon config on a host, in [Sysmon](sysmon.md)
-  - L4 Detail -- TLS check on a host, in [TLS compliance](tls.md)
+  - L4 Detail -- TLS check on a host, in [TLS check](tls.md)
 
 ## What's next
 
-Settings are in [Sysmon](sysmon.md), [WEF](wef.md) and [TLS compliance](tls.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).
+Settings are in [Sysmon](sysmon.md), [WEF](wef.md) and [TLS check](tls.md). Commands, layout and what tends to bite are in the [Context section of CONTRIBUTING.md](../CONTRIBUTING.md#context).

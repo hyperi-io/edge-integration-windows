@@ -1,6 +1,6 @@
 # Contributing
 
-This guide covers this repository, which is licensed Apache-2.0 or MIT as its LICENSE file says.
+This guide covers this repository, which is licensed Apache-2.0 as its LICENSE file says.
 
 Open a pull request against `main`. A `fix:` merge releases the next 2.x patch, and `docs:`, `test:` and `chore:` merges release nothing. CI runs the checks below, and both the Linux and the Windows jobs must pass.
 
@@ -64,15 +64,16 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 
 | Path | Holds |
 |---|---|
-| `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall`, DNS tiers and overlays |
-| `sysmon/hyperi-sysmon-*.xml`, `sysmon/dns/`, `sysmon/overlays/` | Generated configs. Never edit them by hand |
-| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.yaml`, `sysmon/attack.csv`, `sysmon/sources.yaml` | What the configs are built from, which module each level takes, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
+| `sysmon/Install-HyperiSysmon.ps1` | The installer, `-Uninstall` and how overlays join a level |
+| `sysmon/hyperi-sysmon-*.xml`, `sysmon/overlays/`, `*/hyperi-profiles.json` | Generated. Never edit them by hand |
+| `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.yaml`, `sysmon/attack.csv`, `sysmon/overlays.yaml`, `sysmon/narrowed.yaml`, `sysmon/sources.yaml` | What the configs are built from, which module each level and overlay takes, what a level leaves out, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
 | `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from the hyperi-agent release or commit that `shared/pin.json` names. Never edit them here |
 | `scripts/regenerate-shared.sh` | Writes the WEF files, the Sysmon configs and the TLS check's hash from `shared/` |
-| `roles/hyperi_sysmon/`, `site.yml` | The Ansible role |
+| `ansible/` | The `hyperi.windows` collection. `test/collection_build.py` builds it |
+| `test/domain/` | Active Directory tests in VMs on a GitHub runner |
 | `test/*.Tests.ps1` | Pester tests that run on a Windows runner |
 
 ### Commands that test a change
@@ -82,7 +83,11 @@ cd test
 uv run --locked python sysmon_build.py render
 uv run --locked --group lint pytest -q
 uv run --locked --group lint ruff check .
-cd .. && uv run --project test --locked --group lint ansible-lint
+cd ..
+export ANSIBLE_COLLECTIONS_PATH="$(mktemp -d)"
+uv run --project test --locked --group lint ansible-galaxy collection install -r collections/requirements.yml -p "$ANSIBLE_COLLECTIONS_PATH"
+uv run --project test --locked --group lint python test/collection_build.py --folder "$ANSIBLE_COLLECTIONS_PATH/ansible_collections/hyperi/windows"
+uv run --project test --locked --group lint ansible-lint --offline
 ```
 
 `render` after a change to anything in `sysmon/` the configs are built from, or `test_configs_are_current` fails. After a change in `shared/`, run `scripts/regenerate-shared.sh`. Where `shared/rules/workflow/shared-files.yml` changed, copy it into `.github/workflows/` too.
@@ -93,6 +98,8 @@ The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmo
 
 The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `shared/compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
 
+A change to `ansible/` or a script it runs starts `ansible.yml`, which installs, installs again and removes with the hosts' role on Windows Server 2022 and 2025. `domain.yml` makes a domain of Windows VMs, does the same with every role, checks that events reach a Windows collector and dfe-receiver, and takes everything off again. It runs each night and when dispatched, never on a pull request, as a VM under nested KVM sometimes freezes. Dispatch it on your branch after a change to the collector's or the group policies' role.
+
 The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`, run in an interactive, elevated session on a domain controller that holds the GPOs. CI runners aren't domain-joined, so the lab runs it from a scheduled task.
 
 ### What tends to bite
@@ -100,10 +107,10 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 | Don't | Do | Why |
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
-| Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon tags an event with the first matching rule, so a catch-all merged first strips every ATT&CK tag |
+| Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon names an event after the first rule that matches. A catch-all merged earlier hides the ATT&CK label of each narrower rule after it |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
 | Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
-| Take a new query and stop there | List each audited Security event it selects in `test/audit_subcategories.yaml` and check `wef/hyperi-windows-audit-policy.csv` turns its subcategory on | Windows never writes an audited event our policy leaves off |
+| Take a new query and stop there | Check `wef/hyperi-windows-audit-policy.csv` turns on the subcategory `shared/rules/windows-audit.json` gives each Security event it selects | Windows never writes an audited event our policy leaves off |
 | Read a script parameter only inside a function | Pass it in as a parameter | PSScriptAnalyzer reports it unused and CI fails |
 | Cast a binary's `FileVersion` to `[version]` | Build it from `FileMajorPart` and the other numeric parts | Windows' own binaries append a build label, as built-in Sysmon does |
 | Set registry key security through a GPO's Registry setting | Add only the audit entry | That setting replaces the whole descriptor, and Windows' defaults differ by build |

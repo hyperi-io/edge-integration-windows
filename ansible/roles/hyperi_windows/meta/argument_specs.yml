@@ -1,0 +1,63 @@
+---
+argument_specs:
+  main: &spec
+    short_description: Sets up or removes Sysmon and the hourly TLS check on a Windows host
+    options:
+      hyperi_windows_state:
+        description: Present to set the host up, absent to remove Sysmon, whoever installed it, and what this repo put there.
+        choices: [present, absent]
+        default: present
+      hyperi_windows_purge:
+        description: With the TLS check's removal, removes its log and the records in it too.
+        type: bool
+        default: false
+      hyperi_windows_profiles:
+        description: Replaces the profiles that the host's groups bring.
+        type: raw
+        default: []
+      hyperi_windows_sysmon:
+        description: Whether this role looks after Sysmon. With false, Sysmon stays as it is.
+        type: bool
+        default: true
+      hyperi_windows_accept_eula:
+        description: Set it to true to accept Microsoft's licence terms for Sysmon for the organisation that runs the hosts.
+        type: bool
+        default: false
+      hyperi_windows_sysmon_source:
+        description: The HTTPS URL of Sysmon.zip, which the control node downloads, or a path on the host to Sysmon.zip, the executable or its folder.
+        default: https://download.sysinternals.com/files/Sysmon.zip
+      hyperi_windows_use_built_in:
+        description: Uses the Sysmon that Windows 11 and Windows Server 2022 and 2025 have built in.
+        type: bool
+        default: false
+      hyperi_windows_tls_check_minutes:
+        description: How often the TLS check runs, 5 to 60.
+        type: int
+        default: 60
+      hyperi_windows_check_forwarding:
+        description: Ends the run with an error where the host doesn't forward its events yet. The group policies have to be linked first.
+        type: bool
+        default: false
+      hyperi_windows_arrival_check:
+        description: A task file of yours, run last on each host, which fails when its events didn't arrive.
+        default: ""
+      hyperi_windows_dest:
+        description: Where the installers go. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
+        default: 'C:\Program Files\HyperI\Integration'
+      hyperi_attack_labels:
+        description: Adds the MITRE ATT&CK techniques an event could be part of to Sysmon's events.
+        type: bool
+        default: false
+      hyperi_tls_check_profile:
+        description: What tls-check compares the host's TLS settings with, a name or a mapping of your own.
+        type: raw
+        default: cnsa2
+      hyperi_leave_out:
+        description: Profiles and services to leave out, whichever group brings them.
+        type: raw
+        default: []
+      hyperi_forward:
+        description: Whether this integration reports the TLS check. Set it to false where hyperi-agent on the same host does.
+        type: bool
+        default: true
+  check: *spec

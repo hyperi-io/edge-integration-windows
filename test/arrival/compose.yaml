@@ -1,0 +1,51 @@
+# dfe-receiver and the broker it writes to, for the test that events arrive.
+
+services:
+  kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:29092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_HEAP_OPTS: -Xmx512M -Xms256M
+    ports: ["127.0.0.1:9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # The receiver waits for its topics and makes none.
+  topics:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    network_mode: host
+    depends_on: { kafka: { condition: service_healthy } }
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        make() { /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic "$$@"; };
+        make main_land && make dfe_receiver_dlq &&
+        make dfe_receiver_wec_bookmarks --config cleanup.policy=compact --config delete.retention.ms=86400000
+
+  receiver:
+    # The first version with Windows event collection.
+    image: ghcr.io/hyperi-io/dfe-receiver:v1.15.75-rc.2@sha256:27d2a8bc8ca850738c25adf3cab1613f2c9cc12e2c7d09e55e91e00753ff6944
+    network_mode: host
+    user: ${RECEIVER_USER}
+    depends_on: { topics: { condition: service_completed_successfully } }
+    environment:
+      DFE_RECEIVER_VERSION_CHECK__ENABLED: "false"
+    volumes:
+      - ./receiver.yaml:/etc/dfe-receiver/config.yaml:ro
+      - ../../wef:/lists:ro
+      - ${RECEIVER_FILES:-./files}:/secrets:ro

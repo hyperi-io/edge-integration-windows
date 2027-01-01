@@ -11,19 +11,19 @@ import json
 import re
 import shutil
 import xml.etree.ElementTree as ET
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
 
+import profile_names
 import wef_build
 
 ROOT = Path(__file__).parent.parent
 WEF = ROOT / "wef"
 SELECTIONS = sorted(WEF.glob("*.xml"))
 AUDIT_POLICY = WEF / "hyperi-windows-audit-policy.csv"
+AUDIT_POLICIES = sorted(WEF.glob("hyperi-windows-audit-policy*.csv"))
 
 # The columns `auditpol /backup` writes and Group Policy imports.
 AUDIT_COLUMNS = [
@@ -45,10 +45,29 @@ SETTING_VALUES = {
 GUID = re.compile(r"\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}")
 
 
-def audit_rows() -> list[dict[str, str]]:
-    """Return the audit policy rows keyed by column name."""
-    with AUDIT_POLICY.open(encoding="utf-8", newline="") as handle:
+def audit_rows(policy: Path = AUDIT_POLICY) -> list[dict[str, str]]:
+    """Return an audit policy's rows keyed by column name."""
+    with policy.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+def test_the_group_policies_know_which_profiles_send_script_text() -> None:
+    named = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    sent = {
+        path.stem.removeprefix("hyperi-wef-")
+        for path in SELECTIONS
+        if 'Path="Microsoft-Windows-PowerShell/Operational"' in path.read_text("utf-8")
+        and '<Query Id="118"' in path.read_text("utf-8")
+    }
+    wanted = {name for name, lists in named["profiles"].items() if sent & {*lists}}
+    wanted |= sent & {*named["levels"]}
+    script = (WEF / "New-HyperiWefGpo.ps1").read_text(encoding="utf-8-sig")
+    line = re.search(r"^\$writesScripts = (.+)$", script, re.MULTILINE)
+    assert line
+    assert {*re.findall(r"'([^']+)'", line[1])} == wanted
+    role = ROOT / "ansible/roles/hyperi_wef_gpo/vars/main.yml"
+    held = yaml.safe_load(role.read_text(encoding="utf-8"))
+    assert {*held["hyperi_wef_gpo_scripts"]} == wanted
 
 
 def test_selections_exist() -> None:
@@ -73,22 +92,26 @@ def test_selection_is_a_query_list(path: Path) -> None:
             assert (rule.text or "").strip(), f"{where}: empty <{rule.tag}>"
 
 
-def test_audit_policy_columns() -> None:
-    with AUDIT_POLICY.open(encoding="utf-8", newline="") as handle:
+@pytest.mark.parametrize("policy", AUDIT_POLICIES, ids=lambda p: p.stem)
+def test_audit_policy(policy: Path) -> None:
+    with policy.open(encoding="utf-8", newline="") as handle:
         assert next(csv.reader(handle)) == AUDIT_COLUMNS
-    assert audit_rows(), "no subcategories"
-
-
-@pytest.mark.parametrize("row", audit_rows(), ids=lambda r: r["Subcategory"])
-def test_audit_policy_row(row: dict[str, str]) -> None:
-    assert row["Policy Target"] == "System"
-    assert GUID.fullmatch(row["Subcategory GUID"])
-    assert row["Setting Value"] == SETTING_VALUES.get(row["Inclusion Setting"])
-
-
-def test_audit_policy_subcategories_are_unique() -> None:
-    guids = [row["Subcategory GUID"] for row in audit_rows()]
+    rows = audit_rows(policy)
+    guids = [row["Subcategory GUID"] for row in rows]
+    assert guids, "no subcategories"
     assert len(guids) == len(set(guids))
+    for row in rows:
+        assert row["Policy Target"] == "System", row
+        assert GUID.fullmatch(row["Subcategory GUID"]), row
+        assert row["Setting Value"] == SETTING_VALUES.get(row["Inclusion Setting"]), row
+
+
+def test_compliance_takes_no_audit_setting_away() -> None:
+    held = {row["Subcategory GUID"]: row for row in audit_rows()}
+    for row in audit_rows(WEF / "hyperi-windows-audit-policy-compliance.csv"):
+        if row["Subcategory GUID"] in held:
+            less = int(held[row["Subcategory GUID"]]["Setting Value"])
+            assert int(row["Setting Value"]) & less == less, row
 
 
 @pytest.mark.parametrize("path", SELECTIONS, ids=lambda p: p.name)
@@ -147,8 +170,41 @@ def test_level_files_match_the_source() -> None:
 
 
 def test_every_query_is_in_a_file() -> None:
-    names = {rule["collect"] for rule in wef_build.queries()}
-    assert names == {*wef_build.LEVELS, *wef_build.OVERLAYS}
+    held = {rule["id"] for rules in wef_build.lists().values() for rule in rules}
+    rules = wef_build.queries()
+    assert held == {rule["id"] for rule in rules}
+    # The collector's installer knows a query by its number, whichever file has it.
+    assert len({rule["query_id"] for rule in rules}) == len(rules)
+
+
+def test_a_list_is_there_for_each_name_that_has_one() -> None:
+    names = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    brought = {name for lists in names["profiles"].values() for name in lists}
+    levels = {*names["levels"], *(f"no-sysmon-{level}" for level in names["levels"])}
+    assert brought | levels | {"script-blocks"} == {
+        path.stem[len("hyperi-wef-") :]
+        for path in SELECTIONS
+        # A site's own list has no such line.
+        if "Generated by test/wef_build.py" in path.read_text(encoding="utf-8")
+    }
+
+
+def test_a_name_brings_what_the_shared_rules_say() -> None:
+    names = json.loads((WEF / "hyperi-profiles.json").read_text(encoding="utf-8"))
+    brings = {
+        name: {id_ for one in lists for id_ in query_ids(WEF / f"hyperi-wef-{one}.xml")}
+        for name, lists in names["profiles"].items()
+    }
+    for service in profile_names.shared("services"):
+        mine = {service["id"], *service["overlays"]}
+        wanted = {
+            str(rule["query_id"])
+            for rule in wef_build.queries()
+            if "windows" in service["on"] and mine & {*rule["collect"]}
+        }
+        assert brings[service["id"]] == wanted, service["id"]
+        for overlay in service["overlays"]:
+            assert brings[overlay] >= wanted, f"{overlay} without {service['id']}"
 
 
 @pytest.mark.parametrize(
@@ -255,6 +311,7 @@ def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
     )
     (tmp_path / "pin.json").write_text('{"hold": ["win-held"]}', encoding="utf-8")
     monkeypatch.setattr(wef_build, "SHARED", tmp_path)
+    text = wef_build.suppress_xpath(drop)
     marked = '<!-- noise win-live -->\n    <Suppress Path="Security">'
     on_log = 0
     for file, xml in wef_build.outputs().items():
@@ -267,6 +324,8 @@ def test_a_noise_drop_is_in_each_query_on_its_log_unless_it_is_held(
             if any(select.get("Path") == "Security" for select in query.iter("Select"))
         ]
         assert xml.count(marked) == len(queries), file.name
+        for query in queries:
+            assert text in [rule.text for rule in query.iter("Suppress")]
         on_log += len(queries)
     assert on_log
 
@@ -280,6 +339,9 @@ def test_no_filter_is_longer_than_windows_takes(path: Path) -> None:
             ids = compared.count("EventID")
             assert ids <= 22, rule.text
             assert len(compared) - ids <= 21, rule.text
+            # From the eighth "and" it can return the whole log, with no error.
+            bare = re.sub(r"\"[^\"]*\"|'[^']*'", "", rule.text or "")
+            assert len(re.findall(r"\band\b", bare)) <= 7, rule.text
 
 
 def event_ids(condition: str) -> set[int] | None:
@@ -339,50 +401,47 @@ def selected_filters() -> list[tuple[str, str]]:
     return [(s["channel"], s["xpath"]) for rule in found for s in rule["select"]]
 
 
-def unaudited(rule: Mapping[str, Any], audited: Mapping[str, str]) -> list[str]:
-    """Return the audit settings a rule needs that the audit policy leaves off."""
-    return [
-        f"{need['subcategory']} {result}"
-        for need in rule.get("needs", ())
-        for result in ("success", "failure")
-        if need[result]
-        and result.capitalize()
-        not in audited.get(need["subcategory"].removeprefix("Audit "), "")
-    ]
-
-
-def test_a_rule_that_needs_an_audit_setting_we_leave_off_is_found() -> None:
-    need = {"subcategory": "Audit Logon", "success": True, "failure": True}
-    audited = {"Logon": "Success"}
-    assert unaudited({"needs": [need]}, audited) == ["Audit Logon failure"]
-    assert unaudited({"needs": [{**need, "failure": False}]}, audited) == []
-    assert unaudited({}, audited) == []
+# Refused access to shares and to the directory is far more frequent than any other
+# audit failure, so only `compliance` turns it on.
+UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
 
 
 def test_every_security_event_selected_is_audited() -> None:
     # Group policy clears a host's own audit settings before it applies ours, so an
     # event whose subcategory has no row here is never written.
-    table = yaml.safe_load(
-        Path(__file__).with_name("audit_subcategories.yaml").read_text(encoding="utf-8")
+    shared = Path(__file__).parents[1] / "shared/rules/windows-audit.json"
+    table = json.loads(shared.read_text(encoding="utf-8"))["subcategories"]
+    more = audit_rows(WEF / "hyperi-windows-audit-policy-compliance.csv")
+    audited, complied = (
+        {
+            row["Subcategory GUID"][5:9].upper(): row["Inclusion Setting"].lower()
+            for row in rows
+        }
+        for rows in (audit_rows(), [*audit_rows(), *more])
     )
-    audited = {
-        row["Subcategory"].removeprefix("Audit "): row["Inclusion Setting"]
-        for row in audit_rows()
-    }
-    assert table["needs"].keys() <= table["events"].keys()
-    for name in table["events"]:
-        needed = table["needs"].get(name, "Success").split(" and ")
-        assert set(needed) <= set(audited.get(name, "").split(" and ")), name
-    missing = [(rule["id"], unaudited(rule, audited)) for rule in wef_build.queries()]
-    assert [rule for rule in missing if rule[1]] == []
     selected: set[int] = set()
     for channel, xpath in selected_filters():
         if channel == "Security":
             selected |= event_ids(xpath) or set()
-    # The event log service writes 1100 and 1102, and SQL Server 33205.
-    selected -= {1100, 1102, 33205}
-    listed = set().union(*table["events"].values())
-    assert selected == listed, "update test/audit_subcategories.yaml with the queries"
+    lost = {
+        (row["name"], outcome)
+        for row in table
+        for outcome in ("success", "failure")
+        if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
+    }
+    assert lost == UNAUDITED
+    ids = {row["name"]: row["id"] for row in table}
+    assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
+    # The event log service writes 1100 and 1102, whatever is audited.
+    written = {1100, 1102}.union(
+        *(
+            row[key]
+            for row in table
+            for key in ("success", "failure", "always")
+            if key in row
+        )
+    )
+    assert selected <= written
 
 
 # The providers of labelled events, by log, where no query on that log names them.
@@ -390,7 +449,6 @@ UNNAMED = {
     "Application": {"MSSQLSERVER", "MSSQL$*"},
     "DNS Server": {"Microsoft-Windows-DNS-Server-Service"},
     "Security": {"Microsoft-Windows-Security-Auditing"},
-    "Windows PowerShell": {"PowerShell"},
 }
 
 

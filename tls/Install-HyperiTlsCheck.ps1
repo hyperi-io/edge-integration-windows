@@ -12,24 +12,27 @@ A second run changes only what differs, so a startup script or a deployment tool
 It fails when the check it booked can't run, and warns when Windows hasn't finished the first run after a minute.
 Needs administrator rights.
 
-.PARAMETER ProfileName
+.PARAMETER TlsCheckProfile
 A built-in profile, cnsa2 or cnsa2-strict.
 
-.PARAMETER ProfilePath
-A profile of your own as JSON, which takes the place of -ProfileName.
+.PARAMETER TlsCheckProfilePath
+A profile of your own as JSON, which takes the place of -TlsCheckProfile.
 
 .PARAMETER IntervalMinutes
 How often the check runs, up to an hour. The first run after 24 hours sends every result, so a longer interval would send them late.
 
 .PARAMETER Uninstall
-Remove the task, the service, the files, the saved results and the log with its records. Windows holds the account's user folder
-until a restart, so run it again after one to delete that too.
+Remove the task, the service, the files and the saved results. The log stays while it has records, as it can hold the only copy, and
+the output's Kept says how many. Windows holds the account's user folder until a restart, so run it again after one to delete that too.
+
+.PARAMETER Purge
+With -Uninstall, remove the log and its records too. Windows holds the empty log file until a restart as well.
 
 .EXAMPLE
 .\Install-HyperiTlsCheck.ps1
 
 .EXAMPLE
-.\Install-HyperiTlsCheck.ps1 -ProfilePath .\our-tls-profile.json
+.\Install-HyperiTlsCheck.ps1 -TlsCheckProfilePath .\our-tls-profile.json
 #>
 #Requires -PSEdition Desktop
 #Requires -RunAsAdministrator
@@ -37,17 +40,20 @@ until a restart, so run it again after one to delete that too.
 param(
     [Parameter(ParameterSetName = 'Install')]
     [ValidatePattern('^[a-z0-9][a-z0-9-]{0,62}$')]
-    [string]$ProfileName = 'cnsa2',
+    [string]$TlsCheckProfile = 'cnsa2',
 
     [Parameter(ParameterSetName = 'Install')]
-    [string]$ProfilePath,
+    [string]$TlsCheckProfilePath,
 
     [Parameter(ParameterSetName = 'Install')]
     [ValidateRange(5, 60)]
     [int]$IntervalMinutes = 60,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
-    [switch]$Uninstall
+    [switch]$Uninstall,
+
+    [Parameter(ParameterSetName = 'Uninstall')]
+    [switch]$Purge
 )
 
 Set-StrictMode -Version 3.0
@@ -59,6 +65,8 @@ $ProgramFolder = 'C:\Program Files\HyperI\TlsCheck'
 $ScriptName = 'Invoke-HyperiTlsCheck.ps1'
 $StateKey = 'SOFTWARE\HyperI\TlsCheck'
 $LogKey = "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\$LogName"
+# A value of the log's own key, so it goes when the log does.
+$KeptName = 'HyperIKept'
 $TaskFolder = '\HyperI'
 $TaskName = 'TlsCheck'
 $System32 = [Environment]::SystemDirectory
@@ -88,7 +96,22 @@ function Get-JobTask {
     # The booked task, or nothing.
     param($Scheduler)
     try { return $Scheduler.GetFolder($TaskFolder).GetTask($TaskName) }
-    catch { if ($_.Exception.GetBaseException().HResult -notin $NotThere) { Write-Warning "The task $TaskFolder\$TaskName is there and can't be read: $($_.Exception.Message)" } }
+    catch {
+        if ($_.Exception.GetBaseException().HResult -in $NotThere) { return }
+        $problem = "The task $TaskFolder\$TaskName is there and can't be read: $($_.Exception.Message)"
+        if ($Uninstall) { throw "Nothing was removed. $problem Delete $System32\Tasks$TaskFolder and run this again." }
+        Write-Warning $problem
+    }
+}
+
+function Get-RecordCount {
+    # How many records a log or a log's file has, none where Windows has no such log. One Windows can't count reads as some.
+    param([string]$Path, [Diagnostics.Eventing.Reader.PathType]$Kind)
+    try {
+        $count = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.GetLogInformation($Path, $Kind).RecordCount
+        return $(if ($null -eq $count) { 'unread' } else { [long]$count })
+    }
+    catch [Diagnostics.Eventing.Reader.EventLogNotFoundException] { return 0 }
 }
 
 function Get-AccessText {
@@ -155,19 +178,38 @@ function Set-LogAccess {
         }
     }
     try {
-        if ($log.SecurityDescriptor -ne $Access -and $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it')) {
-            $log.SecurityDescriptor = $Access
+        $was = $log.SecurityDescriptor
+        if ($was -eq $Access -or -not $PSCmdlet.ShouldProcess("$LogName log", 'Limit who can write to it, and clear it where there are no saved results')) { return }
+        $log.SecurityDescriptor = $Access
+        $log.SaveChanges()
+        $changes.Add("$LogName log")
+        # Another account could write there until now, and with no saved results nothing there is the check's. Clearing an empty log would send event 104, which reads as tampering.
+        # What an earlier removal kept stays, whoever has changed the access list since.
+        if ($machine.OpenSubKey($StateKey) -or (Get-Item -LiteralPath $LogKey).GetValue($KeptName) -or -not (Get-RecordCount -Path $LogName -Kind LogName)) { return }
+        try { [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession.ClearLog($LogName) }
+        catch {
+            # So that the next install tries again.
+            $log.SecurityDescriptor = $was
             $log.SaveChanges()
-            $changes.Add("$LogName log")
-        }
-        # With no saved results nothing there is the check's, and another account could write there until now. Clearing an empty log would send event 104, which reads as tampering.
-        $session = [Diagnostics.Eventing.Reader.EventLogSession]::GlobalSession
-        if (-not $machine.OpenSubKey($StateKey) -and $session.GetLogInformation($LogName, [Diagnostics.Eventing.Reader.PathType]::LogName).RecordCount -and $PSCmdlet.ShouldProcess("$LogName log", 'Clear')) {
-            $session.ClearLog($LogName)
-            $changes.Add("$LogName log")
+            throw
         }
     }
     finally { $log.Dispose() }
+}
+
+function Invoke-PolicyRefresh {
+    # Windows never forwards from a log made after it subscribed, and a forced refresh of its policies has it subscribe again.
+    # A 32-bit PowerShell sees the same Policies key.
+    $managers = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager' -ErrorAction SilentlyContinue
+    if (-not $managers -or -not $managers.ValueCount) { return }
+    # Windows drops a refresh asked for while its start-up scripts run, and then a restart of WinRM does the same.
+    if (Get-Process -Name gpscript -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq 0 }) {
+        try { Restart-Service -Name WinRM -Force -WarningAction SilentlyContinue }
+        catch { Write-Warning "WinRM didn't restart. Restart this host, or its forwarding never reads the new log. $($_.Exception.Message)" }
+        return
+    }
+    & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
+    if ($LASTEXITCODE) { Write-Warning "gpupdate.exe failed with $LASTEXITCODE. Restart this host, or its forwarding never reads the new log." }
 }
 
 function Test-Booked {
@@ -190,16 +232,17 @@ $scheduler.Connect()
 
 if ($Uninstall) {
     $task = Get-JobTask -Scheduler $scheduler
+    # First, as the check still runs where this fails.
+    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
+        Invoke-ServiceControl -Arguments 'delete', $ServiceName
+        $changes.Add('service')
+    }
     if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
         $task.Stop(0)
         $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)
         # Other HyperI tasks keep the folder.
         try { $scheduler.GetFolder('\').DeleteFolder($TaskFolder.TrimStart('\'), 0) } catch { Write-Verbose "Kept the task folder: $_" }
         $changes.Add('task')
-    }
-    if ((Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) -and $PSCmdlet.ShouldProcess($ServiceName, 'Delete service')) {
-        Invoke-ServiceControl -Arguments 'delete', $ServiceName
-        $changes.Add('service')
     }
     # Windows made the account a user folder at its first run, and holds it until a restart.
     $userFolder = Get-CimInstance -ClassName Win32_UserProfile -Filter "LocalPath LIKE '%$ServiceName'" | Where-Object { $_.LocalPath -eq (Join-Path $env:SystemRoot "ServiceProfiles\$ServiceName") }
@@ -212,17 +255,48 @@ if ($Uninstall) {
     }
     if ((Test-Path -LiteralPath $ProgramFolder) -and $PSCmdlet.ShouldProcess($ProgramFolder, 'Delete')) {
         Remove-Item -LiteralPath $ProgramFolder -Recurse -Force
+        $shared = Split-Path -Path $ProgramFolder
+        if (-not (Get-ChildItem -LiteralPath $shared -Force)) { Remove-Item -LiteralPath $shared }
         $changes.Add('folder')
     }
     if ($machine.OpenSubKey($StateKey) -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Delete')) {
         $machine.DeleteSubKeyTree($StateKey)
+        # The HyperI key goes with the last thing in it.
+        $shared = $machine.OpenSubKey('SOFTWARE\HyperI')
+        $empty = $shared -and -not ($shared.SubKeyCount + $shared.ValueCount)
+        if ($shared) { $shared.Dispose() }
+        if ($empty) { $machine.DeleteSubKey('SOFTWARE\HyperI', $false) }
         $changes.Add('saved results')
     }
-    if ((Test-Path -LiteralPath $LogKey) -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
-        Remove-EventLog -LogName $LogName
-        $changes.Add("$LogName log")
+    $records = 0
+    $place = "the $LogName log"
+    if (Test-Path -LiteralPath $LogKey) {
+        if (-not $Purge) { $records = Get-RecordCount -Path $LogName -Kind LogName }
+        if (-not $records -and $PSCmdlet.ShouldProcess($LogName, 'Delete log')) {
+            Remove-EventLog -LogName $LogName
+            $changes.Add("$LogName log")
+        }
+        elseif ($records -and $PSCmdlet.ShouldProcess($LogName, 'Mark its records as kept')) { New-ItemProperty -LiteralPath $LogKey -Name $KeptName -Value 1 -PropertyType DWord -Force | Out-Null }
     }
-    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); LastResult = $null }
+    # A 32-bit PowerShell sees the 64-bit System32 as Sysnative.
+    $logFile = @('Sysnative', 'System32' | ForEach-Object { Join-Path $env:SystemRoot "$_\winevt\Logs\$LogName.evtx" } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+    if ($logFile -and -not $records -and -not $Purge) {
+        # A log somebody deleted by hand can leave its records in the file.
+        $place = $logFile
+        try { $records = Get-RecordCount -Path $logFile -Kind FilePath } catch { $records = "unread, $($_.Exception.Message)" }
+    }
+    if ($logFile -and -not $records -and $PSCmdlet.ShouldProcess($logFile, 'Delete')) {
+        try {
+            [IO.File]::Delete($logFile)
+            $changes.Add('log file')
+        }
+        catch {
+            $why = $_.Exception.Message
+            $held = try { Get-RecordCount -Path $logFile -Kind FilePath } catch { 'unread' }
+            Write-Warning "$logFile stays until you run this again after a restart. Records in it: $held. $why"
+        }
+    }
+    return [pscustomobject]@{ Action = $(if ($changes.Count) { 'Uninstalled' } else { 'NotInstalled' }); Changed = @($changes); Kept = $(if ($records) { "$place, which -Purge removes. Records: $records" }); LastResult = $null }
 }
 
 if (-not $System32.StartsWith('C:\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Windows is not on C:, where the check has its files.' }
@@ -233,10 +307,10 @@ $sources['compliance.json'] = @("$PSScriptRoot\compliance.json", "$PSScriptRoot\
 if (-not $sources['compliance.json']) { throw "compliance.json is not beside $PSCommandPath or in ..\shared\compliance." }
 $hash = Get-Sha256 -Path $sources['compliance.json']
 if (-not [IO.File]::ReadAllText($sources[$ScriptName]).Contains("'$hash'")) { throw "$($sources['compliance.json']) is not the one $ScriptName was built with. Take both from one release." }
-if ($ProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath }
+if ($TlsCheckProfilePath) { $sources['profile.json'] = (Resolve-Path -LiteralPath $TlsCheckProfilePath).ProviderPath }
 else {
     $builtIn = @((ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($sources['compliance.json']))).profiles.PSObject.Properties | ForEach-Object { $_.Name })
-    if ($builtIn -cnotcontains $ProfileName) { throw "No built-in profile is named $ProfileName. There is $($builtIn -join ' and ')." }
+    if ($builtIn -cnotcontains $TlsCheckProfile) { throw "No built-in profile is named $TlsCheckProfile. There is $($builtIn -join ' and ')." }
 }
 
 $account = [Security.Principal.NTAccount]"NT SERVICE\$ServiceName"
@@ -256,7 +330,7 @@ $sid = if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) { $acco
 Set-FolderAccess -Sid $sid
 $stale = @($sources.Keys | Where-Object { -not (Test-Current -Source $sources[$_] -Target (Join-Path $ProgramFolder $_)) })
 $oldProfile = Join-Path $ProgramFolder 'profile.json'
-$dropProfile = -not $ProfilePath -and (Test-Path -LiteralPath $oldProfile)
+$dropProfile = -not $TlsCheckProfilePath -and (Test-Path -LiteralPath $oldProfile)
 $task = Get-JobTask -Scheduler $scheduler
 # A run in the middle of an update would find files from two versions.
 $paused = $task -and $task.Enabled -and ($stale.Count -or $dropProfile) -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Pause while files change')
@@ -283,13 +357,21 @@ try {
 # After an update that failed the check still runs, and it reports files that don't match.
 finally { if ($paused) { $task.Enabled = $true } }
 
+$newLog = -not (Test-Path -LiteralPath $LogKey)
 # The access list goes in before the source, or anyone could write to the log at first.
 $access = "O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x2;;;$sid)(A;;0x1;;;S-1-5-32-573)"
 Set-RegistryText -Path $LogKey -Name 'CustomSD' -Value $access -Type String
 Set-RegistryText -Path $LogKey -Name 'MaxSize' -Value $LogBytes -Type DWord
 Set-RegistryText -Path $LogKey -Name 'Retention' -Value 0 -Type DWord
 Set-RegistryText -Path "$LogKey\$LogName" -Name 'EventMessageFile' -Value $MessageFile -Type ExpandString
-Set-LogAccess -Access $access
+try { Set-LogAccess -Access $access }
+catch {
+    # So that the next run makes the log again, and has the host subscribe again.
+    if ($newLog) { Remove-Item -LiteralPath $LogKey -Recurse -ErrorAction SilentlyContinue }
+    throw
+}
+# Before the steps that can fail, as the next run finds the log there.
+if ($newLog -and (Test-Path -LiteralPath $LogKey)) { Invoke-PolicyRefresh }
 
 $stateAccess = New-Object Security.AccessControl.RegistrySecurity
 $stateAccess.SetSecurityDescriptorSddlForm("O:BAG:SYD:P(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;0x2001b;;;$sid)", [Security.AccessControl.AccessControlSections]'Owner, Group, Access')
@@ -305,7 +387,7 @@ if (-not $there -or (Get-AccessText -Security $there.GetAccessControl('Access'))
 }
 
 $command = "$System32\WindowsPowerShell\v1.0\powershell.exe"
-$arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$ProgramFolder\$ScriptName`" -ProfileName $ProfileName -IntervalSeconds $($IntervalMinutes * 60)"
+$arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$ProgramFolder\$ScriptName`" -TlsCheckProfile $TlsCheckProfile -IntervalSeconds $($IntervalMinutes * 60)"
 $definition = @"
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>

@@ -1,0 +1,77 @@
+name: ansible
+
+# Runs the hosts' role against the runner itself: Ansible in WSL, Windows over OpenSSH.
+
+on:
+  pull_request:
+    paths: &tested
+      - "ansible/**"
+      - "sysmon/**"
+      - "wef/**"
+      - "tls/**"
+      - "shared/compliance/compliance.json"
+      - "collections/**"
+      - "test/collection_build.py"
+      - "test/run_roles.py"
+      - "test/Get-HostState.ps1"
+      - ".github/workflows/ansible.yml"
+  push:
+    branches: [main]
+    paths: *tested
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  roles:
+    name: roles (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-2022]
+    defaults:
+      run:
+        shell: powershell
+    env:
+      ROOTFS: https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-minirootfs-3.25.1-x86_64.tar.gz
+      ROOTFS_SHA256: b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53
+      WSL_UTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the OpenSSH server for a throwaway key
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) { Add-WindowsCapability -Online -Name (Get-WindowsCapability -Online -Name 'OpenSSH.Server*').Name | Out-Null }
+          & ssh-keygen.exe -q -t ed25519 -N '""' -f "$env:RUNNER_TEMP\key"
+          New-Item -ItemType Directory -Path "$env:ProgramData\ssh" -Force | Out-Null
+          $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
+          Copy-Item -LiteralPath "$env:RUNNER_TEMP\key.pub" -Destination $keys
+          & icacls.exe $keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F'
+          Start-Service -Name sshd
+          Get-Service -Name sshd | Format-Table -AutoSize
+      - name: Import Alpine into WSL with Ansible
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = "$env:RUNNER_TEMP\rootfs.tar.gz"
+          Invoke-WebRequest -Uri $env:ROOTFS -OutFile $file -UseBasicParsing
+          if ((Get-FileHash -LiteralPath $file).Hash -ne $env:ROOTFS_SHA256) { throw 'The root file system is not the one named above.' }
+          $ErrorActionPreference = 'Continue'
+          & wsl.exe --import alpine "$env:RUNNER_TEMP\alpine" $file --version 1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & wsl.exe -d alpine -- apk add --no-progress ansible-core openssh-client-default git
+          exit $LASTEXITCODE
+      - name: Install, install again, then remove
+        run: |
+          $repo = (& wsl.exe -d alpine -- wslpath -a ($PWD.Path -replace '\\', '/')).Trim()
+          $key = (& wsl.exe -d alpine -- wslpath -a ("$env:RUNNER_TEMP/key" -replace '\\', '/')).Trim()
+          & wsl.exe -d alpine -- sh -euc "cp -r '$repo' /root/repo && install -m 600 '$key' /root/key && ansible-galaxy collection install -r /root/repo/collections/requirements.yml && python3 /root/repo/test/run_roles.py --user $env:USERNAME --key /root/key"
+          exit $LASTEXITCODE

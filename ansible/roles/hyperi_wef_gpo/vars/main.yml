@@ -1,0 +1,52 @@
+---
+hyperi_wef_gpo_files: "{{ role_path }}/../../files"
+hyperi_wef_gpo_run: "{{ lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/run.ps1') }}"
+# In check mode a script says what it would change on its console alone.
+# PowerShell announces the aliases of each module it loads in a preview.
+hyperi_wef_gpo_would: >-
+  {{ ansible_check_mode and hyperi_wef_gpo_ran.host_out | default('')
+  is search('(?m)^What if: (?!Performing the operation .\w+ Alias)') }}
+hyperi_wef_gpo_tls_names: >-
+  {{ (lookup('ansible.builtin.file', hyperi_wef_gpo_files ~ '/shared/compliance/compliance.json') | from_json).profiles | sort }}
+hyperi_wef_gpo_managers: >-
+  {{ [hyperi_wef_gpo_collectors] | flatten | select
+     | map('regex_replace', '^(?!Server=)(.+)$', 'Server=http://\1:5985/wsman/SubscriptionManager/WEC,Refresh=60') | list }}
+# The names in hyperi_ad_groups that stand for one AD group. Windows takes them in any case, and a domain in front or none.
+hyperi_wef_gpo_twice: "{{ hyperi_wef_gpo_twice_lines | default('', true) | split('\n') | select | sort | list }}"
+hyperi_wef_gpo_twice_lines: |-
+  {% for one in hyperi_ad_groups.values() %}
+  {% for other in hyperi_ad_groups.values() if other != one and other | lower | split('\\') | last == one | lower | split('\\') | last
+      and (other | lower == one | lower or '\\' not in one or '\\' not in other) %}
+  {{ one }}
+  {% endfor %}
+  {% endfor %}
+# These send every script block, so a group policy has PowerShell write them.
+hyperi_wef_gpo_scripts: [high, jump, rd-gateway, sshd]
+hyperi_wef_gpo_needs: >-
+  {{ ['compliance'] + ([] if hyperi_script_blocks | string != '' or hyperi_joined.profiles | intersect(hyperi_wef_gpo_scripts)
+     else hyperi_wef_gpo_scripts) }}
+# The inventory groups whose own profiles need a group policy that neither these nor the play's other sets are.
+hyperi_wef_gpo_short: "{{ hyperi_wef_gpo_short_lines | default('', true) | split('\n') | select | list }}"
+hyperi_wef_gpo_short_lines: |-
+  {% set sets = namespace(made=[]) %}
+  {% for one in ansible_play_hosts_all | difference([inventory_hostname]) | map('extract', hostvars)
+      if one.hyperi_wef_gpo_state | default('present') == 'present' %}
+  {% set own = one.hyperi_wef_gpo_profiles | default([], true) or one.hyperi_profiles_all | default([], true) %}
+  {% set own = own | difference(one.hyperi_leave_out | default([])) %}
+  {% set text = one.hyperi_script_blocks | default('') | string | lower %}
+  {% set logs = text == 'true' or (text == '' and own | intersect(hyperi_wef_gpo_scripts)) %}
+  {% set sets.made = sets.made + own | difference(hyperi_wef_gpo_scripts) + (hyperi_wef_gpo_scripts if logs else []) %}
+  {% endfor %}
+  {% for name in groups | difference(['all']) | sort %}
+  {% set list = 'hyperi_profiles_' ~ name | regex_replace('[^A-Za-z0-9_]', '_') %}
+  {% set asked = groups[name] | intersect(groups.windows | default(groups.all)) | map('extract', hostvars, list) | select('defined') | flatten | unique %}
+  {% if asked | difference(hyperi_joined.profiles + sets.made) | intersect(hyperi_wef_gpo_needs) %}
+  {{ name }}
+  {% endif %}
+  {% endfor %}
+hyperi_wef_gpo_absent: "{{ hyperi_wef_gpo_state == 'absent' }}"
+# One line for each host that is or was in AD and not in the inventory, or the other way round.
+hyperi_wef_gpo_differ: |-
+  {% for row in hyperi_wef_gpo_ran.results | map(attribute='result') | flatten if row.Computer | default('') %}
+  {{ row.Group }}, {{ row.Computer }}: {{ row.Detail }}{{ '' if row.Action == 'Unchanged' else ', ' ~ row.Action | lower }}
+  {% endfor %}

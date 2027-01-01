@@ -1,6 +1,6 @@
 <Sysmon schemaversion="4.91">
   <!-- GENERATED from sysmon/selection.csv by test/sysmon_build.py. Do not edit. -->
-  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT). The level configs also have rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): LICENSES/THIRD-PARTY-NOTICES.md -->
+  <!-- Built on sysmon-modular (Olaf Hartong and contributors, MIT). The level configs also have rules from sysmon-config (Florian Roth and Nextron Systems, CC BY 4.0) and windows_event_logging (Australian Cyber Security Centre, BSD-3-Clause): NOTICE -->
   <HashAlgorithms>md5,sha256,IMPHASH</HashAlgorithms>
   <CheckRevocation>False</CheckRevocation>
   <DnsLookup>False</DnsLookup>
@@ -11,6 +11,13 @@
         <TargetFilename condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder,rule=include_startup_items">\Startup\</TargetFilename>
         <!--Microsoft:Office: Changes to user's autoloaded files under AppData-->
         <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_tls_check">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\usercustomize.py</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\sitecustomize.py</TargetFilename>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">.pth</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1546.018,technique_name=Python Startup Hooks,rule=include_hyperi_start_files">\site-packages\;\Python3</TargetFilename>
+        </Rule>
+        <TargetFilename condition="end with" name="technique_id=T1098.004,technique_name=SSH Authorized Keys,rule=include_hyperi_start_files">\administrators_authorized_keys</TargetFilename>
         <TargetFilename condition="end with" name="AI agent configuration: Codex">\.codex\config.toml</TargetFilename>
         <Rule groupRelation="and">
           <TargetFilename condition="contains">\.codex\rules\</TargetFilename>
@@ -155,6 +162,531 @@
         <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_dangerous_attachment_extensions">.msi</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_dangerous_attachment_extensions">.msp</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_dangerous_attachment_extensions">.mst</TargetFilename>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1566.001,technique_name=Spearphishing Attachment,rule=include_user_writable_folders">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains all">\Users\;\.vscode\extensions\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains all">\Users\;\.vscode-insiders\extensions\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains">\Microsoft VS Code\bootstrap\extensions\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="begin with">c:\windows\system32\spool\printers\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="begin with">c:\windows\system32\spool\servers\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.7z.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.doc.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.docm.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.docx.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.htm.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.html.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.iso.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.pdf.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.ppt.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.pptx.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.rar.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.rtf.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.txt.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xls.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xlsm.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xlsx.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.zip.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\bamboozledr.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\createprocessasppl.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\entenloader.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_nextron_executable_drops">\sharpevtmute.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">\sysmoneop.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\sysmonquiet.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">chrome.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msedge.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">firefox.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">iexplore.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">brave.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">opera.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains">werfault.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">odbcconf.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1574.001,technique_name=DLL,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">csc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1027.004,technique_name=Compile After Delivery,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">sc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1543.003,technique_name=Windows Service,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">taskkill.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1489,technique_name=Service Stop,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">xcopy.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1074,technique_name=Data Staged,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">robocopy.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1074,technique_name=Data Staged,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">makecab.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1560.001,technique_name=Archive via Utility,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">GfxDownloadWrapper.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">expand.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">curl.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">ftp.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">extrac32.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains any">schtasks.exe;sctasks.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1053.005,technique_name=Scheduled Task,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">at.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1053.002,technique_name=At,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">taskeng.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1053,technique_name=Scheduled Task/Job,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\WINDOWS\system32\wbem\scrcons.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wmiprvse.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">pcalua.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">cscript.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wscript.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">bash.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">certutil.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">winrs.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">control.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">desktopimgdownldr.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wsl.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">hh.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.001,technique_name=Compiled HTML File,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">installutil.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.004,technique_name=InstallUtil,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">mshta.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.005,technique_name=Mshta,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">mshta.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.005,technique_name=Mshta,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">regsvr32.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.010,technique_name=Regsvr32,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains">rundll32.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218.011,technique_name=Rundll32,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">InfDefaultInstall.EXE</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">extexport.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msconfig.EXE</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msiexec.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">odbcconf.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">PresentationHost.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">rasdlui.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">RegisterCimProvider2.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">RegisterCimProvider.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">ScriptRunner.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">verclsid.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wab.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wab.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wsreset.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">Appvlp.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">csi.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">devtoolslauncher.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains">Scriptrunner.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tttracer.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msdt.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">rasautou.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">Register-cimprovider.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">diskshadow.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">replace.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">jjs.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">appcmd.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains">vbc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">csc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">dfsvc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">mftrace.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">dxcap.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">ilasm.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">jsc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">vbc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">Microsoft.Workflow.Compiler.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">vsjitdebugger.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">tracker.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">te.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">rcsi.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">Microsoft.Workflow.Compiler.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">jsc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">MSBuild.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_msbuild">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">excel.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">winword.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">powerpnt.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">outlook.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msaccess.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">mspub.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">cmd.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">powershell.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">pwsh.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">powershell_ise.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="contains">Sqlps.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wsmprovhost.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">winrshost.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">winrm.cmd</Image>
+          <TargetFilename condition="end with" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">acrord32.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">certoc.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">certreq.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">eqnedt32.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1203,technique_name=Exploitation for Client Execution,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">esentutl.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">finger.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">msohtmed.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">onenote.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">onenoteim.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">onenotem.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">rdrcef.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">visio.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="image">wordview.exe</Image>
+          <TargetFilename condition="end with" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">.exe</TargetFilename>
+        </Rule>
         <TargetFilename condition="begin with">C:\Users\Default</TargetFilename>
         <!--Microsoft:Windows: Changes to default user profile-->
         <TargetFilename condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_dotnet">AppData\Local\Microsoft\CLR_v2.0\UsageLogs\</TargetFilename>
@@ -210,12 +742,6 @@
         <!--often ignored by AV/EDR but opens like a zip file in windows-->
         <TargetFilename condition="end with" name="technique_id=T1553.005,technique_name=Mark-of-the-Web Bypass,rule=include_iso">.img</TargetFilename>
         <!--often ignored by AV/EDR but opens like a zip file in windows-->
-        <TargetFilename condition="end with" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_javascript">.js</TargetFilename>
-        <!--Scripting-->
-        <TargetFilename condition="end with" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_javascript">.javascript</TargetFilename>
-        <!--Scripting-->
-        <TargetFilename condition="end with" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_javascript">.jse</TargetFilename>
-        <!--JScript Encoded-->
         <TargetFilename condition="end with" name="technique_id=T1558,technique_name=Steal or Forge Kerberos Tickets,rule=include_kirbi">.kirbi</TargetFilename>
         <!--Mimikatz or kekeo default kerberos ticket file extention-->
         <TargetFilename condition="end with" name="technique_id=T1187,technique_name=Forced Authentication,rule=include_links">.lnk</TargetFilename>
@@ -290,12 +816,6 @@
         <!--PowerShell [ More information: http://www.hexacorn.com/blog/2014/08/27/beyond-good-ol-run-key-part-16/ ] -->
         <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_scripts">.ps2</TargetFilename>
         <!--PowerShell -->
-        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python,rule=include_python_scripts">.py</TargetFilename>
-        <!--Python [ More information: https://attack.mitre.org/wiki/Group/G0035 ] -->
-        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python,rule=include_python_scripts">.pyc</TargetFilename>
-        <!--Python compiled code -->
-        <TargetFilename condition="end with" name="technique_id=T1059.006,technique_name=Python,rule=include_python_scripts">.pyw</TargetFilename>
-        <!--Python script to be ran with console suppressed -->
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files,rule=include_remote_access_credentials">\AppData\Roaming\FileZilla\;sitemanager.xml</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files,rule=include_remote_access_credentials">\Documents\SuperPuTTY\;Sessions.xml</TargetFilename>
         <TargetFilename condition="contains all" name="technique_id=T1552.001,technique_name=Credentials In Files,rule=include_remote_access_credentials">\AppData\Roaming\doctl\;config.yaml</TargetFilename>
@@ -468,20 +988,28 @@
         <TargetFilename condition="end with">.xamlx</TargetFilename>
         <TargetFilename condition="end with">.xbap</TargetFilename>
         <TargetFilename condition="end with">.xnk</TargetFilename>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">.pyw</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1059.006,technique_name=Python,rule=include_hyperi_dropped_scripts">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">.py</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1059.006,technique_name=Python,rule=include_hyperi_dropped_scripts">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">.jse</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_hyperi_dropped_scripts">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">.js</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_hyperi_dropped_scripts">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
+        </Rule>
         <TargetFilename condition="begin with">C:\Windows\Temp\</TargetFilename>
         <TargetFilename condition="begin with">C:\Program\</TargetFilename>
         <TargetFilename condition="begin with">C:\Temp\</TargetFilename>
         <TargetFilename condition="begin with">C:\PerfLogs\</TargetFilename>
         <TargetFilename condition="begin with">C:\Users\Public\</TargetFilename>
         <TargetFilename condition="contains">\AppData\Temp\</TargetFilename>
-        <TargetFilename condition="begin with" name="technique_id=T1574.010,technique_name=Services File Permissions Weakness,rule=include_system_drive">C:\Windows\SysWoW64</TargetFilename>
-        <TargetFilename condition="begin with" name="technique_id=T1574.010,technique_name=Services File Permissions Weakness,rule=include_system_drive">C:\Windows\System32</TargetFilename>
-        <TargetFilename condition="begin with" name="technique_id=T1574.010,technique_name=Services File Permissions Weakness,rule=include_system_drive">C:\Windows\</TargetFilename>
-        <TargetFilename condition="contains">Desktop</TargetFilename>
-        <!--Files on the Desktop-->
-        <TargetFilename condition="contains">\Downloads\</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <!--PRIVACY WARNING-->
         <TargetFilename condition="end with">.exe</TargetFilename>
         <!--Executable-->
       </FileCreate>
@@ -685,7 +1213,6 @@
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder,rule=include_autoruns_and_startup_keys">HKLM\SYSTEM\;Control\Session Manager\setupexecute</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_autoruns_and_startup_keys">\Explorer\FileExts</TargetObject>
         <!--Microsoft:Windows: Changes to file extension mapping-->
         <TargetObject condition="contains" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_autoruns_and_startup_keys">\shell\install\command</TargetObject>
         <!--Microsoft:Windows: Sensitive subkey under file associations and CLSID that map to launch command-->
@@ -903,7 +1430,6 @@
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1547.005,technique_name=Security Support Provider,rule=include_security_support_provider">SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\LSASS.exe</TargetObject>
         <!--MDE-->
-        <TargetObject condition="begin with" name="technique_id=T1003.002,technique_name=Security Account Manager,rule=include_sensitive_hive_registry_changes">HKLM\SAM\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets,rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\Policy\Secrets\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1003.004,technique_name=LSA Secrets,rule=include_sensitive_hive_registry_changes">HKLM\SECURITY\SAM\</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1553.003,technique_name=SIP and Trust Provider Hijacking,rule=include_sip_trust_provider_hijacking">HKLM\SOFTWARE\Microsoft\Cryptography\OID</TargetObject>
@@ -1330,8 +1856,17 @@
         <TargetObject condition="end with">dhcpipaddress</TargetObject>
         <TargetObject condition="end with">dhcpipv6address</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1090.001,technique_name=Internal Proxy,rule=include_hyperi_port_proxy">\Services\PortProxy\</TargetObject>
-        <!-- COMMENT: Removed the services technique id - this event is captured for visibility, not because it indicates an attack -->
-        <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+        <Rule groupRelation="and">
+          <TargetObject condition="contains all" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_hyperi_narrowed_keys">\Explorer\FileExts\;\UserChoice</TargetObject>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetObject condition="begin with">HKLM\SAM\</TargetObject>
+          <Image condition="is not" name="technique_id=T1003.002,technique_name=Security Account Manager,rule=include_hyperi_narrowed_keys">C:\Windows\System32\lsass.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetObject condition="begin with">HKLM\SYSTEM\CurrentControlSet\Services</TargetObject>
+          <TargetObject condition="end with" name="technique_id=T1543.003,technique_name=Windows Service,rule=include_hyperi_narrowed_keys">\FailureCommand</TargetObject>
+        </Rule>
       </RegistryEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -1405,11 +1940,11 @@
         </Rule>
         <Rule groupRelation="and">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information,rule=include_hyperi_exact_techniques"> -decode; /decode;&#34;-decode;&#34;/decode</CommandLine>
+          <CommandLine condition="contains any" name="technique_id=T1140,technique_name=Deobfuscate/Decode Files or Information,rule=include_hyperi_exact_techniques"> -decode; /decode;"-decode;"/decode</CommandLine>
         </Rule>
         <Rule groupRelation="and">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
-          <CommandLine condition="contains any" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File,rule=include_hyperi_exact_techniques"> -encode; /encode;&#34;-encode;&#34;/encode</CommandLine>
+          <CommandLine condition="contains any" name="technique_id=T1027.013,technique_name=Encrypted/Encoded File,rule=include_hyperi_exact_techniques"> -encode; /encode;"-encode;"/encode</CommandLine>
         </Rule>
         <Rule groupRelation="and">
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
@@ -1423,6 +1958,17 @@
           <OriginalFileName condition="is">CertUtil.exe</OriginalFileName>
           <CommandLine condition="contains" name="technique_id=T1552.004,technique_name=Private Keys,rule=include_hyperi_exact_techniques">exportpfx</CommandLine>
         </Rule>
+        <!-- Browser tests start a browser this way as well. -->
+        <CommandLine condition="contains" name="technique_id=T1539,technique_name=Steal Web Session Cookie,rule=include_hyperi_remote_tools">--remote-debugging-p</CommandLine>
+        <!-- PuTTY's terminal and its tunnel program have the same product name. -->
+        <OriginalFileName condition="is" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">Plink</OriginalFileName>
+        <Product condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage,rule=include_hyperi_remote_tools">Rclone;MEGAsync;WinSCP;AzCopy</Product>
+        <Image condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage,rule=include_hyperi_remote_tools">\rclone.exe;\megasync.exe;\restic.exe;\restic_;\azcopy.exe;\winscp.exe;\winscp.com;\croc.exe</Image>
+        <!-- ligolo-ng's own program is agent.exe, so its folder counts. -->
+        <Product condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">cloudflared;ngrok;Tailscale</Product>
+        <Image condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling,rule=include_hyperi_remote_tools">\cloudflared.exe;\cloudflared-windows;\ngrok.exe;\chisel.exe;\chisel_;\frpc.exe;\frps.exe;\ligolo;\tailscale.exe;\tailscaled.exe;\gost.exe;\devtunnel.exe;\plink.exe;\zrok.exe</Image>
+        <Product condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software,rule=include_hyperi_remote_tools">AnyDesk;ScreenConnect;TeamViewer;Quick Assist;RustDesk;MeshCentral;AteraAgent;Splashtop;LogMeIn;Supremo</Product>
+        <Image condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software,rule=include_hyperi_remote_tools">\AnyDesk.exe;\AnyDesk-;\ScreenConnect.;\TeamViewer.exe;\TeamViewer_;\QuickAssist.exe;\rustdesk.exe;\rustdesk-;\MeshAgent.exe;\AteraAgent.exe;\SRServer.exe;\tacticalrmm.exe;\RemotePCHost.exe;\LogMeIn.exe;\LogMeInRescue;\Supremo.exe;\SupremoService.exe;\BASupSrvc</Image>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">sethc.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">utilman.exe</ParentImage>
         <ParentImage condition="image" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_accessibility_features">osk.exe</ParentImage>
@@ -1769,7 +2315,7 @@
         </Rule>
         <Rule groupRelation="or" name="File and Directory Discovery">
           <OriginalFileName condition="contains any" name="technique_id=T1083,technique_name=File and Directory Discovery,rule=include_living_off_the_land">tree.com;findstr.exe;where.exe</OriginalFileName>
-          <CommandLine condition="contains any" name="technique_id=T1083,technique_name=File and Directory Discovery,rule=include_living_off_the_land">/c ls;/c dir;/c &#34;ls;/c &#34;dir</CommandLine>
+          <CommandLine condition="contains any" name="technique_id=T1083,technique_name=File and Directory Discovery,rule=include_living_off_the_land">/c ls;/c dir;/c "ls;/c "dir</CommandLine>
           <!-- Expectation for this is finding subprocess calls, malware->spawning cmd like python's subprocess.popen -->
         </Rule>
         <Rule groupRelation="or" name="System Network Connections Discovery">
@@ -1793,7 +2339,7 @@
         <Rule groupRelation="and">
           <OriginalFileName condition="is any">regedit.exe</OriginalFileName>
           <CommandLine condition="contains any">.reg; /s ; -s </CommandLine>
-          <CommandLine condition="excludes any" name="technique_id=T1112,technique_name=Modify Registry,rule=include_living_off_the_land"> /e ; -e ; /e&#34;; -e&#34;</CommandLine>
+          <CommandLine condition="excludes any" name="technique_id=T1112,technique_name=Modify Registry,rule=include_living_off_the_land"> /e ; -e ; /e"; -e"</CommandLine>
         </Rule>
         <Rule groupRelation="or" name="Query Registry">
           <!-- General catch-all for registry access -->
@@ -2162,12 +2708,8 @@
           <CommandLine condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">pester</CommandLine>
         </Rule>
         <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_7">pwsh.exe</Image>
-        <ParentCommandLine condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentCommandLine>
-        <ParentImage condition="is" name="technique_id=T1204,technique_name=User Execution,rule=include_explorer">C:\Windows\explorer.exe</ParentImage>
         <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">gzip</CommandLine>
         <CommandLine condition="contains" name="technique_id=T1027,technique_name=Obfuscated Files or Information,rule=include_suspicious_powershell">decompress</CommandLine>
-        <CommandLine condition="contains">http</CommandLine>
-        <CommandLine condition="contains">replace</CommandLine>
         <!--Kill Unicorns-->
       </ProcessCreate>
     </RuleGroup>
@@ -2177,10 +2719,6 @@
           <CallTrace condition="contains">:\windows\microsoft.net\framework64\v2.</CallTrace>
           <CallTrace condition="contains">unknown</CallTrace>
           <SourceImage condition="contains" name="technique_id=T1055,technique_name=Process Injection,rule=include_nextron_access_patterns">winword.exe</SourceImage>
-        </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains">unknown</CallTrace>
-          <GrantedAccess condition="contains any" name="technique_id=T1055,technique_name=Process Injection,rule=include_nextron_access_patterns">0x1028;0x1fffff</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
@@ -2194,8 +2732,6 @@
         <TargetImage condition="end with" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_acsc_lsass_winlogon">:\windows\system32\winlogon.exe</TargetImage>
         <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_debugging">dbghelp.dll</CallTrace>
         <CallTrace condition="contains" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_debugging">dbgcore.dll</CallTrace>
-        <TargetImage condition="contains">Desktop</TargetImage>
-        <!--Files on the Desktop-->
         <Rule groupRelation="and">
           <TargetImage condition="is">C:\Windows\system32\csrss.exe</TargetImage>
           <!--Mitre T1098-->
@@ -2274,11 +2810,6 @@
           <SourceImage condition="contains all">C:\Program Files;\Microsoft Office\Root\Office</SourceImage>
           <CallTrace condition="contains" name="technique_id=T1055,technique_name=Process Injection,rule=include_office_process_injection">\Microsoft Shared\VBA</CallTrace>
         </Rule>
-        <Rule groupRelation="and">
-          <CallTrace condition="contains all">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
-          <!--@darkquassar-->
-          <GrantedAccess condition="contains any" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection,rule=include_possible_dll_injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
-        </Rule>
         <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
         <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
         <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing,rule=include_process_suspend_resume">0x0800</GrantedAccess>
@@ -2293,27 +2824,6 @@
         <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_READ - possible memory dump to extract sensitive information -->
         <GrantedAccess name="technique_id=T1055,technique_name=Process Injection,rule=include_process_suspend_resume">0x820</GrantedAccess>
         <!-- PROCESS_SUSPEND_RESUME + PROCESS_VM_WRITE - possible memory injection -->
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\PerfLogs\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\$Recycle.bin\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Intel\Logs\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Users\Default\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Users\Public\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Users\NetworkService\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\Fonts\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\Debug\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\Media\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\Help\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\addins\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\repair\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\security\</SourceImage>
-        <SourceImage condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">C:\Windows\system32\config\systemprofile\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">VolumeShadowCopy</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">\htdocs\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">\wwwroot\</SourceImage>
-        <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">\Temp\</SourceImage>
-        <Rule groupRelation="and">
-          <SourceImage condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_locations">\AppData\</SourceImage>
-        </Rule>
         <Rule groupRelation="and">
           <CallTrace condition="contains">System.Management.Automation.ni.dll</CallTrace>
           <SourceImage condition="is not" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_suspicious_powershell">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</SourceImage>
@@ -2324,217 +2834,21 @@
           <CallTrace condition="not begin with">C:\Windows\SYSTEM32\win32u.dll</CallTrace>
           <CallTrace condition="not begin with" name="technique_id=T1055,technique_name=Process Injection,rule=include_syscalls">C:\Windows\SYSTEM32\wow64win.dll</CallTrace>
         </Rule>
+        <Rule groupRelation="and">
+          <CallTrace condition="contains">unknown</CallTrace>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+        </Rule>
+        <Rule groupRelation="and">
+          <SourceImage condition="contains">\AppData\</SourceImage>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+        </Rule>
+        <!-- 0x1fffff is every right, which Windows asks for too each time a program starts another. Only an administrator can write Chocolatey's folder. -->
+        <Rule groupRelation="and">
+          <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
+          <SourceImage condition="not begin with">C:\ProgramData\chocolatey\</SourceImage>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
+        </Rule>
       </ProcessAccess>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
-      <FileDeleteDetected onmatch="include">
-        <TargetFilename condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_tls_check">C:\Program Files\HyperI\TlsCheck\</TargetFilename>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\System32\winevt\Logs\</TargetFilename>
-          <TargetFilename condition="end with" name="technique_id=T1685.005,technique_name=Clear Windows Event Logs,rule=include_event_log_file_deletion">.evtx</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains">\Microsoft\Windows Defender Advanced Threat Protection\</TargetFilename>
-          <Image condition="excludes any" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_mde_sensor_file_deletion">C:\Program Files\Windows Defender Advanced Threat Protection\;C:\Program Files\Windows Defender\;C:\ProgramData\Microsoft\Windows Defender Advanced Threat Protection\;C:\ProgramData\Microsoft\Windows Defender\</Image>
-        </Rule>
-        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_microsoft_sql_server">C:\Program Files\Microsoft SQL Server;\Shared\ErrorDumps</TargetFilename>
-        <!--Writable for all users-->
-        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_microsoft_sql_server">C:\Program Files\Microsoft SQL Server;\DataDumps</TargetFilename>
-        <!--Writable for all users-->
-        <TargetFilename condition="contains all" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_microsoft_sql_server">C:\Program Files (X86)\Microsoft SQL Server\;Shared\ErrorDumps</TargetFilename>
-        <!--Writable for all users-->
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains all">C:\PS-Transcripts\;PowerShell_transcript</TargetFilename>
-          <!--Default PowerShell transcript folder-->
-          <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_powershell_transcript_folders">.txt</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Program Files\Qualys\QualysAgent</TargetFilename>
-          <!--Writable for all users-->
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_qualys">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains">\Downloads\</TargetFilename>
-          <!--User Download folder-->
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_user_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains">\Appdata\Local\Temp\</TargetFilename>
-          <!--User Temp folder-->
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_user_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
-          <!--Microsoft Outlook Temp folder-->
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_user_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Intel</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Mozilla</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\chocolatey\logs</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\DeviceSync</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\PlayReady</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\User Account Pictures</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Crypto\DSS\MachineKeys</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\NetFramework\BreadcrumbStore</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Office\Heartbeat</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows\WER\ReportQueue</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows\WER\Temp</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Intel</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Mozilla</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\chocolatey\logs</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\DeviceSync</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\PlayReady</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\User Account Pictures</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Crypto\DSS\MachineKeys</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\NetFramework\BreadcrumbStore</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Office\Heartbeat</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\ReportArchive</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\ReportQueue</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Users\All Users\Microsoft\Windows\WER\Temp</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\Tasks</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\tracing</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\Registration\CRMLog</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\System32\Tasks</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\System32\Microsoft\Crypto\RSA\MachineKeys</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
-          <TargetFilename condition="contains any" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_writable_folders">.com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct</TargetFilename>
-        </Rule>
-        <TargetFilename condition="contains" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">:\programdata\.</TargetFilename>
-        <TargetFilename condition="contains" name="technique_id=T1070.009,technique_name=Clear Persistence,rule=include_acsc_script_and_persistence_deletes">:\windows\tasks</TargetFilename>
-        <TargetFilename condition="contains" name="technique_id=T1070.009,technique_name=Clear Persistence,rule=include_acsc_script_and_persistence_deletes">\microsoft\windows\start menu\programs\startup\</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.bas</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.bat</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.chm</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.com</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.cpl</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.csh</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.hta</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.js</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.jse</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ksh</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.mht</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.msh</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.msh1</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.msh1xml</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.msh2</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.msh2xml</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.mshxml</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ocx</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.pl</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ps1</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ps1xml</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ps2</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ps2xml</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.psc1</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.psc2</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.scr</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.sct</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.sys</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.vb</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.vbe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.vbs</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.ws</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.wsc</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.wsf</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1070.004,technique_name=File Deletion,rule=include_acsc_script_and_persistence_deletes">.wsh</TargetFilename>
-      </FileDeleteDetected>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessAccess onmatch="exclude">
@@ -2680,6 +2994,16 @@
           <TargetFilename condition="contains all">C:\Windows\SystemTemp\;__PSScriptPolicyTest;.ps1</TargetFilename>
           <User condition="is">NT AUTHORITY\SYSTEM</User>
         </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.ps1</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe</Image>
+          <TargetFilename condition="contains">\Temp\__PSScriptPolicyTest_</TargetFilename>
+          <TargetFilename condition="end with">.psm1</TargetFilename>
+        </Rule>
       </FileCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -2796,58 +3120,28 @@
       <FileCreateStreamHash onmatch="include">
         <TargetFilename condition="contains">Temp\7z</TargetFilename>
         <!--7zip extractions-->
-        <TargetFilename condition="end with">.bat</TargetFilename>
-        <!--Batch scripting-->
-        <TargetFilename condition="end with">.cmd</TargetFilename>
-        <!--Batch scripting | Credit @ion-storm -->
-        <TargetFilename condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory,rule=include_bin_files">Temp\debug.bin</TargetFilename>
-        <!--Bin files https://github.com/GhostPack/SafetyKatz creates debug.bin in a temp folder-->
-        <TargetFilename condition="end with">.dll</TargetFilename>
-        <TargetFilename condition="end with">.exe</TargetFilename>
         <!--COMMENT:	Any files created with an NTFS Alternate Data Stream which match these rules will be hashed and logged.
 				[ https://blogs.technet.microsoft.com/askcore/2013/03/24/alternate-data-streams-in-ntfs/ ]
 				ADS's are used by browsers and email clients to mark files as originating from the Internet or other foreign sources.
 				[ https://textslashplain.com/2016/04/04/downloads-and-the-mark-of-the-web/ ] -->
-        <TargetFilename condition="end with">.hta</TargetFilename>
-        <!--Mitre T1218.005-->
-        <!--Scripting-->
         <Rule groupRelation="and">
           <!--https://twitter.com/SecurityJosh-->
           <TargetFilename condition="end with">:Zone.Identifier</TargetFilename>
           <Contents condition="contains any" name="technique_id=T1189,technique_name=Drive-by Compromise,rule=include_html_smuggling">blob:;about:internet</Contents>
         </Rule>
-        <TargetFilename condition="end with">.lnk</TargetFilename>
-        <!--Shortcut file | Credit @ion-storm -->
         <TargetFilename condition="contains" name="technique_id=T1566.001,technique_name=Spearphishing Attachment,rule=include_outlook_attachments">Content.Outlook</TargetFilename>
         <!--Microsoft:Outlook: Attachments-->
         <!--PRIVACY WARNING-->
-        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_scripts">.ps1</TargetFilename>
-        <!--Powershell-->
-        <TargetFilename condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell_scripts">.ps2</TargetFilename>
-        <!--Powershell-->
-        <TargetFilename condition="end with">.reg</TargetFilename>
-        <!--Registry File-->
-        <TargetFilename condition="end with">.vb</TargetFilename>
-        <!--VisualBasicScripting files-->
-        <TargetFilename condition="end with">.vbe</TargetFilename>
-        <!--VisualBasicScripting files-->
-        <TargetFilename condition="end with">.vbs</TargetFilename>
-        <!--VisualBasicScripting files-->
         <TargetFilename condition="contains" name="technique_id=T1547.001,technique_name=Registry Run Keys / Startup Folder,rule=include_nextron_streams">startup</TargetFilename>
-        <TargetFilename condition="end with">.chm</TargetFilename>
-        <TargetFilename condition="end with">.doc</TargetFilename>
-        <TargetFilename condition="end with">.jse</TargetFilename>
-        <TargetFilename condition="end with">.ppt</TargetFilename>
-        <TargetFilename condition="end with">.sct</TargetFilename>
-        <TargetFilename condition="end with">.wsc</TargetFilename>
-        <TargetFilename condition="end with">.wsf</TargetFilename>
         <TargetFilename condition="end with" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_nextron_streams">:newads</TargetFilename>
-        <TargetFilename condition="contains">Downloads</TargetFilename>
-        <!--Downloaded files. Does not include "Run" files in IE-->
-        <TargetFilename condition="contains">AppData</TargetFilename>
-        <TargetFilename condition="contains">Temp</TargetFilename>
-        <TargetFilename condition="contains">ProgramData</TargetFilename>
-        <TargetFilename condition="contains">Users</TargetFilename>
+        <Rule groupRelation="and">
+          <TargetFilename condition="not end with">:Zone.Identifier</TargetFilename>
+          <TargetFilename condition="contains any" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_hyperi_marks_and_streams">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:;.txt:;.log:;.dat:;.ini:;.xml:;.json:;.tmp:;.pdf:;.docx:;.xlsx:;.ppt:;.pptx:;.jpg:;.png:</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="end with">:Zone.Identifier</TargetFilename>
+          <TargetFilename condition="contains any">.exe:;.dll:;.msi:;.msix:;.appx:;.scr:;.com:;.cpl:;.jar:;.hta:;.msixbundle:;.appxbundle:;.appinstaller:;.application:;.js:;.jse:;.vbs:;.vbe:;.wsf:;.ps1:;.reg:;.bin:;.vb:;.sct:;.wsc:;.bat:;.cmd:;.lnk:;.url:;.iso:;.img:;.vhd:;.vhdx:;.zip:;.7z:;.rar:;.cab:;.one:;.tar:;.gz:;.tgz:;.bz2:;.xz:;.zst:;.doc:;.xls:;.docm:;.xlsm:;.xll:;.xlam:;.pptm:;.rdp:;.library-ms:;.chm:</TargetFilename>
+        </Rule>
       </FileCreateStreamHash>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3056,10 +3350,6 @@
         <!-- default covenant pipe name-->
         <PipeName condition="begin with" name="technique_id=T1021.002,technique_name=SMB/Windows Admin Shares,rule=include_metasploit">\msf-pipe</PipeName>
         <!-- default metasploit pipe name-->
-        <Rule groupRelation="and">
-          <PipeName condition="begin with">\PSHost</PipeName>
-          <Image condition="excludes any" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">powershell.exe;powershell_ise.exe</Image>
-        </Rule>
         <PipeName condition="begin with" name="technique_id=T1021.002,technique_name=SMB/Windows Admin Shares,rule=include_psexec">\PSEXESVC</PipeName>
         <PipeName condition="begin with" name="technique_id=T1049,technique_name=System Network Connections Discovery,rule=include_srvsvc">\srvsvc</PipeName>
         <!--session enumeration-->
@@ -3118,10 +3408,6 @@
           <EventType condition="is">connectpipe</EventType>
           <PipeName condition="is" name="technique_id=T1005,technique_name=Data from Local System,rule=include_nextron_pipe_sources">\microsoft##wid\tsql\query</PipeName>
         </Rule>
-        <Rule groupRelation="and">
-          <PipeName condition="begin with">\</PipeName>
-          <EventType>CreatePipe</EventType>
-        </Rule>
       </PipeEvent>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -3137,8 +3423,6 @@
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessCreate onmatch="exclude">
-        <Image condition="begin with">C:\program files (x86)\desktopcentral_agent\bin\</Image>
-        <Image condition="begin with">C:\program files\desktopcentral_server\bin\</Image>
         <Image condition="is">C:\Program Files\ESET\ESET Nod32 Antivirus\ekrn.exe</Image>
         <!--Credit d4ph1l -->
         <Image condition="is">C:\Program Files\Malwarebytes\Anti-Malware\mbam.exe</Image>
@@ -3222,22 +3506,22 @@
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files\Mozilla Firefox\plugin-container.exe</Image>
-          <CommandLine condition="begin with">&#34;C:\Program Files\Mozilla Firefox\plugin-container.exe&#34; --channel</CommandLine>
+          <CommandLine condition="begin with">"C:\Program Files\Mozilla Firefox\plugin-container.exe" --channel</CommandLine>
           <ParentImage condition="is">C:\Program Files\Mozilla Firefox\firefox.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Mozilla Firefox\plugin-container.exe</Image>
-          <CommandLine condition="begin with">&#34;C:\Program Files (x86)\Mozilla Firefox\plugin-container.exe&#34; --channel</CommandLine>
+          <CommandLine condition="begin with">"C:\Program Files (x86)\Mozilla Firefox\plugin-container.exe" --channel</CommandLine>
           <ParentImage condition="is">C:\Program Files (x86)\Mozilla Firefox\firefox.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</Image>
-          <CommandLine condition="begin with">&#34;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe&#34; --type=</CommandLine>
+          <CommandLine condition="begin with">"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --type=</CommandLine>
           <ParentImage condition="is">C:\Program Files (x86)\Google\Chrome\Application\chrome.exe</ParentImage>
         </Rule>
         <Rule groupRelation="and">
           <Image condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</Image>
-          <CommandLine condition="begin with">&#34;C:\Program Files\Google\Chrome\Application\chrome.exe&#34; --type=</CommandLine>
+          <CommandLine condition="begin with">"C:\Program Files\Google\Chrome\Application\chrome.exe" --type=</CommandLine>
           <ParentImage condition="is">C:\Program Files\Google\Chrome\Application\chrome.exe</ParentImage>
         </Rule>
         <Image condition="begin with">C:\Program Files (x86)\Google\Update\</Image>
@@ -3594,207 +3878,12 @@
       </ProcessCreate>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
-      <ClipboardChange onmatch="include"/>
+      <ClipboardChange onmatch="include" />
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <ProcessTampering onmatch="exclude">
         <Image condition="is">&lt;unknown process&gt;</Image>
       </ProcessTampering>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
-      <FileDeleteDetected onmatch="exclude">
-        <TargetFilename condition="contains all">C:\Windows\Prefetch;.pf</TargetFilename>
-      </FileDeleteDetected>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
-      <FileExecutableDetected onmatch="include">
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">chrome.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">msedge.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">firefox.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">iexplore.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">brave.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_browser_executable_drops">opera.exe</Image>
-        <Image condition="contains" name="technique_id=T1546.008,technique_name=Accessibility Features,rule=include_living_off_the_land">werfault.exe</Image>
-        <Image condition="image" name="technique_id=T1574.001,technique_name=DLL,rule=include_living_off_the_land">odbcconf.exe</Image>
-        <!--Microsoft:Windows: allows for driver loads -->
-        <Image condition="image" name="technique_id=T1027.004,technique_name=Compile After Delivery,rule=include_living_off_the_land">csc.exe</Image>
-        <Image condition="image" name="technique_id=T1543.003,technique_name=Windows Service,rule=include_living_off_the_land">sc.exe</Image>
-        <Image condition="image" name="technique_id=T1489,technique_name=Service Stop,rule=include_living_off_the_land">taskkill.exe</Image>
-        <Image condition="image" name="technique_id=T1074,technique_name=Data Staged,rule=include_living_off_the_land">xcopy.exe</Image>
-        <Image condition="image" name="technique_id=T1074,technique_name=Data Staged,rule=include_living_off_the_land">robocopy.exe</Image>
-        <Image condition="image" name="technique_id=T1560.001,technique_name=Archive via Utility,rule=include_living_off_the_land">makecab.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">GfxDownloadWrapper.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">expand.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">curl.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_living_off_the_land">ftp.exe</Image>
-        <Image condition="image" name="technique_id=T1564.004,technique_name=NTFS File Attributes,rule=include_living_off_the_land">extrac32.exe</Image>
-        <Image condition="contains any" name="technique_id=T1053.005,technique_name=Scheduled Task,rule=include_living_off_the_land">schtasks.exe;sctasks.exe</Image>
-        <Image condition="image" name="technique_id=T1053.002,technique_name=At,rule=include_living_off_the_land">at.exe</Image>
-        <Image condition="image" name="technique_id=T1053,technique_name=Scheduled Task/Job,rule=include_living_off_the_land">taskeng.exe</Image>
-        <Image condition="begin with" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_living_off_the_land">C:\WINDOWS\system32\wbem\scrcons.exe</Image>
-        <Image condition="image" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_living_off_the_land">wmiprvse.exe</Image>
-        <Image condition="image">wevtutil.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">pcalua.exe</Image>
-        <!--Microsoft:Windows: Program Compatibility Assistant)-->
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">cscript.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">wscript.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">bash.exe</Image>
-        <!--Microsoft:Windows: bash on Windows, Linux subsystem-->
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">certutil.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">winrs.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">control.exe</Image>
-        <!-- https://twitter.com/rikvduijn/status/853251879320662017 -->
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">desktopimgdownldr.exe</Image>
-        <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_living_off_the_land">wsl.exe</Image>
-        <Image condition="image" name="technique_id=T1218.001,technique_name=Compiled HTML File,rule=include_living_off_the_land">hh.exe</Image>
-        <!--Microsoft:Windows: HTML Helper-->
-        <Image condition="image" name="technique_id=T1218.004,technique_name=InstallUtil,rule=include_living_off_the_land">installutil.exe</Image>
-        <Image condition="image" name="technique_id=T1218.005,technique_name=Mshta,rule=include_living_off_the_land">mshta.exe</Image>
-        <Image condition="image" name="technique_id=T1218.005,technique_name=Mshta,rule=include_living_off_the_land">mshta.exe</Image>
-        <Image condition="image" name="technique_id=T1218.010,technique_name=Regsvr32,rule=include_living_off_the_land">regsvr32.exe</Image>
-        <!--Mitre T1218.010-->
-        <!--Mitre T1085-->
-        <!--Microsoft:Windows: [ https://subt0x10.blogspot.com/2016/04/bypass-application-whitelisting-script.html ] -->
-        <Image condition="contains" name="technique_id=T1218.011,technique_name=Rundll32,rule=include_living_off_the_land">rundll32.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">InfDefaultInstall.EXE</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">extexport.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">msconfig.EXE</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">msiexec.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">odbcconf.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">PresentationHost.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">rasdlui.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">RegisterCimProvider2.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">RegisterCimProvider.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">ScriptRunner.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">verclsid.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">wab.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">wab.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">wsreset.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">Appvlp.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">csi.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">devtoolslauncher.exe</Image>
-        <Image condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">Scriptrunner.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">tttracer.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">msdt.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">rasautou.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">Register-cimprovider.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">diskshadow.exe</Image>
-        <!--This only applies to versions of Windows Server-->
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">replace.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">jjs.exe</Image>
-        <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">appcmd.exe</Image>
-        <Image condition="contains" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">vbc.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">csc.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">dfsvc.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">mftrace.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">dxcap.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">ilasm.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">jsc.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">vbc.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">Microsoft.Workflow.Compiler.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">vsjitdebugger.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">tracker.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">te.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">rcsi.exe</Image>
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">Microsoft.Workflow.Compiler.exe</Image>
-        <!--https://lolbas-project.github.io/lolbas/Binaries/Microsoft.Workflow.Compiler/-->
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_living_off_the_land">jsc.exe</Image>
-        <!-- https://lolbas-project.github.io/lolbas/Binaries/Jsc/ -->
-        <Image condition="image" name="technique_id=T1127,technique_name=Trusted Developer Utilities Proxy Execution,rule=include_msbuild">MSBuild.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">excel.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">winword.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">powerpnt.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">outlook.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">msaccess.exe</Image>
-        <Image condition="image" name="technique_id=T1137,technique_name=Office Application Startup,rule=include_msoffice">mspub.exe</Image>
-        <TargetFilename condition="begin with">C:\Program Files\Qualys\QualysAgent</TargetFilename>
-        <!--Writable for all users-->
-        <Image condition="image" name="technique_id=T1059.003,technique_name=Windows Command Shell,rule=include_shells">cmd.exe</Image>
-        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell.exe</Image>
-        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">pwsh.exe</Image>
-        <Image condition="image" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">powershell_ise.exe</Image>
-        <Image condition="contains" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_shells">Sqlps.exe</Image>
-        <TargetFilename condition="contains">\Downloads\</TargetFilename>
-        <!--User Download folder-->
-        <TargetFilename condition="contains">\Appdata\Local\Temp\</TargetFilename>
-        <!--User Temp folder-->
-        <TargetFilename condition="contains" name="technique_id=T1566.001,technique_name=Spearphishing Attachment,rule=include_user_writable_folders">\Appdata\Local\Microsoft\Windows\INetCache\Content.Outlook\</TargetFilename>
-        <!--Microsoft Outlook Temp folder-->
-        <TargetFilename condition="contains all" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">\Users\;\.vscode\extensions\</TargetFilename>
-        <TargetFilename condition="contains all" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">\Users\;\.vscode-insiders\extensions\</TargetFilename>
-        <TargetFilename condition="contains" name="technique_id=T1176.002,technique_name=IDE Extensions,rule=include_vscode_extension_executables">\Microsoft VS Code\bootstrap\extensions\</TargetFilename>
-        <Image condition="image" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">wsmprovhost.exe</Image>
-        <Image condition="image" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">winrshost.exe</Image>
-        <Image condition="image" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">winrm.cmd</Image>
-        <TargetFilename condition="begin with">C:\ProgramData\Intel</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Mozilla</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\chocolatey\</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\DeviceSync</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\PlayReady</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\User Account Pictures</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Office\Heartbeat</TargetFilename>
-        <TargetFilename condition="begin with">C:\ProgramData\Microsoft\Windows\WER</TargetFilename>
-        <TargetFilename condition="begin with">C:\Users\All Users\</TargetFilename>
-        <TargetFilename condition="begin with">C:\Windows\Tasks</TargetFilename>
-        <TargetFilename condition="begin with">C:\Windows\tracing</TargetFilename>
-        <TargetFilename condition="begin with">C:\Windows\System32\Tasks</TargetFilename>
-        <TargetFilename condition="begin with">C:\Windows\System32\spool\drivers\color</TargetFilename>
-        <TargetFilename condition="begin with">C:\Windows\SysWOW64\Tasks</TargetFilename>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">acrord32.exe</Image>
-        <Image condition="image">calc.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">certoc.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">certreq.exe</Image>
-        <Image condition="image" name="technique_id=T1203,technique_name=Exploitation for Client Execution,rule=include_nextron_executable_drops">eqnedt32.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">esentutl.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">finger.exe</Image>
-        <Image condition="image" name="technique_id=T1105,technique_name=Ingress Tool Transfer,rule=include_nextron_executable_drops">msohtmed.exe</Image>
-        <Image condition="image">mspaint.exe</Image>
-        <Image condition="image">notepad.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">onenote.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">onenoteim.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">onenotem.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">rdrcef.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">visio.exe</Image>
-        <Image condition="image">wordpad.exe</Image>
-        <Image condition="image" name="technique_id=T1204.002,technique_name=Malicious File,rule=include_nextron_executable_drops">wordview.exe</Image>
-        <TargetFilename condition="begin with">c:\perflogs\</TargetFilename>
-        <TargetFilename condition="begin with">c:\users\public\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\debug\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\fonts\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\help\</TargetFilename>
-        <TargetFilename condition="begin with">c:\windows\logs\</TargetFilename>
-        <TargetFilename condition="begin with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">c:\windows\system32\spool\printers\</TargetFilename>
-        <TargetFilename condition="begin with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">c:\windows\system32\spool\servers\</TargetFilename>
-        <TargetFilename condition="contains all">c:\users\;\contacts\</TargetFilename>
-        <TargetFilename condition="contains all">c:\users\;\music\</TargetFilename>
-        <TargetFilename condition="contains all">c:\users\;\pictures\</TargetFilename>
-        <TargetFilename condition="contains all">c:\users\;\videos\</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.7z.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.doc.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.docm.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.docx.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.htm.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.html.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.iso.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.pdf.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.ppt.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.pptx.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.rar.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.rtf.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.txt.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xls.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xlsm.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.xlsx.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1036.007,technique_name=Double File Extension,rule=include_nextron_executable_drops">.zip.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\bamboozledr.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\createprocessasppl.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\entenloader.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_nextron_executable_drops">\evtmutehook.dll</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_nextron_executable_drops">\sharpevtmute.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_nextron_executable_drops">\sysmoneop.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_nextron_executable_drops">\sysmonquiet.exe</TargetFilename>
-        <TargetFilename condition="end with" name="technique_id=T1068,technique_name=Exploitation for Privilege Escalation,rule=include_driver_files">.sys</TargetFilename>
-      </FileExecutableDetected>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <FileCreateTime onmatch="include">
@@ -4011,7 +4100,6 @@
         <!--Microsoft:Windows: Certificate tool can contact outbound | Credit @ion-storm and @FVT [ https://twitter.com/FVT/status/834433734602530817 ] -->
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_native_windows_tools">cscript.exe</Image>
         <!--Microsoft:WindowsScriptingHost: | Credit @Cyb3rOps [ https://gist.github.com/Neo23x0/a4b4af9481e01e749409 ] -->
-        <Image condition="image">java.exe</Image>
         <!--Java: Monitor usage of vulnerable application | Credit @ion-storm -->
         <Image condition="image" name="technique_id=T1218.005,technique_name=Mshta,rule=include_native_windows_tools">mshta.exe</Image>
         <!--Microsoft:Windows: HTML application executes scripts without IE protections | Credit @ion-storm [ https://en.wikipedia.org/wiki/HTML_Application ] -->
@@ -4052,9 +4140,7 @@
         <!--Microsoft:Windows: HTML Help Executable, opens CHM files -->
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_native_windows_tools">infDefaultInstall.exe</Image>
         <!--Microsoft: [ https://github.com/huntresslabs/evading-autoruns ] | Credit @KyleHanslovan -->
-        <Image condition="image">javaw.exe</Image>
         <!--Java: Monitor usage of vulnerable application and init from JAR files -->
-        <Image condition="image">javaws.exe</Image>
         <!--Java: Monitor usage of vulnerable application and init from JAR files -->
         <Image condition="image" name="technique_id=T1543.003,technique_name=Windows Service,rule=include_native_windows_tools">mmc.exe</Image>
         <!--Microsoft:Windows: -->
@@ -4083,13 +4169,6 @@
           <DestinationPort condition="is">445</DestinationPort>
           <ProcessId condition="is not" name="technique_id=T1021.002,technique_name=SMB/Windows Admin Shares,rule=include_outbound_smb_connections">4</ProcessId>
         </Rule>
-        <!--Ports: Proxy-->
-        <DestinationPort condition="is" name="technique_id=T1571,technique_name=Non-Standard Port,rule=include_ports_proxies">1080</DestinationPort>
-        <!--Socks proxy port | Credit @ion-storm-->
-        <DestinationPort condition="is" name="technique_id=T1571,technique_name=Non-Standard Port,rule=include_ports_proxies">3128</DestinationPort>
-        <!--Socks proxy port | Credit @ion-storm-->
-        <DestinationPort condition="is" name="technique_id=T1571,technique_name=Non-Standard Port,rule=include_ports_proxies">8080</DestinationPort>
-        <!--Socks proxy port | Credit @ion-storm-->
         <!--Eventhough DNS is a commmon exfil channel, you should monitor that via some other way, Sysmon is not ideal for that-->
         <DestinationPort condition="is" name="technique_id=T1021,technique_name=Remote Services,rule=include_ports_suspicious">22</DestinationPort>
         <!--SSH protocol-->
@@ -4109,9 +4188,7 @@
         <!--VNC protocol-->
         <DestinationPort condition="is" name="technique_id=T1021,technique_name=Remote Services,rule=include_ports_suspicious">5900</DestinationPort>
         <!--VNC protocol-->
-        <DestinationPort condition="is" name="technique_id=T1021,technique_name=Remote Services,rule=include_ports_suspicious">5985</DestinationPort>
         <!--WinRM protocol-->
-        <DestinationPort condition="is" name="technique_id=T1021,technique_name=Remote Services,rule=include_ports_suspicious">5986</DestinationPort>
         <!--WinRM protocol-->
         <DestinationPort condition="is" name="technique_id=T1087.002,technique_name=Domain Account,rule=include_ports_suspicious">9389</DestinationPort>
         <!--ADWS port-->
@@ -4125,7 +4202,6 @@
           <Image condition="is not">c:\Windows\System32\dsamain.exe</Image>
           <ProcessId condition="is not" name="technique_id=T1557,technique_name=Adversary-in-the-Middle,rule=include_relaying">4</ProcessId>
         </Rule>
-        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">C:\Users</Image>
         <!--Tools downloaded by users can use other processes for networking, but this is a very valuable indicator.-->
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">C:\ProgramData</Image>
         <!--Normally, network communications should be sourced from "Program Files" not from ProgramData, something to look at-->
@@ -4149,11 +4225,9 @@
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">C:\Windows\system32\config\systemprofile\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\htdocs\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\wwwroot\</Image>
-        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\AppData\Local\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\AppData\Local\Temp\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\AppData\Roaming\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">\AppData\LocalLow\</Image>
-        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_sources">C:\Windows\SysWOW64</Image>
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_syncappvpublishingserver">SyncAppvPublishingServer.exe</Image>
         <!--TOR - Frequently used by malware-->
         <Image condition="image" name="technique_id=T1090.003,technique_name=Multi-hop Proxy,rule=include_tor">tor.exe</Image>
@@ -4167,8 +4241,6 @@
         <!--Tor protocol [ http://www.computerworlduk.com/tutorial/security/tor-enterprise-2016-blocking-malware-darknet-use-rogue-nodes-3633907/ ] -->
         <DestinationPort condition="is" name="technique_id=T1571,technique_name=Non-Standard Port,rule=include_tor">9030</DestinationPort>
         <!--Tor protocol [ http://www.computerworlduk.com/tutorial/security/tor-enterprise-2016-blocking-malware-darknet-use-rogue-nodes-3633907/ ] -->
-        <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">5985</DestinationPort>
-        <DestinationPort condition="is" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_windows_remote_management">5986</DestinationPort>
         <DestinationPort condition="is" name="technique_id=T1071.003,technique_name=Mail Protocols,rule=include_nextron_tools_and_paths">143</DestinationPort>
         <Image condition="begin with">\</Image>
         <Image condition="begin with">c:\intel</Image>
@@ -4198,6 +4270,12 @@
         <Image condition="image" name="technique_id=T1055,technique_name=Process Injection,rule=include_nextron_tools_and_paths">winlogon.exe</Image>
         <Image condition="image" name="technique_id=T1202,technique_name=Indirect Command Execution,rule=include_nextron_tools_and_paths">wsl.exe</Image>
         <Image condition="image">wt.exe</Image>
+        <Rule groupRelation="and">
+          <Protocol condition="is">tcp</Protocol>
+          <DestinationPort condition="is any">5985;5986</DestinationPort>
+          <Image condition="is not">C:\Windows\System32\svchost.exe</Image>
+          <Image condition="is not" name="technique_id=T1021.006,technique_name=Windows Remote Management,rule=include_hyperi_winrm">System</Image>
+        </Rule>
       </NetworkConnect>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -4209,7 +4287,6 @@
         <Image condition="image" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_security_process_termination">SecurityHealthService.exe</Image>
         <Image condition="image" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_security_process_termination">Sysmon.exe</Image>
         <Image condition="image" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_security_process_termination">Sysmon64.exe</Image>
-        <Image condition="begin with">C:\Users</Image>
         <!--Process terminations by user binaries-->
         <Image condition="begin with">C:\Temp</Image>
         <!--Process terminations by temp binaries-->
@@ -4251,51 +4328,16 @@
     <RuleGroup groupRelation="or" name="">
       <ImageLoad onmatch="include">
         <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\amsi.dll</ImageLoaded>
-          <Image condition="excludes any" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_amsi_loaded_not_powershell">C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\System32\WindowsPowerShell\v1.0\powershell_ise.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell_ise.exe</Image>
-        </Rule>
-        <Rule groupRelation="and">
           <Image condition="end with">bginfo.exe</Image>
           <ImageLoaded condition="contains any" name="technique_id=T1037.005,technique_name=Startup Items,rule=include_bginfo_abuse">System.ni.dll;System.Core.ni.dll</ImageLoaded>
         </Rule>
         <ImageLoaded condition="end with" name="technique_id=T1197,technique_name=BITS Jobs,rule=include_bitsproxy">bitsproxy.dll</ImageLoaded>
-        <!-- Credit https://redhead0ntherun.medium.com/detecting-net-c-injection-execute-assembly-1894dbb04ff7-->
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\clr.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\clrjit.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\mscoreei.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\mscoree.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\mscoreeis.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\mscorlib.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\mscorlib.ni.dll</ImageLoaded>
-          <Image condition="excludes" name="technique_id=T1055,technique_name=Process Injection,rule=include_dotnet_load">C:\Windows\Microsoft.NET\</Image>
-        </Rule>
         <!--COMMENT:	Can cause high system load, disabled by default.-->
         <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_living_off_the_land">mstask.dll</ImageLoaded>
         <!---Thanks to Carlos Perez-->
         <ImageLoaded condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter,rule=include_macros">wshom.ocx</ImageLoaded>
         <ImageLoaded condition="end with" name="technique_id=T1059,technique_name=Command and Scripting Interpreter,rule=include_macros">\scrrun.dll</ImageLoaded>
         <ImageLoaded condition="end with" name="technique_id=T1059.005,technique_name=Visual Basic,rule=include_macros">\vbscript.dll</ImageLoaded>
-        <ImageLoaded condition="contains any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_minidumpwritedump">dbghelp.dll;dbgcore.dll</ImageLoaded>
-        <!--https://github.com/SigmaHQ/sigma/blob/master/rules/windows/image_load/image_load_dll_dbghelp_dbgcore_susp_load.yml-->
         <!--Detect execution of HTA using the IE Javascript engine to bypass AMSI-->
         <!--Note: Rule placed before Windows Scriptingh to ensure it triggers on this on case any other component is used.-->
         <!---Thanks to Carlos Perez-->
@@ -4359,13 +4401,6 @@
           <Image condition="contains all">C:\Program Files;\Microsoft Office\root\Office</Image>
           <ImageLoaded condition="is" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_office_wmi_load">C:\Windows\SysWOW64\wbem\wbemdisp.dll</ImageLoaded>
         </Rule>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">system.management.automation.ni.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">system.management.automation.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">Microsoft.PowerShell.Commands.Diagnostics.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">Microsoft.PowerShell.Commands.Management.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">Microsoft.PowerShell.Commands.Utility.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">Microsoft.PowerShell.ConsoleHost.dll</ImageLoaded>
-        <ImageLoaded condition="end with" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_powershell">Microsoft.PowerShell.Security.dll</ImageLoaded>
         <ImageLoaded condition="begin with" name="technique_id=T1210,technique_name=Exploitation of Remote Services,rule=include_printer_drivers">C:\Windows\System32\spool\drivers\</ImageLoaded>
         <!--In order to detect PrintNightmare on servers-->
         <ImageLoaded condition="end with" name="technique_id=T1112,technique_name=Modify Registry,rule=include_regsvc">\regsvc.dll</ImageLoaded>
@@ -4373,36 +4408,8 @@
           <Image condition="end with">rundll32.exe</Image>
           <ImageLoaded condition="end with" name="technique_id=T1003.004,technique_name=LSA Secrets,rule=include_rundll32_minidump">\comsvcs.dll</ImageLoaded>
         </Rule>
-        <ImageLoaded condition="end with" name="technique_id=T1053,technique_name=Scheduled Task/Job,rule=include_scheduledtask">\taskschd.dll</ImageLoaded>
         <ImageLoaded condition="end with" name="technique_id=T1218.010,technique_name=Regsvr32,rule=include_squiblydoo">scrobj.dll</ImageLoaded>
         <ImageLoaded condition="end with" name="technique_id=T1218.010,technique_name=Regsvr32,rule=include_squiblydoo">\scrobj.dll</ImageLoaded>
-        <ImageLoaded condition="contains any" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">admin$;c$;\\;\appdata\;\temp\</ImageLoaded>
-        <!-- loaded from network file share -->
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">c:\programdata\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\Media\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\addins\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\system32\config\systemprofile\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\Debug\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\Temp</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\PerfLogs\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\Help\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Intel\Logs\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Temp</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\repair\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\security\</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">C:\Windows\Fonts\</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">Downloads</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">Public</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">Documents</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">Music</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">Video</ImageLoaded>
-        <ImageLoaded condition="begin with" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">file:</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">$Recycle.bin\</ImageLoaded>
-        <ImageLoaded condition="contains" name="technique_id=T1574.001,technique_name=DLL,rule=include_suspicious_location">\Windows\IME\</ImageLoaded>
-        <Rule groupRelation="and">
-          <ImageLoaded condition="end with">\urlmon.dll</ImageLoaded>
-        </Rule>
-        <ImageLoaded condition="end with" name="technique_id=T1047,technique_name=Windows Management Instrumentation,rule=include_wmi">wmiutils.dll</ImageLoaded>
         <Rule groupRelation="and">
           <ImageLoaded condition="end with">\jscript9legacy.dll</ImageLoaded>
           <Image condition="end with" name="technique_id=T1218.005,technique_name=Mshta,rule=include_mshta_jscript9legacy">mshta.exe</Image>
@@ -4410,6 +4417,32 @@
         <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL,rule=include_nextron_dll_hijack">c:\windows\system32\tsmsisrv.dll</ImageLoaded>
         <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL,rule=include_nextron_dll_hijack">c:\windows\system32\tsvipsrv.dll</ImageLoaded>
         <ImageLoaded condition="is" name="technique_id=T1574.001,technique_name=DLL,rule=include_nextron_dll_hijack">c:\windows\system32\wlbsctrl.dll</ImageLoaded>
+        <Rule groupRelation="and">
+          <ImageLoaded condition="contains any">\clr.dll;\mscorwks.dll</ImageLoaded>
+          <Image condition="contains any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_odd_libraries">\mshta.exe;\wscript.exe;\cscript.exe;\regsvr32.exe;\rundll32.exe;\wmic.exe;\notepad.exe;\svchost.exe;\spoolsv.exe;\cmstp.exe</Image>
+        </Rule>
+        <!-- The programs left out are in folders only an administrator can write. -->
+        <Rule groupRelation="and">
+          <ImageLoaded condition="contains any">\System.Management.Automation.dll;\System.Management.Automation.ni.dll</ImageLoaded>
+          <Image condition="excludes any" name="technique_id=T1059.001,technique_name=PowerShell,rule=include_hyperi_odd_libraries">C:\Windows\System32\WindowsPowerShell\v1.0\;C:\Windows\SysWOW64\WindowsPowerShell\v1.0\;C:\Program Files\PowerShell\;C:\Program Files\WindowsApps\Microsoft.PowerShell_;C:\Windows\System32\wsmprovhost.exe;C:\Windows\SysWOW64\wsmprovhost.exe</Image>
+        </Rule>
+        <!-- A share is in no folder list, and WebDAV has the same form. -->
+        <Rule groupRelation="and">
+          <ImageLoaded condition="begin with">\\</ImageLoaded>
+          <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
+        </Rule>
+        <!-- A Python package's modules end in .pyd, 55 of them in one import of pandas. -->
+        <Rule groupRelation="and">
+          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
+          <ImageLoaded condition="not end with">.pyd</ImageLoaded>
+          <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
+        </Rule>
+        <Rule groupRelation="and">
+          <ImageLoaded condition="contains any">\AppData\;\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</ImageLoaded>
+          <ImageLoaded condition="end with">.pyd</ImageLoaded>
+          <ImageLoaded condition="excludes">\site-packages\</ImageLoaded>
+          <SignatureStatus condition="is not" name="technique_id=T1574.001,technique_name=DLL,rule=include_hyperi_odd_libraries">Valid</SignatureStatus>
+        </Rule>
       </ImageLoad>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
@@ -4452,9 +4485,6 @@
 				Encourage you to experiment with this feature yourself.-->
         <!--COMMENT:	You will likely want to set this to a full capture on domain controllers, where no process should be doing raw reads.-->
       </RawAccessRead>
-    </RuleGroup>
-    <RuleGroup groupRelation="or" name="">
-      <DriverLoad onmatch="exclude"/>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">
       <DnsQuery onmatch="include">
@@ -4524,8 +4554,6 @@
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_suspicious_processes">msbuild.exe</Image>
         <Image condition="image" name="technique_id=T1218.009,technique_name=Regsvcs/Regasm,rule=include_suspicious_processes">regsvcs.exe</Image>
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_suspicious_processes">replace.exe</Image>
-        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\Users</Image>
-        <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\ProgramData</Image>
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\Windows\Temp</Image>
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\Temp</Image>
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\PerfLogs\</Image>
@@ -4544,11 +4572,9 @@
         <Image condition="begin with" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\Windows\system32\config\systemprofile\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\htdocs\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\wwwroot\</Image>
-        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\AppData\Local\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\AppData\Local\Temp\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\AppData\Roaming\</Image>
         <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">\AppData\LocalLow\</Image>
-        <Image condition="contains" name="technique_id=T1036,technique_name=Masquerading,rule=include_suspicious_processes">C:\Windows\SysWOW64</Image>
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_suspicious_processes">Mavinject.exe</Image>
         <Image condition="image" name="technique_id=T1197,technique_name=BITS Jobs,rule=include_suspicious_processes">bitsadmin.exe</Image>
         <Image condition="image" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_suspicious_processes">SyncAppvPublishingServer.exe</Image>
@@ -4576,6 +4602,60 @@
         <QueryName condition="is" name="technique_id=T1102,technique_name=Web Service,rule=include_tunnel_and_paste_services">discord.com</QueryName>
         <QueryName condition="is" name="technique_id=T1567,technique_name=Exfiltration Over Web Service,rule=include_tunnel_and_paste_services">file.io</QueryName>
         <QueryName condition="is" name="technique_id=T1567,technique_name=Exfiltration Over Web Service,rule=include_tunnel_and_paste_services">temp.sh</QueryName>
+      </DnsQuery>
+    </RuleGroup>
+    <RuleGroup groupRelation="or" name="">
+      <DriverLoad onmatch="exclude" />
+    </RuleGroup>
+    <RuleGroup groupRelation="or">
+      <FileDeleteDetected onmatch="include" />
+    </RuleGroup>
+    <RuleGroup groupRelation="or">
+      <FileExecutableDetected onmatch="include" />
+    </RuleGroup>
+    <RuleGroup groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <QueryName condition="end with">.arpa.</QueryName>
+        <QueryName condition="end with">.arpa</QueryName>
+        <QueryName condition="end with">.msftncsi.com</QueryName>
+        <QueryName condition="end with">.localmachine</QueryName>
+        <QueryName condition="is">localhost</QueryName>
+        <Image condition="is">C:\Program Files\Windows Defender Advanced Threat Protection\MsSense.exe</Image>
+        <QueryName condition="end with">.digicert.com</QueryName>
+        <QueryName condition="end with">.globalsign.com</QueryName>
+        <QueryName condition="end with">.globalsign.net</QueryName>
+        <QueryName condition="is">msocsp.com</QueryName>
+        <QueryName condition="is">ocsp.msocsp.com</QueryName>
+        <QueryName condition="is">pki.goog</QueryName>
+        <QueryName condition="end with">.pki.goog</QueryName>
+        <QueryName condition="is">ocsp.godaddy.com</QueryName>
+        <QueryName condition="is">amazontrust.com</QueryName>
+        <QueryName condition="end with">.amazontrust.com</QueryName>
+        <QueryName condition="is">ocsp.sectigo.com</QueryName>
+        <QueryName condition="is">pki-goog.l.google.com</QueryName>
+        <QueryName condition="end with">.usertrust.com</QueryName>
+        <QueryName condition="is">ocsp.comodoca.com</QueryName>
+        <QueryName condition="is">ocsp.verisign.com</QueryName>
+        <QueryName condition="is">ocsp.entrust.net</QueryName>
+        <QueryName condition="end with">ocsp.identrust.com</QueryName>
+        <QueryName condition="is">status.rapidssl.com</QueryName>
+        <QueryName condition="is">status.thawte.com</QueryName>
+        <QueryName condition="is">ocsp.int-x3.letsencrypt.org</QueryName>
+        <QueryName condition="is">subca.ocsp-certum.com</QueryName>
+        <QueryName condition="is">cscasha2.ocsp-certum.com</QueryName>
+        <QueryName condition="is">crl.verisign.com</QueryName>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Program Files\SentinelOne\Sentinel Agent</Image>
+          <Image condition="end with">\SentinelAgent.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="begin with">C:\Windows\SystemApps\Microsoft.Windows.Search</Image>
+          <Image condition="end with">\SearchApp.exe</Image>
+        </Rule>
+        <Rule groupRelation="and">
+          <Image condition="is any">C:\Program Files\Google\Chrome\Application\chrome.exe;C:\Program Files (x86)\Google\Chrome\Application\chrome.exe;C:\Program Files\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Mozilla Firefox\firefox.exe;C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe;C:\Program Files\Microsoft\Edge\Application\msedge.exe</Image>
+          <QueryName condition="excludes any">.ngrok.io;.ngrok-free.app;.trycloudflare.com;.serveo.net;.localhost.run;.duckdns.org;.no-ip.com;.ddns.net;.hopto.org;.dynu.com;pastebin.com;paste.ee;transfer.sh;api.telegram.org;cdn.discordapp.com;discord.com;file.io;temp.sh</QueryName>
+        </Rule>
       </DnsQuery>
     </RuleGroup>
   </EventFiltering>

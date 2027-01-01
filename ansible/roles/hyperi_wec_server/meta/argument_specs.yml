@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main: &spec
+    short_description: Sets up or removes a Windows event collector's subscriptions
+    options:
+      hyperi_wec_server_state:
+        description: Present to set the collector up, absent to remove its HyperI subscriptions.
+        choices: [present, absent]
+        default: present
+      hyperi_wec_server_profiles:
+        description: What every host sends, a level and tls-check. Empty takes hyperi_profiles_all.
+        type: raw
+        default: []
+      hyperi_wec_server_profile_groups:
+        description: The AD group, or a list of them, that sends a profile besides. no-sysmon is for hosts without Sysmon.
+        type: dict
+        default: {}
+      hyperi_wec_server_delivery_mode:
+        description: Split sends urgent events every 5 minutes and the rest every 2 hours, MinLatency all within 30 seconds, Normal every 15 minutes.
+        choices: [Split, MinLatency, Normal]
+        default: Split
+      hyperi_wec_server_content_format:
+        description: RenderedText has each event's message. Events is about 60% of the size and has none.
+        choices: [RenderedText, Events]
+        default: RenderedText
+      hyperi_wec_server_log_size_gb:
+        description: The most the ForwardedEvents log may hold.
+        type: int
+        default: 4
+      hyperi_wec_server_read_existing_events:
+        description: Has each host send the events it already holds too.
+        type: bool
+        default: false
+      hyperi_wec_server_dest:
+        description: Where the installer goes. A folder for this role alone, as a removal empties it. Only administrators can write under Program Files.
+        default: 'C:\Program Files\HyperI\WecServer'
+      hyperi_ad_groups:
+        description: The AD group of each inventory group's hosts in windows. Those of webservers send what hyperi_profiles_webservers names.
+        type: dict
+        default: {}
+      hyperi_script_blocks:
+        description: >-
+          true sends the text of every PowerShell script, which can hold a password. Empty sends it from
+          high, jump, sshd and rd-gateway. false leaves the scripts Windows warns of.
+        type: raw
+        default: ""
+      hyperi_noise_filter:
+        description: Has hosts leave out the events the shared rules call noise.
+        type: bool
+        default: true
+      hyperi_noise_filter_except:
+        description: The ids of the noise rules to leave out of the filter.
+        type: list
+        elements: str
+        default: []
+      hyperi_leave_out:
+        description: Profiles and services to leave out, whichever group brings them.
+        type: raw
+        default: []
+  check: *spec

@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  author: HyperI
+  company: HYPERI PTY LIMITED
+  description: Sets up Sysmon and the hourly TLS check on Windows hosts
+  license: Apache-2.0
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [windows, sysmon, security, logging]
+dependencies: []

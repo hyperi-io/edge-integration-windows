@@ -8,6 +8,7 @@ on:
       - "sysmon/**"
       - "wef/**"
       - "tls/**"
+      - "ansible/**.ps1"
       - "test/**.ps1"
       - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
@@ -74,6 +75,13 @@ jobs:
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
+      # Sysmon 15.31's service can crash while it stops, and Windows then can't delete it before a restart.
+      - name: List Sysmon's crashes
+        if: ${{ failure() && matrix.suite == 'Sysmon' }}
+        run: |
+          foreach ($filter in @{ LogName = 'Application'; Id = 1000, 1001 }, @{ LogName = 'System'; Id = 7031, 7034 }) {
+              Get-WinEvent -FilterHashtable $filter -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Sysmon' } | Format-List TimeCreated, Id, Message
+          }
 
   # On demand: gh workflow run windows.yml --ref <branch>. A shared runner
   # gives indicative figures only.

@@ -1,7 +1,8 @@
 name: release
 
 # semantic-release releases fix:/feat: merges to main, commits CHANGELOG.md
-# back as the org GitHub App, and the zip is attached to the release.
+# back as the org GitHub App, and the zip and the Ansible collection are attached
+# to the release.
 
 on:
   push:
@@ -31,10 +32,22 @@ jobs:
         with:
           node-version: ">=26.13 <27"
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       # Runs before the App token exists.
       # no-npm replaces the npm publishing plugin, which this repo doesn't use.
       - name: Install semantic-release
         run: npm ci --prefix .github/release --ignore-scripts
+
+      - name: Install ansible-galaxy
+        run: uv sync --project test --locked --group ansible
+
+      # A build that fails after the tag would leave a release with no files.
+      - name: Check that the zip and the collection build
+        run: |
+          ./build-zip.sh
+          uv run --project test --no-sync python test/collection_build.py
+          rm ./*.zip ./hyperi-windows-*.tar.gz
 
       - name: App token
         id: bot
@@ -56,16 +69,24 @@ jobs:
         run: .github/release/node_modules/.bin/semantic-release
 
       # A release leaves its tag on HEAD. No tag means nothing was released.
-      - name: Attach the zip and its checksum
+      - name: Attach the zip, the collection and their checksums
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
+          git fetch --quiet origin main
           tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+          # A re-run starts from the commit before the release's own, which is main's newest unless something has merged since.
+          if [[ -z "${tag}" && "$(git rev-parse FETCH_HEAD^)" == "${GITHUB_SHA}" ]]; then
+            tag="$(git describe --tags --exact-match FETCH_HEAD 2>/dev/null || true)"
+          fi
           if [[ -z "${tag}" ]]; then
             echo "No release on this push."
             exit 0
           fi
+          git checkout --quiet "${tag}"
           ./build-zip.sh
-          zip="edge-integration-windows-${tag}.zip"
-          sha256sum "${zip}" > "${zip}.sha256"
-          gh release upload "${tag}" "${zip}" "${zip}.sha256" --clobber
+          env -u GH_TOKEN uv run --project test --no-sync python test/collection_build.py
+          for file in "edge-integration-windows-${tag}.zip" "hyperi-windows-${tag#v}.tar.gz"; do
+            sha256sum "${file}" > "${file}.sha256"
+            gh release upload "${tag}" "${file}" "${file}.sha256" --clobber
+          done

@@ -35,6 +35,28 @@ def tracked() -> list[Path]:
     return [ROOT / name for name in listing.split("\0") if name]
 
 
+def unreadable(line: str) -> bool:
+    """Return whether Windows PowerShell 5.1 can't read a line.
+
+    It counts the brackets of a pattern in "$([regex]...)" as its own.
+    """
+    inside = re.search(r'"[^"\']*\$\(\[regex\](.*)', line)
+    texts = re.findall(r"'([^']*)'", inside[1]) if inside else []
+    return any(text.count("(") != text.count(")") for text in texts)
+
+
+def test_windows_powershell_can_read_each_script() -> None:
+    assert unreadable("\"$url $([regex]::Match($shown, 'D:\\([^ ]*').Value)\"")
+    found = [
+        f"{path.relative_to(ROOT)}:{number}"
+        for path in tracked()
+        if path.suffix == ".ps1"
+        for number, line in enumerate(path.read_text("utf-8-sig").splitlines(), 1)
+        if unreadable(line)
+    ]
+    assert found == [], "assign the match to a variable first"
+
+
 def test_no_windows_binary_is_tracked() -> None:
     files = tracked()
     assert files, "git lists no tracked files"
@@ -54,16 +76,20 @@ def test_no_windows_binary_is_tracked() -> None:
         ("shared/compliance", "export-ignore", "unspecified"),
         ("shared/compliance/compliance.json", "export-ignore", "unspecified"),
         ("shared/attack/attack.json", "linguist-generated", "set"),
-        ("sysmon/dns/hyperi-dns-full.xml", "linguist-generated", "set"),
+        ("sysmon/overlays/low/hyperi-overlay-web.xml", "linguist-generated", "set"),
         ("sysmon/attack.csv", "linguist-generated", "unspecified"),
         ("wef/hyperi-wef-attack.csv", "linguist-generated", "set"),
         ("wef/hyperi-wef-medium.xml", "linguist-generated", "set"),
         ("shared/attack/LICENSE-MITRE.txt", "export-ignore", "unspecified"),
         ("shared/compliance/cases", "export-ignore", "set"),
         ("shared/compliance/examples", "export-ignore", "set"),
+        ("ansible/roles", "export-ignore", "unspecified"),
+        ("ansible/shared/names.json", "export-ignore", "unspecified"),
+        ("LICENSES", "export-ignore", "unspecified"),
         ("shared/rules", "export-ignore", "set"),
         ("shared/scripts", "export-ignore", "set"),
         ("scripts", "export-ignore", "set"),
+        ("settings-own.json", "export-ignore", "set"),
         ("test", "export-ignore", "set"),
     ],
 )

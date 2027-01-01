@@ -34,18 +34,14 @@ $Tabs = @(
         Title  = 'Windows collector'
         Script = 'Install-HyperiWecServer.ps1'
         Modes  = @('Windows')
-        Intro  = 'Configures the ticked servers over WinRM, or this computer when none is ticked. Needs administrator rights on each.'
+        Intro  = 'Configures these servers over WinRM, or this computer when you name none. Needs administrator rights on each.'
         Fields = @(
             @{ Name = 'ComputerName'; Kind = 'Servers'; Label = 'Collectors'; Hint = 'Tick servers, or type more names separated by commas' }
-            @{ Name = 'Level'; Kind = 'Choice'; Label = 'Event level'; Default = 'medium'
-                Options = [ordered]@{ low = 'Low'; medium = 'Medium'; high = 'High' }
-            }
+            @{ Name = 'Profiles'; Kind = 'Text'; Label = 'Every host sends'; Default = 'medium'; Hint = 'low, medium or high, and tls-check for the hourly TLS check''s results' }
+            @{ Name = 'ProfileGroups'; Kind = 'Text'; Label = 'AD groups that send more'; Hint = 'iis=CORP\Web servers, mssql=CORP\SQL servers, no-sysmon=CORP\Kiosks' }
+            @{ Name = 'LeaveOut'; Kind = 'Text'; Label = 'Leave out'; Hint = 'ad-ds or dns-server, which domain controllers get by themselves' }
             @{ Name = 'LogSizeGB'; Kind = 'Number'; Label = 'ForwardedEvents log size (GB)'; Default = 4; Minimum = 1; Maximum = 1024 }
             @{ Name = 'ReadExistingEvents'; Kind = 'Switch'; Label = 'Hosts also send the matching events they already hold' }
-            @{ Name = 'DnsServerGroup'; Kind = 'Text'; Label = 'DNS server group'; Hint = 'DNS servers that are not domain controllers' }
-            @{ Name = 'WebServerGroup'; Kind = 'Text'; Label = 'IIS server group' }
-            @{ Name = 'SqlServerGroup'; Kind = 'Text'; Label = 'SQL Server group' }
-            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Collect the hourly TLS check''s results' }
         )
     }
     @{
@@ -64,14 +60,14 @@ $Tabs = @(
         Title  = 'Group policy'
         Script = 'New-HyperiWefGpo.ps1'
         Modes  = @('Windows', 'Linux')
-        Intro  = 'Creates the audit policy and WEF client GPOs in {domain}, and the TLS check GPO if you tick it, unlinked. Linking them is your change-board step.'
+        Intro  = 'Creates the group policies in {domain}, unlinked. Linking them is your change-board step.'
         Fields = @(
             @{ Name = 'SubscriptionManager'; Kind = 'Manager'; Label = 'Collector'; Required = $true }
             @{ Name = 'Prefix'; Kind = 'Text'; Label = 'GPO name prefix'; Default = 'HyperI' }
+            @{ Name = 'Profiles'; Kind = 'Text'; Label = 'Profiles'; Default = 'medium'; Hint = 'high also records PowerShell scripts, tls-check reports TLS settings hourly, compliance audits what CIS asks for' }
             @{ Name = 'AuditReplication'; Kind = 'Switch'; Label = 'Audit replication rights on the domain at once, for DCSync' }
             @{ Name = 'AuditDirectoryChanges'; Kind = 'Switch'; Label = 'Audit user, group, computer and DNS record changes in AD at once (5136-5141)' }
             @{ Name = 'DomainControllerReaders'; Kind = 'Switch'; Label = 'Let domain controllers forward: add NETWORK SERVICE to the domain''s Event Log Readers' }
-            @{ Name = 'TlsCheck'; Kind = 'Switch'; Label = 'Add a third GPO that reports each host''s TLS settings hourly' }
             @{ Name = 'SkipPreflight'; Kind = 'Switch'; Label = 'Skip the pre-flight checks, to stage before the collector is reachable' }
         )
     }
@@ -414,12 +410,12 @@ function Get-DomainTarget {
 }
 
 function Get-DeployedGpo {
-    # GPOs already named like ours, so the Group policy tab can say so before New-HyperiWefGpo.ps1 refuses to overwrite them.
+    # GPOs already named like ours, so the Group policy tab says what a run does to them.
     param([string]$Prefix)
     try {
         Import-Module GroupPolicy -ErrorAction Stop
         $found = @(Get-GPO -All -ErrorAction Stop | Where-Object { $_.DisplayName -in "$Prefix audit policy", "$Prefix WEF client", "$Prefix TLS check" } | ForEach-Object { $_.DisplayName })
-        if ($found) { return "Already in AD: $($found -join ', '). The script stops rather than overwrite one it was asked to create." }
+        if ($found) { return "Already in AD: $($found -join ', '). A run updates one that isn't linked. It stops where a linked one would change, or somebody else made or edited one." }
         return "No $Prefix GPOs in AD yet."
     }
     catch { return '' }
@@ -531,7 +527,7 @@ $output.DetectUrls = $false
 $output.BackColor = [Drawing.Color]::White
 $output.Font = New-Object Drawing.Font('Consolas', 9)
 $output.Dock = 'Bottom'
-$output.Height = 170
+$output.Height = 150
 
 $outputLabel = New-Object Windows.Forms.Label
 $outputLabel.Text = 'Output'

@@ -23,6 +23,7 @@
 /PSScriptAnalyzerSettings.psd1 export-ignore
 /.ansible-lint   export-ignore
 /.hyperi-classification export-ignore
+/settings-own.json export-ignore
 
 # git archive writes the release's version into the script.
 /tls/Invoke-HyperiTlsCheck.ps1 export-subst
@@ -34,5 +35,6 @@
 /wef/hyperi-wef-*.xml linguist-generated
 /wef/hyperi-wef-attack.csv linguist-generated
 /sysmon/hyperi-sysmon-*.xml linguist-generated
-/sysmon/dns/** linguist-generated
+/sysmon/hyperi-profiles.json linguist-generated
+/wef/hyperi-profiles.json linguist-generated
 /sysmon/overlays/** linguist-generated

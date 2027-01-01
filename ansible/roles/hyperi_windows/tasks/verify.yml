@@ -1,0 +1,41 @@
+---
+- name: Check that Sysmon runs
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $Ansible.Changed = $false
+      if (-not (Get-Service -Name 'Sysmon*' | Where-Object { $_.Status -eq 'Running' })) { throw 'Sysmon is installed and its service is not running.' }
+  when: hyperi_windows_sysmon | bool
+
+- name: Check that the host forwards its events
+  when: hyperi_windows_check_forwarding | bool
+  block:
+    - name: Copy the forwarding check
+      ansible.windows.win_copy:
+        src: "{{ hyperi_windows_files }}/wef/Test-HyperiWefSetup.ps1"
+        dest: "{{ hyperi_windows_dest }}\\wef\\"
+
+    - name: Check the group policies and the last contact with each collector
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param([string]$Path, [string]$Prefix)
+          $Ansible.Changed = $false
+          $checks = @(& $Path -Stage Host -Prefix $Prefix)
+          $Ansible.Result = @($checks | ForEach-Object { "$($_.Result) $($_.Check): $($_.Detail)" })
+          # A host that has reached its collector and has no subscription sends nothing.
+          $failed = @($checks | Where-Object { $_.Result -eq 'Fail' -or $_.Check -eq 'Subscription' } | ForEach-Object { "$($_.Check): $($_.Detail)" })
+          if ($failed) { throw ($failed -join "`n") }
+        parameters:
+          Path: "{{ hyperi_windows_dest }}\\wef\\Test-HyperiWefSetup.ps1"
+          Prefix: "{{ hyperi_wef_gpo_prefix | default('HyperI') }}"
+      register: hyperi_windows_checked
+
+    - name: Say what the forwarding check warns of
+      ansible.builtin.debug:
+        msg: "{{ item }}"
+      loop: "{{ hyperi_windows_checked.result | default([], true) | select('match', 'Warn ') | list }}"
+
+- name: Run your own arrival check
+  ansible.builtin.include_tasks: "{{ hyperi_windows_arrival_check }}"
+  when: hyperi_windows_arrival_check != ''

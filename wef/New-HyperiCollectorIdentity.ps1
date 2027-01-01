@@ -48,9 +48,10 @@ With -Rotate, set the password in -PasswordFile on the account.
 Check a password's account, its names and whether every domain controller has
 the same password. It says when the one before it can go, and changes nothing.
 
-.PARAMETER Remove
-Delete a password's account, after asking. It has to have no names but
--CollectorFqdn's, no groups and no delegation.
+.PARAMETER Uninstall
+Delete the account, after asking. It has to have no names but -CollectorFqdn's,
+no groups and no delegation. The keytab or password on the collector is the
+collector's to delete.
 
 .EXAMPLE
 .\New-HyperiCollectorIdentity.ps1 -CollectorFqdn wec.example.com -KeytabPath .\hosts-wec.keytab
@@ -99,13 +100,13 @@ param(
     [switch]$Check,
 
     [Parameter(Mandatory, ParameterSetName = 'Remove')]
-    [switch]$Remove
+    [switch]$Uninstall
 )
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
 
-# How -Rotate, -Check and -Remove know an account is this script's. The name it was made with follows.
+# How -Rotate, -Check and -Uninstall know an account is this script's. The name it was made with follows.
 $Mark = 'Signs Windows hosts in to an event collector. Made by New-HyperiCollectorIdentity.ps1 as '
 # The same for a keytab's account. The collector's name follows.
 $KeytabMark = 'Kerberos identity of the event collector '
@@ -244,9 +245,11 @@ function Assert-FreeName {
 }
 
 function Get-OwnAccount {
+    param([switch]$OrKeytab)
     $found = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties $AccountProperties
     if (-not $found) { throw "There is no account named $AccountName." }
-    if (-not "$($found.Description)".StartsWith($Mark)) { throw "$AccountName wasn't made by this script with -PasswordFile, going by its description, so it is left alone." }
+    if ($OrKeytab -and "$($found.Description)".StartsWith($KeytabMark)) { return $found }
+    if (-not "$($found.Description)".StartsWith($Mark)) { throw "$AccountName wasn't made by this script$(if (-not $OrKeytab) { ' with -PasswordFile' }), going by its description, so it is left alone." }
     return $found
 }
 
@@ -406,8 +409,11 @@ $httpSpns = @($CollectorFqdn | Where-Object { $_ } | ForEach-Object { "http/$_" 
 if ($PSCmdlet.ParameterSetName -eq 'Check') { return Test-Identity -Name $CollectorFqdn }
 
 if ($PSCmdlet.ParameterSetName -eq 'Remove') {
-    $account = Get-OwnAccount
-    $keep = @($account.servicePrincipalName | Where-Object { $_ -and $_ -notin $httpSpns }) + @(Get-Right -Account $account)
+    if (-not $Uninstall) { throw '-Uninstall:$false asks for nothing. Leave it out to make an account.' }
+    $account = Get-OwnAccount -OrKeytab
+    # ktpass gives a keytab's account the host/ name too.
+    $served = $httpSpns + @(if ("$($account.Description)".StartsWith($KeytabMark)) { $CollectorFqdn | ForEach-Object { "host/$_" } })
+    $keep = @($account.servicePrincipalName | Where-Object { $_ -and $_ -notin $served }) + @(Get-Right -Account $account)
     if ($keep) { throw "$AccountName also has $($keep -join ', '), so something else may use it. Take those off first, or name every collector it serves with -CollectorFqdn." }
     if (-not $PSCmdlet.ShouldProcess($account.DistinguishedName, 'Delete the account')) { return }
     if (-not $PSBoundParameters.ContainsKey('Confirm') -and $ConfirmPreference -ne 'None' -and -not $PSCmdlet.ShouldContinue("Delete $($account.DistinguishedName)? Hosts can't sign in to $($httpSpns -join ', ') after that.", 'Delete the account')) { return }
@@ -439,7 +445,7 @@ foreach ($fqdn in $CollectorFqdn) {
 
 if ($PSCmdlet.ParameterSetName -eq 'Password') {
     $account = Get-ADUser -Server $server -Filter "sAMAccountName -eq '$AccountName'" -Properties Description
-    if ($account -and "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName has a keytab. To move its collector to a password, delete the account with Remove-ADUser $AccountName, then run this again. Hosts can't sign in until the collector has the password." }
+    if ($account -and "$($account.Description)".StartsWith($KeytabMark)) { throw "$AccountName has a keytab. To move its collector to a password, delete the account with -Uninstall, then run this again. Hosts can't sign in until the collector has the password." }
     if ($account) { throw "$AccountName exists. Change its password with -Rotate, or name another with -AccountName." }
     Assert-FreeName -Spn $httpSpns
     foreach ($fqdn in $CollectorFqdn) {

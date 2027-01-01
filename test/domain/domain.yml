@@ -1,0 +1,39 @@
+---
+- name: Make a domain
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Install the domain controller role
+      ansible.windows.win_feature:
+        name: [AD-Domain-Services, GPMC]
+        include_management_tools: true
+
+    - name: Make this host the first domain controller
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param([string]$Password)
+          if ((Get-CimInstance -ClassName Win32_ComputerSystem).DomainRole -ge 4) { $Ansible.Changed = $false; return }
+          $secure = ConvertTo-SecureString -String $Password -AsPlainText -Force
+          Install-ADDSForest -DomainName corp.example.com -DomainNetbiosName CORP -SafeModeAdministratorPassword $secure -InstallDns -NoRebootOnCompletion -Force
+        parameters:
+          Password: "{{ ansible_become_password }}"
+      register: domain_made
+      no_log: true
+
+    - name: Restart into the domain
+      ansible.windows.win_reboot:
+        reboot_timeout: 1200
+      when: domain_made is changed
+
+    - name: Wait for the directory and SYSVOL
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          while ($true) {
+              try { $domain = Get-ADDomain -ErrorAction Stop; if (Test-Path "\\$($domain.DNSRoot)\SYSVOL\$($domain.DNSRoot)\Policies") { break } } catch { Write-Verbose "$_" }
+              if ((Get-Date) -gt $deadline) { throw 'No directory after 10 minutes' }
+              Start-Sleep -Seconds 5
+          }
+          Add-DnsServerForwarder -IPAddress 1.1.1.1 -WarningAction SilentlyContinue

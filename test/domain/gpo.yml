@@ -1,0 +1,38 @@
+---
+- name: Test the group policies
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Copy the scripts
+      ansible.windows.win_copy:
+        src: "{{ playbook_dir }}/../../{{ item }}"
+        dest: C:\repo\
+      loop: [wef, tls, shared]
+
+    - name: Copy the tests
+      ansible.windows.win_copy:
+        src: "{{ item }}"
+        dest: C:\repo\
+      loop: [Test-Group.ps1, Test-Gpo.ps1]
+
+    - name: Make an AD group, fill it and compare it
+      ansible.windows.win_powershell:
+        error_action: stop
+        path: C:\repo\Test-Group.ps1
+        remote_src: true
+      register: domain_group_tested
+
+    - name: Show each check of the group
+      ansible.builtin.debug:
+        var: domain_group_tested.output
+
+    - name: Create, run again, change, link, update and remove
+      ansible.windows.win_powershell:
+        error_action: stop
+        path: C:\repo\Test-Gpo.ps1
+        remote_src: true
+      register: domain_tested
+
+    - name: Show each check
+      ansible.builtin.debug:
+        var: domain_tested.output

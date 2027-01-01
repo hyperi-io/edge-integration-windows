@@ -1,0 +1,20 @@
+<Sysmon schemaversion="4.50">
+  <!-- Remote support tools, tunnels and sync tools, by file name and by the product name in the file, which a renamed copy keeps. Help desks and backups run them too. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <!-- Browser tests start a browser this way as well. -->
+        <CommandLine condition="contains" name="technique_id=T1539,technique_name=Steal Web Session Cookie">--remote-debugging-p</CommandLine>
+        <!-- PuTTY's terminal and its tunnel program have the same product name. -->
+        <OriginalFileName condition="is" name="technique_id=T1572,technique_name=Protocol Tunneling">Plink</OriginalFileName>
+        <Product condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage">Rclone;MEGAsync;WinSCP;AzCopy</Product>
+        <Image condition="contains any" name="technique_id=T1567.002,technique_name=Exfiltration to Cloud Storage">\rclone.exe;\megasync.exe;\restic.exe;\restic_;\azcopy.exe;\winscp.exe;\winscp.com;\croc.exe</Image>
+        <!-- ligolo-ng's own program is agent.exe, so its folder counts. -->
+        <Product condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling">cloudflared;ngrok;Tailscale</Product>
+        <Image condition="contains any" name="technique_id=T1572,technique_name=Protocol Tunneling">\cloudflared.exe;\cloudflared-windows;\ngrok.exe;\chisel.exe;\chisel_;\frpc.exe;\frps.exe;\ligolo;\tailscale.exe;\tailscaled.exe;\gost.exe;\devtunnel.exe;\plink.exe;\zrok.exe</Image>
+        <Product condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software">AnyDesk;ScreenConnect;TeamViewer;Quick Assist;RustDesk;MeshCentral;AteraAgent;Splashtop;LogMeIn;Supremo</Product>
+        <Image condition="contains any" name="technique_id=T1219.002,technique_name=Remote Desktop Software">\AnyDesk.exe;\AnyDesk-;\ScreenConnect.;\TeamViewer.exe;\TeamViewer_;\QuickAssist.exe;\rustdesk.exe;\rustdesk-;\MeshAgent.exe;\AteraAgent.exe;\SRServer.exe;\tacticalrmm.exe;\RemotePCHost.exe;\LogMeIn.exe;\LogMeInRescue;\Supremo.exe;\SupremoService.exe;\BASupSrvc</Image>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

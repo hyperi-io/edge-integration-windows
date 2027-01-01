@@ -1,0 +1,89 @@
+---
+- name: Copy the Sysmon installer and its rules
+  ansible.windows.win_copy:
+    # A folder goes as one zip, where each file by itself takes several connections.
+    src: "{{ hyperi_windows_files }}/sysmon/{{ 'Install-HyperiSysmon.ps1' if hyperi_windows_absent | bool else '' }}"
+    dest: "{{ hyperi_windows_dest }}\\sysmon\\"
+  register: hyperi_windows_copied
+  changed_when: not hyperi_windows_absent | bool and hyperi_windows_copied is changed
+
+- name: Note where the host's Sysmon comes from
+  ansible.builtin.set_fact:
+    hyperi_windows_sysmon_url: >-
+      {{ hyperi_windows_sysmon_source if not hyperi_windows_absent | bool and not hyperi_windows_use_built_in | bool
+         and hyperi_windows_sysmon_source is match('https://') else '' }}
+
+- name: Download each Sysmon once, for every host
+  ansible.builtin.get_url:
+    url: "{{ item }}"
+    dest: "{{ hyperi_windows_sysmon_zips }}{{ item | hash('sha256') }}.zip"
+    mode: "0644"
+    force: true
+  # Once for the whole run and not each batch, so the first host proves the Sysmon the others get.
+  loop: >-
+    {{ ansible_play_batch | map('extract', hostvars, 'hyperi_windows_sysmon_url') | select('defined') | select | unique
+       | difference(hostvars.localhost.hyperi_windows_sysmon_have | default([])) }}
+  delegate_to: localhost
+  run_once: true
+  # A preview compares with it, and it is no change to a host.
+  check_mode: false
+  changed_when: false
+  vars:
+    ansible_connection: local
+    ansible_shell_type: sh
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+- name: Note which are there
+  ansible.builtin.set_fact:
+    hyperi_windows_sysmon_have: >-
+      {{ hostvars.localhost.hyperi_windows_sysmon_have | default([])
+         | union(ansible_play_batch | map('extract', hostvars, 'hyperi_windows_sysmon_url') | select('defined') | select) }}
+  delegate_to: localhost
+  delegate_facts: true
+  run_once: true
+
+- name: Copy Sysmon
+  ansible.windows.win_copy:
+    src: "{{ hyperi_windows_sysmon_zips }}{{ hyperi_windows_sysmon_url | hash('sha256') }}.zip"
+    dest: "{{ hyperi_windows_dest }}\\sysmon\\Sysmon.zip"
+  register: hyperi_windows_zip_copied
+  when: hyperi_windows_sysmon_url | length > 0
+
+- name: Install, update or uninstall Sysmon
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ hyperi_windows_run }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}\\sysmon\\Install-HyperiSysmon.ps1"
+      # A removal takes any Sysmon off, whoever installed it.
+      Mark: ['HKLM:\SOFTWARE\HyperI\Sysmon', 'HKLM:\SYSTEM\CurrentControlSet\Services\Sysmon*']
+      Stale: "{{ hyperi_windows_copied is changed or hyperi_windows_zip_copied is changed }}"
+      Settings: "{{ {'Uninstall': true} if hyperi_windows_absent | bool else hyperi_windows_sysmon_settings }}"
+  vars:
+    hyperi_windows_sysmon_settings:
+      Profiles: "{{ hyperi_joined.profiles }}"
+      LeaveOut: "{{ hyperi_joined.leave_out }}"
+      AttackLabels: "{{ hyperi_attack_labels | bool | string | lower }}"
+      SysmonSource: "{{ hyperi_windows_dest ~ '\\sysmon\\Sysmon.zip' if hyperi_windows_sysmon_url else hyperi_windows_sysmon_source }}"
+      UseBuiltIn: "{{ hyperi_windows_use_built_in | bool }}"
+      AcceptEula: true
+  register: hyperi_windows_ran
+  changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
+
+- name: Say what the installer warns of
+  ansible.builtin.debug:
+    msg: "{{ item }}"
+  loop: "{{ hyperi_windows_ran.result | default([], true) | select('string') | list }}"
+
+- name: Say which events stay
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} keeps Sysmon's events in {{ hyperi_windows_kept }}"
+  when: hyperi_windows_kept | length > 0
+
+- name: Say when a restart is due
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} has to restart before Windows' built-in Sysmon logs."
+  when: >-
+    hyperi_windows_ran.result | default([], true) | select('mapping') | selectattr('RestartNeeded', 'defined')
+    | selectattr('RestartNeeded') | length > 0

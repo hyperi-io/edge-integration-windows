@@ -330,6 +330,11 @@ Describe 'a run' {
         $script:Scheduler = New-Object -ComObject Schedule.Service
         $script:Scheduler.Connect()
 
+        function Get-Refresh {
+            # The policy refreshes gpupdate asked for since a time.
+            param([datetime]$Since)
+            return @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-GroupPolicy/Operational'; Id = 4004; StartTime = $Since } -ErrorAction SilentlyContinue)
+        }
         function Get-NewEvent {
             # The events after a record number, oldest first.
             param([long]$After)
@@ -398,12 +403,14 @@ Describe 'a run' {
     }
 
     AfterAll {
-        $removed = & $script:Installer -Uninstall -WarningVariable warned
+        $removed = & $script:Installer -Uninstall -Purge -WarningVariable warned
         # Windows holds the account's user folder until a restart, which a test can't do.
         $folderLeft = Test-Path -LiteralPath "$env:SystemRoot\ServiceProfiles\HyperITlsCheck"
         if ($folderLeft -and "$warned" -notlike '*HyperITlsCheck stays until you run this again after a restart*') { throw 'Uninstall left a user folder and did not say so' }
+        $fileLeft = Test-Path -LiteralPath "$env:SystemRoot\System32\winevt\Logs\$($script:Log).evtx"
+        if ($fileLeft -and "$warned" -notlike "*$($script:Log).evtx stays until you run this again after a restart*") { throw 'Uninstall left the log file and did not say so' }
         $left = @($script:Folder, "HKLM:\$StateKey", "$([Environment]::SystemDirectory)\Tasks\HyperI\TlsCheck", 'HKLM:\SYSTEM\CurrentControlSet\Services\HyperITlsCheck' | Where-Object { Test-Path -LiteralPath $_ })
-        if ($removed.Action -ne 'Uninstalled' -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
+        if ($removed.Action -ne 'Uninstalled' -or $removed.Kept -or $left -or [Diagnostics.EventLog]::Exists($script:Log)) { throw "Uninstall left $left" }
     }
 
     It 'installs once, and changes nothing the second time' {
@@ -426,8 +433,8 @@ Describe 'a run' {
     }
 
     It 'refuses <What>' -TestCases @(
-        @{ What = 'a profile name it does not have'; Given = @{ ProfileName = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
-        @{ What = 'a profile in the wrong case'; Given = @{ ProfileName = 'CNSA2' }; Said = 'No built-in profile is named CNSA2*' }
+        @{ What = 'a profile name it does not have'; Given = @{ TlsCheckProfile = 'cnsa-2' }; Said = 'No built-in profile is named cnsa-2*' }
+        @{ What = 'a profile in the wrong case'; Given = @{ TlsCheckProfile = 'CNSA2' }; Said = 'No built-in profile is named CNSA2*' }
     ) {
         { & $script:Installer @Given } | Should -Throw $Said
         (& $script:Installer).Changed | Should -Be 'task'
@@ -491,10 +498,13 @@ Describe 'a run' {
     It 'puts right a log that others can write to' {
         $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
         $ours = $log.SecurityDescriptor
+        $first = (Get-NewEvent -After 0)[0].RecordId
         $log.SecurityDescriptor = "$ours(A;;0x3;;;IU)"
         $log.SaveChanges()
         (& $script:Installer).Changed | Should -Contain "$($script:Log) log"
         (Get-WinEvent -ListLog $script:Log).SecurityDescriptor | Should -BeExactly $ours
+        # It has saved results, so its records stay.
+        (Get-NewEvent -After 0)[0].RecordId | Should -Be $first
         Disable-Schedule
     }
 
@@ -703,13 +713,17 @@ Describe 'a run' {
         $own = Join-Path $TestDrive 'ours.json'
         [IO.File]::WriteAllText($own, '{"schema":1,"name":"ours","version":"7","extends":"cnsa2"}')
         $after = @(Get-NewEvent -After 0)[-1].RecordId
-        $changed = & $script:Installer -ProfilePath $own -IntervalMinutes 30
+        $changed = & $script:Installer -TlsCheckProfilePath $own -IntervalMinutes 30
         $changed.Action | Should -BeExactly 'Updated'
         $changed.Changed | Should -Be 'profile.json', 'task'
         $summary = (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]
         $summary['profile']['name'], $summary['report']['interval_secs'] | Should -Be 'ours', 1800
+        $strict = & $script:Installer -TlsCheckProfile cnsa2-strict
+        $strict.Changed | Should -Be 'profile.json', 'task'
+        (Format-Run -Events (Get-NewEvent -After $after) -Code 0).Records[-1]['profile']['name'] | Should -BeExactly 'cnsa2-strict'
+        [void](& $script:Installer -TlsCheckProfilePath $own -IntervalMinutes 30)
         [IO.File]::WriteAllText($own, '[1]')
-        { & $script:Installer -ProfilePath $own } | Should -Throw '*ended with 1*'
+        { & $script:Installer -TlsCheckProfilePath $own } | Should -Throw '*ended with 1*'
         (& $script:Installer).Changed | Should -Be 'profile.json', 'task'
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
@@ -764,8 +778,11 @@ Describe 'a run' {
         (& $script:Installer).Action | Should -BeExactly 'Unchanged'
     }
 
-    It 'clears a log it finds with no saved results' {
+    It 'clears a log others could write to, where it has no saved results' {
         Remove-Item "HKLM:\$StateKey" -Recurse
+        $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
+        $log.SecurityDescriptor += '(A;;0x3;;;IU)'
+        $log.SaveChanges()
         Write-EventLog -LogName $script:Log -Source $script:Log -EventId 2003 -Message 'planted'
         (Get-NewEvent -After 0)[-1].Properties[0].Value | Should -BeExactly 'planted'
         $again = & $script:Installer
@@ -798,5 +815,57 @@ Describe 'a run' {
         $again.Changed | Should -Be $(if ($Marked -eq 'installed') { $name, 'task' } else { $name })
         $again.LastResult | Should -Be 0
         Get-Item -LiteralPath $installed -Stream Zone.Identifier -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+    }
+
+    It 'leaves the check booked where its service will not go' {
+        $broken = Join-Path $TestDrive 'broken.ps1'
+        $text = [IO.File]::ReadAllText($script:Installer)
+        $delete = "'delete', `$ServiceName"
+        $text.Contains($delete) | Should -BeTrue
+        [IO.File]::WriteAllText($broken, $text.Replace($delete, "'delete', 'HyperINotThere'"))
+        { & $broken -Uninstall } | Should -Throw 'sc.exe delete failed with 1060*'
+        $script:Scheduler.GetFolder('\HyperI').GetTask('TlsCheck').Enabled | Should -BeTrue
+        (& $script:Installer).Action | Should -BeExactly 'Unchanged'
+    }
+
+    It 'keeps the records where it is removed, and says how many' {
+        Disable-Schedule
+        $before = @(Get-NewEvent -After 0)
+        $removed = & $script:Installer -Uninstall -WarningAction SilentlyContinue
+        $removed.Action | Should -BeExactly 'Uninstalled'
+        $removed.Kept | Should -BeExactly "the $($script:Log) log, which -Purge removes. Records: $($before.Count)"
+        $again = & $script:Installer -Uninstall -WarningAction SilentlyContinue
+        $again.Kept | Should -BeExactly $removed.Kept
+        # Somebody opens the log before the check comes back, and its records stay all the same.
+        $log = New-Object Diagnostics.Eventing.Reader.EventLogConfiguration($script:Log)
+        $log.SecurityDescriptor += '(A;;0x1;;;IU)'
+        $log.SaveChanges()
+        (& $script:Installer).LastResult | Should -Be 0
+        $after = @(Get-NewEvent -After 0)
+        $after[0].RecordId | Should -Be $before[0].RecordId
+        $after.Count | Should -BeGreaterThan $before.Count
+    }
+
+    It 'has a host that forwards subscribe again when it makes the log, and only then' {
+        $since = Get-Date
+        & $script:Installer -Uninstall -Purge -WarningAction SilentlyContinue | Out-Null
+        & $script:Installer | Out-Null
+        $script:Forwarding = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding'
+        New-Item -Path "$script:Forwarding\SubscriptionManager" -Force | Out-Null
+        New-ItemProperty -LiteralPath "$script:Forwarding\SubscriptionManager" -Name 1 -Value 'Server=http://wec.invalid:5985/wsman/SubscriptionManager/WEC,Refresh=3600' | Out-Null
+        try {
+            & $script:Installer -TlsCheckProfile cnsa2-strict | Out-Null
+            Start-Sleep -Seconds 2
+            Get-Refresh -Since $since | Should -BeNullOrEmpty -Because 'it did not forward, and then the log was there'
+            & $script:Installer -Uninstall -Purge -WarningAction SilentlyContinue | Out-Null
+            Start-Sleep -Seconds 2
+            Get-Refresh -Since $since | Should -BeNullOrEmpty -Because 'a removal needs none'
+            & $script:Installer | Out-Null
+            Get-ScheduledTask -TaskPath '\HyperI\' -TaskName TlsCheck | Should -Not -BeNullOrEmpty
+            $deadline = (Get-Date).AddSeconds(30)
+            while (-not (Get-Refresh -Since $since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+            @(Get-Refresh -Since $since).Count | Should -Be 1
+        }
+        finally { Remove-Item -LiteralPath $script:Forwarding -Recurse }
     }
 }

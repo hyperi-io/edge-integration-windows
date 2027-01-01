@@ -17,8 +17,6 @@ Microsoft-Windows-Bits-Client/Operational,,60,T1197
 Microsoft-Windows-DriverFrameworks-UserMode/Operational,,2004,T1200
 Microsoft-Windows-PowerShell/Operational,,4103,T1059.001
 Microsoft-Windows-PowerShell/Operational,,4104,T1059.001
-Microsoft-Windows-PowerShell/Operational,,4105,T1059.001
-Microsoft-Windows-PowerShell/Operational,,4106,T1059.001
 Microsoft-Windows-PrintService/Admin,,808,T1547.012
 Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,106,T1053.005
 Microsoft-Windows-TaskScheduler/Operational,Microsoft-Windows-TaskScheduler,141,T1070.009
@@ -99,4 +97,3 @@ System,Microsoft-Windows-TaskScheduler,141,T1070.009
 System,Service Control Manager,7040,T1543.003
 System,Service Control Manager,7045,T1543.003
 System,USER32,1074,T1529
-Windows PowerShell,PowerShell,800,T1059.001

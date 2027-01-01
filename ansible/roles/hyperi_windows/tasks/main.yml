@@ -1,0 +1,27 @@
+---
+- name: Check the settings
+  ansible.builtin.include_tasks: check.yml
+
+- name: Set up or remove Sysmon
+  ansible.builtin.include_tasks: sysmon.yml
+  when: hyperi_windows_sysmon | bool
+
+- name: Set up or remove the hourly TLS check
+  ansible.builtin.include_tasks: tls_check.yml
+
+- name: Put back what the group policies left on the host
+  ansible.builtin.include_tasks: policies.yml
+  when: hyperi_windows_absent | bool
+
+- name: Remove the installers
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ lookup('ansible.builtin.file', hyperi_windows_files ~ '/clean.ps1') }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}"
+      Folder: [sysmon, tls, shared, wef]
+  when: hyperi_windows_absent | bool
+
+- name: Check the host
+  ansible.builtin.include_tasks: verify.yml
+  when: not hyperi_windows_absent | bool and not ansible_check_mode

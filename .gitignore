@@ -1,5 +1,7 @@
 # Build artefacts
 *.zip
+/hyperi-windows-*.tar.gz
+*.sha256
 *.intunewin
 
 # Downloaded binaries. Sysmon and every other installer is fetched at install
@@ -29,8 +31,8 @@
 *.csr
 
 # Inventories name real hosts and can hold WinRM credentials.
-/environments/*
-!/environments/example
+/inventories/
+/environments/
 
 # PowerShell: Pester and PSScriptAnalyzer output
 testResults.xml

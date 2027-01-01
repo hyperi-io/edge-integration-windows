@@ -1,0 +1,16 @@
+<Sysmon schemaversion="4.50">
+  <!-- Files Python runs at each start, and the keys Windows' SSH server takes for administrators. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <TargetFilename condition="end with" name="technique_id=T1546.018,technique_name=Python Startup Hooks">\usercustomize.py</TargetFilename>
+        <TargetFilename condition="end with" name="technique_id=T1546.018,technique_name=Python Startup Hooks">\sitecustomize.py</TargetFilename>
+        <Rule groupRelation="and" name="technique_id=T1546.018,technique_name=Python Startup Hooks">
+          <TargetFilename condition="end with">.pth</TargetFilename>
+          <TargetFilename condition="contains any">\site-packages\;\Python3</TargetFilename>
+        </Rule>
+        <TargetFilename condition="end with" name="technique_id=T1098.004,technique_name=SSH Authorized Keys">\administrators_authorized_keys</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

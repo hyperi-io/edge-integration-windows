@@ -1,0 +1,43 @@
+---
+# Windows audits nothing once an audit policy goes, and the script below can only mend that afterwards.
+- name: Have the host drop the group policies that were unlinked
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $ours = 'AuditPolicy', 'RunKeyAudit', 'WefPolicy', 'WefHost' | ForEach-Object { "HKLM:\SOFTWARE\HyperI\$_" } | Where-Object { Test-Path -LiteralPath $_ }
+      if (-not $ours -or -not (Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain) { return }
+      # It can ask whether to restart.
+      $said = 'n' | & gpupdate.exe /target:computer /force
+      if ($LASTEXITCODE) { throw "gpupdate.exe exited $LASTEXITCODE. $said" }
+  # A preview skips the script and would report a change.
+  changed_when: false
+
+- name: Copy the scripts the group policies ran
+  ansible.windows.win_copy:
+    src: "{{ hyperi_windows_files }}/wef/"
+    dest: "{{ hyperi_windows_dest }}\\wef\\"
+  changed_when: false
+
+- name: Put back the Run key auditing, the event logs and WinRM
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: "{{ hyperi_windows_run }}"
+    parameters:
+      Path: "{{ hyperi_windows_dest }}\\wef\\{{ item.script }}"
+      Mark: "{{ item.marks }}"
+      Settings: { Uninstall: true }
+  loop:
+    - { script: Set-HyperiRunKeyAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\AuditPolicy', 'HKLM:\SOFTWARE\HyperI\RunKeyAudit'] }
+    - { script: Set-HyperiWefHost.ps1, marks: ['HKLM:\SOFTWARE\HyperI\WefPolicy', 'HKLM:\SOFTWARE\HyperI\WefHost'] }
+  loop_control:
+    label: "{{ item.script }}"
+  register: hyperi_windows_ran
+  changed_when: hyperi_windows_ran.changed or hyperi_windows_would | bool
+
+- name: Say what stays as it is
+  ansible.builtin.debug:
+    msg: "{{ item.Step }}: {{ item.Action }}. {{ item.Detail }}"
+  loop: "{{ hyperi_windows_ran.results | map(attribute='result', default=[]) | flatten | select('mapping') | selectattr('Detail', 'defined') }}"
+  loop_control:
+    label: "{{ item.Step }}"
+  when: item.Action is match('Forgotten|Unchanged')
