@@ -7,7 +7,7 @@
     - name: Look for it
       ansible.windows.win_powershell:
         error_action: stop
-        script: if (-not (Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit) { throw 'The login file has no audit entry' }
+        script: if (-not @((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit).Count) { throw 'The login file has no audit entry' }
 
 - name: Swap the group policies for the one that puts hosts back
   hosts: domain_controllers
@@ -90,7 +90,7 @@
               if ((Get-Date) -gt $deadline) { throw "The start-up scripts never left $($left -join ', ')" }
               Start-Sleep -Seconds 5
           }
-          while (-not (Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit) {
+          while (-not @((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit).Count) {
               if ((Get-Date) -gt $deadline) { throw 'The login file got no audit entry' }
               Start-Sleep -Seconds 5
           }

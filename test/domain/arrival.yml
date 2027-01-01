@@ -239,7 +239,8 @@
           Set-Content -LiteralPath $file -Value '//registry.example.com/:_authToken=not-a-token'
           Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
           $deadline = (Get-Date).AddMinutes(2)
-          while (-not (Get-Acl -LiteralPath $file -Audit).Audit) {
+          # Counted, as PowerShell takes an empty list of this kind for true.
+          while (-not @((Get-Acl -LiteralPath $file -Audit).Audit).Count) {
               if ((Get-Date) -gt $deadline) { throw "The daily task put no audit entry on $file, its last result is $((Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName LoginFileAudit).LastTaskResult)" }
               Start-Sleep -Seconds 1
           }
