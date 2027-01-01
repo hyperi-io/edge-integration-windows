@@ -689,6 +689,66 @@ def test_a_rollout_stops_where_a_host_is_lost(
     assert (said in " ".join(output.split())) == bool(left)
 
 
+# The stand-ins for a Windows host copy a file, and run nothing.
+COPY = """import shutil
+from ansible.module_utils.basic import AnsibleModule
+
+module = AnsibleModule({"src": {}, "dest": {}})
+if not module.params["src"].endswith("/"):
+    shutil.copy(module.params["src"], module.params["dest"])
+module.exit_json(changed=False)
+"""
+NO_POWERSHELL = """from ansible.module_utils.basic import AnsibleModule
+
+held = {"script": {}, "error_action": {}, "parameters": {"type": "dict"}}
+AnsibleModule(held).exit_json(changed=False, result=[], host_out="")
+"""
+
+
+@pytest.mark.parametrize("core", CORES)
+def test_every_batch_gets_the_sysmon_the_first_one_got(
+    core: str, tmp_path: Path
+) -> None:
+    collections = tmp_path / "ansible_collections"
+    collection_build.lay_out(ROOT, collections / "hyperi" / "windows")
+    modules = collections / "ansible" / "windows" / "plugins" / "modules"
+    modules.mkdir(parents=True)
+    (modules / "win_copy.py").write_text(COPY, encoding="utf-8")
+    (modules / "win_powershell.py").write_text(NO_POWERSHELL, encoding="utf-8")
+    source = tmp_path / "Sysmon.zip"
+    source.write_text("first", encoding="utf-8")
+    sysmon = {"name": "hyperi.windows.hyperi_windows", "tasks_from": "sysmon"}
+    folder = "{{ hostvars.localhost.hyperi_windows_sysmon_made }}"
+    tasks = [
+        {"ansible.builtin.include_role": sysmon},
+        {"ansible.builtin.copy": {"content": "second", "dest": str(source)}},
+        {"ansible.builtin.debug": {"msg": f"FOLDER {folder} END"}},
+    ]
+    play = {"hosts": "all", "gather_facts": False, "serial": 1, "tasks": tasks}
+    (tmp_path / "play.yml").write_text(json.dumps([play]), encoding="utf-8")
+    hosts = {
+        name: {
+            "ansible_connection": "local",
+            "hyperi_windows_dest": str(tmp_path / name),
+        }
+        for name in ("a", "b", "c")
+    }
+    given = {
+        "hyperi_joined": {"profiles": ["medium"], "leave_out": []},
+        "hyperi_attack_labels": True,
+    }
+    inventory = {"all": {"hosts": hosts, "vars": given}}
+    (tmp_path / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
+    url = f"hyperi_windows_sysmon_url={source.as_uri()}"
+    code, output = ansible(core, tmp_path, tmp_path, "play.yml", "-e", url)
+    assert code == 0, output
+    got = [tmp_path / f"{name}\\sysmon\\Sysmon.zip" for name in hosts]
+    assert [path.read_text(encoding="utf-8") for path in got] == ["first"] * 3
+    used = set(re.findall(r"FOLDER (\S+) END", output))
+    assert len(used) == 1
+    assert not Path(used.pop()).exists()
+
+
 def options(role: str) -> dict[str, dict[str, Any]]:
     """Return a role's declared settings.
 
