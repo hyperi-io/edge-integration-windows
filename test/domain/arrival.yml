@@ -207,6 +207,24 @@
           if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
           $said
 
+- name: Read a login file as any program could
+  hosts: member_servers
+  gather_facts: false
+  tasks:
+    - name: Save one, have the daily task find it, and read it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $file = Join-Path $env:USERPROFILE '.npmrc'
+          Set-Content -LiteralPath $file -Value '//registry.example.com/:_authToken=not-a-token'
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          $deadline = (Get-Date).AddMinutes(2)
+          while (-not (Get-Acl -LiteralPath $file -Audit).Audit) {
+              if ((Get-Date) -gt $deadline) { throw "The daily task put no audit entry on $file, its last result is $((Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName LoginFileAudit).LastTaskResult)" }
+              Start-Sleep -Seconds 1
+          }
+          & cmd.exe /c type $file | Out-Null
+
 - name: Copy the collector's part of the test
   hosts: domain_controllers
   gather_facts: false
@@ -232,5 +250,23 @@
           }
           while ($missing = @('result', 'summary', 'product record' | Where-Object { @(& $kinds) -notcontains $_ })) {
               if ((Get-Date) -gt $deadline) { throw "The TLS check sent no $($missing -join ' and no ')" }
+              Start-Sleep -Seconds 5
+          }
+
+    - name: Wait for the read of the login file, with the program's name
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          $read = {
+              # Filtered here, as Get-Arrived.ps1 does.
+              Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+                  $data = @{}
+                  ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
+                  $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+              }
+          }
+          while (-not (& $read)) {
+              if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
               Start-Sleep -Seconds 5
           }
