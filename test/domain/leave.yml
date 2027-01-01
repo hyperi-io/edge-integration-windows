@@ -37,7 +37,7 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(5)
-          while ('WefHost', 'TlsCheck' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
+          while ('WefHost', 'TlsCheck', 'LoginFileAudit' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }

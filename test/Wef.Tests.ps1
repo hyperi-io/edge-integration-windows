@@ -181,7 +181,7 @@ Describe 'Test-HyperiWefSetup' {
 
     It 'passes the audit policy file' {
         $result = & $script:Checker -Stage Preflight
-        ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass', 'Pass'
+        ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass', 'Pass', 'Pass'
     }
 
     It 'fails an audit policy row whose number and words differ' {
@@ -190,7 +190,7 @@ Describe 'Test-HyperiWefSetup' {
         $rows = [IO.File]::ReadAllText($file)
         [IO.File]::WriteAllText($file, (New-Object regex 'Success and Failure,,3').Replace($rows, 'Success and Failure,,1', 1))
         $result = & (Join-Path $folder 'Test-HyperiWefSetup.ps1') -Stage Preflight | Where-Object { $_.Check -eq 'Audit policy file' }
-        $result.Result | Should -Be 'Pass', 'Fail'
+        $result.Result | Should -Be 'Pass', 'Fail', 'Pass'
         $result[1].Detail | Should -Be '1 malformed rows in hyperi-windows-audit-policy-compliance.csv'
     }
 

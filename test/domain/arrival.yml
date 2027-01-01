@@ -163,8 +163,9 @@
               while ($true) {
                   $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })
                   $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
-                  # The start-up script turns this log on, and the test writes to it.
+                  # Start-up scripts do both of these, and the test writes to the log.
                   if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
+                  if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit')) { $left += 'the login file audit' }
                   if (-not $left) { break }
                   if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
                   Start-Sleep -Seconds 5
