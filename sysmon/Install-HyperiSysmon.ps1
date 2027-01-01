@@ -455,6 +455,16 @@ function Invoke-Sysmon {
     }
 }
 
+function Invoke-PolicyRefresh {
+    # Windows never forwards from a log made after it subscribed, and a forced refresh of its policies has it subscribe again.
+    $local = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+    $managers = $local.OpenSubKey('SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding\SubscriptionManager')
+    if (-not $managers -or -not $managers.ValueCount) { return }
+    # Without waiting, as this can run in a start-up script, inside Windows' own policy processing.
+    & "$([Environment]::SystemDirectory)\gpupdate.exe" /target:computer /force /wait:0 | Out-Null
+    if ($LASTEXITCODE) { Write-Warning "gpupdate.exe failed with $LASTEXITCODE. Restart this host, or its forwarding never reads the new log." }
+}
+
 function Switch-Sysmon {
     # Throws even where it puts the old one back.
     param([string]$Installed, [string]$Source, [string]$Config, [string]$Staging)
@@ -626,6 +636,9 @@ try {
         Save-State -Record $record
         if ($action -eq 'Unchanged') { $action = 'Recorded' }
     }
+    $log = Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue
+    # An upgrade takes the log away and makes it again.
+    if ($log -and $action -in 'Installed', 'Upgraded') { Invoke-PolicyRefresh }
     [pscustomobject]@{
         Action     = $action
         Version    = if ($now) { $now.Version } else { $null }
@@ -634,7 +647,7 @@ try {
         Profiles   = $loaded
         AttackLabels = $AttackLabels
         # Windows registers the built-in Sysmon's log at boot.
-        RestartNeeded = [bool]($now -and -not (Get-WinEvent -ListLog 'Microsoft-Windows-Sysmon/Operational' -ErrorAction SilentlyContinue))
+        RestartNeeded = [bool]($now -and -not $log)
     }
 }
 finally {

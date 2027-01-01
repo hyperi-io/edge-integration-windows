@@ -330,6 +330,11 @@ Describe 'a run' {
         $script:Scheduler = New-Object -ComObject Schedule.Service
         $script:Scheduler.Connect()
 
+        function Get-Refresh {
+            # The policy refreshes gpupdate asked for since a time.
+            param([datetime]$Since)
+            return @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-GroupPolicy/Operational'; Id = 4004; StartTime = $Since } -ErrorAction SilentlyContinue)
+        }
         function Get-NewEvent {
             # The events after a record number, oldest first.
             param([long]$After)
@@ -839,5 +844,23 @@ Describe 'a run' {
         $after = @(Get-NewEvent -After 0)
         $after[0].RecordId | Should -Be $before[0].RecordId
         $after.Count | Should -BeGreaterThan $before.Count
+    }
+
+    It 'has a host that forwards subscribe again when it makes the log, and only then' {
+        $script:Forwarding = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding'
+        New-Item -Path "$script:Forwarding\SubscriptionManager" -Force | Out-Null
+        New-ItemProperty -LiteralPath "$script:Forwarding\SubscriptionManager" -Name 1 -Value 'Server=http://wec.invalid:5985/wsman/SubscriptionManager/WEC,Refresh=3600' | Out-Null
+        try {
+            $since = Get-Date
+            & $script:Installer -TlsCheckProfile cnsa2-strict | Out-Null
+            Start-Sleep -Seconds 2
+            Get-Refresh -Since $since | Should -BeNullOrEmpty
+            & $script:Installer -Uninstall -Purge -WarningAction SilentlyContinue | Out-Null
+            (& $script:Installer).LastResult | Should -Be 0
+            $deadline = (Get-Date).AddSeconds(30)
+            while (-not (Get-Refresh -Since $since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+            @(Get-Refresh -Since $since).Count | Should -Be 1
+        }
+        finally { Remove-Item -LiteralPath $script:Forwarding -Recurse }
     }
 }

@@ -1284,10 +1284,20 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
         Invoke-WebRequest -Uri 'https://download.sysinternals.com/files/Sysmon.zip' -OutFile $zip -UseBasicParsing
         Expand-Archive -LiteralPath $zip -DestinationPath $script:Source
         Remove-Item -LiteralPath $zip
+        function Get-Refresh {
+            # The policy refreshes gpupdate asked for since a time.
+            param([datetime]$Since)
+            return @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-GroupPolicy/Operational'; Id = 4004; StartTime = $Since } -ErrorAction SilentlyContinue)
+        }
+        $script:Forwarding = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog\EventForwarding'
+        New-Item -Path "$script:Forwarding\SubscriptionManager" -Force | Out-Null
+        New-ItemProperty -LiteralPath "$script:Forwarding\SubscriptionManager" -Name 1 -Value 'Server=http://wec.invalid:5985/wsman/SubscriptionManager/WEC,Refresh=3600' | Out-Null
+        $script:Since = Get-Date
         $script:FromFolder = & $script:Installer -Profiles low -SysmonSource $script:Source -AcceptEula
     }
 
     AfterAll {
+        Remove-Item -LiteralPath $script:Forwarding -Recurse
         & $script:Installer -Uninstall | Out-Null
         Remove-Item -LiteralPath $script:Source -Recurse -Force
     }
@@ -1296,6 +1306,14 @@ Describe 'Install-HyperiSysmon from a folder an administrator names' {
         $script:FromFolder.Action | Should -Be 'Installed'
         $script:FromFolder.AttackLabels | Should -Be 'false'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -Not -BeNullOrEmpty
+    }
+
+    It 'has a host that forwards subscribe again, and not for a second run' {
+        $deadline = (Get-Date).AddSeconds(30)
+        while (-not (Get-Refresh -Since $script:Since) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        (& $script:Installer -Profiles low -AcceptEula).Action | Should -Be 'Unchanged'
+        Start-Sleep -Seconds 2
+        @(Get-Refresh -Since $script:Since).Count | Should -Be 1
     }
 
     It 'refuses another Microsoft program under Sysmon''s name' {

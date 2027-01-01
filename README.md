@@ -66,6 +66,7 @@ More settings are in [Sysmon](docs/sysmon.md), [WEF](docs/wef.md), [What hosts s
 - [What each kind of server sends](docs/wef-servers.md): the events and what to set up first.
 - [TLS check](docs/tls.md): the hourly check, its profiles, what it sends and what stops misuse.
 - [Architecture](docs/architecture.md): how the parts fit and why it's built this way.
+- [Endpoint alignment](https://github.com/hyperi-io/hyperi-agent/blob/main/docs/endpoint-alignment.md): the settings and names our four endpoint projects share.
 - [History](docs/history.md): what came over from HyperCollector 2.x, and where the agent came from.
 
 ## Getting help
