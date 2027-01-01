@@ -32,6 +32,8 @@
     {"name": "powershell_log_size_mb", "why": "The size of each host's PowerShell log, in Ansible"},
     {"name": "power_shell_log_size_mb", "why": "The size of each host's PowerShell log, in the scripts"},
     {"name": "command_lines", "why": "Whether process events have the command line"},
+    {"name": "login_file_reads", "why": "Whether reads of the login files in people's profiles are logged, which needs an audit entry on each"},
+    {"name": "files_only", "why": "The daily run of the login file audit books nothing"},
     {"name": "update_linked", "why": "Whether a linked group policy may change"},
     {"name": "skip_preflight", "why": "Makes the group policies before the collector is up"},
     {"name": "audit_replication", "why": "Audits directory replication on domain controllers"},

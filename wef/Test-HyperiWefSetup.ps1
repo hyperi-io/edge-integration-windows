@@ -206,7 +206,7 @@ function Test-Preflight {
     }
 
     $words = @{ '0' = 'No Auditing'; '1' = 'Success'; '2' = 'Failure'; '3' = 'Success and Failure' }
-    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv') {
+    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv', 'hyperi-windows-audit-policy-login-files.csv') {
         $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot $leaf))
         # Windows applies the number, and people read the words.
         $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $words["$($_.'Setting Value')"] -ne $_.'Inclusion Setting' })

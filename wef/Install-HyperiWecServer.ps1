@@ -30,7 +30,7 @@ Collector servers to configure over WinRM. Empty means this server.
 
 .PARAMETER Profiles
 What every host sends: a level (low, medium or high, and medium with none named) and
-the profiles that suit any host, such as tls-check. The list adds up in any order, and
+the profiles that suit any host, tls-check and developer. The list adds up in any order, and
 the highest level counts. A name with no events here is skipped with a line.
 
 .PARAMETER ProfileGroups
@@ -186,7 +186,8 @@ foreach ($entry in $grouped) {
     if (-not $lists) { Write-Warning "$($entry.Profile) has no events to forward here, so its group is skipped." }
     foreach ($list in $lists) { Add-Audience $list $entry.Ace }
 }
-if ($asked -contains 'tls-check') { Add-Audience 'tls-check' $everyone }
+# The logs of these are on any host.
+foreach ($one in 'tls-check', 'developer') { if ($asked -contains $one) { Add-Audience $one $everyone } }
 if ($ScriptBlocks -eq 'true') { Add-Audience 'script-blocks' $everyone }
 foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
     $lists = @($brings[$one] | Where-Object { $leftLists -notcontains $_ })

@@ -57,6 +57,11 @@ can hold a password. Left out, it is on with high, jump, sshd or rd-gateway in -
 true or false: whether Windows' own program start event (4688) holds the command line, for hosts
 without Sysmon. A command line can hold a password. Left out, a host keeps its own setting.
 
+.PARAMETER LoginFileReads
+Have hosts log each read of the login files in people's profiles (event 4663), for developers'
+machines. The audit policy GPO turns on File System auditing and runs Set-HyperiLoginFileAudit.ps1
+at startup. Collectors need developer in -Profiles or -ProfileGroups to be sent the events.
+
 .PARAMETER AuditReplication
 Also add an audit entry to the domain root for the directory replication
 rights, which DCSync (event 4662) needs to be logged. This changes the domain
@@ -94,8 +99,8 @@ The same for PowerShell's Operational log, set where script blocks are on.
 Also update a GPO that is linked, or that someone edited, to what this run asks for.
 
 .PARAMETER RemoveFromHosts
-Make "<Prefix> removal" and nothing else. At startup it removes the TLS check and the Run key audit
-entries, puts each log back as it was, has Windows audit what it does as shipped where nothing else sets that,
+Make "<Prefix> removal" and nothing else. At startup it removes the TLS check, and the audit entries on the
+Run keys and login files, puts each log back as it was, has Windows audit what it does as shipped where nothing else sets that,
 and takes NETWORK SERVICE out of Event Log Readers, whoever put it in. Link it once the other
 GPOs are unlinked, and take it away once every host has restarted. A host keeps the TLS check's records.
 With tls-check in -Profiles it removes that check alone.
@@ -157,6 +162,9 @@ param(
     [Parameter(ParameterSetName = 'Wef')]
     [ValidateSet('true', 'false')]
     [string]$CommandLines,
+
+    [Parameter(ParameterSetName = 'Wef')]
+    [switch]$LoginFileReads,
 
     [switch]$AuditReplication,
 
@@ -225,10 +233,10 @@ function Get-Name {
 }
 
 function Get-AuditPolicy {
-    # The audit policy's lines. A compliance line takes the place of the one with its GUID.
-    param([bool]$Compliance)
+    # The audit policy's lines. A later file's line takes the place of the one with its GUID.
+    param([string[]]$More)
     $lines = [ordered]@{}
-    foreach ($file in @('hyperi-windows-audit-policy.csv') + @(if ($Compliance) { 'hyperi-windows-audit-policy-compliance.csv' })) {
+    foreach ($file in @('hyperi-windows-audit-policy.csv') + @($More | Where-Object { $_ } | ForEach-Object { "hyperi-windows-audit-policy-$_.csv" })) {
         foreach ($line in Get-Content -LiteralPath (Join-Path $PSScriptRoot $file)) { if ($line) { $lines[($line -split ',')[3]] = $line } }
     }
     return @($lines.Values) -join "`r`n"
@@ -446,15 +454,18 @@ $plans = [ordered]@{}
 if ($wef) {
     # Each policy marks its hosts under HyperI, for the script that puts a host back.
     $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1'
+    $audits = @(if ($asked -contains 'compliance') { 'compliance' }) + @(if ($LoginFileReads) { 'login-files' })
+    $auditScripts = @('Set-HyperiRunKeyAudit.ps1') + @(if ($LoginFileReads) { 'Set-HyperiLoginFileAudit.ps1' })
+    $auditLines = for ($i = 0; $i -lt $auditScripts.Count; $i++) { "${i}CmdLine=$($auditScripts[$i])"; "${i}Parameters=" }
     $plans[$auditName] = @{
         Comment = 'Advanced audit policy for Windows Event Forwarding.'
         Plan    = @(
-            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\Audit\audit.csv'; Encoding = 'ASCII'; Extension = $AuditExtension; Content = Get-AuditPolicy -Compliance ($asked -contains 'compliance') }
+            [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\Audit\audit.csv'; Encoding = 'ASCII'; Extension = $AuditExtension; Content = Get-AuditPolicy -More $audits }
             # Audit: Force audit policy subcategory settings to override audit policy category settings.
             [ordered]@{ Kind = 'File'; Path = 'Microsoft\Windows NT\SecEdit\GptTmpl.inf'; Encoding = 'Unicode'; Extension = $SecurityExtension; Content = $template }
-            # Run-key auditing runs as a startup script, because a GPO Registry setting would replace the keys' permissions too.
-            [ordered]@{ Kind = 'File'; Path = 'Scripts\Startup\Set-HyperiRunKeyAudit.ps1'; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Set-HyperiRunKeyAudit.ps1') -Raw }
-            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n0CmdLine=Set-HyperiRunKeyAudit.ps1`r`n0Parameters=`r`n" }
+            # Audit entries go on by startup scripts, because a GPO Registry or File System setting would replace the permissions too.
+            foreach ($leaf in $auditScripts) { [ordered]@{ Kind = 'File'; Path = "Scripts\Startup\$leaf"; Encoding = 'UTF8'; Extension = $ScriptsExtension; Content = Get-Content -LiteralPath (Join-Path $PSScriptRoot $leaf) -Raw } }
+            [ordered]@{ Kind = 'File'; Path = 'Scripts\psscripts.ini'; Encoding = 'Unicode'; Extension = $ScriptsExtension; Content = "`r`n[Startup]`r`n$($auditLines -join "`r`n")`r`n" }
         )
     }
 
@@ -504,7 +515,7 @@ if ($TlsCheck) {
 
 if ($RemoveFromHosts) {
     $undone = [ordered]@{ 'tls\Install-HyperiTlsCheck.ps1' = "-Uninstall$(if ($Purge) { ' -Purge' })" }
-    if (-not $asked) { $undone += [ordered]@{ 'wef\Set-HyperiRunKeyAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiWefHost.ps1' = '-Uninstall' } }
+    if (-not $asked) { $undone += [ordered]@{ 'wef\Set-HyperiLoginFileAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiRunKeyAudit.ps1' = '-Uninstall'; 'wef\Set-HyperiWefHost.ps1' = '-Uninstall' } }
     $plans[$removalName] = @{
         Comment = 'Puts hosts back as they were before the other HyperI group policies.'
         Plan    = @(

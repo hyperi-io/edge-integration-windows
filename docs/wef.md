@@ -95,6 +95,14 @@ A host's own logs are the only buffer while the collector is away. The host send
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
+## Login files on developers' machines
+
+`-LoginFileReads` is for developers' machines, so give them a `-Prefix` of their own. Hosts then write event 4663 each time a program reads a saved login in somebody's profile, such as `.aws\credentials`, `.npmrc` or `.kube\config`. `wef/Set-HyperiLoginFileAudit.ps1` has the list. It puts an audit entry on each file at startup and daily, and never changes who can open one. The collector asks for the events with `developer` in `-Profiles`, or `developer=<group>` in `-ProfileGroups`.
+
+- Most of these reads are a tool reading its own file: 2 events for each `npm` command, 1 or 2 for `aws`, `docker` or `kubectl`. One program reading several tools' files is the odd case, and backup tools and secret scanners do it too.
+- A file made since the last run isn't logged until the next one.
+- Files a tool keeps elsewhere by a setting or an environment variable aren't covered, and neither are a profile's files on a server share.
+
 ## Checking a host
 
 To check a host the GPOs apply to, read its forwarding log, or run `Test-HyperiWefSetup.ps1 -Stage Host` on it:
