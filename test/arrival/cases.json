@@ -1,6 +1,6 @@
 [
   {"what": "a program's own event", "log": "Application", "ids": [900]},
-  {"what": "a local user made and deleted", "log": "Security", "ids": [4720, 4726]},
+  {"what": "a user made and deleted", "log": "Security", "ids": [4720, 4726]},
   {"what": "a scheduled task made and deleted", "log": "Security", "ids": [4698, 4699]},
   {"what": "the same task in its own log", "log": "Microsoft-Windows-TaskScheduler/Operational", "ids": [106, 141]},
   {"what": "a service installed", "log": "System", "ids": [7045]},

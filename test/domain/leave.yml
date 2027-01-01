@@ -1,7 +1,7 @@
 ---
-# Takes the group policies off the member server, and checks that it is as it was before they came.
+# Takes the group policies off the host that sends, and checks that it is as it was before they came.
 - name: Check that the login file has its audit entry, so each removal has one to take off
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Look for it
@@ -23,13 +23,15 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $ou | Out-Null }
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $Target | Out-Null }
           & C:\repo\wef\New-HyperiWefGpo.ps1 -RemoveFromHosts -Purge | Out-Null
-          New-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
+          New-GPLink -Name 'HyperI removal' -Target $Target | Out-Null
+        parameters:
+          Target: "{{ domain_ou }}"
 
-- name: Compare the member server with its state before
-  hosts: member_servers
+- name: Compare the host with its state before
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Refresh the policies
@@ -64,12 +66,14 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
-          Remove-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $ou | Out-Null }
+          param([string]$Target)
+          Remove-GPLink -Name 'HyperI removal' -Target $Target | Out-Null
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
 
-- name: Have the member server take them again
-  hosts: member_servers
+- name: Have the host take them again
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Refresh the policies
@@ -103,10 +107,13 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
 
-- name: Remove everything by the role
-  hosts: member_servers
+- name: Remove everything from the host by the role
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Remove it
@@ -116,6 +123,20 @@
         hyperi_windows_state: absent
         hyperi_windows_purge: true
 
+- name: Remove the group policies, and the domain's reader where there is one
+  hosts: windows_gpo
+  gather_facts: false
+  tasks:
+    - name: Remove them
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_wef_gpo
+      vars:
+        hyperi_wef_gpo_state: absent
+
+- name: Compare the host with its state before anything
+  hosts: windows
+  gather_facts: false
+  tasks:
     - name: Compare the host with its state before anything of ours
       ansible.builtin.include_tasks: compare.yml
       vars:

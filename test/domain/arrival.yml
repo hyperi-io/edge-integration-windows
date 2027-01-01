@@ -1,5 +1,5 @@
 ---
-# Sets up a Windows collector and dfe-receiver by the roles and the docs, and one member server that sends to both.
+# Sets up a Windows collector and dfe-receiver by the roles and the docs, and one host that sends to both.
 - name: Trust the receiver's certificate
   hosts: domain_controllers:member_servers
   gather_facts: false
@@ -97,7 +97,7 @@
         reboot_timeout: 900
 
 - name: Note the host's state before anything of ours is on it
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Copy the script that lists it
@@ -114,7 +114,7 @@
   ansible.builtin.import_playbook: hyperi.windows.fleet
 
 - name: Note the host's state before any policy reaches it
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: List it
@@ -126,14 +126,17 @@
   hosts: domain_controllers
   gather_facts: false
   tasks:
-    - name: Link them to the member server's OU
+    - name: Link them to the host's OU
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
 
 - name: Take the group policies
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Refresh them
@@ -195,7 +198,7 @@
               wecutil.exe gr hyperi-wef
               Get-WinEvent -LogName ForwardedEvents -MaxEvents 20 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.MachineName) $($_.Id)" }
               Get-WinEvent -LogName Microsoft-Windows-EventCollector/Operational -MaxEvents 40 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
-          delegate_to: "{{ groups['domain_controllers'] | first }}"
+          delegate_to: "{{ groups['windows_collectors'] | first }}"
           register: arrival_collector
 
         - name: Fail with both
@@ -217,7 +220,7 @@
           $said
 
 - name: Check the host as the role does
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Run the role's check, forwarding included
@@ -228,7 +231,7 @@
         hyperi_windows_check_forwarding: true
 
 - name: Read a login file as any program could
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Save one, have the daily task find it, and read it
@@ -247,7 +250,7 @@
           & cmd.exe /c type $file | Out-Null
 
 - name: Copy the collector's part of the test
-  hosts: domain_controllers
+  hosts: windows_collectors
   gather_facts: false
   tasks:
     - name: Copy the script that reads ForwardedEvents
@@ -305,7 +308,7 @@
                   "$($_.TimeCreated) $($data.ObjectName) by $($data.ProcessName)"
               }
               Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
-          delegate_to: "{{ groups['member_servers'] | first }}"
+          delegate_to: "{{ groups['windows'] | first }}"
           become: false
           register: arrival_read_host
 

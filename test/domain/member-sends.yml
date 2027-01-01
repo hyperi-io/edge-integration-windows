@@ -1,0 +1,8 @@
+---
+# A member server sends, and the domain controller collects.
+all:
+  vars:
+    domain_ou: OU=Servers,DC=corp,DC=example,DC=com
+  children:
+    windows: { hosts: { srv1: } }
+    windows_collectors: { hosts: { dc1: } }

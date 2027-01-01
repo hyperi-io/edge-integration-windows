@@ -11,6 +11,9 @@
       # Windows adds logs of its own at any time.
       $line = '^log (.+?) (True|False) .*$'
       $logs = @($lines -match $line -replace $line, '$1')
+      # run_roles.py checks that a removal deletes these, which are on a domain controller alone.
+      $lines = @($lines -notmatch '^group policy ')
+      $after = @($after -notmatch '^group policy ')
       $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
               # Windows holds the TLS check's log file and its account's folder until the restart after.
               Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })

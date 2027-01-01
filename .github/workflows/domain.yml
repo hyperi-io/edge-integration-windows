@@ -23,7 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [policies, roles, arrival]
+        test: [policies, roles, arrival, arrival-from-dc]
+        include:
+          - { test: arrival, sends: member-sends, sender: 10.99.0.20, computer: srv1, collector: 10.99.0.10 }
+          - { test: arrival-from-dc, sends: dc-sends, sender: 10.99.0.10, computer: dc1, collector: 10.99.0.20 }
     env:
       # A play that names a group nobody made would run nowhere and pass.
       ANSIBLE_HOST_PATTERN_MISMATCH: error
@@ -53,7 +56,7 @@ jobs:
           df -h /
       - name: Start the VMs
         env:
-          VMS: ${{ matrix.test == 'arrival' && 'dc1:10 srv1:20' || 'dc1:10' }}
+          VMS: ${{ matrix.sends && 'dc1:10 srv1:20' || 'dc1:10' }}
         run: |
           VM_PASSWORD="Aa1-$(openssl rand -hex 12)"
           echo "::add-mask::$VM_PASSWORD"
@@ -78,7 +81,7 @@ jobs:
       - name: Set up a collector, dfe-receiver and a sender
         id: arrival
         timeout-minutes: 50
-        if: matrix.test == 'arrival'
+        if: matrix.sends
         run: |
           mkdir /vm/receiver
           cd /vm/receiver
@@ -91,17 +94,17 @@ jobs:
           docker compose -f test/arrival/compose.yaml pull -q
           uv run --project test --no-sync python test/collection_build.py --folder /vm/collections/ansible_collections/hyperi/windows
           export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
-          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/arrival.yml
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml -i test/domain/${{ matrix.sends }}.yml test/domain/arrival.yml
       - name: Check that events arrive
-        if: matrix.test == 'arrival'
-        run: uv run --project test --no-sync test/arrived.py --host 10.99.0.20 --computer srv1.corp.example.com --collector 10.99.0.10 --key /vm/key
+        if: matrix.sends
+        run: uv run --project test --no-sync test/arrived.py --host ${{ matrix.sender }} --computer ${{ matrix.computer }}.corp.example.com --collector ${{ matrix.collector }} --key /vm/key
       - name: Check that a removal leaves the sender as it was, by policy and by the role
         if: ${{ !cancelled() && steps.arrival.outcome == 'success' }}
         run: |
           export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
-          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml test/domain/leave.yml
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml -i test/domain/${{ matrix.sends }}.yml test/domain/leave.yml
       - name: Show the receiver's log
-        if: failure() && matrix.test == 'arrival'
+        if: failure() && matrix.sends
         run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics
       - name: Picture the screens and the processors
         if: failure()
