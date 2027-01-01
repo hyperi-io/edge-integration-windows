@@ -108,7 +108,7 @@ The play stops where an AD group in `hyperi_ad_groups` doesn't exist. Make them 
 
 ## Rolling out with Ansible
 
-The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first batch in which a host fails or stops answering. `-e hyperi_max_fail_percentage=5` has it go on while no more than 5% of a batch failed and no more than 5% of all hosts were lost so far. Set it with `-e` only, as the inventory can't. A host that didn't answer from the start is named at the end. In each case the run exits with an error.
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. It stops at the first batch in which a host fails or stops answering. `-e hyperi_max_fail_percentage=5` has it go on while no more than 5% of a batch failed and no more than 5% of the hosts so far failed or stopped answering. The first host still stops it. Ansible takes this and `hyperi_hosts` from `-e` alone, not from the inventory. A host that didn't answer from the start is named at the end. In each case the run exits with an error.
 
 The machine you run it from downloads Sysmon once and copies it to the hosts. They need no internet access. A path in `hyperi_windows_sysmon_source` has them read a share instead.
 

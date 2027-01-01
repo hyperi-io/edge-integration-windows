@@ -615,24 +615,41 @@ SILENT = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_por
 # It answers, and every module it is sent fails.
 USELESS = {"ansible_python_interpreter": "/bin/false"}
 LENIENT = ("-e", "hyperi_max_fail_percentage=50")
-# The batches are a, b, then c and d, then e. w is a collector and p a policy host.
+# A group has this host's name too.
+TWIN = {"twin": True}
+# The batches are a, b, then c and d, then e. w is a collector and p a policy host,
+# and u is in no group.
 # Each row: who goes wrong, the arguments, whether the run succeeds, who it reaches.
 ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]] = {
     "every host answers": ({}, (), True, "wpabcde"),
     "a silent host": ({"b": SILENT}, (), False, "wpacde"),
     "a host that runs no module": ({"b": USELESS}, (), False, "wpacde"),
+    "a silent first host": ({"a": SILENT}, (), False, "wpbcde"),
+    "a silent policy host": ({"p": SILENT}, (), False, "wabcde"),
     "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
     "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
     "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),
     "half of a batch may fail": ({"c": BREAKS}, LENIENT, False, "wpabcde"),
     "half of a batch may drop off": ({"c": DROPS_OFF}, LENIENT, False, "wpabcde"),
+    "the first host may not drop off": ({"a": DROPS_OFF}, LENIENT, False, "wpa"),
     "a collector that fails": ({"w": BREAKS}, (), False, "w"),
     "a collector that drops off": ({"w": DROPS_OFF}, (), False, "w"),
     "a policy host that drops off": ({"p": DROPS_OFF}, (), False, "wp"),
     "two hosts by name": ({}, ("-e", "hyperi_hosts=a,b"), True, "wpab"),
     "every host but one": ({}, ("-e", "hyperi_hosts=windows:!a"), True, "wpbcde"),
+    "a host in no group": ({}, ("-e", "hyperi_hosts=ungrouped"), True, "wpu"),
+    "hyperi_hosts in the inventory": ({"a": {"hyperi_hosts": "b"}}, (), False, ""),
+    "a host and a group of one name": ({"e": TWIN}, (), False, ""),
     "a group nobody made": ({}, ("-e", "hyperi_hosts=canray"), False, ""),
     "one host and no server": ({}, ("--limit", "b"), True, "b"),
+}
+
+
+# A colon in a name splits it in a pattern.
+NAMED = {"p": "p:x"}
+SAYS = {
+    "hyperi_hosts in the inventory": "The run has a, which isn't in hyperi_hosts.",
+    "a host and a group of one name": "e is a group's name too",
 }
 
 
@@ -651,19 +668,25 @@ def roll_out(name: str, core: str, work: Path) -> tuple[int, set[str], str]:
     modules.mkdir(parents=True)
     (modules / "win_ping.py").write_text(PING, encoding="utf-8")
     shutil.copy(ROOT / "ansible" / "playbooks" / "fleet.yml", folder)
+    local = {"ansible_connection": "local"}
     members = {"windows": "abcde", "windows_collectors": "w", "windows_gpo": "p"}
-    inventory = {
+    inventory: dict[str, dict[str, Any]] = {
         group: {
             "hosts": {
-                host: {"ansible_connection": "local", **wrong.get(host, {})}
+                NAMED.get(host, host): {**local, **wrong.get(host, {})}
                 for host in hosts
             }
         }
         for group, hosts in members.items()
     }
+    # It breaks without the settings its group gives it.
+    alone = {**local, "breaks": "{{ not kept | default(false) }}"}
+    inventory["ungrouped"] = {"hosts": {"u": alone}, "vars": {"kept": True}}
+    inventory["control"] = {"hosts": {"127.0.0.1": local}}
+    inventory |= {host: {} for host, given in wrong.items() if given is TWIN}
     (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
     code, output = ansible(core, folder, folder, "fleet.yml", *arguments)
-    return code, {path.name[-1] for path in folder.glob("did-*")}, output
+    return code, {path.name[len("did-")] for path in folder.glob("did-*")}, output
 
 
 @pytest.fixture(scope="module", params=CORES)
@@ -684,9 +707,15 @@ def test_a_rollout_stops_where_a_host_is_lost(
     wrong, _, passes, reached = ROLLOUTS[name]
     code, done, output = rollouts[name]
     assert (code == 0, done) == (passes, set(reached)), output[-4000:]
-    left = [host for host, given in wrong.items() if given in (SILENT, USELESS)]
+    output = " ".join(output.split())
+    left = [
+        NAMED.get(host, host)
+        for host, given in wrong.items()
+        if given in (SILENT, USELESS)
+    ]
     said = f"didn't answer and are as they were: {', '.join(left)}"
-    assert (said in " ".join(output.split())) == bool(left)
+    assert (said in output) == bool(left)
+    assert SAYS.get(name, "") in output
 
 
 # The stand-ins for a Windows host copy a file, and run nothing.
