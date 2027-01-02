@@ -118,11 +118,17 @@ BeforeAll {
 
     function Read-Event {
         # The events a query selects. They come as text, because an open one keeps its provider's program from being replaced.
-        param([Diagnostics.Eventing.Reader.EventLogQuery]$Query, [datetime]$Since)
+        param([Diagnostics.Eventing.Reader.EventLogQuery]$Query, [datetime]$Since, [bool]$OneLog)
+        $Query.ReverseDirection = $true
         $reader = New-Object Diagnostics.Eventing.Reader.EventLogReader($Query)
         try {
             while ($null -ne ($record = $reader.ReadEvent())) {
-                try { if ($record.TimeCreated -ge $Since) { [pscustomobject]@{ Time = $record.TimeCreated; Text = [Net.WebUtility]::HtmlDecode($record.ToXml()) } } } finally { $record.Dispose() }
+                try {
+                    if ($record.TimeCreated -ge $Since) { [pscustomobject]@{ Time = $record.TimeCreated; Text = [Net.WebUtility]::HtmlDecode($record.ToXml()) } }
+                    # Newest first, log by log.
+                    elseif ($OneLog) { return }
+                }
+                finally { $record.Dispose() }
             }
         }
         finally { $reader.Dispose() }
@@ -137,7 +143,7 @@ BeforeAll {
             $text = '<QueryList>' + (($queries | ForEach-Object { $_.OuterXml }) -join '') + '</QueryList>'
             $query = New-Object Diagnostics.Eventing.Reader.EventLogQuery($null, 'LogName', $text)
             $query.TolerateQueryErrors = $true
-            return Read-Event $query $Since
+            return Read-Event $query $Since (@($queries | ForEach-Object { $_.SelectNodes("Select").Path } | Sort-Object -Unique).Count -eq 1)
         }
         throw "No event list has $Family"
     }
