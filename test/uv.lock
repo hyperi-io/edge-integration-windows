@@ -278,6 +278,7 @@ name = "edge-integration-windows-harness"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "jsonschema" },
     { name = "pytest" },
     { name = "pyyaml" },
 ]
@@ -296,6 +297,7 @@ lint = [
 
 [package.metadata]
 requires-dist = [
+    { name = "jsonschema", specifier = ">=4.26" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pyyaml", specifier = ">=6.0.4" },
 ]
