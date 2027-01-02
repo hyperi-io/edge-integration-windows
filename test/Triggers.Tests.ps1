@@ -58,12 +58,26 @@ BeforeAll {
         ($said -join "`n").Trim()
     }
 
+    function Wait-Defender {
+        # Defender's service stops for a while when it updates its own platform.
+        $last = (Get-Date).AddMinutes(2)
+        do {
+            $status = Get-MpComputerStatus -ErrorAction SilentlyContinue
+            $service = Get-Service -Name WinDefend -ErrorAction SilentlyContinue
+            if (($status -and $status.AMServiceEnabled) -or -not $service -or $service.StartType -eq 'Disabled') { break }
+            Start-Sleep -Seconds 2
+        } until ((Get-Date) -gt $last)
+        $process = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
+        Write-Information -InformationAction Continue "DEFENDER service $($service.Status), process started $($process.CreationDate), platform $($status.AMProductVersion)"
+        $status
+    }
+
     function Test-Need {
         param([object]$Row)
         if (-not $Row.PSObject.Properties['needs']) { return $true }
         foreach ($role in $Row.needs.roles) {
             if ($role -ne 'defender') { throw "triggers.json needs $role, which nothing here looks for" }
-            if (-not (Get-MpComputerStatus -ErrorAction SilentlyContinue | Where-Object { $_.AMServiceEnabled -and -not $_.IsTamperProtected })) { return $false }
+            if (-not (Wait-Defender | Where-Object { $_.AMServiceEnabled -and -not $_.IsTamperProtected })) { return $false }
         }
         $true
     }
@@ -128,6 +142,8 @@ Describe 'level <Level>' -ForEach $Levels {
             $mark = Get-Mark
             $from = Get-Date
             $said = Invoke-Program $row.do $mark
+            # Defender's service wasn't there to answer.
+            if ($said -match '0x800106ba' -and (Test-Need $row)) { $said += "`nagain: " + (Invoke-Program $row.do $mark) }
             # The time a log takes to write an event, as one with no mark of its own counts only before the undo.
             Start-Sleep -Milliseconds $(if ($row.PSObject.Properties['shows'] -and @($row.shows) -like '*{marker}*') { 700 } else { 5000 })
             $to = Get-Date
