@@ -2054,17 +2054,24 @@ Describe 'Set-HyperiWefHost' {
         # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does. DNS-Client logs every lookup, so it stays off.
         $script:Read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
         function Get-LogState {
-            Get-WinEvent -ListLog (@($script:Read) + 'Microsoft-Windows-SMBServer/Audit') -ErrorAction SilentlyContinue | Sort-Object -Property LogName | ForEach-Object { "$($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
+            # A Defender platform update takes its log away for about a second.
+            $names = @(@($script:Read) + 'Microsoft-Windows-SMBServer/Audit' | Sort-Object -Unique)
+            for ($try = 0; $try -lt 30; $try++) {
+                $logs = @(Get-WinEvent -ListLog $names -ErrorAction SilentlyContinue)
+                if ($logs.Count -eq $names.Count) { break }
+                Start-Sleep -Seconds 1
+            }
+            $logs | Sort-Object -Property LogName | ForEach-Object { "$($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
         }
         function Get-Reader { & net.exe localgroup 'Event Log Readers' | Where-Object { $_ -like '*NETWORK SERVICE' } }
-        # A Defender platform update takes its log away for about a second.
         for ($try = 0; $try -lt 30; $try++) {
             $script:Logs = @(Get-WinEvent -ListLog $script:Read -ErrorAction SilentlyContinue)
             if ($script:Logs.Count -eq @($script:Read).Count) { break }
             Start-Sleep -Seconds 1
         }
-        # Known sizes to start from, as a runner's image can have larger logs.
+        # Known sizes to start from, as a runner's image can have larger logs, and a log that holds more than its old size keeps the new one.
         & wevtutil.exe clear-log Security
+        & wevtutil.exe clear-log Microsoft-Windows-PowerShell/Operational
         & wevtutil.exe set-log Security /maxsize:20971520
         & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational /maxsize:15728640
         $script:Was = Get-LogState
