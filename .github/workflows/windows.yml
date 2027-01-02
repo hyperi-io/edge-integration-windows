@@ -10,6 +10,7 @@ on:
       - "tls/**"
       - "ansible/**.ps1"
       - "test/**.ps1"
+      - "test/triggers.json"
       - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/windows.yml"
@@ -37,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022", "windows-11-arm"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
-        suite: [Sysmon, Wef]
+        suite: [Sysmon, Wef, Triggers]
         exclude:
           - runner: windows-11-arm
             suite: Wef

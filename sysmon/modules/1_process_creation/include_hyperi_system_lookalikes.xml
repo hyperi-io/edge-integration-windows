@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- A program with the name of one of Windows' own processes, from outside the folders those run from. A container's programs start with \Device\. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location">
+          <Image condition="not begin with">C:\Windows\System32\</Image>
+          <Image condition="not begin with">C:\Windows\SysWOW64\</Image>
+          <Image condition="not begin with">C:\Windows\SysArm32\</Image>
+          <Image condition="not begin with">C:\Windows\WinSxS\</Image>
+          <Image condition="not begin with">\Device\</Image>
+          <Image condition="contains any">\conhost.exe;\csrss.exe;\dllhost.exe;\dwm.exe;\fontdrvhost.exe;\lsaiso.exe;\lsass.exe;\rundll32.exe;\runtimebroker.exe;\services.exe;\sihost.exe;\smss.exe;\spoolsv.exe;\svchost.exe;\taskhostw.exe;\wininit.exe;\winlogon.exe</Image>
+        </Rule>
+      </ProcessCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

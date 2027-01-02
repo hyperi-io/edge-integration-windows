@@ -65,6 +65,8 @@ It can run on a schedule. A run installs Sysmon where it's missing, upgrades an 
 
 Sysmon 15.31 can run without its rules for a few seconds after it loads a config. Process starts are then logged with no rule name, and file events are missed. On test hosts that started processes nonstop, 4 of 960 loads did this and each lasted under 4 seconds.
 
+Restart a host after its first install where you can. Until then Sysmon logs no connection to a pipe Windows had already made, which are the ones remote tools use for scheduled tasks, services and the registry. It logs them all once it starts with Windows.
+
 The script returns `Action` (`Installed`, `Upgraded`, `ConfigUpdated`, `Recorded` where only its own registry values differed, `Unchanged`, `Uninstalled` or `NotInstalled`), the Sysmon `Version`, `BuiltIn`, the loaded `ConfigHash`, `Profiles`, `RestartNeeded` and `AttackLabels`. `-Uninstall` returns the first two, `ConfigHash` and `Kept`, the file with the events it left. To check an install, run the same command again: it returns `Action` `Unchanged`. Then `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 5` shows the newest events.
 
 ## Profiles
@@ -97,7 +99,7 @@ An upgrade uninstalls the old Sysmon first and so does `-UseBuiltIn`. If the new
 
 Both leave Sysmon as it was while another program holds its file open. Close that program and run the script again.
 
-The host also has no Sysmon if Windows can't delete Sysmon's service, because it crashed while it stopped or a program holds it open. Restart the host and run the script again, as the error says.
+The host also has no Sysmon if Windows can't delete Sysmon's service, because it crashed while it stopped or a program holds it open. The script takes Sysmon's rules off before it uninstalls, and then none of 193 test uninstalls crashed. Before that, 9 of 263 did. Restart the host and run the script again, as the error says.
 
 ## ATT&CK labels
 

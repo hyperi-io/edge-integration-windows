@@ -35,6 +35,23 @@
         <!-- A scheduled task that runs as an administrator takes its path from this variable. -->
         <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">\Environment\windir</TargetObject>
         <TargetObject condition="contains any" name="technique_id=T1574.012,technique_name=COR_PROFILER">\Environment\COR_PROFILER;\Environment\CORECLR_PROFILER</TargetObject>
+        <!-- What LSASS loads to see or check a password -->
+        <TargetObject condition="end with" name="technique_id=T1556.002,technique_name=Password Filter DLL">\Control\Lsa\Notification Packages</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1547.005,technique_name=Security Support Provider">\Control\Lsa\Security Packages;\Control\Lsa\OSConfig\Security Packages;\Control\SecurityProviders\SecurityProviders</TargetObject>
+        <!-- Remote Desktop turned on -->
+        <Rule groupRelation="and" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol">
+          <TargetObject condition="end with">\Terminal Server\fDenyTSConnections</TargetObject>
+          <Details condition="is">DWORD (0x00000000)</Details>
+        </Rule>
+        <!-- Windows sets it for each Store app, under a key that starts with AppX. -->
+        <Rule groupRelation="and" name="technique_id=T1548.002,technique_name=Bypass User Account Control">
+          <TargetObject condition="end with">\open\command\DelegateExecute</TargetObject>
+          <TargetObject condition="excludes">\AppX</TargetObject>
+        </Rule>
+        <!-- Windows no longer says that no antivirus runs. -->
+        <TargetObject condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Security Center\AntiSpywareOverride;\Security Center\AntiVirusOverride</TargetObject>
+        <!-- What cmd.exe runs at each start -->
+        <TargetObject condition="end with" name="technique_id=T1546,technique_name=Event Triggered Execution">\Command Processor\AutoRun</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1070.003,technique_name=Clear Command History">
           <EventType condition="is any">DeleteKey;DeleteValue</EventType>
           <TargetObject condition="contains">\Explorer\RunMRU</TargetObject>

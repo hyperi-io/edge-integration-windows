@@ -39,7 +39,7 @@
         <PipeName condition="contains all" name="technique_id=T1570,technique_name=Lateral Tool Transfer">msse-;-server</PipeName>
         <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\atctl;\userpipe;\iehelper;\sdlrpc;\comnap</PipeName>
         <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\imposecost;\imposingcost</PipeName>
-        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\isapi_http;\isapi_dg;\isapi_dg2;\sdlrpc;\ahexec;\winsession;\lsassw;\46a676ab7f179e511e30dd2dc41bd388;\9f81f59bc58452127884ce513865ed20;\e710f28d59aa529d6792ca6ff0ca1b34;\rpchlp_3;\namepipe_morewindows;\pcheap_reuse;\gruntsvc;\583da945-62af-10e8-4902-a8f205c72b2e;\bizkaz;\svcctl;\posh;\jaccdpqnvbrrxlaf;\csexecsvc</PipeName>
+        <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\isapi_http;\isapi_dg;\isapi_dg2;\sdlrpc;\ahexec;\winsession;\lsassw;\46a676ab7f179e511e30dd2dc41bd388;\9f81f59bc58452127884ce513865ed20;\e710f28d59aa529d6792ca6ff0ca1b34;\rpchlp_3;\namepipe_morewindows;\pcheap_reuse;\gruntsvc;\583da945-62af-10e8-4902-a8f205c72b2e;\bizkaz;\posh;\jaccdpqnvbrrxlaf;\csexecsvc</PipeName>
         <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\lsadump;\cachedump;\wceservicepipe</PipeName>
         <PipeName condition="contains any" name="technique_id=T1570,technique_name=Lateral Tool Transfer">paexec;remcom;csexec</PipeName>
         <PipeName condition="is" name="technique_id=T1570,technique_name=Lateral Tool Transfer">\adprinterpipe</PipeName>

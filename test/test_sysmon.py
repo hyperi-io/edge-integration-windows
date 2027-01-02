@@ -19,7 +19,9 @@ from pathlib import Path
 import pytest
 
 import sysmon_build
+import sysmon_fire
 import sysmon_levels
+from sysmon_levels import condition_matches
 
 # Lighter level first: each heavier level logs everything the lighter one does.
 STACK = list(itertools.pairwise(sysmon_build.LEVELS))
@@ -377,42 +379,6 @@ IMAGE_FIELDS = frozenset(
 )
 
 
-def condition_matches(condition: str, value: str, path: str) -> bool:
-    """Return whether a Sysmon filter condition matches a path, case-insensitively."""
-    value, path = value.lower(), path.lower()
-    parts = [part for part in value.split(";") if part]
-    if "<" in path and "\\" in path:
-        # LOLBAS writes a variable folder as <version>, <username> and the like.
-        pattern = r"[^\\]*".join(
-            re.escape(piece) for piece in re.split(r"<[^>]*>", path)
-        )
-        if condition == "is" or (condition == "image" and "\\" in value):
-            return re.fullmatch(pattern, value) is not None
-        if condition == "begin with":
-            fixed = path.split("<", 1)[0]
-            return fixed.startswith(value) or value.startswith(fixed)
-        if condition == "is any":
-            return any(re.fullmatch(pattern, part) for part in parts)
-    checks = {
-        "is": lambda: path == value,
-        "is not": lambda: path != value,
-        "is any": lambda: path in parts,
-        "image": lambda: path == value or path.rsplit("\\", 1)[-1] == value,
-        "begin with": lambda: path.startswith(value),
-        "not begin with": lambda: not path.startswith(value),
-        "end with": lambda: path.endswith(value),
-        "not end with": lambda: not path.endswith(value),
-        "contains": lambda: value in path,
-        "contains any": lambda: any(part in path for part in parts),
-        "contains all": lambda: all(part in path for part in parts),
-        "excludes": lambda: value not in path,
-        # Sysmon does the reverse of what Microsoft's page says for these two.
-        "excludes any": lambda: not any(part in path for part in parts),
-        "excludes all": lambda: not all(part in path for part in parts),
-    }
-    return checks[condition]()
-
-
 @pytest.mark.parametrize("level", sysmon_build.LEVELS)
 def test_no_exclusion_trusts_a_lolbas_binary(
     rendered: dict[str, Path], level: str
@@ -459,7 +425,7 @@ VERSION_KEY = r"hklm\software\microsoft\windows\currentversion"
 EMPTY_KEYS = (
     r"hklm\system\currentcontrolset\control\minint",
     r"hklm\software\microsoft\amsi\providers\{a}",
-    r"hklm\software\classes\directory\shellex\contextmenuhandlers\{a}",
+    r"hkcr\directory\shellex\contextmenuhandlers\{a}",
     rf"{VERSION_KEY}\authentication\credential providers\{{a}}",
     rf"{VERSION_KEY}\authentication\plap providers\{{a}}",
     rf"{VERSION_KEY}\explorer\browser helper objects\{{a}}",
@@ -851,8 +817,12 @@ def event_tag(config: Path, name: str, fields: Mapping[str, str]) -> str | None:
     is empty.
 
     Raises:
-        ValueError: If the config has no filter for the event.
+        ValueError: If the config has no filter for the event, or Sysmon spells a
+            field another way.
     """
+    for field, text in sysmon_fire.as_written(fields).items():
+        if text.lower() != fields[field].lower():
+            raise ValueError(f"Sysmon writes {fields[field]} as {text}")
 
     def hits(rule: ET.Element) -> list[ET.Element]:
         """Return what matched, in the order that gives the event its name."""
@@ -1061,9 +1031,10 @@ MACHINE = r"HKLM\SOFTWARE\Microsoft"
 CREDENTIALS = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Credential Providers"
 HELPERS = rf"{MACHINE}\Windows\CurrentVersion\Explorer\Browser Helper Objects"
 PRE_LOGON = rf"{MACHINE}\Windows\CurrentVersion\Authentication\Plap Providers"
+PERSON = r"HKU\S-1-5-21-1_Classes"
 OPEN = r"HKU\S-1-5-21-1_Classes\ms-settings\shell\open\command\(Default)"
 MENUS = r"HKU\S-1-5-21-1_Classes\*\shellex\ContextMenuHandlers"
-SHELL = r"HKLM\SOFTWARE\Classes\Directory\shellex"
+SHELL = r"HKCR\Directory\shellex"
 DISABLED = "DWORD (0x00000004)"
 MANUAL = "DWORD (0x00000003)"
 AUTOMATIC = "DWORD (0x00000002)"
@@ -1102,6 +1073,8 @@ FIREWALL_APPS = rf"{FIREWALL_POLICY}\StandardProfile\AuthorizedApplications\List
 SYSTEM32 = r"C:\Windows\System32"
 CODE_POLICY = rf"{SYSTEM32}\CodeIntegrity\CIPolicies\Active\a.cip"
 LSA = rf"{CONTROL}\Control\Lsa"
+DESKTOP = rf"{CONTROL}\Control\Terminal Server"
+CENTER = r"HKLM\SOFTWARE\Microsoft\Security Center"
 OFF = "DWORD (0x00000000)"
 ON = "DWORD (0x00000001)"
 SETTINGS = "SystemSettingsAdminFlows.exe"
@@ -1241,6 +1214,75 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "T1547.001",
         ),
         ("RegistryEvent", {"TargetObject": OPEN}, "T1548.002"),
+        ("RegistryEvent", registry(r"HKCR\CLSID\{a}\TreatAs\(Default)"), "T1546.015"),
+        (
+            "RegistryEvent",
+            registry(rf"{PERSON}\CLSID\{{a}}\InprocServer32\a"),
+            "T1546.015",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{PERSON}\CLSID\{{a}}\LocalServer32\a"),
+            "T1546.015",
+        ),
+        (
+            "RegistryEvent",
+            registry(r"HKCR\Drive\shell\a\command\(Default)"),
+            "T1546.015",
+        ),
+        *(
+            (
+                "RegistryEvent",
+                registry(rf"HKU\.DEFAULT\Software\Classes\{place}\a"),
+                technique,
+            )
+            for place, technique in (
+                ("Drive", "T1546.015"),
+                ("Directory", "T1546.015"),
+                ("Folder", "T1546.015"),
+                ("AllFilesystemObjects", "T1546.015"),
+                (r"protocols\filter", "T1546.015"),
+                (r"protocols\handler", "T1546.015"),
+                (".exe", "T1546.001"),
+                (".cmd", "T1546.001"),
+            )
+        ),
+        ("RegistryEvent", registry(rf"{CENTER}\AntiVirusOverride"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\AntiSpywareOverride"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\AllAlertsDisabled"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\Svc\a"), levels(None, None, "T1685")),
+        ("RegistryEvent", registry(r"HKCR\PROTOCOLS\Handler\a\CLSID"), "T1546.015"),
+        ("RegistryEvent", registry(r"HKCR\.exe\(Default)"), "T1546.001"),
+        ("RegistryEvent", registry(rf"{LSA}\Notification Packages"), "T1556.002"),
+        ("RegistryEvent", registry(rf"{LSA}\Security Packages"), "T1547.005"),
+        ("RegistryEvent", registry(rf"{LSA}\OSConfig\Security Packages"), "T1547.005"),
+        (
+            "RegistryEvent",
+            registry(rf"{CONTROL}\Control\SecurityProviders\SecurityProviders"),
+            "T1547.005",
+        ),
+        ("RegistryEvent", registry(rf"{DESKTOP}\fDenyTSConnections", OFF), "T1021.001"),
+        ("RegistryEvent", registry(rf"{DESKTOP}\fDenyTSConnections", ON), LOGGED),
+        (
+            "RegistryEvent",
+            registry(rf"{PERSON}\a\shell\open\command\DelegateExecute"),
+            "T1548.002",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{PERSON}\AppXa\shell\open\command\DelegateExecute"),
+            "T1546.001",
+        ),
+        (
+            "RegistryEvent",
+            registry(r"HKLM\SOFTWARE\Microsoft\Command Processor\AutoRun"),
+            "T1546",
+        ),
+        (
+            "FileCreate",
+            {"TargetFilename": r"C:\Windows\System32\drivers\etc\hosts"},
+            "T1565.001",
+        ),
         ("FileCreate", {"TargetFilename": TLS_CHECK}, "T1685"),
         ("FileDeleteDetected", {"TargetFilename": TLS_CHECK}, not_low("T1685")),
         (
@@ -1360,6 +1402,17 @@ def start_type(service: str, details: str) -> dict[str, str]:
             not_low(""),
         ),
         ("FileExecutableDetected", {"TargetFilename": r"C:\a\a.sys"}, not_low(LOGGED)),
+        *(
+            ("ProcessCreate", command("a.exe", "") | {"Image": image}, tag)
+            for image, tag in (
+                (r"C:\a\svchost.exe", "T1036.005"),
+                (r"D:\Windows\System32\lsass.exe", "T1036.005"),
+                (r"C:\Windows\SysWOW64\dllhost.exe", not_low("")),
+                (r"C:\Windows\SysArm32\dllhost.exe", not_low("")),
+                (r"\Device\a\Windows\System32\svchost.exe", not_low("")),
+                (r"C:\a\mysvchost.exe", not_low("")),
+            )
+        ),
         ("ProcessCreate", command("AnyDesk.exe", ""), "T1219.002"),
         ("ProcessCreate", command("a.exe", "") | {"Product": "Rclone"}, "T1567.002"),
         (

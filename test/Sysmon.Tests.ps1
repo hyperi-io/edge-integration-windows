@@ -1093,6 +1093,25 @@ Describe 'Install-HyperiSysmon when a step fails' {
         $calls[1] | Should -BeLike '-accepteula -u force*'
     }
 
+    It 'gives a Sysmon that does not uninstall its rules again' {
+        $rules = Get-RulesHash
+        $script:Cleared = ''
+        Mock Invoke-Sysmon { $script:Cleared = Get-RulesHash; throw 'the service is busy' } -ParameterFilter { $Arguments -contains '-u' }
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:High -Staging $script:Work } | Should -Throw '*the service is busy*'
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        $script:Cleared | Should -Not -Be $rules
+        Get-RulesHash | Should -Be $rules
+    }
+
+    It 'says so when a Sysmon that does not uninstall rejects the new config' {
+        $newer = Join-Path $script:Work 'rejected.xml'
+        New-NewerConfig -From $script:Low -To $newer
+        Mock Invoke-Sysmon { throw 'the service is busy' } -ParameterFilter { $Arguments -contains '-u' }
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $newer -Staging $script:Work } |
+            Should -Throw '*the service is busy*has no rules until an install works*'
+    }
+
     It 'puts it back with its default config when it can not read the new one' {
         $newer = Join-Path $script:Work 'newer.xml'
         New-NewerConfig -From $script:Low -To $newer
@@ -1248,6 +1267,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
 
 Describe 'Install-HyperiSysmon -Uninstall' {
     BeforeAll {
+        $script:Since = Get-Date
         $script:Removed = & $script:Installer -Uninstall
     }
 
@@ -1255,6 +1275,10 @@ Describe 'Install-HyperiSysmon -Uninstall' {
         $script:Removed.Action | Should -Be 'Uninstalled'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
         Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv' | Should -BeFalse
+    }
+
+    It 'takes its rules off first, as Sysmon can crash where it has any' {
+        @(Get-WinEvent -FilterHashtable @{ Path = $script:Removed.Kept; Id = 16; StartTime = $script:Since }).Count | Should -Be 1
     }
 
     It 'removes what it recorded' {

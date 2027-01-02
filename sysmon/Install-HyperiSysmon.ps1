@@ -455,6 +455,14 @@ function Invoke-Sysmon {
     }
 }
 
+function Clear-SysmonRule {
+    # Sysmon 15.31's service crashed in 9 of 263 test uninstalls, most on busy hosts, and in none of 193 that did this first.
+    param([string]$Path)
+    $ErrorActionPreference = 'Continue'
+    $null = & $Path '-accepteula' '-c' '--' 2>&1
+    Start-Sleep -Seconds 5
+}
+
 function Invoke-PolicyRefresh {
     # Windows never forwards from a log made after it subscribed, and a forced refresh of its policies has it subscribe again.
     # A 32-bit PowerShell sees the same Policies key.
@@ -489,10 +497,19 @@ function Switch-Sysmon {
         # With no record, deployment tools try again after a failure and no later run trusts the rules left in the registry.
         Remove-State
         $script:changing = $true
+        Clear-SysmonRule -Path $previous
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
-        catch { if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) { throw } }
+        catch {
+            $problem = $_.Exception.Message
+            if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) {
+                # It can still run, and without its rules. An older one rejects a config written for a newer schema.
+                try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-c', $Config }
+                catch { $problem += "`nThe old Sysmon has no rules until an install works, as it didn't take this config.`n$($_.Exception.Message)" }
+                throw $problem
+            }
+        }
         # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.
         Move-Item -LiteralPath $Installed -Destination (Join-Path $folder 'replaced.exe') -Force -ErrorAction SilentlyContinue
         try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-i', $Config; return }
@@ -526,6 +543,7 @@ if ($Uninstall) {
     $events = if ($log) { [Environment]::ExpandEnvironmentVariables($log.LogFilePath) } else { "$env:SystemRoot\System32\winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx" }
     if ($installed -and $PSCmdlet.ShouldProcess("Sysmon $($installed.Version)", 'Uninstall')) {
         Assert-MicrosoftSigned -Path $installed.Path
+        Clear-SysmonRule -Path $installed.Path
         try { Invoke-Sysmon -Path $installed.Path -Arguments '-accepteula', '-u' }
         catch {
             if (-not (Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($installed.Name)")) { Remove-State }

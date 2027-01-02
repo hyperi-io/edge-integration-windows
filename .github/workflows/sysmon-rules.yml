@@ -1,0 +1,63 @@
+name: sysmon-rules
+
+# Causes the event each Sysmon rule is for, and fails where the rule stays silent.
+
+on:
+  pull_request:
+    paths: &tested
+      - "sysmon/**"
+      - "test/Fire.cs"
+      - "test/Invoke-SysmonRule.ps1"
+      - "test/sysmon_*"
+      - ".github/workflows/sysmon-rules.yml"
+  push:
+    branches: [main]
+    paths: *tested
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rules:
+    name: ${{ matrix.level }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(github.event.repository.visibility == 'public' && '["windows-2025", "windows-2022", "windows-11-arm"]' || format('["{0}"]', fromJSON(vars.HYPERCI_RUNNERS || '{"public":{"windows-x64":{"light":"windows-2025"} } }')[(github.event.pull_request.head.repo.fork || github.event.repository.visibility == 'public') && 'public' || 'private']['windows-x64'].light)) }}
+        level: [low, medium, high]
+    defaults:
+      run:
+        # Windows PowerShell 5.1, the version every supported host has.
+        shell: powershell
+    env:
+      LEVEL: ${{ matrix.level }}
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Work out an event for each rule
+        run: uv run --project test --locked python test/sysmon_fire.py plan "sysmon/hyperi-sysmon-$env:LEVEL.xml" "$env:RUNNER_TEMP/plan"
+      - name: Cause each event
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -UseBasicParsing https://download.sysinternals.com/files/Sysmon.zip -OutFile "$env:RUNNER_TEMP\Sysmon.zip"
+          Expand-Archive "$env:RUNNER_TEMP\Sysmon.zip" "$env:RUNNER_TEMP\sysmon"
+          $program = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'Sysmon64a.exe' } else { 'Sysmon64.exe' }
+          ./test/Invoke-SysmonRule.ps1 -Folder "$env:RUNNER_TEMP\plan" -Sysmon "$env:RUNNER_TEMP\sysmon\$program"
+          Get-Content "$env:RUNNER_TEMP\plan\failed.txt"
+      - name: Check that each rule logged
+        run: uv run --project test --locked python test/sysmon_fire.py read "$env:RUNNER_TEMP/plan"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: rules-${{ matrix.level }}-${{ matrix.runner }}
+          path: ${{ runner.temp }}/plan
