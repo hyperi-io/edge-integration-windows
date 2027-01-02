@@ -63,7 +63,7 @@ def sysmon_families(level: str) -> set[str]:
 def logs_all(level: str, row: dict[str, Any]) -> bool:
     """Return whether a level logs every event of the kind a row shows."""
     root = sysmon_build.parse(sysmon_build.reference(level))
-    ids = re.findall(r">(\d+)</EventID>", " ".join(row["shows"]))
+    ids = re.findall(r">(\d+)</EventID>", " ".join(row.get("shows", ())))
     events = [IN_FULL[int(i)] for i in ids if int(i) in IN_FULL]
     return any(not sysmon_levels.blocks(root, event, "include") for event in events)
 

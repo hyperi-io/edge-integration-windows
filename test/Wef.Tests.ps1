@@ -969,19 +969,29 @@ Describe 'Set-HyperiFileAudit' {
                 Get-AuditEntry $file | Should -Contain "S-1-1-0 $(0x10006) Success" -Because $file
             }
             $since = Get-Date
-            foreach ($file in $files) { & cmd.exe /c "echo # hyperi>>`"$file`"" }
-            $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)).SelectSingleNode("//Query[@Id='121']/Select").InnerText
+            # A site's own entry has Windows log writes to this one, which the collector doesn't ask for.
+            $other = "$script:Person\notes.txt"
+            New-Item -ItemType File -Path $other | Out-Null
+            Add-SiteEntry $other 'WriteData'
+            foreach ($file in $files + $other) { & cmd.exe /c "echo # hyperi>>`"$file`"" }
+            $asked = [xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)
+            $written = {
+                param([string]$Query)
+                Get-WinEvent -FilterXml ([xml]"<QueryList>$Query</QueryList>") -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $since } | ForEach-Object {
+                    $fields = @{}
+                    ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $fields[$_.Name] = $_.'#text' }
+                    if ($fields.ProcessName -like '*\cmd.exe') { $fields.ObjectName }
+                }
+            }
             $deadline = (Get-Date).AddSeconds(60)
             do {
                 Start-Sleep -Milliseconds 500
-                $seen = @(Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $since } | ForEach-Object {
-                        $fields = @{}
-                        ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $fields[$_.Name] = $_.'#text' }
-                        if ($fields.ProcessName -like '*\cmd.exe') { $fields.ObjectName }
-                    })
-                $missing = @($files | Where-Object { $seen -notcontains $_ })
+                $logged = @(& $written "<Query Id='0' Path='Security'><Select Path='Security'>*[System[(EventID=4663)]]</Select></Query>")
+                $missing = @($files + $other | Where-Object { $logged -notcontains $_ })
             } while ($missing.Count -and (Get-Date) -lt $deadline)
-            $missing | Should -BeNullOrEmpty -Because 'the collector asks for a write to each'
+            $missing | Should -BeNullOrEmpty -Because 'Windows logs a write to each'
+            & $written $asked.SelectSingleNode("//Query[@Id='121']").OuterXml | Sort-Object -Unique | Should -Be ($files | Sort-Object)
+            & $written $asked.SelectSingleNode("//Query[@Id='120']").OuterXml | Should -BeNullOrEmpty -Because 'it asks for reads'
             & $script:AuditScript -Uninstall | Out-Null
             & $state | Should -Be $before
         }
@@ -1051,7 +1061,7 @@ Describe 'Set-HyperiFileAudit' {
         $since = Get-Date
         & $script:AuditScript -FilesOnly | Out-Null
         & cmd.exe /c "type `"$script:Person\.npmrc`"" | Should -Be 'a login'
-        $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)).SelectSingleNode('//Select').InnerText
+        $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)).SelectSingleNode("//Query[@Id='120']/Select").InnerText
         $read = {
             Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $since } | ForEach-Object {
                 $fields = @{}

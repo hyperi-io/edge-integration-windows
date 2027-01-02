@@ -293,10 +293,12 @@
                   Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | ForEach-Object {
                       $data = @{}
                       ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
-                      if ($data.ProcessName -like '*\cmd.exe') { Split-Path -Path $data.ObjectName -Leaf }
+                      if ($data.ProcessName -notlike '*\cmd.exe') { return }
+                      if ($data.AccessMask -eq '0x1' -and $data.ObjectName -like 'C:\Users\*\.npmrc') { 'a read of .npmrc' }
+                      if ($data.AccessMask -ne '0x1' -and $data.ObjectName -eq 'C:\Windows\System32\drivers\etc\hosts') { 'a write to hosts' }
                   }
               }
-              while ($missing = @('.npmrc', 'hosts' | Where-Object { @(& $come) -notcontains $_ })) {
+              while ($missing = & { $there = @(& $come); 'a read of .npmrc', 'a write to hosts' | Where-Object { $there -notcontains $_ } }) {
                   if ((Get-Date) -gt $deadline) { throw "The collector got no event 4663 for $($missing -join ' or ')" }
                   Start-Sleep -Seconds 5
               }

@@ -157,7 +157,10 @@ Describe 'level <Level>' -ForEach $Levels {
         $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
         $last = Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 1 -ErrorAction SilentlyContinue
         $script:Dead = $defender -and (-not $last -or $last.TimeCreated -lt $defender.CreationDate)
-        $script:Defender = @(Read-Event (New-Object Diagnostics.Eventing.Reader.EventLogQuery('Microsoft-Windows-Windows Defender/Operational', 'LogName')) $started)
+        # A Defender platform update takes its log away for about a second.
+        $script:Defender = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = $started } -ErrorAction SilentlyContinue | ForEach-Object {
+                [pscustomobject]@{ Time = $_.TimeCreated; Text = [Net.WebUtility]::HtmlDecode($_.ToXml()) }
+            })
         $script:Logged = @{}
         foreach ($family in $script:Triggers.rows.family | ForEach-Object { if ($_ -like 'win-*') { $_ } else { 'sysmon' } } | Sort-Object -Unique) {
             $script:Logged[$family] = @(Get-Selected $Level $family $started)
