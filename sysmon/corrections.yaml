@@ -13,6 +13,11 @@ corrections:
     from: 'condition="contains any">ls;dir<'
     to: 'condition="contains any">/c ls;/c dir;/c "ls;/c "dir<'
 
+  - module: "1_process_creation/include_living_off_the_land.xml"
+    reason: "A typing slip for the debugger cdb.exe, so any command line with these letters matched and cdb didn't"
+    from: '<CommandLine name="technique_id=T1218,technique_name=System Binary Proxy Execution" condition="contains">cbd</CommandLine>'
+    to: '<OriginalFileName name="technique_id=T1218,technique_name=System Binary Proxy Execution" condition="is">CDB.Exe</OriginalFileName>'
+
   - module: "1_process_creation/include_registry_hive_dump.xml"
     reason: "An export of any key under SYSTEM matched, and only the whole hive has the boot key"
     from: '>HKLM\SYSTEM;HKEY_LOCAL_MACHINE\SYSTEM</CommandLine>'

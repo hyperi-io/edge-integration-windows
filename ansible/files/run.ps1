@@ -11,8 +11,23 @@ if ($Ansible.CheckMode -and ($Stale -or -not (Test-Path -LiteralPath $Path))) {
     if ($Settings.Uninstall -and -not $Mark) { $Ansible.Result = @("Warning: $(Split-Path -Path $Path -Leaf) isn't on this host, so a preview can't say what the removal deletes.") }
     return
 }
+# A run whose connection was cut goes on by itself on the host, and this one waits for its script to end.
+$hold = $null
+$file = Join-Path (Split-Path -Path (Split-Path -Path $Path)) 'run.lock'
+$deadline = (Get-Date).AddMinutes(5)
+# Another has it open, or Windows is still deleting it.
+$busy = 0x80070020, 0x80070005
+while (-not $hold -and -not $Ansible.CheckMode) {
+    try { $hold = New-Object IO.FileStream($file, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
+    catch {
+        $why = $_.Exception.GetBaseException()
+        if ($why.HResult -notin $busy) { throw }
+        if ((Get-Date) -gt $deadline) { throw "Another run has been changing this host for 5 minutes. Windows says of its lock: $($why.Message)" }
+        Start-Sleep -Seconds 1
+    }
+}
 # In check mode what is on the console counts as a change, so warnings go in the result.
-$out = @(& $Path @Settings 3>&1)
+try { $out = @(& $Path @Settings 3>&1) } finally { if ($hold) { $hold.Dispose() } }
 $done = @($out | Where-Object { $_ -isnot [Management.Automation.WarningRecord] })
 $Ansible.Result = @($out | ForEach-Object { if ($_ -is [Management.Automation.WarningRecord]) { "Warning: $_" } else { $_ } })
 $Ansible.Changed = [bool]@($done | Where-Object { "$($_.Action)" -notmatch '\A(?:Unchanged|NotInstalled)' }).Count

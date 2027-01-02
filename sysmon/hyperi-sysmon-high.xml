@@ -2483,7 +2483,7 @@
           <OriginalFileName condition="is" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">Appvlp.exe</OriginalFileName>
           <CommandLine condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">bginfo</CommandLine>
           <ParentCommandLine condition="is" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">bginfo</ParentCommandLine>
-          <CommandLine condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">cbd</CommandLine>
+          <OriginalFileName condition="is" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">CDB.Exe</OriginalFileName>
           <ParentCommandLine condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">csi.exe</ParentCommandLine>
           <OriginalFileName condition="is" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">csi.exe</OriginalFileName>
           <ParentCommandLine condition="contains" name="technique_id=T1218,technique_name=System Binary Proxy Execution,rule=include_living_off_the_land">devtoolslauncher.exe LaunchForDeploy</ParentCommandLine>

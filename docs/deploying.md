@@ -151,6 +151,8 @@ The collection reaches hosts over Windows' own OpenSSH server with `ansible_conn
 
 A `windows_gpo` host reads and writes Active Directory. An ssh session that signs in with a key has no credentials for that. Give that host `ansible_become: true` with `ansible_become_method: runas` and a domain account that may make group policies, as `test/domain/hosts.yml` does.
 
+Where a connection drops, the script it started carries on by itself on the host. Run the play again: it waits up to 5 minutes for that script to end.
+
 An update is a newer collection and another run. Where it changes a group policy that is linked, the play stops there, with the collectors done and the hosts as they were. In your change window, `-e hyperi_wef_gpo_update_linked=true` lets it through. A second run of the same collection changes nothing, unless Microsoft has a newer Sysmon or somebody has changed a setting since.
 
 ## TLS check

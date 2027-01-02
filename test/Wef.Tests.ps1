@@ -451,6 +451,33 @@ Describe 'Test-HyperiWefSetup' {
     }
 }
 
+Describe 'What the Ansible roles run each script with' {
+    It 'waits for a run whose connection was cut, until it <How>' -ForEach @(
+        @{ How = 'ends'; Seconds = 8; Wrote = 'begin 8', 'end 8', 'begin 0', 'end 0' }
+        @{ How = 'is killed'; Seconds = 300; Wrote = 'begin 300', 'begin 0', 'end 0' }
+    ) {
+        $role = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path "$role\wef"
+        $log = "$role.txt"
+        $script = "$role\wef\Slow.ps1"
+        Set-Content -LiteralPath $script -Value 'param([int]$Seconds, [string]$Log) Add-Content $Log "begin $Seconds"; Start-Sleep -Seconds $Seconds; Add-Content $Log "end $Seconds"'
+        $run = Join-Path (Split-Path -Parent $PSScriptRoot) 'ansible\files\run.ps1'
+        $text = "`$Ansible = [pscustomobject]@{ CheckMode = `$false; Changed = `$false; Result = `$null }; & '$run' -Path '$script' -Settings @{ Seconds = $Seconds; Log = '$log' }"
+        $first = Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text)))" -PassThru -WindowStyle Hidden
+        try {
+            $deadline = (Get-Date).AddMinutes(1)
+            while (-not (Test-Path -LiteralPath $log) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+            $Ansible = [pscustomobject]@{ CheckMode = $false; Changed = $false; Result = $null }
+            if ($How -eq 'is killed') { $first | Stop-Process -Force }
+            & $run -Path $script -Settings @{ Seconds = 0; Log = $log }
+            $Ansible.Changed | Should -BeFalse
+            Get-Content -LiteralPath $log | Should -Be $Wrote
+            (Get-ChildItem -LiteralPath $role).Name | Should -Be 'wef' -Because 'its lock goes with it'
+        }
+        finally { $first | Where-Object { -not $_.HasExited } | Stop-Process -Force }
+    }
+}
+
 Describe 'A 32-bit PowerShell' {
     It 'changes nothing with <_>' -ForEach 'Set-HyperiFileAudit.ps1', 'Set-HyperiRunKeyAudit.ps1', 'Set-HyperiWefHost.ps1' {
         $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "try { & '$(Join-Path $script:Wef $_)' -Uninstall } catch { `$_.Exception.Message }"
