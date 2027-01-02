@@ -10,8 +10,9 @@ free or already the collector account's, and the audit policy file is valid.
 New-HyperiWefGpo.ps1 runs it first unless given -SkipPreflight.
 
 -Stage Host runs on an endpoint after rollout: WinRM is running, NETWORK
-SERVICE is in Event Log Readers, both GPOs applied, and the forwarding log
-shows the host reached the collector, created each subscription and can read its logs.
+SERVICE is in Event Log Readers, both GPOs applied, the forwarding log shows
+the host reached the collector, created each subscription and can read its logs,
+and Defender has logged something since its service started.
 
 -Stage Collector runs on a Windows collector: the collector service runs, WinRM
 listens on HTTP, both WinRM URL ACLs grant the collector service (needed once
@@ -206,7 +207,7 @@ function Test-Preflight {
     }
 
     $words = @{ '0' = 'No Auditing'; '1' = 'Success'; '2' = 'Failure'; '3' = 'Success and Failure' }
-    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv', 'hyperi-windows-audit-policy-login-files.csv') {
+    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv', 'hyperi-windows-audit-policy-files.csv') {
         $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot $leaf))
         # Windows applies the number, and people read the words.
         $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $words["$($_.'Setting Value')"] -ne $_.'Inclusion Setting' })
@@ -240,6 +241,20 @@ function Test-Endpoint {
     }
     if ($isMember) { New-Check 'Event Log Readers' Pass 'NETWORK SERVICE is a member' }
     else { New-Check 'Event Log Readers' Fail $missing }
+
+    # After an update of its own, Defender can run with its log dead until its service starts again.
+    $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
+    if ($defender) {
+        $started = $defender.CreationDate
+        $unread = $null
+        $last = try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational' } -MaxEvents 1 -ErrorAction Stop }
+        catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $unread = $_.Exception.Message } }
+        if ($unread) { New-Check 'Defender log' Warn "Can't read it: $unread" }
+        elseif ($last -and $last.TimeCreated -ge $started) { New-Check 'Defender log' Pass "Last event at $($last.TimeCreated)" }
+        # It logs its daily scan and its updates.
+        elseif ($started -gt (Get-Date).AddDays(-1)) { New-Check 'Defender log' Pass "Nothing yet since Defender started at $started, under a day ago" }
+        else { New-Check 'Defender log' Warn "Nothing since Defender started at $started. After an update of its own Defender can find malware and log none of it. Restart this host." }
+    }
 
     # Windows lists the policies it filtered out here too.
     $applied = @(Get-CimInstance -Namespace root/rsop/computer -ClassName RSOP_GPO -ErrorAction SilentlyContinue | Where-Object { $_.enabled -and $_.filterAllowed -and -not $_.accessDenied } | ForEach-Object { $_.name })

@@ -41,7 +41,7 @@
       SubscriptionManager: "{{ hyperi_wef_gpo_managers }}"
       SecurityLogSizeMB: "{{ hyperi_wef_gpo_security_log_size_mb | int }}"
       PowerShellLogSizeMB: "{{ hyperi_wef_gpo_powershell_log_size_mb | int }}"
-      LoginFileReads: "{{ hyperi_wef_gpo_login_file_reads | bool }}"
+      FileAudit: "{{ hyperi_wef_gpo_file_audit | bool }}"
       UpdateLinked: "{{ hyperi_wef_gpo_update_linked | bool }}"
       SkipPreflight: "{{ hyperi_wef_gpo_skip_preflight | bool }}"
     hyperi_wef_gpo_blocks: "{{ {} if hyperi_script_blocks | string == '' else {'ScriptBlocks': hyperi_script_blocks | bool | string | lower} }}"

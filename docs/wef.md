@@ -95,16 +95,18 @@ A host's own logs are the only buffer while the collector is away. The host send
 
 Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscription has the host connect out to the collector, so nothing needs to reach it.
 
-## Login files on developers' machines
+## File audit on developers' machines
 
-`New-HyperiWefGpo.ps1 -LoginFileReads` has hosts write event 4663 each time a program reads a saved login in somebody's profile, such as `.aws\credentials`, `.npmrc` or `.kube\config`. It's off by default. Make developers' machines a set of policies with its own `-Prefix` and use the switch there. Ansible's setting is `hyperi_wef_gpo_login_file_reads`.
+`New-HyperiWefGpo.ps1 -FileAudit` has hosts write event 4663 each time a program reads a saved login in somebody's profile, such as `.aws\credentials`, `.npmrc` or `.kube\config`. It also logs each change to the hosts file, OpenSSH's `administrators_authorized_keys` and PowerShell's profiles for all users. Sysmon logs those files only when one is made or replaced and not when a line is added. It's off by default. Make developers' machines a set of policies with its own `-Prefix` and use the switch there. Ansible's setting is `hyperi_wef_gpo_file_audit`.
 
-The switch turns on Windows' File System auditing. At startup and daily, `Set-HyperiLoginFileAudit.ps1` puts an audit entry on each login file it lists and never changes who can open one. The collector asks for the events with `developer` in `-Profiles`, or `developer=<group>` in `-ProfileGroups`.
+The switch turns on Windows' File System auditing. At startup and daily, `Set-HyperiFileAudit.ps1` puts an audit entry on each file it lists and never changes who can open one. The collector asks for the events with `developer` in `-Profiles`, or `developer=<group>` in `-ProfileGroups`.
 
 - Most of these reads are a tool reading its own file, such as `npm` at every command. Look for one program that reads several tools' files. Backup tools and secret scanners do that too.
+- A Windows update then fills the host's Security log, as Windows audits its own files too. A large one logged 165,000 events, 139 MB. Give `-SecurityLogSizeMB` 384 there.
 - A file made since the last run isn't logged until the next one.
-- The collector's `developer` list asks for event 4663 on any file. Where you have audit entries on other files, their events come too.
-- Some files are left out: one that is a link, sits behind a link or has a second name on the disk, one a setting or an environment variable keeps elsewhere, and those of a profile on a server share or on a volume mounted as a folder.
+- The collector's `developer` list asks for reads of any file and for changes to the computer's files alone. Where you have audit entries on other files, their reads come too.
+- A change to one of the computer's files is missed where a program reaches it by a hard link from elsewhere, where its name has unusual capitals, or where Windows isn't on C:.
+- Some login files are left out: one that is a link, sits behind a link or has a second name on the disk, one a setting or an environment variable keeps elsewhere, and those of a profile on a server share or on a volume mounted as a folder.
 - To turn it off, run the same `New-HyperiWefGpo.ps1` command without the switch. Add `-UpdateLinked` where the policy is linked. Unlinking the policy turns it off too. Once a host has the change, its next daily run takes the entries off. The task tries a file that fails again the next day and goes once all are done.
 
 ## Checking a host
@@ -124,6 +126,8 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
   - A domain controller can log a 105 with code 1311 at each start, before it can sign itself in. An event 100 or 104 after it means it has reached a collector since.
 - Event 107: it has no certificate from the CA that `IssuerCA` names and doesn't use that address.
 - No events at all: the GPO probably hasn't applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
+
+The script also warns where Defender has logged nothing since it started over a day ago. After an update of its own it can find malware and log none of it. Restart that host.
 
 ## Signing in
 

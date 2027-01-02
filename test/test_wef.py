@@ -404,8 +404,24 @@ def selected_filters() -> list[tuple[str, str]]:
 # Refused access to shares and to the directory is far more frequent than any other
 # audit failure, so only `compliance` turns it on.
 UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
-# On where a site asks for reads of login files.
+# On where a site asks for the file audit.
 ASKED_FOR = {("File System", "success")}
+# Files on a USB drive, which share their event with the file audit.
+NOT_ASKED_FOR = {("Removable Storage", "success")}
+
+
+def test_a_profile_is_asked_for_in_both_spellings() -> None:
+    # The Windows suite can make one of them in each folder.
+    text = (WEF / "hyperi-wef-developer.xml").read_text(encoding="utf-8")
+    folders = (
+        r"C:\Windows\System32\WindowsPowerShell\v1.0",
+        r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0",
+        r"C:\Program Files\PowerShell\7",
+    )
+    paths = [
+        rf"'{x}\{name}'" for x in folders for name in ("profile.ps1", "Profile.ps1")
+    ]
+    assert [path for path in paths if path not in text] == []
 
 
 def test_every_security_event_selected_is_audited() -> None:
@@ -414,12 +430,13 @@ def test_every_security_event_selected_is_audited() -> None:
     shared = Path(__file__).parents[1] / "shared/rules/windows-audit.json"
     table = json.loads(shared.read_text(encoding="utf-8"))["subcategories"]
     more = audit_rows(WEF / "hyperi-windows-audit-policy-compliance.csv")
-    audited, complied = (
+    asked = audit_rows(WEF / "hyperi-windows-audit-policy-files.csv")
+    audited, complied, watched = (
         {
             row["Subcategory GUID"][5:9].upper(): row["Inclusion Setting"].lower()
             for row in rows
         }
-        for rows in (audit_rows(), [*audit_rows(), *more])
+        for rows in (audit_rows(), [*audit_rows(), *more], asked)
     )
     selected: set[int] = set()
     for channel, xpath in selected_filters():
@@ -431,9 +448,10 @@ def test_every_security_event_selected_is_audited() -> None:
         for outcome in ("success", "failure")
         if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
     }
-    assert lost == UNAUDITED | ASKED_FOR
+    assert lost == UNAUDITED | ASKED_FOR | NOT_ASKED_FOR
     ids = {row["name"]: row["id"] for row in table}
     assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
+    assert all(outcome in watched[ids[name]] for name, outcome in ASKED_FOR)
     # The event log service writes 1100 and 1102, whatever is audited.
     written = {1100, 1102}.union(
         *(

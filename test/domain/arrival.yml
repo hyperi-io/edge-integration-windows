@@ -177,7 +177,7 @@
                   $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
                   # Start-up scripts do both of these, and the test writes to the log.
                   if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
-                  if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit')) { $left += 'the login file audit' }
+                  if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\FileAudit')) { $left += 'the file audit' }
                   if (-not $left) { break }
                   if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
                   Start-Sleep -Seconds 5
@@ -241,14 +241,17 @@
         script: |
           $file = Join-Path $env:USERPROFILE '.npmrc'
           Set-Content -LiteralPath $file -Value '//registry.example.com/:_authToken=not-a-token'
-          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName FileAudit
           $deadline = (Get-Date).AddMinutes(2)
           # Counted, as PowerShell takes an empty list of this kind for true.
           while (-not @((Get-Acl -LiteralPath $file -Audit).Audit).Count) {
-              if ((Get-Date) -gt $deadline) { throw "The daily task put no audit entry on $file, its last result is $((Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName LoginFileAudit).LastTaskResult)" }
+              if ((Get-Date) -gt $deadline) { throw "The daily task put no audit entry on $file, its last result is $((Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName FileAudit).LastTaskResult)" }
               Start-Sleep -Seconds 1
           }
           & cmd.exe /c type $file | Out-Null
+          # WriteData, AppendData and Delete.
+          if (-not @((Get-Acl -LiteralPath C:\Windows\System32\drivers\etc\hosts -Audit).Audit | Where-Object { [int]$_.FileSystemRights -eq 0x10006 -and $_.AuditFlags -eq 'Success' -and $_.IdentityReference -eq 'Everyone' }).Count) { throw 'The hosts file has no audit entry for writes' }
+          & cmd.exe /c 'echo # hyperi>>C:\Windows\System32\drivers\etc\hosts'
 
 - name: Copy the collector's part of the test
   hosts: windows_collectors
@@ -278,23 +281,25 @@
               Start-Sleep -Seconds 5
           }
 
-    - name: Wait for the read of the login file, and show both ends where it doesn't come
+    - name: Wait for the read and the write, and show both ends where one doesn't come
       block:
-        - name: Wait for the read of the login file, with the program's name
+        - name: Wait for the read of the login file and the write to the hosts file, with the program's name
           ansible.windows.win_powershell:
             error_action: stop
             script: |
               $deadline = (Get-Date).AddMinutes(10)
-              $read = {
+              $come = {
                   # Filtered here, as Get-Arrived.ps1 does.
-                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | ForEach-Object {
                       $data = @{}
                       ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
-                      $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+                      if ($data.ProcessName -notlike '*\cmd.exe') { return }
+                      if ($data.AccessMask -eq '0x1' -and $data.ObjectName -like 'C:\Users\*\.npmrc') { 'a read of .npmrc' }
+                      if ($data.AccessMask -ne '0x1' -and $data.ObjectName -eq 'C:\Windows\System32\drivers\etc\hosts') { 'a write to hosts' }
                   }
               }
-              while (-not (& $read)) {
-                  if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
+              while ($missing = & { $there = @(& $come); 'a read of .npmrc', 'a write to hosts' | Where-Object { $there -notcontains $_ } }) {
+                  if ((Get-Date) -gt $deadline) { throw "The collector got no event 4663 for $($missing -join ' or ')" }
                   Start-Sleep -Seconds 5
               }
       rescue:

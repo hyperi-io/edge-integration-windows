@@ -33,8 +33,8 @@ argument_specs:
         description: true puts the command line in event 4688, and it can hold a password. false takes it out. Empty leaves a host as it is.
         type: raw
         default: ""
-      hyperi_wef_gpo_login_file_reads:
-        description: Logs each read of the login files in people's profiles, for developers' machines.
+      hyperi_wef_gpo_file_audit:
+        description: Logs each read of the login files in people's profiles and each change to the hosts file and a few others, for developers' machines.
         type: bool
         default: false
       hyperi_wef_gpo_update_linked:

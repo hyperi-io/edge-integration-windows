@@ -48,6 +48,7 @@ Security,Microsoft-Windows-Security-Auditing,4699,T1070.009
 Security,Microsoft-Windows-Security-Auditing,4702,T1053.005
 Security,Microsoft-Windows-Security-Auditing,4704,T1098
 Security,Microsoft-Windows-Security-Auditing,4706,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4707,T1484.002
 Security,Microsoft-Windows-Security-Auditing,4713,T1484.001
 Security,Microsoft-Windows-Security-Auditing,4715,T1685.001
 Security,Microsoft-Windows-Security-Auditing,4716,T1484.002
@@ -76,6 +77,7 @@ Security,Microsoft-Windows-Security-Auditing,4781,T1036.010
 Security,Microsoft-Windows-Security-Auditing,4794,T1098
 Security,Microsoft-Windows-Security-Auditing,4825,T1021.001
 Security,Microsoft-Windows-Security-Auditing,4865,T1484.002
+Security,Microsoft-Windows-Security-Auditing,4866,T1484.002
 Security,Microsoft-Windows-Security-Auditing,4867,T1484.002
 Security,Microsoft-Windows-Security-Auditing,4876,T1649
 Security,Microsoft-Windows-Security-Auditing,4885,T1685.001

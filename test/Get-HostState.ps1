@@ -36,6 +36,7 @@ Get-ChildItem -Path 'C:\Windows\SYSVOL\domain\Policies\{*}' -ErrorAction Silentl
 
 $current = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion'
 foreach ($name in 'Run', 'RunOnce') { "sacl $name $((Get-Acl -Path "$current\$name" -Audit).GetSecurityDescriptorSddlForm('Audit'))" }
+"audit entries hosts $(@((Get-Acl -Path 'C:\Windows\System32\drivers\etc\hosts' -Audit).Audit | ForEach-Object { "$($_.IdentityReference) $([int]$_.FileSystemRights) $($_.AuditFlags)" }) -join ', ')"
 $keys = 'HKLM:\SOFTWARE\HyperI', "$current\WSMAN\Listener", "$current\EventCollector\Subscriptions", "$current\Policies\System\Audit",
 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\EventLog', 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell'
 foreach ($key in $keys | Where-Object { Test-Path -LiteralPath $_ }) {

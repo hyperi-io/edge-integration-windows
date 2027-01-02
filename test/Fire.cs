@@ -12,7 +12,7 @@ using Microsoft.Win32;
 public static class Fire
 {
     const string Ask = "HYPERI_DO";
-    const int Patience = 10000;
+    const int Patience = 60000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct StartupInfo

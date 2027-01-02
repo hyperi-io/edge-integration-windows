@@ -4,7 +4,7 @@
   ansible.windows.win_powershell:
     error_action: stop
     script: |
-      $ours = 'AuditPolicy', 'RunKeyAudit', 'LoginFileAudit', 'WefPolicy', 'WefHost' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }
+      $ours = 'AuditPolicy', 'RunKeyAudit', 'FileAudit', 'WefPolicy', 'WefHost' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }
       if (-not $ours -or -not (Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain) { return }
       # It can ask whether to restart.
       $said = 'n' | & gpupdate.exe /target:computer /force
@@ -18,7 +18,7 @@
     dest: "{{ hyperi_windows_dest }}\\wef\\"
   changed_when: false
 
-- name: Put back the login file and Run key auditing, the event logs and WinRM
+- name: Put back the file and Run key auditing, the event logs and WinRM
   ansible.windows.win_powershell:
     error_action: stop
     script: "{{ hyperi_windows_run }}"
@@ -27,7 +27,7 @@
       Mark: "{{ item.marks }}"
       Settings: { Uninstall: true }
   loop:
-    - { script: Set-HyperiLoginFileAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\LoginFileAudit', '%ProgramFiles%\HyperI\LoginFileAudit'] }
+    - { script: Set-HyperiFileAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\FileAudit', '%ProgramFiles%\HyperI\FileAudit'] }
     - { script: Set-HyperiRunKeyAudit.ps1, marks: ['HKLM:\SOFTWARE\HyperI\AuditPolicy', 'HKLM:\SOFTWARE\HyperI\RunKeyAudit'] }
     - { script: Set-HyperiWefHost.ps1, marks: ['HKLM:\SOFTWARE\HyperI\WefPolicy', 'HKLM:\SOFTWARE\HyperI\WefHost'] }
   loop_control:
