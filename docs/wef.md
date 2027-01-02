@@ -105,7 +105,7 @@ The switch turns on Windows' File System auditing. At startup and daily, `Set-Hy
 - A Windows update then fills the host's Security log, as Windows audits its own files too. A large one logged 165,000 events, 139 MB. Give `-SecurityLogSizeMB` 384 there.
 - A file made since the last run isn't logged until the next one.
 - The collector's `developer` list asks for reads of any file and for changes to the computer's files alone. Where you have audit entries on other files, their reads come too.
-- A change to one of the computer's files is missed where a program reaches it by a hard link from elsewhere, where its name has other capitals, or where Windows isn't on C:.
+- A change to one of the computer's files is missed where a program reaches it by a hard link from elsewhere, where its name has unusual capitals, or where Windows isn't on C:.
 - Some login files are left out: one that is a link, sits behind a link or has a second name on the disk, one a setting or an environment variable keeps elsewhere, and those of a profile on a server share or on a volume mounted as a folder.
 - To turn it off, run the same `New-HyperiWefGpo.ps1` command without the switch. Add `-UpdateLinked` where the policy is linked. Unlinking the policy turns it off too. Once a host has the change, its next daily run takes the entries off. The task tries a file that fails again the next day and goes once all are done.
 

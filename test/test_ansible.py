@@ -599,17 +599,21 @@ STAND_IN = """
     path: "{{ playbook_dir }}/did-{{ inventory_hostname }}"
     state: touch
     mode: "0644"
+  check_mode: false
 - ansible.builtin.fail: {msg: It broke}
   when: breaks | default(false)
+- ansible.builtin.fail: {msg: It broke later}
+  when: breaks_later | default(false)
 - ansible.builtin.raw: exit
   vars: {ansible_connection: ssh, ansible_host: 127.0.0.1, ansible_port: 1}
   when: drops_off | default(false)
 """
 PING = """from ansible.module_utils.basic import AnsibleModule
 
-AnsibleModule({}).exit_json(ping="pong")
+AnsibleModule({}, supports_check_mode=True).exit_json(ping="pong")
 """
 BREAKS = {"breaks": True}
+BREAKS_LATER = {"breaks_later": True}
 DROPS_OFF = {"drops_off": True}
 SILENT = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_port": 1}
 # It answers, and every module it is sent fails.
@@ -629,6 +633,12 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
     "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
     "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
     "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),
+    "a preview with two faults": (
+        {"a": BREAKS, "c": BREAKS_LATER},
+        ("--check",),
+        False,
+        "wpabcde",
+    ),
     "half of a batch may fail": ({"c": BREAKS}, LENIENT, False, "wpabcde"),
     "half of a batch may drop off": ({"c": DROPS_OFF}, LENIENT, False, "wpabcde"),
     "the first host may not drop off": ({"a": DROPS_OFF}, LENIENT, False, "wpa"),
@@ -649,6 +659,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
 # Ansible reads p:x as two hosts, unless a comma follows it.
 NAMED = {"p": "p:x"}
 SAYS = {
+    "a preview with two faults": "It broke later",
     "hyperi_hosts in the inventory": "The run has a, which isn't in hyperi_hosts.",
     "a host and a group of one name": "e is a group's name too or has a comma",
 }

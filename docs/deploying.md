@@ -108,7 +108,7 @@ The play stops where an AD group in `hyperi_ad_groups` doesn't exist. Make them 
 
 ## Rolling out with Ansible
 
-The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. A host that doesn't answer at the start is named and left out. After that the play stops at the first batch in which a host fails or stops answering. In each case the run exits with an error.
+The play checks every host's settings before it changes one. It sets up the collectors, makes the group policies and then rolls out to one host, a tenth, half and the rest. A host that doesn't answer at the start is named and left out. After that the play stops at the first batch in which a host fails or stops answering. In each case the run exits with an error. With `--check` it takes those hosts all at once and goes on past one that fails. A fault on a collector or a policy host still ends the preview there.
 
 `-e hyperi_max_fail_percentage=5` has it go on while no more than 5% of a batch failed and no more than 5% of the hosts so far failed or stopped answering. The first host it sets up still stops it. Give this and `hyperi_hosts` with `-e`, as Ansible doesn't read all of either from the inventory.
 

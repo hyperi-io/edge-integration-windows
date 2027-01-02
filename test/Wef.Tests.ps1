@@ -936,7 +936,8 @@ Describe 'Set-HyperiFileAudit' {
         $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
         $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
         $files = @($hosts, $keys) + @(foreach ($folder in "$env:SystemRoot\System32\WindowsPowerShell\v1.0", "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0", "$env:ProgramFiles\PowerShell\7") {
-                "$folder\profile.ps1"
+                # Microsoft's page spells it with a capital, and a query compares it as it is on disk.
+                if ($folder -like '*\SysWOW64\*') { "$folder\Profile.ps1" } else { "$folder\profile.ps1" }
                 "$folder\Microsoft.PowerShell_profile.ps1"
             })
         $kept = @{}
