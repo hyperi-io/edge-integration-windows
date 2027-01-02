@@ -35,6 +35,10 @@ def line(sender: Mapping[str, Any] = SENDER, **changed: Any) -> str:
 def test_a_record_is_read_as_its_event() -> None:
     assert landed([line()], "srv1.corp.example.com", "mark") == [event(7)]
     assert landed([line()], "srv2.corp.example.com", "mark") == []
+    assert not landed([line()], "srv1.corp.example.com", "other")[0].marked
+    check = json.loads(line())
+    check["winlog"]["channel"] = "HyperI-Compliance"
+    assert landed([json.dumps(check)], "srv1.corp.example.com", "other")[0].marked
 
 
 @pytest.mark.parametrize(

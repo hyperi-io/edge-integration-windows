@@ -181,7 +181,7 @@ Describe 'Test-HyperiWefSetup' {
 
     It 'passes the audit policy file' {
         $result = & $script:Checker -Stage Preflight
-        ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass', 'Pass'
+        ($result | Where-Object { $_.Check -eq 'Audit policy file' }).Result | Should -Be 'Pass', 'Pass', 'Pass'
     }
 
     It 'fails an audit policy row whose number and words differ' {
@@ -190,7 +190,7 @@ Describe 'Test-HyperiWefSetup' {
         $rows = [IO.File]::ReadAllText($file)
         [IO.File]::WriteAllText($file, (New-Object regex 'Success and Failure,,3').Replace($rows, 'Success and Failure,,1', 1))
         $result = & (Join-Path $folder 'Test-HyperiWefSetup.ps1') -Stage Preflight | Where-Object { $_.Check -eq 'Audit policy file' }
-        $result.Result | Should -Be 'Pass', 'Fail'
+        $result.Result | Should -Be 'Pass', 'Fail', 'Pass'
         $result[1].Detail | Should -Be '1 malformed rows in hyperi-windows-audit-policy-compliance.csv'
     }
 
@@ -322,7 +322,7 @@ Describe 'Test-HyperiWefSetup' {
         $forwarding.Count | Should -Be 3 -Because 'each collector has a line'
         ($forwarding | Where-Object { $_.Detail -like 'Reached a at *' }).Result | Should -Be 'Pass'
         ($forwarding | Where-Object { $_.Detail -like 'The policy names new, *' }).Result | Should -Be 'Warn'
-        ($forwarding | Where-Object { $_.Detail -eq 'event 105 for http://b' }).Result | Should -Be 'Fail'
+        ($forwarding | Where-Object { $_.Detail -like "Couldn't reach b at *event 105 for http://b" }).Result | Should -Be 'Warn' -Because 'the subscription since can be its own'
         ($two | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' -Because 'the host reached b after it'
         $certificate = $result | Where-Object { $_.Check -eq 'Client certificate' }
         $certificate.Result | Should -Be 'Warn' -Because 'the host reached b after it, and it may be about new'
@@ -337,6 +337,9 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'an error before the restart and a subscription since'; Log = @(105, 'http://a', 'old'), @(101, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'a contact before the restart and a subscription since'; Log = @(104, 'http://a', 'old'), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
+        @{ What = 'an error, then a subscription'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Pass'; Said = '*after an error at*' }
+        @{ What = 'an error, then a subscription that another collector can have made'; Log = @(104, 'http://b', 7), @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Warn'; Said = "*doesn't say whose*" }
+        @{ What = 'an error, then a subscription of its other address'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Second = 'Server=http://a:5985/wsman/SubscriptionManager/WEC,Refresh=60'; Expected = 'Warn'; Said = "*doesn't say whose*" }
         @{ What = 'an error over one it could not make'; Log = @(102, 'site-dns', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss site-dns /e:false'*" }
         @{ What = 'an error over two it could not make'; Log = @(102, 'site-dns', 6), @(102, 'site-web', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
         @{ What = 'an error, and one it could not make before the restart'; Log = @(102, 'site-dns', 'old'), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
@@ -359,6 +362,7 @@ Describe 'Test-HyperiWefSetup' {
         New-Item -Path $policy -Force | Out-Null
         try {
             New-ItemProperty -LiteralPath $policy -Name 1 -Value "Server=https://a:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('0' * 40)" | Out-Null
+            if ($Second) { New-ItemProperty -LiteralPath $policy -Name 2 -Value $Second | Out-Null }
             $result = @(& $script:Checker -Stage Host)
         }
         finally { Remove-Item -LiteralPath $policy -Force }
@@ -422,7 +426,7 @@ Describe 'Test-HyperiWefSetup' {
 }
 
 Describe 'A 32-bit PowerShell' {
-    It 'changes nothing with <_>' -ForEach 'Set-HyperiRunKeyAudit.ps1', 'Set-HyperiWefHost.ps1' {
+    It 'changes nothing with <_>' -ForEach 'Set-HyperiLoginFileAudit.ps1', 'Set-HyperiRunKeyAudit.ps1', 'Set-HyperiWefHost.ps1' {
         $said = & "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "try { & '$(Join-Path $script:Wef $_)' -Uninstall } catch { `$_.Exception.Message }"
         $said | Should -Be 'Run this from the 64-bit PowerShell.'
     }
@@ -501,14 +505,30 @@ Describe 'Set-HyperiRunKeyAudit' {
         try {
             & auditpol.exe /clear /y | Out-Null
             Set-ItemProperty -LiteralPath $lsa -Name SCENoApplyLegacyAuditPolicy -Value 1 -Type DWord
-            # The second of its two settings fails, and the next run does both.
-            Set-Item -Path 'function:auditpol.exe' -Value {
-                if ($args[0] -eq '/set' -and $args[2] -eq '/success:enable' -and $args[3] -eq '/failure:enable') { & cmd.exe /c exit 87 } else { & "$env:SystemRoot\System32\auditpol.exe" @args }
+            # The second of its two settings fails.
+            $halt = {
+                & auditpol.exe /clear /y | Out-Null
+                New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | Out-Null
+                Set-Item -Path 'function:auditpol.exe' -Value {
+                    if ($args[0] -eq '/set' -and $args[2] -eq '/success:enable' -and $args[3] -eq '/failure:enable') { & cmd.exe /c exit 87 } else { & "$env:SystemRoot\System32\auditpol.exe" @args }
+                }
+                try { { & $run -Uninstall } | Should -Throw 'auditpol.exe /set exited 87*' }
+                finally { Remove-Item -Path 'function:auditpol.exe' }
+                (Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\AuditPolicy').GetValue('Restoring') | Should -Be 1
             }
-            try { { & $run -Uninstall } | Should -Throw 'auditpol.exe /set exited 87*' }
-            finally { Remove-Item -Path 'function:auditpol.exe' }
-            $done = @(& $run -Uninstall)
-            ($done | Where-Object { $_.Key -eq 'Audit policy' }).Action | Should -Be 'Restored'
+            $policy = { (& $run -Uninstall | Where-Object { $_.Key -eq 'Audit policy' }).Action }
+            # Somebody audits something else since, and then one of these for failures too.
+            foreach ($since in @('{0CCE9223-69AE-11D9-BED3-505054503030}', '/success:enable'), @('{0CCE9216-69AE-11D9-BED3-505054503030}', '/failure:enable')) {
+                . $halt
+                & auditpol.exe /set "/subcategory:$($since[0])" $since[1] | Out-Null
+                $set = { & auditpol.exe /get /category:* /r }
+                $kept = & $set
+                & $policy | Should -Be 'Unchanged' -Because "$since"
+                & $set | Should -Be $kept
+            }
+            # Nobody does, and the next run finishes it.
+            . $halt
+            & $policy | Should -Be 'Restored'
             $now = @{}
             & auditpol.exe /get /category:* /r | Where-Object { $_ } | ConvertFrom-Csv | Where-Object { $_.'Inclusion Setting' -ne 'No Auditing' } | ForEach-Object { $now[$_.Subcategory] = $_.'Inclusion Setting' }
             $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
@@ -519,7 +539,7 @@ Describe 'Set-HyperiRunKeyAudit' {
             # A host whose policy went before its first restart has that policy's own mark alone.
             & auditpol.exe /clear /y | Out-Null
             (& $run -Uninstall).Action | Should -Be 'NotInstalled'
-            New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | Out-Null
+            New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | New-ItemProperty -Name Applied -Value 1 -PropertyType DWord | Out-Null
             (& $run -Uninstall).Action | Should -Be 'Restored'
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\AuditPolicy' | Should -BeFalse
         }
@@ -570,11 +590,13 @@ Describe 'Install-HyperiWecServer' {
         $written = @(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { Get-Written -Folder $folder -Id $_.BaseName })
         $written.Count | Should -BeGreaterThan 5
         foreach ($one in $written) { @($one.Query.SelectNodes("//Select[@Path='System']")).Count | Should -BeGreaterThan 0 -Because $one.Root.SubscriptionId }
-        $extra = @($written | ForEach-Object { $_.Query.SelectNodes("//Query[@Id='1000']") })
+        $extra = @($written | ForEach-Object { $_.Query.SelectNodes("//Query[@Id='1000']") } | ForEach-Object { $_.OuterXml } | Select-Object -Unique)
         $extra | Should -Not -BeNullOrEmpty
-        # An error for the query itself would read as no event found.
-        Get-WinEvent -FilterXml "<QueryList>$($extra[0].OuterXml)</QueryList>" -ErrorAction SilentlyContinue -ErrorVariable said | Should -BeNullOrEmpty
-        $said[0].FullyQualifiedErrorId | Should -BeLike 'NoMatchingEventsFound*'
+        foreach ($one in $extra) {
+            # An error for the query itself would read as no event found.
+            Get-WinEvent -FilterXml "<QueryList>$one</QueryList>" -ErrorAction SilentlyContinue -ErrorVariable said | Should -BeNullOrEmpty
+            $said[0].FullyQualifiedErrorId | Should -BeLike 'NoMatchingEventsFound*'
+        }
     }
 
     It 'splits the <Level> level into an urgent and a bulk subscription' -ForEach @(
@@ -622,8 +644,8 @@ Describe 'Install-HyperiWecServer' {
 
     It 'sends each query once, to every group whose list has it: <Case>' -ForEach @(
         @{ Case = 'nothing named'; Asked = @{}; Sent = @{ 'ad-ds' = 'DD'; 'dns-server' = 'DD' }; Level = 'medium' }
-        @{ Case = 'services and a level'; Level = 'low'; Asked = @{ Profiles = 'low,tls-check'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'file=S-1-5-21-1-2-3-3', 'high=S-1-5-21-1-2-3-4', 'no-sysmon=S-1-5-21-1-2-3-5', 'dns-server=S-1-5-21-1-2-3-6', 'mssql=S-1-5-21-1-2-3-7' }
-            Sent = @{ 'tls-check' = 'DC', 'DD'; 'ad-ds' = 'DD'; 'dns-server' = 'DD', 'S-1-5-21-1-2-3-6'; iis = 'S-1-5-21-1-2-3-1'; sshd = 'S-1-5-21-1-2-3-2'; 'file-server' = 'S-1-5-21-1-2-3-3'; high = 'S-1-5-21-1-2-3-4'; 'no-sysmon-low' = 'S-1-5-21-1-2-3-5'; 'no-sysmon-high' = 'S-1-5-21-1-2-3-5'; mssql = 'S-1-5-21-1-2-3-7' } }
+        @{ Case = 'services and a level'; Level = 'low'; Asked = @{ Profiles = 'low,tls-check,developer'; ProfileGroups = 'iis=S-1-5-21-1-2-3-1', 'sshd=S-1-5-21-1-2-3-2', 'file=S-1-5-21-1-2-3-3', 'high=S-1-5-21-1-2-3-4', 'no-sysmon=S-1-5-21-1-2-3-5', 'dns-server=S-1-5-21-1-2-3-6', 'mssql=S-1-5-21-1-2-3-7' }
+            Sent = @{ 'tls-check' = 'DC', 'DD'; developer = 'DC', 'DD'; 'ad-ds' = 'DD'; 'dns-server' = 'DD', 'S-1-5-21-1-2-3-6'; iis = 'S-1-5-21-1-2-3-1'; sshd = 'S-1-5-21-1-2-3-2'; 'file-server' = 'S-1-5-21-1-2-3-3'; high = 'S-1-5-21-1-2-3-4'; 'no-sysmon-low' = 'S-1-5-21-1-2-3-5'; 'no-sysmon-high' = 'S-1-5-21-1-2-3-5'; mssql = 'S-1-5-21-1-2-3-7' } }
         @{ Case = 'the highest level for every host'; Level = 'high'; Asked = @{ Profiles = 'high', 'low'; ProfileGroups = 'file=S-1-5-21-1-2-3-3'; LeaveOut = 'dns' }
             Sent = @{ 'ad-ds' = 'DD'; 'file-server' = 'S-1-5-21-1-2-3-3' } }
     ) {
@@ -735,6 +757,305 @@ Describe 'Install-HyperiWecServer' {
     }
 }
 
+Describe 'Set-HyperiLoginFileAudit' {
+    BeforeAll {
+        $script:LoginScript = Join-Path $script:Wef 'Set-HyperiLoginFileAudit.ps1'
+        $script:Notes = 'HKLM:\SOFTWARE\HyperI\LoginFileAudit'
+        $script:Copy = "$env:ProgramFiles\HyperI\LoginFileAudit"
+        $script:Entry = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-21-1-2-3-4242'
+        $script:Saved = Join-Path $TestDrive 'audit-before.csv'
+        & auditpol.exe /backup "/file:$script:Saved" | Out-Null
+        & auditpol.exe /set /subcategory:'{0CCE921D-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
+        function Get-AuditEntry {
+            # Each entry of a file's audit list, one line each.
+            param([string]$Path)
+            (Get-Acl -LiteralPath $Path -Audit).GetAuditRules($true, $true, [Security.Principal.SecurityIdentifier]) | ForEach-Object { "$($_.IdentityReference) $([int]$_.FileSystemRights) $($_.AuditFlags)" } | Sort-Object
+        }
+        function Add-SiteEntry {
+            param([string]$Path, [string]$Rights, [string]$Sid = 'S-1-1-0')
+            $site = Get-Acl -LiteralPath $Path -Audit
+            $site.AddAuditRule((New-Object Security.AccessControl.FileSystemAuditRule((New-Object Security.Principal.SecurityIdentifier($Sid)), $Rights, 'Success')))
+            Set-Acl -LiteralPath $Path -AclObject $site
+        }
+        function Get-Done {
+            # What a run did with this person's files, by the end of each path.
+            param([object[]]$Output)
+            $done = @{}
+            $Output | Where-Object { $_ -and $_.Step -like "$script:Person\*" } | ForEach-Object { $done[$_.Step.Substring($script:Person.Length + 1)] = $_.Action }
+            $done
+        }
+        # By number, as Windows has two names for the right to read.
+        $script:Ours = 'S-1-1-0 1 Success'
+        $script:Booked = @{ TaskPath = '\HyperI\'; TaskName = 'LoginFileAudit' }
+    }
+
+    BeforeEach {
+        # A person of its own for each test, whose folder nothing else reads.
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $script:Person = "$folder\person"
+        $script:Else = "$folder\elsewhere"
+        foreach ($path in "$script:Person\.aws\credentials", "$script:Person\.npmrc", "$script:Else\config.json") {
+            New-Item -ItemType File -Path $path -Value 'a login' -Force | Out-Null
+        }
+        New-Item -Path $script:Entry -Force | Out-Null
+        New-ItemProperty -LiteralPath $script:Entry -Name ProfileImagePath -Value $script:Person -PropertyType ExpandString | Out-Null
+    }
+
+    AfterEach {
+        & $script:LoginScript -Uninstall | Out-Null
+        Remove-Item -LiteralPath $script:Entry -ErrorAction SilentlyContinue
+        # Pester would follow a junction when it clears its drive.
+        Get-ChildItem -LiteralPath $script:Person -Recurse -Directory -Force | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } | ForEach-Object { $_.Delete() }
+    }
+
+    AfterAll { & auditpol.exe /restore "/file:$script:Saved" | Out-Null }
+
+    It 'changes nothing in a preview' {
+        & $script:LoginScript -WhatIf | Out-Null
+        Get-AuditEntry "$script:Person\.npmrc" | Should -BeNullOrEmpty
+        foreach ($path in $script:Notes, $script:Copy) { Test-Path -LiteralPath $path | Should -BeFalse -Because $path }
+        Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        & $script:LoginScript | Out-Null
+        $held = { (Get-Item -LiteralPath $script:Notes).GetValueNames() | Sort-Object }
+        $before = & $held
+        & $script:LoginScript -Uninstall -WhatIf | Out-Null
+        & $held | Should -Be $before
+        Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
+        (Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit).State | Should -Not -Be 'Disabled'
+        Test-Path -LiteralPath $script:Copy | Should -BeTrue
+    }
+
+    It 'audits reads of each login file, then changes nothing, and a removal leaves every file as it was' {
+        # One its owner keeps the system and administrators out of.
+        New-Item -ItemType File -Path "$script:Person\.kube\config" -Value 'a login' -Force | Out-Null
+        & icacls.exe "$script:Person\.kube\config" /inheritance:r /grant '*S-1-5-32-546:R' | Out-Null
+        & icacls.exe "$script:Person\.kube\config" /setowner '*S-1-5-32-546' | Out-Null
+        # A site's own entries: the same one, one of another account and one of more rights.
+        foreach ($name in '.cargo\credentials.toml', '.netrc', '.pypirc') { New-Item -ItemType File -Path "$script:Person\$name" -Value 'a login' -Force | Out-Null }
+        Add-SiteEntry "$script:Person\.cargo\credentials.toml" 'ReadData'
+        Add-SiteEntry "$script:Person\.netrc" 'WriteData' 'S-1-5-11'
+        Add-SiteEntry "$script:Person\.pypirc" 'WriteData'
+        $names = '.aws\credentials', '.npmrc', '.cargo\credentials.toml', '.netrc', '.pypirc'
+        $state = { $names | ForEach-Object { $file = "$script:Person\$_"; "$_ $((Get-Acl -LiteralPath $file).Sddl) $((Get-AuditEntry $file) -join ', ')" } }
+        $before = & $state
+        # Who can open each one.
+        $open = { $names | ForEach-Object { "$_ $((Get-Acl -LiteralPath "$script:Person\$_").Sddl)" } }
+        $could = & $open
+        try {
+            $done = Get-Done (& $script:LoginScript)
+            foreach ($name in '.aws\credentials', '.npmrc', '.kube\config', '.netrc', '.pypirc') { $done[$name] | Should -Be 'Added' -Because $name }
+            $done['.cargo\credentials.toml'] | Should -Be 'Unchanged'
+            $done.Count | Should -Be 6
+            Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
+            Get-AuditEntry "$script:Person\.netrc" | Should -Be $script:Ours, 'S-1-5-11 2 Success'
+            # As Windows holds it, because Get-Acl shows the two as one.
+            $file = New-Object HyperI.AuditedFile("\\?\$script:Person\.pypirc", $false)
+            try { (New-Object Security.AccessControl.RawSecurityDescriptor($file.Read(), 0)).GetSddlForm('Audit') | Should -Match '\(AU;SA;CC;;;WD\)\(AU;SA;DC;;;WD\)' }
+            finally { $file.Dispose() }
+            & $open | Should -Be $could
+            $held = { $key = Get-Item -LiteralPath $script:Notes; $key.GetValueNames() -like "$script:Person\*" | Sort-Object | ForEach-Object { "$_ $($key.GetValue($_))" } }
+            $first = & $held
+            @($first).Count | Should -Be 5
+            # Every row, the copy and the task too.
+            (& $script:LoginScript).Action | Sort-Object -Unique | Should -Be 'Unchanged'
+            & $held | Should -Be $first
+            & $open | Should -Be $could
+            $done = Get-Done (& $script:LoginScript -Uninstall)
+            foreach ($name in '.aws\credentials', '.npmrc', '.kube\config', '.netrc', '.pypirc') { $done[$name] | Should -Be 'Removed' -Because $name }
+            $done.Count | Should -Be 5
+            & $state | Should -Be $before
+            foreach ($path in $script:Notes, $script:Copy) { Test-Path -LiteralPath $path | Should -BeFalse -Because $path }
+            Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+            & $script:LoginScript -Uninstall | Should -BeNullOrEmpty
+        }
+        finally {
+            & takeown.exe /f "$script:Person\.kube\config" /a | Out-Null
+            & icacls.exe "$script:Person\.kube\config" /reset | Out-Null
+        }
+    }
+
+    It 'follows no link, and has the host sign in to no other computer' {
+        # What a person could put in a file's place, to have the system change another or reach theirs.
+        New-Item -ItemType Junction -Path "$script:Person\.docker" -Target $script:Else | Out-Null
+        foreach ($name in 'pypirc', 'netrc') { New-Item -ItemType File -Path "$script:Else\$name" -Value 'a login' | Out-Null }
+        New-Item -ItemType HardLink -Path "$script:Person\.pypirc" -Target "$script:Else\pypirc" | Out-Null
+        New-Item -ItemType SymbolicLink -Path "$script:Person\.netrc" -Target "$script:Else\netrc" | Out-Null
+        New-Item -ItemType Directory -Path "$script:Person\.vault-token" | Out-Null
+        & cmd.exe /c "mklink /d `"$script:Person\.kube`" \\localhost\hyperi-no-such-share" | Out-Null
+        $said = @(& $script:LoginScript)
+        $done = Get-Done $said
+        foreach ($name in '.docker\config.json', '.pypirc', '.netrc', '.vault-token', '.kube\config') { $done[$name] | Should -Be 'LeftOut' -Because $name }
+        # Windows would say that the share isn't there, had it asked.
+        ($said | Where-Object { $_.Step -eq "$script:Person\.kube\config" }).Detail | Should -Be 'A link is on the way to it'
+        foreach ($name in 'config.json', 'pypirc', 'netrc') { Get-AuditEntry "$script:Else\$name" | Should -BeNullOrEmpty -Because $name }
+    }
+
+    It 'leaves out a profile that is itself a link' {
+        $real = "$script:Person-real"
+        Rename-Item -LiteralPath $script:Person -NewName (Split-Path -Leaf $real)
+        New-Item -ItemType Junction -Path $script:Person -Target $real | Out-Null
+        try {
+            (& $script:LoginScript | Where-Object { $_.Step -eq $script:Person }).Action | Should -Be 'LeftOut'
+            Get-AuditEntry "$real\.npmrc" | Should -BeNullOrEmpty
+        }
+        finally {
+            [IO.Directory]::Delete($script:Person)
+            Rename-Item -LiteralPath $real -NewName (Split-Path -Leaf $script:Person)
+        }
+    }
+
+    It 'takes its entry off the file it put it on, and off no other' {
+        foreach ($name in '.netrc', '_netrc', '.git-credentials', '.databrickscfg') { New-Item -ItemType File -Path "$script:Person\$name" -Value 'a login' | Out-Null }
+        & $script:LoginScript | Out-Null
+        # Another file with a site's entry, a link, a second name, a wider entry and one that is gone.
+        Remove-Item -LiteralPath "$script:Person\.netrc", "$script:Person\_netrc", "$script:Person\.databrickscfg"
+        New-Item -ItemType File -Path "$script:Person\.netrc" -Value 'another' | Out-Null
+        Add-SiteEntry "$script:Person\.netrc" 'ReadData'
+        Add-SiteEntry "$script:Else\config.json" 'ReadData'
+        New-Item -ItemType SymbolicLink -Path "$script:Person\_netrc" -Target "$script:Else\config.json" | Out-Null
+        New-Item -ItemType HardLink -Path "$script:Else\second" -Target "$script:Person\.npmrc" | Out-Null
+        Add-SiteEntry "$script:Person\.git-credentials" 'ReadData, WriteData'
+        $done = Get-Done (& $script:LoginScript -Uninstall)
+        $done['.netrc'] | Should -Be 'LeftOut'
+        $done['_netrc'] | Should -Be 'LeftOut'
+        $done['.npmrc'] | Should -Be 'Removed'
+        $done['.git-credentials'] | Should -Be 'Forgotten'
+        $done.ContainsKey('.databrickscfg') | Should -BeFalse
+        foreach ($path in "$script:Person\.netrc", "$script:Else\config.json") { Get-AuditEntry $path | Should -Be $script:Ours -Because $path }
+        Get-AuditEntry "$script:Else\second" | Should -BeNullOrEmpty
+        Get-AuditEntry "$script:Person\.git-credentials" | Should -Be 'S-1-1-0 3 Success'
+        Test-Path -LiteralPath $script:Notes | Should -BeFalse
+    }
+
+    It 'has Windows name the program that reads one, and makes no such event itself' {
+        & $script:LoginScript | Out-Null
+        $since = Get-Date
+        & $script:LoginScript -FilesOnly | Out-Null
+        & cmd.exe /c "type `"$script:Person\.npmrc`"" | Should -Be 'a login'
+        $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)).SelectSingleNode('//Select').InnerText
+        $read = {
+            Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $since } | ForEach-Object {
+                $fields = @{}
+                ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $fields[$_.Name] = $_.'#text' }
+                if ($fields.ObjectName -eq "$script:Person\.npmrc") { Split-Path -Leaf $fields.ProcessName }
+            }
+        }
+        $deadline = (Get-Date).AddSeconds(60)
+        while (@(& $read) -notcontains 'cmd.exe' -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        & $read | Should -Contain 'cmd.exe'
+        & $read | Should -Not -Contain 'powershell.exe'
+    }
+
+    It 'finds a new file by its daily task, which runs as the system from a folder of administrators' {
+        & $script:LoginScript | Out-Null
+        New-Item -ItemType File -Path "$script:Person\_netrc" -Value 'a login' | Out-Null
+        $scheduler = New-Object -ComObject Schedule.Service
+        $scheduler.Connect()
+        $task = $scheduler.GetFolder('\HyperI').GetTask('LoginFileAudit')
+        ([xml]$task.Xml).Task.Principals.Principal.UserId | Should -Be 'S-1-5-18'
+        $task.NextRunTime | Should -BeGreaterThan (Get-Date)
+        $task.NextRunTime | Should -BeLessThan (Get-Date).AddHours(26)
+        [void]$task.Run($null)
+        $deadline = (Get-Date).AddMinutes(5)
+        while (-not (Get-AuditEntry "$script:Person\_netrc") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        Get-AuditEntry "$script:Person\_netrc" | Should -Be $script:Ours
+        $wide = (Get-Acl -LiteralPath "$script:Copy\Set-HyperiLoginFileAudit.ps1").Access | Where-Object {
+            $_.FileSystemRights -band [Security.AccessControl.FileSystemRights]'WriteData, ChangePermissions, TakeOwnership, Delete' -and
+            $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notmatch '^S-1-5-(18|32-544|80-956008885-.*)$'
+        }
+        $wide | Should -BeNullOrEmpty
+        # A removal while it runs.
+        $count = { $task.GetInstances(0).Count }
+        $deadline = (Get-Date).AddMinutes(1)
+        while ((& $count) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        New-Item -ItemType File -Path "$script:Person\.pypirc" -Value 'a login' | Out-Null
+        $deadline = (Get-Date).AddMinutes(1)
+        [void]$task.Run($null)
+        while (-not (& $count) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 20 }
+        & $count | Should -Be 1
+        (Get-Done (& $script:LoginScript -Uninstall))['_netrc'] | Should -Be 'Removed'
+        Get-CimInstance -ClassName Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -like '*Set-HyperiLoginFileAudit.ps1*' } | Should -BeNullOrEmpty
+        foreach ($name in '_netrc', '.pypirc') { Get-AuditEntry "$script:Person\$name" | Should -BeNullOrEmpty -Because $name }
+    }
+
+    It 'books its task again where <What>' -ForEach @(
+        @{ What = 'it runs once'; Change = { Set-ScheduledTask @script:Booked -Trigger (New-ScheduledTaskTrigger -Once -At '2020-01-01') } }
+        @{ What = 'it starts in years'; Change = { Set-ScheduledTask @script:Booked -Trigger (New-ScheduledTaskTrigger -Daily -At '2035-01-01') } }
+        @{ What = 'it runs as a group'; Change = {
+                $scheduler = New-Object -ComObject Schedule.Service
+                $scheduler.Connect()
+                $folder = $scheduler.GetFolder('\HyperI')
+                $definition = $folder.GetTask('LoginFileAudit').Definition
+                $definition.Principal.UserId = ''
+                $definition.Principal.GroupId = 'S-1-5-32-544'
+                $definition.Principal.LogonType = 4
+                # The first 4 is TASK_UPDATE and the second TASK_LOGON_GROUP.
+                $folder.RegisterTaskDefinition('LoginFileAudit', $definition, 4, $null, $null, 4)
+            }
+        }
+        @{ What = 'it runs another program'; Change = { Set-ScheduledTask @script:Booked -Action (New-ScheduledTaskAction -Execute 'cmd.exe') } }
+        @{ What = 'it is turned off'; Change = { Disable-ScheduledTask @script:Booked } }
+        @{ What = 'any user could change it'; Change = {
+                $scheduler = New-Object -ComObject Schedule.Service
+                $scheduler.Connect()
+                $scheduler.GetFolder('\HyperI').GetTask('LoginFileAudit').SetSecurityDescriptor('O:BAG:SYD:(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;BU)', 0)
+            }
+        }
+    ) {
+        & $script:LoginScript | Out-Null
+        & $Change | Out-Null
+        $book = { & $script:LoginScript | Where-Object { $_.Step -eq 'Daily task' } }
+        (& $book).Action | Should -Be 'Updated'
+        & $book | Should -BeNullOrEmpty
+    }
+
+    It 'finds people whose folder of profiles has moved, and leaves out one on a server' {
+        $folder = Split-Path $script:Person
+        Rename-Item -LiteralPath $folder -NewName (Split-Path -Leaf "$folder-moved")
+        New-Item -ItemType Junction -Path $folder -Target "$folder-moved" | Out-Null
+        try {
+            (& $script:LoginScript | Where-Object { $_.Step -eq "$folder-moved\person\.npmrc" }).Action | Should -Be 'Added'
+            Get-AuditEntry "$folder-moved\person\.npmrc" | Should -Be $script:Ours
+            & $script:LoginScript -Uninstall | Out-Null
+            Get-AuditEntry "$folder-moved\person\.npmrc" | Should -BeNullOrEmpty
+            Set-ItemProperty -LiteralPath $script:Entry -Name ProfileImagePath -Value '\\localhost\C$\person'
+            (& $script:LoginScript | Where-Object { $_.Step -eq '\\localhost\C$\person' }).Detail | Should -Be 'It is not on a disk of this computer'
+        }
+        finally {
+            & $script:LoginScript -Uninstall | Out-Null
+            [IO.Directory]::Delete($folder)
+            Rename-Item -LiteralPath "$folder-moved" -NewName (Split-Path -Leaf $folder)
+        }
+    }
+
+    It 'takes itself off by its daily run once the policy is gone, and tries again where a file fails' {
+        $policy = 'HKLM:\SOFTWARE\Policies\HyperI'
+        $daily = { & "$script:Copy\Set-HyperiLoginFileAudit.ps1" -FilesOnly -ByPolicy }
+        try {
+            # Windows can run the start-up script before its policy's settings are there.
+            & $script:LoginScript -ByPolicy | Out-Null
+            New-Item -Path "$policy\LoginFileAudit" -Force | New-ItemProperty -Name Enabled -Value 1 -PropertyType DWord | Out-Null
+            (Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit).Actions.Arguments | Should -BeLike '* -FilesOnly -ByPolicy'
+            & $daily | Out-Null
+            Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
+            Remove-Item -LiteralPath $policy -Recurse
+            # Windows can't open a file by this name.
+            $held = "$script:Person\<held>"
+            New-ItemProperty -LiteralPath $script:Notes -Name $held -Value 'another' | Out-Null
+            foreach ($run in 1, 2) { (& $daily | Where-Object { $_.Step -eq $held }).Action | Should -Be 'Failed' -Because "run $run tries it" }
+            Get-AuditEntry "$script:Person\.npmrc" | Should -BeNullOrEmpty
+            foreach ($path in $script:Notes, $script:Copy) { Test-Path -LiteralPath $path | Should -BeTrue -Because $path }
+            Remove-ItemProperty -LiteralPath $script:Notes -Name $held
+            Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+            $deadline = (Get-Date).AddMinutes(5)
+            while ((Test-Path -LiteralPath $script:Notes) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+            foreach ($path in $script:Notes, $script:Copy) { Test-Path -LiteralPath $path | Should -BeFalse -Because $path }
+            Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+        finally { Remove-Item -LiteralPath $policy -Recurse -ErrorAction SilentlyContinue }
+    }
+}
+
 # On a domain controller the SYSVOL share is the real one.
 Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorAction SilentlyContinue)) {
     BeforeAll {
@@ -837,7 +1158,7 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $made.DisplayName | Should -Be 'Leaving removal'
         $folder = "\\localhost\SYSVOL\localhost\Policies\{$($made.Id)}\Machine\Scripts"
         $lines = Get-Content -LiteralPath "$folder\psscripts.ini" | Where-Object { $_ -match '\A\d' }
-        $lines | Should -Be '0CmdLine=Install-HyperiTlsCheck.ps1', '0Parameters=-Uninstall', '1CmdLine=Set-HyperiRunKeyAudit.ps1', '1Parameters=-Uninstall', '2CmdLine=Set-HyperiWefHost.ps1', '2Parameters=-Uninstall'
+        $lines | Should -Be '0CmdLine=Install-HyperiTlsCheck.ps1', '0Parameters=-Uninstall', '1CmdLine=Set-HyperiLoginFileAudit.ps1', '1Parameters=-Uninstall', '2CmdLine=Set-HyperiRunKeyAudit.ps1', '2Parameters=-Uninstall', '3CmdLine=Set-HyperiWefHost.ps1', '3Parameters=-Uninstall'
         foreach ($name in (Get-ChildItem -LiteralPath "$folder\Startup").Name) {
             (Start-Process -FilePath powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$folder\Startup\$name`" -Uninstall -WhatIf" -NoNewWindow -Wait -PassThru).ExitCode | Should -Be 0 -Because $name
         }
@@ -868,6 +1189,28 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $GpoStandIn.Values | Where-Object { $_ -like '*CmdLine*' } | Should -BeNullOrEmpty
         & $script:GpoScript -SubscriptionManager 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60' -SkipPreflight -Prefix 'No Sysmon' -CommandLines true | Out-Null
         $GpoStandIn.Values | Should -Contain 'System\Audit ProcessCreationIncludeCmdLine_Enabled DWord 1'
+    }
+
+    It 'audits login files only where told to' {
+        $given = @{ SubscriptionManager = 'Server=http://wec.example.com:5985/wsman/SubscriptionManager/WEC,Refresh=60'; SkipPreflight = $true }
+        $read = {
+            param($Gpo)
+            $folder = "\\localhost\SYSVOL\localhost\Policies\{$($Gpo.Id)}\Machine"
+            $row = Import-Csv -LiteralPath "$folder\Microsoft\Windows NT\Audit\audit.csv" | Where-Object { $_.Subcategory -eq 'Audit File System' }
+            "$($row.'Inclusion Setting')"
+            (Get-ChildItem -LiteralPath "$folder\Scripts\Startup").Name | Sort-Object
+            Get-Content -LiteralPath "$folder\Scripts\psscripts.ini" | Where-Object { $_ -match '\A\d' }
+        }
+        $asked = { @($GpoStandIn.Values) -like '*HyperI\LoginFileAudit*' }
+        $without = '', 'Set-HyperiRunKeyAudit.ps1', '0CmdLine=Set-HyperiRunKeyAudit.ps1', '0Parameters='
+        $GpoStandIn.Values = @()
+        & $read (& $script:GpoScript @given -Prefix 'Servers')[0] | Should -Be $without
+        & $asked | Should -BeNullOrEmpty
+        & $read (& $script:GpoScript @given -Prefix 'Developers' -LoginFileReads)[0] | Should -Be 'Success', 'Set-HyperiLoginFileAudit.ps1', 'Set-HyperiRunKeyAudit.ps1', '0CmdLine=Set-HyperiRunKeyAudit.ps1', '0Parameters=', '1CmdLine=Set-HyperiLoginFileAudit.ps1', '1Parameters=-ByPolicy'
+        & $asked | Should -Be 'HKLM\Software\Policies\HyperI\LoginFileAudit Enabled DWord 1'
+        # Turned off again in the same policy.
+        & $read (& $script:GpoScript @given -Prefix 'Developers')[0] | Should -Be $without
+        & $asked | Should -BeNullOrEmpty
     }
 
     It 'names the group''s own description, which Windows would blank' {
@@ -1506,6 +1849,65 @@ Describe 'Collector on Windows Server 2019 and later' {
         }
     }
 
+    It 'undoes a setup that was killed in WinRM quick config, <Name>' -ForEach @(
+        @{ Name = 'by a removal'; Again = $false; Second = $false }
+        @{ Name = 'by another setup and a removal'; Again = $true; Second = $false }
+        @{ Name = 'the second time it ran, by a removal'; Again = $false; Second = $true }
+        @{ Name = 'the second time it ran, by another setup and a removal'; Again = $true; Second = $true }
+    ) {
+        $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
+        & $installer -Uninstall -Confirm:$false | Out-Null
+        $was = Get-CollectorState
+        $was | Should -Not -Match 'Listener \S+\+HTTP\b'
+        $filter = { (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') }
+        $key = 'HKLM\SOFTWARE\HyperI\Wec'
+        $noted = Join-Path $TestDrive 'noted.reg'
+        $site = Join-Path $TestDrive 'site.xml'
+        $folder = Join-Path $TestDrive 'written-for-site'
+        & $installer -SubscriptionPath $folder | Out-Null
+        [IO.File]::WriteAllText($site, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>hyperi-wef-own<'))
+        try {
+            if ($Second) {
+                & $installer -Confirm:$false | Out-Null
+                # Somebody sets it between the two setups.
+                New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+                Stop-Service -Name WinRM -Force
+            }
+            # The setup ends there, and its notes go back to what a power cut would have left.
+            Set-Item -Path 'function:Set-WSManQuickConfig' -Value {
+                Microsoft.WSMan.Management\Set-WSManQuickConfig @args
+                & reg.exe export $key $noted /y | Out-Null
+                throw 'Killed'
+            }.GetNewClosure()
+            try { (& $installer -Confirm:$false | Where-Object { $_.Step -eq 'Connect or configure' }).Action | Should -Be 'Failed: Killed' }
+            finally { Remove-Item -Path 'function:Set-WSManQuickConfig' }
+            & reg.exe delete $key /f | Out-Null
+            & cmd.exe /c "reg.exe import `"$noted`" 2>nul"
+            New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+            if ($Again) {
+                (& $installer -Confirm:$false | Where-Object { $_.Step -eq 'WinRM listener' }).Action | Should -BeLike 'Start WinRM*'
+                & $filter | Should -Be $(if ($Second) { 1 })
+                Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Quick config' | Should -BeFalse
+                (Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After').GetValue('WinRM listener') | Should -BeLike '*+HTTP *'
+            }
+            else {
+                # A site's subscription keeps the collector's settings, and not this one.
+                & cmd.exe /c "wecutil.exe cs `"$site`" 2>nul"
+                try { & $installer -Uninstall -Confirm:$false | Out-Null } finally { & wecutil.exe ds hyperi-wef-own }
+                & $filter | Should -Be $(if ($Second) { 1 })
+                New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+            }
+            $steps = & $installer -Uninstall -Confirm:$false
+            Get-CollectorState | Should -Be $was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
+            # Somebody's change since the first removal stays.
+            & $filter | Should -Be $(if ($Second -or -not $Again) { 1 })
+        }
+        finally {
+            Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue
+            & $installer -Confirm:$false | Out-Null
+        }
+    }
+
     It 'removes itself over WinRM, and stops WinRM once the results are back' {
         $installer = Join-Path $script:Wef 'Install-HyperiWecServer.ps1'
         New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
@@ -1515,7 +1917,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             $steps | Where-Object { $_.Action -like 'Failed*' } | Should -BeNullOrEmpty -Because $why
             $steps.Step | Should -Contain 'Saved settings' -Because $why
             # The notes go last.
-            for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'); $i++) { Start-Sleep -Seconds 1 }
+            for ($i = 0; $i -lt 180 -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'); $i++) { Start-Sleep -Seconds 1 }
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse -Because $why
             (Get-Service -Name WinRM).Status | Should -Be 'Stopped' -Because $why
         }
@@ -1656,17 +2058,24 @@ Describe 'Set-HyperiWefHost' {
         # Sysmon.Tests.ps1 checks Sysmon's log, which goes when Sysmon does. DNS-Client logs every lookup, so it stays off.
         $script:Read = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-high.xml') -Raw)).SelectNodes('//Select/@Path').Value | Sort-Object -Unique | Where-Object { $_ -ne 'Microsoft-Windows-Sysmon/Operational' }
         function Get-LogState {
-            Get-WinEvent -ListLog (@($script:Read) + 'Microsoft-Windows-SMBServer/Audit') -ErrorAction SilentlyContinue | Sort-Object -Property LogName | ForEach-Object { "$($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
+            # A Defender platform update takes its log away for about a second.
+            $names = @(@($script:Read) + 'Microsoft-Windows-SMBServer/Audit' | Sort-Object -Unique)
+            for ($try = 0; $try -lt 30; $try++) {
+                $logs = @(Get-WinEvent -ListLog $names -ErrorAction SilentlyContinue)
+                if ($logs.Count -eq $names.Count) { break }
+                Start-Sleep -Seconds 1
+            }
+            $logs | Sort-Object -Property LogName | ForEach-Object { "$($_.LogName) $($_.IsEnabled) $($_.MaximumSizeInBytes) $($_.SecurityDescriptor)" }
         }
         function Get-Reader { & net.exe localgroup 'Event Log Readers' | Where-Object { $_ -like '*NETWORK SERVICE' } }
-        # A Defender platform update takes its log away for about a second.
         for ($try = 0; $try -lt 30; $try++) {
             $script:Logs = @(Get-WinEvent -ListLog $script:Read -ErrorAction SilentlyContinue)
             if ($script:Logs.Count -eq @($script:Read).Count) { break }
             Start-Sleep -Seconds 1
         }
-        # Known sizes to start from, as a runner's image can have larger logs.
+        # Known sizes to start from, as a runner's image can have larger logs, and a log that holds more than its old size keeps the new one.
         & wevtutil.exe clear-log Security
+        & wevtutil.exe clear-log Microsoft-Windows-PowerShell/Operational
         & wevtutil.exe set-log Security /maxsize:20971520
         & wevtutil.exe set-log Microsoft-Windows-PowerShell/Operational /maxsize:15728640
         $script:Was = Get-LogState
@@ -1747,8 +2156,9 @@ Describe 'Set-HyperiWefHost' {
     }
 
     It 'puts back what the policy set on a host that never restarted under it' {
+        & $script:HostScript -Uninstall | Out-Null
         & net.exe localgroup 'Event Log Readers' 'NT AUTHORITY\NETWORK SERVICE' /add 2>&1 | Out-Null
-        New-Item -Path 'HKLM:\SOFTWARE\HyperI\WefPolicy' -Force | Out-Null
+        New-Item -Path 'HKLM:\SOFTWARE\HyperI\WefPolicy' -Force | New-ItemProperty -Name Applied -Value 1 -PropertyType DWord | Out-Null
         & $script:HostScript -Uninstall -WhatIf | Out-Null
         Get-Reader | Should -Not -BeNullOrEmpty
         (& $script:HostScript -Uninstall).Action | Should -Contain 'Restored'
@@ -1766,7 +2176,7 @@ Describe 'Audit policy' {
             $values = @($_.PSObject.Properties.Value)
             $known["$($values[1])".Trim()] = "$($values[0])".Trim()
         }
-        $rows = 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv' | ForEach-Object { Import-Csv -LiteralPath (Join-Path $script:Wef $_) }
+        $rows = 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv', 'hyperi-windows-audit-policy-login-files.csv' | ForEach-Object { Import-Csv -LiteralPath (Join-Path $script:Wef $_) }
         foreach ($row in $rows) { "Audit $($known[$row.'Subcategory GUID'])" | Should -Be $row.Subcategory }
     }
 

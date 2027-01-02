@@ -206,7 +206,7 @@ function Test-Preflight {
     }
 
     $words = @{ '0' = 'No Auditing'; '1' = 'Success'; '2' = 'Failure'; '3' = 'Success and Failure' }
-    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv') {
+    foreach ($leaf in 'hyperi-windows-audit-policy.csv', 'hyperi-windows-audit-policy-compliance.csv', 'hyperi-windows-audit-policy-login-files.csv') {
         $rows = @(Import-Csv -LiteralPath (Join-Path $PSScriptRoot $leaf))
         # Windows applies the number, and people read the words.
         $bad = @($rows | Where-Object { $_.'Subcategory GUID' -notmatch '^\{[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\}$' -or $words["$($_.'Setting Value')"] -ne $_.'Inclusion Setting' })
@@ -295,7 +295,15 @@ function Test-Endpoint {
                 $named = if ($unmade.Count -eq 1 -and $collectors.Count -eq 1) { $unmade[0].Name } else { '<subscription>' }
                 New-Check 'Forwarding' Fail "$collector takes nothing from this host, because the host couldn't make one of its subscriptions (event 102). On the collector, turn that one off with 'wecutil ss $named /e:false', and the others start again within a few minutes. That stops it for every host, so put it right and turn it on again with /e:true. $($failed.Message)"
             }
-            else { New-Check 'Forwarding' Fail $failed.Message }
+            else {
+                # A host that starts before anything can sign it in, as a domain controller does, has an error first. Windows can leave out the 104 after it.
+                $mine = @(& $eventsOf $collector)
+                $elsewhere = @($contact | Where-Object { $_.TimeCreated -gt $boot -and $mine -notcontains $_ })
+                $later = $joined | Where-Object { $_.TimeCreated -gt $failed.TimeCreated } | Select-Object -First 1
+                if (-not $later) { New-Check 'Forwarding' Fail $failed.Message }
+                elseif ($collectors.Count -eq 1 -and $values[$collector] -eq 1 -and -not $elsewhere) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($later.TimeCreated), after an error at $($failed.TimeCreated)" }
+                else { New-Check 'Forwarding' Warn "Couldn't reach $collector at $($failed.TimeCreated). This host created a subscription at $($later.TimeCreated), and the log doesn't say whose. $($failed.Message)" }
+            }
         }
     }
     $certificates = @($collectors.Keys | Where-Object { $collectors[$_] })

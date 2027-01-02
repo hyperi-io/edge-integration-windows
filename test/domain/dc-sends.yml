@@ -1,0 +1,9 @@
+---
+# The domain controller sends, and a member server collects.
+all:
+  vars:
+    domain_ou: OU=Domain Controllers,DC=corp,DC=example,DC=com
+    hyperi_wef_gpo_domain_controller_readers: true
+  children:
+    windows: { hosts: { dc1: } }
+    windows_collectors: { hosts: { srv1: } }

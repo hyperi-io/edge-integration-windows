@@ -13,7 +13,7 @@ hyperi_wec_server_levels: "{{ (lookup('ansible.builtin.file', hyperi_wec_server_
 hyperi_wec_server_left: "{{ hyperi_joined.leave_out | map('extract', hyperi_wec_server_known) | select('defined') | flatten }}"
 hyperi_wec_server_given: >-
   {{ hyperi_wec_server_pairs | map('split', '=') | map('first') | difference(hyperi_wec_server_levels + ['no-sysmon'])
-     | map('extract', hyperi_wec_server_known) | select('defined') | flatten + ['ad-ds', 'dns-server', 'tls-check'] }}
+     | map('extract', hyperi_wec_server_known) | select('defined') | flatten + ['ad-ds', 'dns-server', 'tls-check', 'developer'] }}
 # The profiles every host has whose events only some servers have, and no AD group says which. The installer stops at them.
 hyperi_wec_server_open: "{{ hyperi_wec_server_open_lines | default('', true) | split('\n') | select | list }}"
 hyperi_wec_server_open_lines: |-

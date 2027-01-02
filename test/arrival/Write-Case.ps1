@@ -27,8 +27,9 @@ if (Invoke-Program eventcreate.exe '/L APPLICATION /T INFORMATION /ID 900 /SO Hy
 # It knows no such argument, and its start is what counts.
 Invoke-Program whoami.exe $Marker | Out-Null
 
-New-LocalUser -Name $Marker -NoPassword -Disabled | Out-Null
-Remove-LocalUser -Name $Marker
+# net.exe makes one on a domain controller too, which has no local users.
+if (Invoke-Program net.exe "user $Marker Aa1-$([guid]::NewGuid().ToString('N').Substring(0, 10)) /add /active:no") { throw "net.exe didn't make the user" }
+if (Invoke-Program net.exe "user $Marker /delete") { throw "net.exe didn't delete the user" }
 
 $action = New-ScheduledTaskAction -Execute whoami.exe
 Register-ScheduledTask -TaskName $Marker -Action $action | Out-Null

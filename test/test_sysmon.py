@@ -2001,8 +2001,11 @@ def test_overlay_never_logs_less(
     assert not {"Details", "NewName"} <= used
     before, after = filters(rendered[level]), filters(out)
     for (event, onmatch), rules in before.items():
-        if onmatch == "include" and (event, "include") in after:
-            assert rules <= after[(event, "include")], f"{name} drops {event} includes"
+        if onmatch == "include":
+            # Sysmon logs every such event where there are exclusions alone.
+            kept = after.get((event, "include"))
+            assert kept is not None or (event, "exclude") in after, event
+            assert kept is None or rules <= kept, f"{name} drops {event} includes"
         if onmatch == "exclude":
             assert after.get((event, "exclude"), set()) <= rules, (
                 f"{name} adds {event} exclusions"

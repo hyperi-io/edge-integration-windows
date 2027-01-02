@@ -1,11 +1,12 @@
 [
   {"what": "a program's own event", "log": "Application", "ids": [900]},
-  {"what": "a local user made and deleted", "log": "Security", "ids": [4720, 4726]},
+  {"what": "a user made and deleted", "log": "Security", "ids": [4720, 4726]},
   {"what": "a scheduled task made and deleted", "log": "Security", "ids": [4698, 4699]},
   {"what": "the same task in its own log", "log": "Microsoft-Windows-TaskScheduler/Operational", "ids": [106, 141]},
   {"what": "a service installed", "log": "System", "ids": [7045]},
   {"what": "the same service in the Security log", "log": "Security", "ids": [4697]},
   {"what": "a firewall rule made", "log": "Microsoft-Windows-Windows Firewall With Advanced Security/Firewall", "any": [2004, 2097]},
   {"what": "a program started, by Sysmon", "log": "Microsoft-Windows-Sysmon/Operational", "ids": [1]},
+  {"what": "the TLS check's results and product record", "log": "HyperI-Compliance", "ids": [2003, 6002]},
   {"what": "a script block with a suspicious word", "log": "Microsoft-Windows-PowerShell/Operational", "ids": [4104]}
 ]

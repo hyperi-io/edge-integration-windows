@@ -14,6 +14,6 @@ hyperi_windows_kept: >-
 hyperi_windows_tls_names: >-
   {{ (lookup('ansible.builtin.file', hyperi_windows_files ~ '/shared/compliance/compliance.json') | from_json).profiles | sort }}
 hyperi_windows_absent: "{{ hyperi_windows_state == 'absent' }}"
-# On the control node, beside Ansible's own files.
-hyperi_windows_sysmon_zips: "{{ lookup('ansible.builtin.config', 'DEFAULT_LOCAL_TMP') | dirname }}/hyperi-sysmon-"
+# On the control node, for one run.
+hyperi_windows_sysmon_folder: "{{ hostvars.localhost.hyperi_windows_sysmon_made | default('') }}"
 hyperi_windows_tls_check_on: "{{ not hyperi_windows_absent | bool and hyperi_forward | bool and 'tls-check' in hyperi_joined.profiles }}"

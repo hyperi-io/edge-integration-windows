@@ -44,7 +44,7 @@ jobs:
         run: uv run --locked --group lint pytest test_sysmon.py test_sysmon_levels.py --tb=short
       - name: Event selections and audit policy well-formed, no binary tracked
         working-directory: test
-        run: uv run --locked --group lint pytest test_wef.py test_repo.py test_arrived.py --tb=short
+        run: uv run --locked --group lint pytest test_wef.py test_repo.py test_arrived.py test_windows_vm.py --tb=short
       - name: Ansible settings and each host's profiles, on the oldest and newest ansible-core
         working-directory: test
         run: uv run --locked --group lint pytest test_ansible.py --tb=short
@@ -67,5 +67,12 @@ jobs:
         run: |
           git fetch --quiet --unshallow --tags origin
           python test/collection_build.py
+      - name: The tarball installs, with the files the role tests use
+        run: |
+          ansible-galaxy collection install hyperi-windows-*.tar.gz --no-deps -p "$RUNNER_TEMP/installed"
+          python test/collection_build.py --folder "$RUNNER_TEMP/tested"
+          # Ansible writes the first three, and a release has its version in the last.
+          diff -r -x galaxy.yml -x MANIFEST.json -x FILES.json -x Invoke-HyperiTlsCheck.ps1 \
+            "$RUNNER_TEMP/tested" "$RUNNER_TEMP/installed/ansible_collections/hyperi/windows"
       - name: actionlint
         run: actionlint

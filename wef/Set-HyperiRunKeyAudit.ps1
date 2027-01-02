@@ -54,12 +54,13 @@ function Invoke-AuditPol {
     if ($LASTEXITCODE) { throw "auditpol.exe $($ArgumentList[0]) exited $LASTEXITCODE. $output" }
 }
 
-function Test-Auditing {
-    # By the numbers in a backup, as auditpol's words are in the host's language.
+function Get-Audited {
+    # What this host audits, each subcategory with 1 for success, 2 for failure or 3 for both. From a backup, as
+    # auditpol's words are in the host's language.
     $file = Join-Path ([IO.Path]::GetTempPath()) "hyperi-audit-$([guid]::NewGuid().ToString('N')).csv"
     try {
         Invoke-AuditPol '/backup', "/file:$file"
-        return [bool](Select-String -LiteralPath $file -Pattern '\{[0-9a-fA-F-]{36}\},[^,]*,[^,]*,[1-3]\s*$' -Quiet)
+        return Select-String -LiteralPath $file -Pattern '(\{[0-9a-fA-F-]{36}\}),[^,]*,[^,]*,([1-3])\s*$' | ForEach-Object { "$($_.Matches[0].Groups[1].Value)=$($_.Matches[0].Groups[2].Value)" }
     }
     finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue -WhatIf:$false }
 }
@@ -67,24 +68,31 @@ function Test-Auditing {
 function Reset-AuditPolicy {
     [CmdletBinding(SupportsShouldProcess)]
     param()
-    if (Test-Auditing) { return [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' } }
-    if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
+    # A mark says that a run stopped with some of it done.
+    $mark = $machine.OpenSubKey($PolicyKey)
+    $halted = $mark -and $mark.GetValue('Restoring')
+    if ($mark) { $mark.Dispose() }
+    $audited = @(Get-Audited)
+    $unchanged = [pscustomobject]@{ Key = 'Audit policy'; Action = 'Unchanged' }
+    if ($audited.Count -and -not $halted) { return $unchanged }
     $server = (Get-CimInstance -ClassName Win32_OperatingSystem).ProductType -ne 1
     $one = @($Success) + @(if ($server) { $ServerSuccess })
+    $ours = @($one | ForEach-Object { "$_=1" }) + @($Both | ForEach-Object { "$_=3" })
+    # Somebody else's, where that run can't have set it.
+    if (@($audited | Where-Object { $ours -notcontains $_ }).Count) { return $unchanged }
+    if (-not $PSCmdlet.ShouldProcess('Audit policy', 'Set what Windows ships with, as nothing is audited')) { return }
+    $mark = $machine.CreateSubKey($PolicyKey)
     try {
+        $mark.SetValue('Restoring', 1)
         Invoke-AuditPol '/set', "/subcategory:$($one -join ',')", '/success:enable', '/failure:disable'
         Invoke-AuditPol '/set', "/subcategory:$($Both -join ',')", '/success:enable', '/failure:enable'
+        # The audit policy GPO's security setting, which Windows leaves behind.
+        $lsa = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Lsa', $true)
+        try { $lsa.DeleteValue('SCENoApplyLegacyAuditPolicy', $false) }
+        finally { $lsa.Dispose() }
+        $mark.DeleteValue('Restoring')
     }
-    catch {
-        # Back to nothing audited, so the next run does all of it again.
-        $why = $_
-        Invoke-AuditPol '/set', "/subcategory:$(($one + $Both) -join ',')", '/success:disable', '/failure:disable'
-        throw $why
-    }
-    # The audit policy GPO's security setting, which Windows leaves behind.
-    $lsa = $machine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Lsa', $true)
-    try { $lsa.DeleteValue('SCENoApplyLegacyAuditPolicy', $false) }
-    finally { $lsa.Dispose() }
+    finally { $mark.Dispose() }
     [pscustomobject]@{ Key = 'Audit policy'; Action = 'Restored' }
 }
 

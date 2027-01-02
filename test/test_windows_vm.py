@@ -63,6 +63,12 @@ def test_a_frozen_processor_is_named(first: list[str], said: list[str]) -> None:
     assert frozen([registers(state, IDLE) for state in first]) == said
 
 
+def test_a_processor_in_32_bit_code_hides_no_other() -> None:
+    stuck = "fffff80791a0911c 00000202 0 0"
+    reading = registers(IDLE, stuck).replace("RIP", "EIP", 1)
+    assert frozen([reading] * 3) == ["processor 1 at fffff80791a0911c, one address"]
+
+
 def test_the_monitor_answers_past_its_greeting(tmp_path: Path) -> None:
     path = tmp_path / "vm.sock"
     with socket.socket(socket.AF_UNIX) as server:
@@ -89,5 +95,6 @@ def test_a_monitor_that_closes_is_an_error(tmp_path: Path) -> None:
         server.bind(str(path))
         server.listen()
         threading.Thread(target=lambda: server.accept()[0].close(), daemon=True).start()
-        with pytest.raises(ConnectionError, match="closed"):
+        # A broken pipe where it closes before the first write.
+        with pytest.raises(ConnectionError):
             ask(path, "info status")

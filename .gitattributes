@@ -16,6 +16,7 @@
 /.releaserc.json export-ignore
 /scripts         export-ignore
 /test            export-ignore
+/shared/ansible/shared/cases.json export-ignore
 /shared/compliance/cases export-ignore
 /shared/compliance/examples export-ignore
 /shared/rules   export-ignore

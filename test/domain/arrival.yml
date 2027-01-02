@@ -1,5 +1,5 @@
 ---
-# Sets up a Windows collector and dfe-receiver by the roles and the docs, and one member server that sends to both.
+# Sets up a Windows collector and dfe-receiver by the roles and the docs, and one host that sends to both.
 - name: Trust the receiver's certificate
   hosts: domain_controllers:member_servers
   gather_facts: false
@@ -96,11 +96,8 @@
       ansible.windows.win_reboot:
         reboot_timeout: 900
 
-- name: Install with the collection
-  ansible.builtin.import_playbook: hyperi.windows.fleet
-
-- name: Note the host's state before any policy reaches it
-  hosts: member_servers
+- name: Note the host's state before anything of ours is on it
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Copy the script that lists it
@@ -111,20 +108,35 @@
     - name: List it
       ansible.windows.win_powershell:
         error_action: stop
+        script: C:\arrival\Get-HostState.ps1 | Set-Content -LiteralPath C:\arrival\bare.txt -Encoding UTF8
+
+- name: Install with the collection
+  ansible.builtin.import_playbook: hyperi.windows.fleet
+
+- name: Note the host's state before any policy reaches it
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: List it
+      ansible.windows.win_powershell:
+        error_action: stop
         script: C:\arrival\Get-HostState.ps1 | Set-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8
 
 - name: Link the group policies
   hosts: domain_controllers
   gather_facts: false
   tasks:
-    - name: Link them to the member server's OU
+    - name: Link them to the host's OU
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target 'OU=Servers,DC=corp,DC=example,DC=com' | Out-Null }
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
 
 - name: Take the group policies
-  hosts: member_servers
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Refresh them
@@ -150,30 +162,46 @@
         src: ../arrival/Write-Case.ps1
         dest: C:\arrival\
 
-    - name: Wait until it sends, and show both ends where it doesn't
+    - name: Wait until it sends, check it, and show both ends where it doesn't
       block:
         - name: Wait until it sends to both
           ansible.windows.win_powershell:
             error_action: stop
             script: |
               $deadline = (Get-Date).AddMinutes(10)
-              # The Windows collector's subscription and dfe-receiver's. Windows doesn't write an event 104 for every contact.
-              $wanted = 'hyperi-wef', 'windows'
+              # The Windows collector's subscriptions and dfe-receiver's. Windows doesn't write an event 104 for every contact.
+              $wanted = 'hyperi-wef', 'hyperi-wef-developer', 'windows'
               $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
               while ($true) {
                   $events = @(Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -gt $boot })
                   $left = @($wanted | Where-Object { $name = $_; ($events | Where-Object { $_.Id -in 100, 101, 102, 103 -and $_.Properties[0].Value -eq $name } | Select-Object -First 1).Id -notin 100, 101 })
-                  # The start-up script turns this log on, and the test writes to it.
+                  # Start-up scripts do both of these, and the test writes to the log.
                   if (-not (Get-WinEvent -ListLog Microsoft-Windows-TaskScheduler/Operational).IsEnabled) { $left += 'the TaskScheduler log' }
+                  if (-not (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit')) { $left += 'the login file audit' }
                   if (-not $left) { break }
                   if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
                   Start-Sleep -Seconds 5
               }
-      rescue:
-        - name: List what the host logged, from before the restart too
+
+        - name: Copy the host check
+          ansible.windows.win_copy:
+            src: ../../wef/Test-HyperiWefSetup.ps1
+            dest: C:\arrival\
+
+        - name: Check the host as the docs do
           ansible.windows.win_powershell:
             error_action: stop
             script: |
+              $rows = @(C:\arrival\Test-HyperiWefSetup.ps1 -Stage Host)
+              $said = $rows | Format-Table Result, Check, Detail -AutoSize | Out-String -Width 300
+              if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
+              $said
+      rescue:
+        - name: List what the host logged, from before the restart and for 3 more minutes
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              Start-Sleep -Seconds 180
               Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
               netstat.exe -ano -p TCP | Select-String ':5985|:5986' | ForEach-Object { $_.Line }
           register: arrival_host
@@ -185,29 +213,45 @@
               wecutil.exe gr hyperi-wef
               Get-WinEvent -LogName ForwardedEvents -MaxEvents 20 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.MachineName) $($_.Id)" }
               Get-WinEvent -LogName Microsoft-Windows-EventCollector/Operational -MaxEvents 40 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
-          delegate_to: "{{ groups['domain_controllers'] | first }}"
+          delegate_to: "{{ groups['windows_collectors'] | first }}"
           register: arrival_collector
 
         - name: Fail with both
           ansible.builtin.fail:
             msg: "{{ ['The host:'] + arrival_host.output + ['The collector:'] + arrival_collector.output }}"
 
-    - name: Copy the host check
-      ansible.windows.win_copy:
-        src: ../../wef/Test-HyperiWefSetup.ps1
-        dest: C:\arrival\
+- name: Check the host as the role does
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Run the role's check, forwarding included
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_windows
+        tasks_from: verify
+      vars:
+        hyperi_windows_check_forwarding: true
 
-    - name: Check the host as the docs do
+- name: Read a login file as any program could
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Save one, have the daily task find it, and read it
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          $rows = @(C:\arrival\Test-HyperiWefSetup.ps1 -Stage Host)
-          $said = $rows | Format-Table Result, Check, Detail -AutoSize | Out-String -Width 300
-          if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
-          $said
+          $file = Join-Path $env:USERPROFILE '.npmrc'
+          Set-Content -LiteralPath $file -Value '//registry.example.com/:_authToken=not-a-token'
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          $deadline = (Get-Date).AddMinutes(2)
+          # Counted, as PowerShell takes an empty list of this kind for true.
+          while (-not @((Get-Acl -LiteralPath $file -Audit).Audit).Count) {
+              if ((Get-Date) -gt $deadline) { throw "The daily task put no audit entry on $file, its last result is $((Get-ScheduledTaskInfo -TaskPath '\HyperI\' -TaskName LoginFileAudit).LastTaskResult)" }
+              Start-Sleep -Seconds 1
+          }
+          & cmd.exe /c type $file | Out-Null
 
 - name: Copy the collector's part of the test
-  hosts: domain_controllers
+  hosts: windows_collectors
   gather_facts: false
   tasks:
     - name: Copy the script that reads ForwardedEvents
@@ -233,3 +277,50 @@
               if ((Get-Date) -gt $deadline) { throw "The TLS check sent no $($missing -join ' and no ')" }
               Start-Sleep -Seconds 5
           }
+
+    - name: Wait for the read of the login file, and show both ends where it doesn't come
+      block:
+        - name: Wait for the read of the login file, with the program's name
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              $deadline = (Get-Date).AddMinutes(10)
+              $read = {
+                  # Filtered here, as Get-Arrived.ps1 does.
+                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+                      $data = @{}
+                      ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
+                      $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+                  }
+              }
+              while (-not (& $read)) {
+                  if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
+                  Start-Sleep -Seconds 5
+              }
+      rescue:
+        - name: List what the host wrote and sent
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              auditpol.exe /get /category:"Object Access"
+              Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663 } -MaxEvents 20 -ErrorAction SilentlyContinue | ForEach-Object {
+                  $data = @{}
+                  ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
+                  "$($_.TimeCreated) $($data.ObjectName) by $($data.ProcessName)"
+              }
+              Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
+          delegate_to: "{{ groups['windows'] | first }}"
+          become: false
+          register: arrival_read_host
+
+        - name: List what the collector has of it
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              wecutil.exe gr hyperi-wef-developer
+              Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Group-Object Id | Sort-Object Count -Descending | Select-Object -First 30 | ForEach-Object { "$($_.Name) x $($_.Count)" }
+          register: arrival_read_collector
+
+        - name: Fail with both
+          ansible.builtin.fail:
+            msg: "{{ ['The host:'] + arrival_read_host.output + ['The collector:'] + arrival_read_collector.output }}"

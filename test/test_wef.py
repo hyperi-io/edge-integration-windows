@@ -404,6 +404,8 @@ def selected_filters() -> list[tuple[str, str]]:
 # Refused access to shares and to the directory is far more frequent than any other
 # audit failure, so only `compliance` turns it on.
 UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
+# On where a site asks for reads of login files.
+ASKED_FOR = {("File System", "success")}
 
 
 def test_every_security_event_selected_is_audited() -> None:
@@ -429,7 +431,7 @@ def test_every_security_event_selected_is_audited() -> None:
         for outcome in ("success", "failure")
         if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
     }
-    assert lost == UNAUDITED
+    assert lost == UNAUDITED | ASKED_FOR
     ids = {row["name"]: row["id"] for row in table}
     assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
     # The event log service writes 1100 and 1102, whatever is audited.
@@ -482,3 +484,17 @@ def test_the_flow_test_marker_is_in_every_level() -> None:
     low = ET.parse(WEF / "hyperi-wef-low.xml").getroot()
     selects = " ".join((rule.text or "") for query in low for rule in query)
     assert "HyperI-WEF-Test" in selects
+
+
+@pytest.mark.parametrize("name", ["developer", "dns-server"])
+def test_only_the_lists_for_it_take_a_query_for_hosts_without_sysmon(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    bare = wef_build.lists()[name][0]["id"]
+    rules = [
+        {**rule, "without": "sysmon"} if rule["id"] == bare else rule
+        for rule in wef_build.queries()
+    ]
+    monkeypatch.setattr(wef_build, "queries", lambda: rules)
+    with pytest.raises(ValueError, match=f"in {name} would go to hosts with Sysmon"):
+        wef_build.lists()

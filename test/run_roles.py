@@ -19,6 +19,25 @@ STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_sta
 ABSENT = [f"{name}=absent" for name in STATES]
 # In quotes, as the host's cmd.exe would end the command at the first ampersand.
 STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
+SYSMON_TASK = "Install, update or uninstall Sysmon"
+TLS_TASK = "Install, update or uninstall the TLS check"
+DOMAIN_TASKS = {
+    "Set up, update or remove the subscriptions",
+    "Make, update or delete the group policies",
+}
+# What an install copies to the host first. A removal reports no change for them.
+COPIES = {
+    "Copy the Sysmon installer and its rules",
+    "Copy Sysmon",
+    "Copy the TLS check and its lists",
+}
+DOMAIN_COPIES = {
+    "Copy the installer and its event lists",
+    "Copy the scripts and what they put in the group policies",
+    "Copy the script that reads an AD group",
+    # A removal leaves the group's members.
+    "Compare or fill each AD group",
+}
 # What the inventory below asks of Sysmon.
 SYSMON = {
     r"value HKEY_LOCAL_MACHINE\SOFTWARE\HyperI\Sysmon Profiles=low,web",
@@ -181,28 +200,23 @@ def main() -> None:
     purge = ["-e", "hyperi_windows_purge=true"]
     profile = {"schema": 1, "name": "ours", "version": "1", "extends": "cnsa2"}
     ours = ["-e", json.dumps({"hyperi_tls_check_profile": profile})]
-    sysmon = "Install, update or uninstall Sysmon"
-    tls = "Install, update or uninstall the TLS check"
-    both = {sysmon, tls}
-    if given.domain:
-        both |= {
-            "Set up, update or remove the subscriptions",
-            "Make, update or delete the group policies",
-        }
-    # Each run, and the tasks that have something to change in it.
+    removal = {SYSMON_TASK, TLS_TASK} | (DOMAIN_TASKS if given.domain else set())
+    install = removal | COPIES | (DOMAIN_COPIES if given.domain else set())
+    own = {"Copy your own TLS profile", TLS_TASK}
+    # Each run, and every task that has to report a change in it.
     runs = [
-        ("preview of an install", both, ["--check"]),
-        ("install", both, []),
+        ("preview of an install", install, ["--check"]),
+        ("install", install, []),
         ("second install", set(), []),
         ("preview of a second install", set(), ["--check"]),
-        ("preview of your own TLS profile", {tls}, [*ours, "--check"]),
-        ("your own TLS profile", {tls}, ours),
-        ("preview of a removal", both, [*absent, "--check"]),
-        ("removal", both, absent),
+        ("preview of your own TLS profile", own, [*ours, "--check"]),
+        ("your own TLS profile", own, ours),
+        ("preview of a removal", removal, [*absent, "--check"]),
+        ("removal", removal, absent),
         ("second removal", set(), absent),
         ("preview of a second removal", set(), [*absent, "--check"]),
-        ("preview of a purge", {tls}, [*absent, *purge, "--check"]),
-        ("purge", {tls}, [*absent, *purge]),
+        ("preview of a purge", {TLS_TASK}, [*absent, *purge, "--check"]),
+        ("purge", {TLS_TASK}, [*absent, *purge]),
     ]
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -215,8 +229,10 @@ def main() -> None:
         for name, changes, arguments in runs:
             print(f"=== {name}", flush=True)
             changed = play(hosts, *arguments)
-            if changed & both != changes or bool(changed) != bool(changes):
-                wrong.append(f"The {name} changed {sorted(changed)}")
+            if extra := changed - changes:
+                wrong.append(f"The {name} also changed: {sorted(extra)}")
+            if lacks := changes - changed:
+                wrong.append(f"The {name} didn't change: {sorted(lacks)}")
             if name == "install":
                 if not wait_for_records(given, work):
                     wrong.append("The TLS check wrote no record")

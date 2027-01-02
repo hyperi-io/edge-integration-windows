@@ -73,6 +73,7 @@
 "kube-proxy": ["linux"],
 "kubelet": ["linux"],
 "libvirt": ["linux"],
+"lighttpd": ["linux"],
 "low": ["linux", "macos", "windows"],
 "mail": ["linux", "windows"],
 "medium": ["linux", "macos", "windows"],

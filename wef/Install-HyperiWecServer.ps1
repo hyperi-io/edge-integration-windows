@@ -30,7 +30,7 @@ Collector servers to configure over WinRM. Empty means this server.
 
 .PARAMETER Profiles
 What every host sends: a level (low, medium or high, and medium with none named) and
-the profiles that suit any host, such as tls-check. The list adds up in any order, and
+the profiles that suit any host, tls-check and developer. The list adds up in any order, and
 the highest level counts. A name with no events here is skipped with a line.
 
 .PARAMETER ProfileGroups
@@ -186,7 +186,8 @@ foreach ($entry in $grouped) {
     if (-not $lists) { Write-Warning "$($entry.Profile) has no events to forward here, so its group is skipped." }
     foreach ($list in $lists) { Add-Audience $list $entry.Ace }
 }
-if ($asked -contains 'tls-check') { Add-Audience 'tls-check' $everyone }
+# The logs of these are on any host.
+foreach ($one in 'tls-check', 'developer') { if ($asked -contains $one) { Add-Audience $one $everyone } }
 if ($ScriptBlocks -eq 'true') { Add-Audience 'script-blocks' $everyone }
 foreach ($one in $asked | Where-Object { $levels -notcontains $_ }) {
     $lists = @($brings[$one] | Where-Object { $leftLists -notcontains $_ })
@@ -329,11 +330,12 @@ $configure = {
         [pscustomobject]@{ Server = $env:COMPUTERNAME; Step = $Step; Action = $Action }
     }
     function Save-Note {
-        # For -Uninstall: what a setting was Before this script's first change to it, and After its last.
-        param([ValidateSet('Before', 'After')][string]$When, [string]$Name, [string[]]$Value)
+        # For -Uninstall: what a setting was Before this script's first change to it, and After its last. Quick config
+        # has what was there before that step's own latest run.
+        param([ValidateSet('Before', 'After', 'Quick config')][string]$When, [string]$Name, [string[]]$Value)
         $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
         $key = $root.CreateSubKey("SOFTWARE\HyperI\Wec\$When")
-        try { if ($When -eq 'After' -or $key.GetValueNames() -notcontains $Name) { $key.SetValue($Name, $Value, 'MultiString') } }
+        try { if ($When -ne 'Before' -or $key.GetValueNames() -notcontains $Name) { $key.SetValue($Name, $Value, 'MultiString') } }
         finally {
             $key.Dispose()
             $root.Dispose()
@@ -395,18 +397,36 @@ $configure = {
 
     $winrm = Get-Service -Name WinRM
     $listener = @(Get-HttpListener)
-    if ($listener -and $winrm.Status -eq 'Running') { Format-Step 'WinRM listener' 'Unchanged' }
+    $noted = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Quick config' -ErrorAction SilentlyContinue
+    $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
+    # A run killed in quick config left these, the mark last.
+    $halted = $noted -and $noted.GetValue('Started')
+    # A listener an earlier run made stays noted as this script's.
+    $mine = @(if ($notes) { $notes.GetValue('WinRM listener') })
+    if ($notes) { $notes.Dispose() }
+    if ($listener -and $winrm.Status -eq 'Running' -and -not $halted) { Format-Step 'WinRM listener' 'Unchanged' }
     else {
         if (-not $Preview) {
             $rulesOn = @(Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' } | ForEach-Object { $_.Name })
-            Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
-            # A listener an earlier run made stays noted as this script's.
-            $notes = Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After' -ErrorAction SilentlyContinue
-            $mine = @(if ($notes) { $notes.GetValue('WinRM listener') })
             # Quick config also sets LocalAccountTokenFilterPolicy to 1, giving local admins full rights remotely, so it is put back.
             $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
             $system = $machine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
             $filter = $system.GetValue('LocalAccountTokenFilterPolicy', $null)
+            if ($halted) {
+                $listener = @($noted.GetValue('Listener'))
+                $rulesOn = @($noted.GetValue('Rules'))
+                # A removal that has put it back leaves no note of it.
+                $was = @($noted.GetValue('Filter'))[0]
+                if ($was) { $filter = if ($was -ne 'None') { [int]$was } }
+            }
+            else {
+                Save-Note Before 'WinRM' "$($winrm.StartType)", "$($winrm.Status)", "$([bool]$listener)"
+                Save-Note 'Quick config' 'Listener' $listener
+                Save-Note 'Quick config' 'Rules' $rulesOn
+                Save-Note 'Quick config' 'Filter' $(if ($null -eq $filter) { 'None' } else { "$filter" })
+                # Last, as it says the others are there.
+                Save-Note 'Quick config' 'Started' 'True'
+            }
             # Client Windows refuses quick config while any network is Public. The firewall rules below are set per profile.
             try { Set-WSManQuickConfig -Force -SkipNetworkProfileCheck | Out-Null }
             finally {
@@ -418,6 +438,9 @@ $configure = {
                 Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { "$($_.Enabled)" -eq 'True' -and $rulesOn -notcontains $_.Name } | ForEach-Object { Save-Note After "Firewall rule $($_.Name)" 'True' }
                 Save-Note After 'WinRM' "$((Get-Service -Name WinRM).StartType)"
                 Save-Note After 'WinRM listener' @(Get-HttpListener | Where-Object { $listener -notcontains $_ -or $mine -contains $_ })
+                # Windows keeps a deleted key until its last handle closes.
+                if ($noted) { $noted.Dispose() }
+                Remove-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Quick config'
             }
         }
         Format-Step 'WinRM listener' "${verb}Start WinRM, automatic, and add HTTP 5985"
@@ -633,7 +656,8 @@ $remove = {
     try {
         $before = @{}
         $after = @{}
-        foreach ($noted in @{ Key = 'Before'; Into = $before }, @{ Key = 'After'; Into = $after }) {
+        $quick = @{}
+        foreach ($noted in @{ Key = 'Before'; Into = $before }, @{ Key = 'After'; Into = $after }, @{ Key = 'Quick config'; Into = $quick }) {
             $notes = $hklm.OpenSubKey("SOFTWARE\HyperI\Wec\$($noted.Key)")
             if (-not $notes) { continue }
             foreach ($name in $notes.GetValueNames()) { $noted.Into[$name] = @($notes.GetValue($name)) }
@@ -642,6 +666,21 @@ $remove = {
         # A run that stopped halfway noted no After, and then what is there counts as ours. What an earlier removal
         # put back before it stopped is no change of somebody's.
         $changed = { param([string]$Name, [string]$Now, [string]$Was) $after.ContainsKey($Name) -and $after[$Name][0] -ne $Now -and $Now -ne $Was }
+        # Put back whatever else is left here, as no subscription needs it and it gives local accounts more rights.
+        if ($quick.ContainsKey('Started') -and $quick.ContainsKey('Filter')) {
+            if (-not $Preview) {
+                $system = $hklm.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System', $true)
+                try {
+                    if ($quick['Filter'][0] -eq 'None') { $system.DeleteValue('LocalAccountTokenFilterPolicy', $false) }
+                    else { $system.SetValue('LocalAccountTokenFilterPolicy', [int]$quick['Filter'][0], 'DWord') }
+                }
+                finally { $system.Dispose() }
+                # Somebody can change it after this, so a repeat of the removal leaves it alone.
+                $notes = $hklm.OpenSubKey('SOFTWARE\HyperI\Wec\Quick config', $true)
+                try { $notes.DeleteValue('Filter') } finally { $notes.Dispose() }
+            }
+            $actions['Local accounts over the network'] = "${verb}Put back what quick config changed"
+        }
         $others = $all.Count - $ours.Count
         if ($failed) { $actions['Collector settings'] = 'Unchanged, as a subscription is left. Run this again.' }
         elseif ($others -and $before.Count) { $actions['Collector settings'] = "Unchanged, as other subscriptions use them ($others left). Run this again once those are gone." }
@@ -694,6 +733,11 @@ $remove = {
             }
             if ($before.ContainsKey('WinRM')) {
                 $type, $status, $listened = $before['WinRM']
+                if ($quick.ContainsKey('Started')) {
+                    # The setup was killed in quick config, so what is new since is its own.
+                    $after['WinRM listener'] = @(Get-HttpListener | Where-Object { $quick['Listener'] -notcontains $_ -or $after['WinRM listener'] -contains $_ })
+                    Get-NetFirewallRule -Group '@FirewallAPI.dll,-30267' -ErrorAction SilentlyContinue | Where-Object { $quick['Rules'] -notcontains $_.Name } | ForEach-Object { $after["Firewall rule $($_.Name)"] = 'True' }
+                }
                 # Only what a setup noted as its own, as somebody can have added the rest.
                 $off = { "$($_.Enabled)" -eq 'True' -and $after.ContainsKey("Firewall rule $($_.Name)") }
                 $kept = @()

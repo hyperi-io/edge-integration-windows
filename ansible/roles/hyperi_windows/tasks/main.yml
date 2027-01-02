@@ -6,6 +6,9 @@
   ansible.builtin.include_tasks: sysmon.yml
   when: hyperi_windows_sysmon | bool
 
+- name: Delete what the control node downloaded
+  ansible.builtin.include_tasks: downloads.yml
+
 - name: Set up or remove the hourly TLS check
   ansible.builtin.include_tasks: tls_check.yml
 

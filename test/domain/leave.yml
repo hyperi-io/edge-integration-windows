@@ -1,5 +1,14 @@
 ---
-# Takes the group policies off the member server, and checks that it is as it was before they came.
+# Takes the group policies off the host that sends, and checks that it is as it was before they came.
+- name: Check that the login file has its audit entry, so each removal has one to take off
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Look for it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: if (-not @((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit).Count) { throw 'The login file has no audit entry' }
+
 - name: Swap the group policies for the one that puts hosts back
   hosts: domain_controllers
   gather_facts: false
@@ -14,13 +23,15 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          $ou = 'OU=Servers,DC=corp,DC=example,DC=com'
-          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $ou | Out-Null }
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $Target | Out-Null }
           & C:\repo\wef\New-HyperiWefGpo.ps1 -RemoveFromHosts -Purge | Out-Null
-          New-GPLink -Name 'HyperI removal' -Target $ou | Out-Null
+          New-GPLink -Name 'HyperI removal' -Target $Target | Out-Null
+        parameters:
+          Target: "{{ domain_ou }}"
 
-- name: Compare the member server with its state before
-  hosts: member_servers
+- name: Compare the host with its state before
+  hosts: windows
   gather_facts: false
   tasks:
     - name: Refresh the policies
@@ -32,30 +43,121 @@
       ansible.windows.win_reboot:
         reboot_timeout: 900
 
-    - name: Compare them
+    - name: Wait for the start-up scripts
       ansible.windows.win_powershell:
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(5)
-          while ('WefHost', 'TlsCheck' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
+          while ('WefHost', 'TlsCheck', 'LoginFileAudit' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }
-          # It can be the last to start again.
-          (Get-Service -Name WinRM).WaitForStatus('Running', [timespan]'00:02:00')
-          $before = @(Get-Content -LiteralPath C:\arrival\before.txt -Encoding UTF8)
-          $after = @(C:\arrival\Get-HostState.ps1)
-          # Windows adds logs of its own at any time.
-          $line = '^log (.+?) (True|False) .*$'
-          $logs = @($before -match $line -replace $line, '$1')
-          $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
-                  # Windows holds the TLS check's log file and its account's folder until the restart after.
-                  Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
-          $changed = @(Compare-Object -ReferenceObject $before -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
-          if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
-          "As before, by $($before.Count) lines"
-      register: domain_left
 
-    - name: Show how much was compared
-      ansible.builtin.debug:
-        var: domain_left.output
+    - name: Compare the host with its state before the policies
+      ansible.builtin.include_tasks: compare.yml
+      vars:
+        domain_before: before.txt
+
+- name: Link the group policies again
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Swap them back
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param([string]$Target)
+          Remove-GPLink -Name 'HyperI removal' -Target $Target | Out-Null
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { New-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
+
+- name: Have the host take them again
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Refresh the policies
+      ansible.windows.win_command:
+        cmd: gpupdate.exe /target:computer /force
+      changed_when: true
+
+    - name: Restart, so the start-up scripts run
+      ansible.windows.win_reboot:
+        reboot_timeout: 900
+
+    - name: Wait for what they leave
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          $deadline = (Get-Date).AddMinutes(10)
+          while ($left = 'WefHost', 'TlsCheck', 'LoginFileAudit', 'RunKeyAudit' | Where-Object { -not (Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_") }) {
+              if ((Get-Date) -gt $deadline) { throw "The start-up scripts never left $($left -join ', ')" }
+              Start-Sleep -Seconds 5
+          }
+          while (-not @((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit).Count) {
+              if ((Get-Date) -gt $deadline) { throw 'The login file got no audit entry' }
+              Start-Sleep -Seconds 5
+          }
+
+- name: Unlink them, and leave the rest to the role
+  hosts: domain_controllers
+  gather_facts: false
+  tasks:
+    - name: Unlink them
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          param([string]$Target)
+          foreach ($name in 'HyperI audit policy', 'HyperI WEF client', 'HyperI TLS check') { Remove-GPLink -Name $name -Target $Target | Out-Null }
+        parameters:
+          Target: "{{ domain_ou }}"
+
+- name: Have the daily task take the login file audit off, as its policy is gone
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Refresh the policies
+      ansible.windows.win_command:
+        cmd: gpupdate.exe /target:computer /force
+      changed_when: true
+
+    - name: Run it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          $deadline = (Get-Date).AddMinutes(5)
+          while (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit') {
+              if ((Get-Date) -gt $deadline) { throw 'The daily task took nothing off' }
+              Start-Sleep -Seconds 2
+          }
+
+- name: Remove everything from the host by the role
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Remove it
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_windows
+      vars:
+        hyperi_windows_state: absent
+        hyperi_windows_purge: true
+
+- name: Remove the group policies, and the domain's reader where there is one
+  hosts: windows_gpo
+  gather_facts: false
+  tasks:
+    - name: Remove them
+      ansible.builtin.include_role:
+        name: hyperi.windows.hyperi_wef_gpo
+      vars:
+        hyperi_wef_gpo_state: absent
+
+- name: Compare the host with its state before anything
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Compare the host with its state before anything of ours
+      ansible.builtin.include_tasks: compare.yml
+      vars:
+        domain_before: bare.txt

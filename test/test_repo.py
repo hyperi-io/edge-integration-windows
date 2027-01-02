@@ -84,7 +84,8 @@ def test_no_windows_binary_is_tracked() -> None:
         ("shared/compliance/cases", "export-ignore", "set"),
         ("shared/compliance/examples", "export-ignore", "set"),
         ("ansible/roles", "export-ignore", "unspecified"),
-        ("ansible/shared/names.json", "export-ignore", "unspecified"),
+        ("shared/ansible/shared/names.json", "export-ignore", "unspecified"),
+        ("shared/ansible/shared/cases.json", "export-ignore", "set"),
         ("LICENSES", "export-ignore", "unspecified"),
         ("shared/rules", "export-ignore", "set"),
         ("shared/scripts", "export-ignore", "set"),
@@ -141,6 +142,12 @@ def test_the_shared_workflow_is_unchanged() -> None:
     ours = ROOT / ".github" / "workflows" / "shared-files.yml"
     copy = ROOT / "shared" / "rules" / "workflow" / "shared-files.yml"
     assert ours.read_bytes() == copy.read_bytes(), f"copy {copy} over {ours}"
+
+
+def test_ci_runs_every_test_file() -> None:
+    steps = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    names = {path.name for path in (ROOT / "test").glob("test_*.py")}
+    assert not {name for name in names if name not in steps}
 
 
 def test_release_notes_hide_each_commit_type_with_no_heading() -> None:

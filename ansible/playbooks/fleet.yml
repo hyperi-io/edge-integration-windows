@@ -20,28 +20,47 @@
 - name: Check the settings of every host
   hosts: "{{ hyperi_hosts | default('windows') }}"
   gather_facts: false
+  strategy: linear
   any_errors_fatal: true
   tasks:
+    - name: Check that hyperi_hosts isn't set in the inventory
+      ansible.builtin.assert:
+        that: hyperi_hosts is not defined or inventory_hostname in q('ansible.builtin.inventory_hostnames', hyperi_hosts)
+        quiet: true
+        fail_msg: The run has {{ inventory_hostname }}, which isn't in hyperi_hosts. Ansible only takes hyperi_hosts from -e.
+
+    - name: Check that Ansible reads the host's name as that host
+      ansible.builtin.assert:
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
+        quiet: true
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
+
     - name: Check the host's settings
       ansible.builtin.include_role:
         name: hyperi.windows.hyperi_windows
         tasks_from: check
 
-    # A pattern with a comma or an exclusion in it can't be joined to another.
-    - name: Group the hosts to set up
-      # In the inventory's order, so its first host is the first to change.
-      ansible.builtin.add_host:
-        name: "{{ item }}"
-        groups: hyperi_fleet_hosts
-      loop: "{{ ansible_play_hosts_all }}"
+    # By name, as an exclusion in hyperi_hosts would leave out collectors too, and a group would change which variables its hosts get.
+    - name: List the hosts to set up
+      ansible.builtin.set_fact:
+        hyperi_windows_hosts: "{{ ansible_play_hosts_all }}"
+      # An inventory can name this machine 127.0.0.1.
+      delegate_to: "{{ hostvars.localhost.inventory_hostname }}"
+      delegate_facts: true
       run_once: true
-      changed_when: false
 
 - name: Check the settings of every collector
   hosts: windows_collectors
   gather_facts: false
+  strategy: linear
   any_errors_fatal: true
   tasks:
+    - name: Check that Ansible reads the host's name as that host
+      ansible.builtin.assert:
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
+        quiet: true
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
+
     - name: Check the collector's settings
       ansible.builtin.include_role:
         name: hyperi.windows.hyperi_wec_server
@@ -50,36 +69,60 @@
 - name: Check the settings of the group policies
   hosts: windows_gpo
   gather_facts: false
+  strategy: linear
   any_errors_fatal: true
   tasks:
+    - name: Check that Ansible reads the host's name as that host
+      ansible.builtin.assert:
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
+        quiet: true
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
+
     - name: Check the group policies' settings
       ansible.builtin.include_role:
         name: hyperi.windows.hyperi_wef_gpo
         tasks_from: check
 
 - name: Find who answers
-  hosts: hyperi_fleet_hosts:windows_collectors:windows_gpo
+  # The comma keeps a name with a colon whole. A syntax check has no hostvars.
+  hosts: >-
+    {{ (hostvars | default({'localhost': {}})).localhost.hyperi_windows_hosts | default([]) | map('regex_replace', '^(.*)$', '\1,') | list
+       + ['windows_collectors', 'windows_gpo'] }}
   gather_facts: false
+  strategy: linear
   tasks:
     - name: Call the host
       ansible.windows.win_ping:
       register: hyperi_fleet_call
-      ignore_unreachable: true
       # A host that can't run a module is no more use than one that is off.
-      failed_when: false
+      ignore_errors: true
+      ignore_unreachable: true
+      # A host can take the connection and never answer.
+      timeout: 120
+
+    - name: Remember whether the host answers
+      ansible.builtin.set_fact:
+        hyperi_windows_answers: "{{ hyperi_fleet_call.ping is defined }}"
 
     - name: Say who doesn't answer
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }} doesn't answer and is left out of this run. {{ hyperi_fleet_call.msg | default('') }}"
-      when: hyperi_fleet_call.ping is not defined
+      when: not hyperi_windows_answers
 
-    - name: Group the hosts that answer
-      ansible.builtin.group_by:
-        key: "hyperi_fleet_{{ 'answers' if hyperi_fleet_call.ping is defined else 'silent' }}"
-      changed_when: false
+    - name: List the hosts that don't answer
+      ansible.builtin.set_fact:
+        hyperi_windows_silent: "{{ hyperi_fleet_silent }}"
+        hyperi_windows_left_out: "{{ hyperi_fleet_silent | map('regex_replace', '^(.*)$', '!\\1,') | list }}"
+      vars:
+        hyperi_fleet_silent: >-
+          {{ ansible_play_hosts_all | zip(ansible_play_hosts_all | map('extract', hostvars, 'hyperi_windows_answers'))
+             | rejectattr(1) | map('first') | list }}
+      delegate_to: "{{ hostvars.localhost.inventory_hostname }}"
+      delegate_facts: true
+      run_once: true
 
 - name: Compare or fill the AD groups, which the collectors read
-  hosts: windows_gpo:&hyperi_fleet_answers
+  hosts: "{{ ['windows_gpo'] + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}"
   gather_facts: false
   # One at a time, as two domain controllers of one domain would make the same thing twice.
   serial: 1
@@ -90,22 +133,25 @@
         tasks_from: ad_groups
 
 - name: Set up the collectors
-  hosts: windows_collectors:&hyperi_fleet_answers
+  hosts: "{{ ['windows_collectors'] + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}"
   gather_facts: false
   serial: 1
   roles:
     - role: hyperi.windows.hyperi_wec_server
 
 - name: Make the group policies
-  hosts: windows_gpo:&hyperi_fleet_answers
+  hosts: "{{ ['windows_gpo'] + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}"
   gather_facts: false
   serial: 1
   roles:
     - role: hyperi.windows.hyperi_wef_gpo
 
 - name: Set up the hosts
-  hosts: hyperi_fleet_hosts:&hyperi_fleet_answers
+  hosts: >-
+    {{ [hyperi_hosts | default('windows')] | flatten(skip_nulls=false)
+       + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}
   gather_facts: false
+  strategy: linear
   serial: [1, "10%", "50%", "100%"]
   # Ansible reads this before it picks a host, so only -e sets it.
   max_fail_percentage: "{{ hyperi_max_fail_percentage | default(0) }}"
@@ -113,20 +159,25 @@
     # The percentage doesn't count a host that stops answering, and any_errors_fatal counts it twice and goes on.
     - name: Stop when too many hosts of the batches before were lost
       ansible.builtin.assert:
-        that: hyperi_fleet_lost | length * 100 <= hyperi_max_fail_percentage | default(0) | float * ansible_play_hosts_all | length
+        # Before ansible-core 2.19 a variable made by a template is text.
+        that: hyperi_fleet_lost | length * 100 <= hyperi_fleet_allowed | float * hyperi_fleet_done | int
         quiet: true
-        fail_msg: "These hosts stopped answering while they were set up: {{ hyperi_fleet_lost | join(', ') }}"
+        fail_msg: "Of the first {{ hyperi_fleet_done }} hosts, these failed or stopped answering: {{ hyperi_fleet_lost | join(', ') }}"
       vars:
         hyperi_fleet_lost: "{{ ansible_play_hosts_all | difference(ansible_play_hosts) }}"
+        hyperi_fleet_done: "{{ ansible_play_hosts_all.index(ansible_play_batch | first) }}"
+        hyperi_fleet_allowed: "{{ hyperi_max_fail_percentage | default(0) | string | replace('%', '') | float }}"
   roles:
     - role: hyperi.windows.hyperi_windows
 
 - name: End with an error when a host didn't answer
-  hosts: hyperi_fleet_hosts:windows_collectors:windows_gpo
+  hosts: >-
+    {{ (hostvars | default({'localhost': {}})).localhost.hyperi_windows_hosts | default([]) | map('regex_replace', '^(.*)$', '\1,') | list
+       + ['windows_collectors', 'windows_gpo'] }}
   gather_facts: false
   tasks:
-    - name: List the hosts that didn't answer
+    - name: Name the hosts that didn't answer
       ansible.builtin.fail:
-        msg: "These hosts didn't answer and are as they were: {{ groups.hyperi_fleet_silent | join(', ') }}"
+        msg: "These hosts didn't answer and are as they were: {{ hostvars.localhost.hyperi_windows_silent | join(', ') }}"
       run_once: true
-      when: groups.hyperi_fleet_silent | default([]) | length > 0
+      when: hostvars.localhost.hyperi_windows_silent | length > 0

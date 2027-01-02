@@ -20,9 +20,8 @@ import run_roles
 ROOT = Path(__file__).parent.parent
 ROLES = ROOT / "ansible" / "roles"
 NAMES = sorted(path.name for path in ROLES.iterdir())
-CASES = json.loads((ROOT / "test" / "ansible_cases.json").read_text(encoding="utf-8"))[
-    "cases"
-]
+SHARED = ROOT / "shared" / "ansible" / "shared"
+CASES = json.loads((SHARED / "cases.json").read_text(encoding="utf-8"))["cases"]
 LIST = ROOT / "shared" / "rules" / "settings.json"
 SETTINGS = json.loads(LIST.read_text(encoding="utf-8"))["settings"]
 # Each ansible-core release, and a Python its control node runs on.
@@ -137,7 +136,7 @@ OWN = [
             "tier0": {"hyperi_profiles_tier0": ["high"]},
         },
         profiles=["low", "tls-check"],
-        replaced=["high", "low", "tls-check"],
+        replaced=["high"],
     ),
     case("a collector with nothing set", WEC, profiles=["medium"]),
     case(
@@ -616,28 +615,46 @@ SILENT = {"ansible_connection": "ssh", "ansible_host": "127.0.0.1", "ansible_por
 # It answers, and every module it is sent fails.
 USELESS = {"ansible_python_interpreter": "/bin/false"}
 LENIENT = ("-e", "hyperi_max_fail_percentage=50")
-# The batches are a, b, then c and d, then e. w is a collector and p a policy host.
+# A group has this host's name too.
+TWIN = {"twin": True}
+# The batches are a, then b, then c and d, then e. w is a collector, p a policy host
+# and u a host in no group.
 # Each row: who goes wrong, the arguments, whether the run succeeds, who it reaches.
 ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]] = {
     "every host answers": ({}, (), True, "wpabcde"),
     "a silent host": ({"b": SILENT}, (), False, "wpacde"),
     "a host that runs no module": ({"b": USELESS}, (), False, "wpacde"),
+    "a silent first host": ({"a": SILENT}, (), False, "wpbcde"),
+    "a silent policy host": ({"p": SILENT}, (), False, "wabcde"),
     "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
     "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
     "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),
     "half of a batch may fail": ({"c": BREAKS}, LENIENT, False, "wpabcde"),
     "half of a batch may drop off": ({"c": DROPS_OFF}, LENIENT, False, "wpabcde"),
+    "the first host may not drop off": ({"a": DROPS_OFF}, LENIENT, False, "wpa"),
     "a collector that fails": ({"w": BREAKS}, (), False, "w"),
     "a collector that drops off": ({"w": DROPS_OFF}, (), False, "w"),
     "a policy host that drops off": ({"p": DROPS_OFF}, (), False, "wp"),
     "two hosts by name": ({}, ("-e", "hyperi_hosts=a,b"), True, "wpab"),
     "every host but one": ({}, ("-e", "hyperi_hosts=windows:!a"), True, "wpbcde"),
+    "a host in no group": ({}, ("-e", "hyperi_hosts=ungrouped"), True, "wpu"),
+    "hyperi_hosts in the inventory": ({"a": {"hyperi_hosts": "b"}}, (), False, ""),
+    "a host and a group of one name": ({"e": TWIN}, (), False, ""),
+    "a comma in a name": ({"a,b": {}}, (), False, ""),
     "a group nobody made": ({}, ("-e", "hyperi_hosts=canray"), False, ""),
     "one host and no server": ({}, ("--limit", "b"), True, "b"),
 }
 
 
-def roll_out(name: str, work: Path) -> tuple[int, set[str], str]:
+# Ansible reads p:x as two hosts, unless a comma follows it.
+NAMED = {"p": "p:x"}
+SAYS = {
+    "hyperi_hosts in the inventory": "The run has a, which isn't in hyperi_hosts.",
+    "a host and a group of one name": "e is a group's name too or has a comma",
+}
+
+
+def roll_out(name: str, core: str, work: Path) -> tuple[int, set[str], str]:
     """Run the fleet play over stand-in roles, and return the hosts it reached."""
     wrong, arguments, _, _ = ROLLOUTS[name]
     folder = work / re.sub(r"\W+", "-", name)
@@ -652,29 +669,36 @@ def roll_out(name: str, work: Path) -> tuple[int, set[str], str]:
     modules.mkdir(parents=True)
     (modules / "win_ping.py").write_text(PING, encoding="utf-8")
     shutil.copy(ROOT / "ansible" / "playbooks" / "fleet.yml", folder)
+    local = {"ansible_connection": "local"}
     members = {"windows": "abcde", "windows_collectors": "w", "windows_gpo": "p"}
-    inventory = {
+    inventory: dict[str, dict[str, Any]] = {
         group: {
             "hosts": {
-                host: {"ansible_connection": "local", **wrong.get(host, {})}
+                NAMED.get(host, host): {**local, **wrong.get(host, {})}
                 for host in hosts
             }
         }
         for group, hosts in members.items()
     }
+    # It breaks without the settings its group gives it.
+    alone = {**local, "breaks": "{{ not kept | default(false) }}"}
+    inventory["ungrouped"] = {"hosts": {"u": alone}, "vars": {"kept": True}}
+    inventory["control"] = {"hosts": {"127.0.0.1": local}}
+    inventory |= {host: {} for host, given in wrong.items() if given is TWIN}
+    inventory["windows"]["hosts"] |= {host: local for host in wrong if "," in host}
     (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
-    code, output = ansible(max(CORES), folder, folder, "fleet.yml", *arguments)
-    return code, {path.name[-1] for path in folder.glob("did-*")}, output
+    code, output = ansible(core, folder, folder, "fleet.yml", *arguments)
+    return code, {path.name[len("did-")] for path in folder.glob("did-*")}, output
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", params=CORES)
 def rollouts(
-    tmp_path_factory: pytest.TempPathFactory,
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
 ) -> dict[str, tuple[int, set[str], str]]:
     """Return every rollout's outcome by its name."""
     work = tmp_path_factory.mktemp("rollouts")
     with ThreadPoolExecutor(3) as pool:
-        done = pool.map(lambda name: roll_out(name, work), ROLLOUTS)
+        done = pool.map(lambda name: roll_out(name, request.param, work), ROLLOUTS)
         return dict(zip(ROLLOUTS, done, strict=True))
 
 
@@ -685,9 +709,89 @@ def test_a_rollout_stops_where_a_host_is_lost(
     wrong, _, passes, reached = ROLLOUTS[name]
     code, done, output = rollouts[name]
     assert (code == 0, done) == (passes, set(reached)), output[-4000:]
-    left = [host for host, given in wrong.items() if given in (SILENT, USELESS)]
+    output = " ".join(output.split())
+    left = [
+        NAMED.get(host, host)
+        for host, given in wrong.items()
+        if given in (SILENT, USELESS)
+    ]
     said = f"didn't answer and are as they were: {', '.join(left)}"
-    assert (said in " ".join(output.split())) == bool(left)
+    assert (said in output) == bool(left)
+    assert SAYS.get(name, "") in output
+
+
+# The stand-ins for a Windows host copy a file, and run nothing.
+COPY = """import shutil
+from ansible.module_utils.basic import AnsibleModule
+
+module = AnsibleModule({"src": {}, "dest": {}})
+if not module.params["src"].endswith("/"):
+    shutil.copy(module.params["src"], module.params["dest"])
+module.exit_json(changed=False)
+"""
+NO_POWERSHELL = """from ansible.module_utils.basic import AnsibleModule
+
+held = {"script": {}, "error_action": {}, "parameters": {"type": "dict"}}
+AnsibleModule(held).exit_json(changed=False, result=[], host_out="")
+"""
+
+
+@pytest.mark.parametrize("core", CORES)
+def test_every_batch_gets_the_sysmon_the_first_one_got(
+    core: str, tmp_path: Path
+) -> None:
+    collections = tmp_path / "ansible_collections"
+    collection_build.lay_out(ROOT, collections / "hyperi" / "windows")
+    modules = collections / "ansible" / "windows" / "plugins" / "modules"
+    modules.mkdir(parents=True)
+    (modules / "win_copy.py").write_text(COPY, encoding="utf-8")
+    (modules / "win_powershell.py").write_text(NO_POWERSHELL, encoding="utf-8")
+    source = tmp_path / "Sysmon.zip"
+    source.write_text("first", encoding="utf-8")
+    role = {"name": "hyperi.windows.hyperi_windows"}
+    sysmon = {"ansible.builtin.include_role": {**role, "tasks_from": "sysmon"}}
+    # As the role's main tasks have them, and the host that goes last has no Sysmon.
+    sysmon["when"] = "hyperi_windows_sysmon | default(true)"
+    downloads = {"ansible.builtin.include_role": {**role, "tasks_from": "downloads"}}
+    folder = "{{ hostvars.localhost.hyperi_windows_sysmon_made }}"
+    later = "{{ ansible_play_name }} {{ inventory_hostname }}"
+    got = "{{ lookup('file', hyperi_windows_dest ~ '\\sysmon\\Sysmon.zip') }}"
+    tasks = [
+        sysmon,
+        downloads,
+        {"ansible.builtin.copy": {"content": later, "dest": str(source)}},
+        {"ansible.builtin.debug": {"msg": f"FOLDER {folder} END"}},
+        {"ansible.builtin.debug": {"msg": f"GOT {got} END"}, "when": sysmon["when"]},
+    ]
+    play = {"hosts": "windows", "gather_facts": False, "serial": 1, "tasks": tasks}
+    # Not the order Ansible lists the play's hosts in.
+    play["order"] = "reverse_inventory"
+    plays = [{"name": name, **play} for name in ("one", "two")]
+    (tmp_path / "play.yml").write_text(json.dumps(plays), encoding="utf-8")
+    hosts = {
+        name: {
+            "ansible_connection": "local",
+            "hyperi_windows_dest": str(tmp_path / name),
+            "hyperi_windows_sysmon": name != "a",
+        }
+        for name in ("a", "b", "c")
+    }
+    given = {
+        "hyperi_joined": {"profiles": ["medium"], "leave_out": []},
+        "hyperi_attack_labels": True,
+    }
+    # The control node by another name than localhost.
+    control = {"hosts": {"127.0.0.1": {"ansible_connection": "local"}}}
+    inventory = {"windows": {"hosts": hosts, "vars": given}, "control": control}
+    (tmp_path / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
+    url = f"hyperi_windows_sysmon_url={source.as_uri()}"
+    code, output = ansible(core, tmp_path, tmp_path, "play.yml", "-e", url)
+    assert code == 0, output
+    # The last host of the first play changed the source before the second one.
+    assert re.findall(r"GOT (.+?) END", output) == ["first"] * 2 + ["one a"] * 2
+    used = set(re.findall(r"FOLDER (\S+) END", output))
+    assert len(used) == 2
+    assert not [path for path in used if Path(path).exists()]
 
 
 def options(role: str) -> dict[str, dict[str, Any]]:

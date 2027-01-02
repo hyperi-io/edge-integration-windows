@@ -105,11 +105,18 @@ def lists() -> dict[str, list[Rule]]:
         if "windows" in service["on"]:
             mine = {service["id"], *service["overlays"]}
             picked = [rule for rule in found if mine & {*rule["collect"]}]
-            if held := [rule["id"] for rule in picked if "without" in rule]:
-                raise ValueError(f"{held} would go to hosts with Sysmon too")
             files[service["id"]] = picked
-    files[TLS_CHECK] = [rule for rule in found if TLS_CHECK in rule["collect"]]
+    for label in profile_names.shared("labels"):
+        # An overlay no service comes under, such as `developer`, has a list of its own.
+        if "overlay" in label and label["kind"] != "service":
+            overlay = label["overlay"]
+            files[overlay] = [rule for rule in found if overlay in rule["collect"]]
     files["script-blocks"] = [rule for rule in found if rule["id"] == SCRIPT_BLOCKS]
+    bare = {f"no-sysmon-{level}" for level in LEVELS}
+    for name, picked in files.items():
+        held = [rule["id"] for rule in picked if "without" in rule]
+        if held and name not in bare:
+            raise ValueError(f"{held} in {name} would go to hosts with Sysmon too")
     return {name: held for name, held in files.items() if held}
 
 

@@ -20,4 +20,5 @@ wec:
   subscriptions:
     # This repo's own list, as the receiver's built-in one can be an older copy of it.
     windows: { query_file: /lists/hyperi-wef-medium.xml, max_latency_secs: 30 }
+    tls-check: { query_file: /lists/hyperi-wef-tls-check.xml, max_latency_secs: 30 }
   bookmarks: { deployment: test }

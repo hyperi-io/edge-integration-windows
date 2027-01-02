@@ -14,6 +14,8 @@ hyperi_wef_gpo_security_log_size_mb: 192
 hyperi_wef_gpo_powershell_log_size_mb: 64
 # true puts the command line in event 4688, and it can hold a password. false takes it out. Empty leaves a host as it is.
 hyperi_wef_gpo_command_lines: ""
+# Logs each read of the login files in people's profiles, for developers' machines.
+hyperi_wef_gpo_login_file_reads: false
 # Also changes a group policy that is linked or was edited by hand, whose hosts take the change at their next refresh.
 hyperi_wef_gpo_update_linked: false
 # Makes the group policies before a collector can be reached.

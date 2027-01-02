@@ -1,0 +1,31 @@
+---
+- name: Compare them
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$Before)
+      # It can be the last to start again.
+      (Get-Service -Name WinRM).WaitForStatus('Running', [timespan]'00:02:00')
+      $lines = @(Get-Content -LiteralPath "C:\arrival\$Before" -Encoding UTF8)
+      $after = @(C:\arrival\Get-HostState.ps1)
+      # Windows adds logs of its own at any time.
+      $line = '^log (.+?) (True|False) .*$'
+      $logs = @($lines -match $line -replace $line, '$1')
+      # run_roles.py checks that a removal deletes these, which are on a domain controller alone.
+      $lines = @($lines -notmatch '^group policy ')
+      $after = @($after -notmatch '^group policy ')
+      $after = @($after | Where-Object { $_ -notmatch $line -or $logs -contains $Matches[1] -or $_ -match 'HyperI|Sysmon' } |
+              # Windows holds the TLS check's log file and its account's folder until the restart after.
+              Where-Object { $_ -notmatch 'HyperITlsCheck$|HyperI-Compliance\.evtx$' })
+      $changed = @(Compare-Object -ReferenceObject $lines -DifferenceObject $after | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" })
+      if ($changed) { throw "The host isn't as it was:`n$($changed -join "`n")" }
+      # The test that events arrive saved it.
+      if (@((Get-Acl -LiteralPath "$env:USERPROFILE\.npmrc" -Audit).Audit).Count) { throw 'The login file still has an audit entry' }
+      "As before, by $($lines.Count) lines"
+    parameters:
+      Before: "{{ domain_before }}"
+  register: domain_left
+
+- name: Show how much was compared
+  ansible.builtin.debug:
+    var: domain_left.output
