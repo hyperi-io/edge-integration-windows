@@ -166,6 +166,8 @@ AfterAll {
 Describe 'each event query' {
     It '<Name>' -ForEach $Queries {
         if (-not (Test-Need $Row)) { Set-ItResult -Skipped -Because "this host has no $($Row.needs.roles)"; return }
+        # GitHub's windows-11-arm runner goes away for good a minute or two after this, in a run where Defender found malware.
+        if ($Row.family -eq 'win-security-event-log-service' -and $env:RUNNER_ARCH -eq 'ARM64') { Set-ItResult -Skipped -Because 'this runner stops once its Security log is cleared'; return }
         $mark = Get-Mark
         # An event log's times are finer than the clock's.
         Start-Sleep -Milliseconds 100
