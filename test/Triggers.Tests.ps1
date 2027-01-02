@@ -103,6 +103,10 @@ Describe 'level <Level>' -ForEach $Levels {
         }
         Start-Sleep -Seconds 10
         Write-Information -InformationAction Continue "Ran $($script:Ran.Count) rows in $([int]((Get-Date) - $started).TotalSeconds) s"
+        # After an update of its own, Defender can run with its log dead. Any scan it logs is later than its start.
+        $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
+        $last = Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 1 -ErrorAction SilentlyContinue
+        $script:Dead = $defender -and (-not $last -or $last.TimeCreated -lt $defender.CreationDate)
         $script:Logged = @{}
         foreach ($family in $script:Triggers.rows.family | ForEach-Object { if ($_ -like 'win-*') { $_ } else { 'sysmon' } } | Sort-Object -Unique) {
             $script:Logged[$family] = @(Get-Selected $Level $family $started)
@@ -118,6 +122,10 @@ Describe 'level <Level>' -ForEach $Levels {
         $source = if ($Row.family -like 'win-*') { $Row.family } else { 'sysmon' }
         $near = @($script:Logged[$source] | Where-Object { $_.Id -in $Row.expect.id -and $_.Time -ge $ran.From.AddMilliseconds(-50) -and ($marked -or $_.Time -le $ran.To) })
         $found = @($near | Where-Object { $text = [Net.WebUtility]::HtmlDecode($_.Text); -not ($has | Where-Object { $text.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -lt 0 }) })
+        if (-not $found -and $script:Dead -and $Row.PSObject.Properties['needs'] -and $Row.needs -eq 'defender') {
+            Set-ItResult -Skipped -Because "Defender has logged nothing since it started"
+            return
+        }
         if ($source -eq 'sysmon') {
             $rules = @($found | ForEach-Object { [regex]::Match($_.Text, "Name='RuleName'>([^<]*)<").Groups[1].Value } | Sort-Object -Unique)
             Write-Information -InformationAction Continue "RULE $($script:Level) $Name -> $($rules -join ' | ')"

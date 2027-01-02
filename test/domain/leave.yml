@@ -48,7 +48,7 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(5)
-          while ('WefHost', 'TlsCheck', 'LoginFileAudit' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
+          while ('WefHost', 'TlsCheck', 'FileAudit' | Where-Object { Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_" }) {
               if ((Get-Date) -gt $deadline) { throw 'The start-up script never finished' }
               Start-Sleep -Seconds 5
           }
@@ -90,7 +90,7 @@
         error_action: stop
         script: |
           $deadline = (Get-Date).AddMinutes(10)
-          while ($left = 'WefHost', 'TlsCheck', 'LoginFileAudit', 'RunKeyAudit' | Where-Object { -not (Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_") }) {
+          while ($left = 'WefHost', 'TlsCheck', 'FileAudit', 'RunKeyAudit' | Where-Object { -not (Test-Path -LiteralPath "HKLM:\SOFTWARE\HyperI\$_") }) {
               if ((Get-Date) -gt $deadline) { throw "The start-up scripts never left $($left -join ', ')" }
               Start-Sleep -Seconds 5
           }
@@ -112,7 +112,7 @@
         parameters:
           Target: "{{ domain_ou }}"
 
-- name: Have the daily task take the login file audit off, as its policy is gone
+- name: Have the daily task take the file audit off, as its policy is gone
   hosts: windows
   gather_facts: false
   tasks:
@@ -125,9 +125,9 @@
       ansible.windows.win_powershell:
         error_action: stop
         script: |
-          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName FileAudit
           $deadline = (Get-Date).AddMinutes(5)
-          while (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit') {
+          while (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\FileAudit') {
               if ((Get-Date) -gt $deadline) { throw 'The daily task took nothing off' }
               Start-Sleep -Seconds 2
           }

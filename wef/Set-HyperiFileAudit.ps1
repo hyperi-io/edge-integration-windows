@@ -1,16 +1,18 @@
 <#
 .SYNOPSIS
-Have Windows log each read of the login files in people's profiles.
+Have Windows log each read of the login files in people's profiles, and each change to a few files of the computer.
 
 .DESCRIPTION
 Tools keep logins in files such as .aws\credentials and .npmrc. This adds an audit entry to each one it finds,
 so that Security event 4663 names the program that read it once the audit policy turns on File System auditing.
+It adds one for writes to the hosts file, OpenSSH's administrators_authorized_keys and PowerShell's profiles for
+all users, as Sysmon logs a file that is made or replaced and not a line added to one.
 Only the audit entry changes, never who can open the file.
 
-It books itself daily as the system, for new people and files, from C:\Program Files\HyperI\LoginFileAudit.
-The audit policy GPO made with -LoginFileReads runs it at startup. Once that policy is gone, the daily run takes
+It books itself daily as the system, for new people and files, from C:\Program Files\HyperI\FileAudit.
+The audit policy GPO made with -FileAudit runs it at startup. Once that policy is gone, the daily run takes
 everything off again, and tries a file that fails again the next day. A second run changes only what differs.
-HKLM\SOFTWARE\HyperI\LoginFileAudit notes each file it changed. Needs administrator rights.
+HKLM\SOFTWARE\HyperI\FileAudit notes each file it changed. Needs administrator rights.
 
 People control these folders, so each file is opened once and everything is done by that handle. Windows is told to
 follow no link on the way, as one to another computer would have this host sign in there. A link and a file with a
@@ -28,7 +30,7 @@ Take the audit entries off again, with the task, the copy and the notes. An entr
 so does one that somebody has changed since.
 
 .EXAMPLE
-.\Set-HyperiLoginFileAudit.ps1
+.\Set-HyperiFileAudit.ps1
 #>
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
@@ -79,13 +81,22 @@ $LoginFiles = @(
     'AppData\Roaming\postgresql\pgpass.conf'
     'AppData\Roaming\terraform.d\credentials.tfrc.json'
 )
-$StateKey = 'SOFTWARE\HyperI\LoginFileAudit'
+# Files of the whole computer, which only administrators can change.
+$ComputerFiles = @(
+    "$([Environment]::SystemDirectory)\drivers\etc\hosts"
+    "$([Environment]::GetFolderPath('CommonApplicationData'))\ssh\administrators_authorized_keys"
+    foreach ($folder in "$([Environment]::SystemDirectory)\WindowsPowerShell\v1.0", "$([Environment]::GetFolderPath('SystemX86'))\WindowsPowerShell\v1.0", "$env:ProgramFiles\PowerShell\7") {
+        "$folder\profile.ps1"
+        "$folder\Microsoft.PowerShell_profile.ps1"
+    }
+)
+$StateKey = 'SOFTWARE\HyperI\FileAudit'
 # The audit policy GPO asks for this here.
-$PolicyKey = 'SOFTWARE\Policies\HyperI\LoginFileAudit'
-$ProgramFolder = Join-Path $env:ProgramFiles 'HyperI\LoginFileAudit'
-$ScriptName = 'Set-HyperiLoginFileAudit.ps1'
+$PolicyKey = 'SOFTWARE\Policies\HyperI\FileAudit'
+$ProgramFolder = Join-Path $env:ProgramFiles 'HyperI\FileAudit'
+$ScriptName = 'Set-HyperiFileAudit.ps1'
 $TaskFolder = '\HyperI'
-$TaskName = 'LoginFileAudit'
+$TaskName = 'FileAudit'
 # Task Scheduler's own numbers: create or update, log on as the system, and a daily trigger.
 $CreateOrUpdate = 6
 $LogonServiceAccount = 5
@@ -99,7 +110,9 @@ $access = 'O:BAG:SYD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
 if ($Uninstall -and -not (Test-Path -LiteralPath "HKLM:\$StateKey") -and -not (Test-Path -LiteralPath $ProgramFolder)) { return }
 
 $everyone = New-Object Security.Principal.SecurityIdentifier('S-1-1-0')
-$entry = New-Object Security.AccessControl.CommonAce('SuccessfulAccess', 'SystemAudit', [int][Security.AccessControl.FileSystemRights]::ReadData, $everyone, $false, $null)
+$reads, $writes = foreach ($rights in 'ReadData', 'WriteData, AppendData, Delete') {
+    New-Object Security.AccessControl.CommonAce('SuccessfulAccess', 'SystemAudit', [int][Security.AccessControl.FileSystemRights]$rights, $everyone, $false, $null)
+}
 
 Add-Type -TypeDefinition @'
 using System;
@@ -326,7 +339,7 @@ function Get-ProfileFolder {
     finally { $list.Dispose() }
 }
 
-function Open-LoginFile {
+function Open-AuditedFile {
     # The file, or a result that says why not, or nothing where there is none.
     param([string]$Path)
     try { return New-Object HyperI.AuditedFile("\\?\$Path", $false) }
@@ -358,25 +371,28 @@ function Write-AuditList {
     $File.Write($bytes)
 }
 
-function Test-ReadAudit {
-    # Whether an entry has Windows log each read, whoever added it. PowerShell can't compare AceFlags until it is a number.
-    param($Ace)
+function Test-Audit {
+    # Whether an entry has Windows log all that ours would, whoever added it. PowerShell can't compare AceFlags until it is a number.
+    param($Ace, $Entry)
     $Ace -is [Security.AccessControl.CommonAce] -and -not $Ace.IsCallback -and $Ace.AceQualifier -eq 'SystemAudit' -and $Ace.SecurityIdentifier -eq $everyone -and
-    ($Ace.AccessMask -band $entry.AccessMask) -and ([int]$Ace.AceFlags -band [int]$entry.AceFlags) -and -not ([int]$Ace.AceFlags -band [int][Security.AccessControl.AceFlags]::InheritOnly)
+    ($Ace.AccessMask -band $Entry.AccessMask) -eq $Entry.AccessMask -and ([int]$Ace.AceFlags -band [int]$Entry.AceFlags) -and -not ([int]$Ace.AceFlags -band [int][Security.AccessControl.AceFlags]::InheritOnly)
 }
 
 function Add-AuditEntry {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$Path, [Microsoft.Win32.RegistryKey]$Notes)
-    $file = Open-LoginFile $Path
+    $ofComputer = $ComputerFiles -contains $Path
+    $entry = if ($ofComputer) { $writes } else { $reads }
+    $file = Open-AuditedFile $Path
     if (-not $file) { return }
     if ($file -isnot [HyperI.AuditedFile]) { return $file }
     try {
         if (-not $file.IsPlain) { return New-Result $Path 'LeftOut' 'It is a link or a folder' }
-        if ($file.Links -ne 1) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
+        # Windows gives files of its own a second name.
+        if ($file.Links -ne 1 -and -not $ofComputer) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
         $security = Get-AuditList $file
-        if (@($security.SystemAcl | Where-Object { Test-ReadAudit $_ }).Count) { return New-Result $Path 'Unchanged' }
-        if (-not $PSCmdlet.ShouldProcess($Path, 'Audit each read')) { return }
+        if (@($security.SystemAcl | Where-Object { Test-Audit $_ $entry }).Count) { return New-Result $Path 'Unchanged' }
+        if (-not $PSCmdlet.ShouldProcess($Path, "Audit each $(if ($ofComputer) { 'write' } else { 'read' })")) { return }
         $security.SystemAcl.InsertAce(0, $entry)
         # Noted first, so a run that ends between the two leaves nothing a removal would miss.
         $Notes.SetValue($Path, $file.Id)
@@ -397,7 +413,8 @@ function Remove-AuditEntry {
     [CmdletBinding(SupportsShouldProcess)]
     param([string]$Path, [Microsoft.Win32.RegistryKey]$Notes)
     if (-not $PSCmdlet.ShouldProcess($Path, 'Take its audit entry off')) { return }
-    $file = Open-LoginFile $Path
+    $entry = if ($ComputerFiles -contains $Path) { $writes } else { $reads }
+    $file = Open-AuditedFile $Path
     if (-not $file) {
         $Notes.DeleteValue($Path)
         return
@@ -543,7 +560,7 @@ else {
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
     <Author>HyperI</Author>
-    <Description>Has Windows log each read of the login files in people's profiles, new ones included.</Description>
+    <Description>Has Windows log each read of the login files in people's profiles and each change to a few files of the computer, new ones included.</Description>
   </RegistrationInfo>
   <Triggers>
     <CalendarTrigger>
@@ -585,6 +602,7 @@ else {
 if (-not (Test-Path -LiteralPath "HKLM:\$StateKey") -and $PSCmdlet.ShouldProcess("HKLM\$StateKey", 'Create')) { $machine.CreateSubKey($StateKey).Dispose() }
 $notes = $machine.OpenSubKey($StateKey, $true)
 try {
+    foreach ($one in $ComputerFiles) { Add-AuditEntry $one $notes }
     foreach ($folder in Get-ProfileFolder) {
         # A result, for a profile that is left out.
         if ($folder -isnot [string]) { $folder; continue }

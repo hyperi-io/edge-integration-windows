@@ -91,7 +91,7 @@ An overlay never takes any of a level's logging away. `test_overlay_never_logs_l
 - `web` covers IIS (`w3wp.exe`), Apache, nginx, PHP and Tomcat by the names of their programs in `sysmon/overlays/`: the processes they start, the executables they write, and writes of `.cshtml`, `.vbhtml`, `.svc` and `.phtml`. Every level already logs writes of `.aspx`, `.asp`, `.asa`, `.ashx`, `.asmx`, `.jsp` and `.php` files in any folder, of `web.config` under `\inetpub\` or `\wwwroot\`, and of `applicationHost.config`.
 - `database` covers SQL Server and SQL Agent, xp_cmdshell included.
 - `directory` logs writes to `C:\Windows\NTDS\`, any `ntds.dit` and `\SYSVOL\`.
-- `developer` names what Node, Bun, Deno, VS Code, Cursor, Claude Code and Codex start. It logs writes of editor tasks, git hooks and agent settings. Reads of saved logins come from [event forwarding](wef.md#login-files-on-developers-machines), where you turn them on.
+- `developer` names what Node, Bun, Deno, VS Code, Cursor, Claude Code and Codex start. It logs writes of editor tasks, git hooks and agent settings. Reads of saved logins come from [event forwarding](wef.md#file-audit-on-developers-machines), where you turn them on.
 
 ## When a run fails
 

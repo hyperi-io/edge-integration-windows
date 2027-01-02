@@ -404,7 +404,7 @@ def selected_filters() -> list[tuple[str, str]]:
 # Refused access to shares and to the directory is far more frequent than any other
 # audit failure, so only `compliance` turns it on.
 UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
-# On where a site asks for reads of login files.
+# On where a site asks for the file audit.
 ASKED_FOR = {("File System", "success")}
 
 
