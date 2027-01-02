@@ -1015,6 +1015,14 @@
           <TargetFilename condition="end with">.js</TargetFilename>
           <TargetFilename condition="contains any" name="technique_id=T1059.007,technique_name=JavaScript,rule=include_hyperi_dropped_scripts">\Downloads\;\Temp\;\Startup\;\Users\Public\</TargetFilename>
         </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location,rule=include_hyperi_system_programs">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location,rule=include_hyperi_system_programs">.dll</TargetFilename>
+        </Rule>
         <TargetFilename condition="begin with">C:\Windows\Temp\</TargetFilename>
         <TargetFilename condition="begin with">C:\Program\</TargetFilename>
         <TargetFilename condition="begin with">C:\Temp\</TargetFilename>
@@ -4314,6 +4322,14 @@
         <Image condition="begin with" name="technique_id=T1070.006,technique_name=Timestomp,rule=include_temp_folder">C:\Tmp</Image>
         <Image condition="begin with" name="technique_id=T1070.006,technique_name=Timestomp,rule=include_users_folder">C:\Users</Image>
         <!--Look for timestomping in user area-->
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1070.006,technique_name=Timestomp,rule=include_hyperi_system_libraries">.dll</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with" name="technique_id=T1070.006,technique_name=Timestomp,rule=include_hyperi_system_libraries">.sys</TargetFilename>
+        </Rule>
       </FileCreateTime>
     </RuleGroup>
     <RuleGroup groupRelation="or" name="">

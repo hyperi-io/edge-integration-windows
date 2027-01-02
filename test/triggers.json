@@ -434,6 +434,30 @@
       ],
       "expect": ["include_hyperi_odd_libraries"],
       "shows": [">7</EventID>", "{marker}.dll"]
+    },
+    {
+      "family": "include_hyperi_system_programs",
+      "levels": ["low", "medium", "high"],
+      "do": [
+        ["powershell.exe", "-NoProfile", "-Command", "Copy-Item \"$env:SystemRoot\\System32\\version.dll\" \"$env:SystemRoot\\System32\\{marker}.dll\""]
+      ],
+      "undo": [
+        ["powershell.exe", "-NoProfile", "-Command", "Remove-Item \"$env:SystemRoot\\System32\\{marker}.dll\" -Recurse -Force"]
+      ],
+      "expect": ["include_hyperi_system_programs"],
+      "shows": [">11</EventID>", "System32\\{marker}.dll"]
+    },
+    {
+      "family": "include_hyperi_system_libraries",
+      "levels": ["low", "medium", "high"],
+      "do": [
+        ["powershell.exe", "-NoProfile", "-Command", "$copy = \"$env:SystemRoot\\System32\\{marker}.dll\"; Copy-Item \"$env:SystemRoot\\System32\\version.dll\" $copy; (Get-Item $copy).CreationTime = '2020-01-01'"]
+      ],
+      "undo": [
+        ["powershell.exe", "-NoProfile", "-Command", "Remove-Item \"$env:SystemRoot\\System32\\{marker}.dll\" -Recurse -Force"]
+      ],
+      "expect": ["include_hyperi_system_libraries"],
+      "shows": [">2</EventID>", "System32\\{marker}.dll"]
     }
   ],
   "untested": [
