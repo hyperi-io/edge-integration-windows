@@ -1248,6 +1248,7 @@ Describe 'Install-HyperiSysmon when a step fails' {
 
 Describe 'Install-HyperiSysmon -Uninstall' {
     BeforeAll {
+        $script:Since = Get-Date
         $script:Removed = & $script:Installer -Uninstall
     }
 
@@ -1255,6 +1256,10 @@ Describe 'Install-HyperiSysmon -Uninstall' {
         $script:Removed.Action | Should -Be 'Uninstalled'
         Get-CimInstance -ClassName Win32_Service -Filter "Name='$script:Program'" | Should -BeNullOrEmpty
         Test-Path -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\SysmonDrv' | Should -BeFalse
+    }
+
+    It 'takes its rules off first, as Sysmon can crash where it has any' {
+        @(Get-WinEvent -FilterHashtable @{ Path = $script:Removed.Kept; Id = 16; StartTime = $script:Since }).Count | Should -Be 1
     }
 
     It 'removes what it recorded' {
