@@ -147,15 +147,21 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
         f"{given.user}@{given.host}",
         *("powershell.exe", "-NoProfile", "-Command", STDIN),
     ]
-    result = subprocess.run(
-        command,
-        input=script,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=300,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            command,
+            input=script,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=300,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        # Bytes here, whatever the encoding asked for.
+        said = (error.stdout or b"").decode("utf-8", "replace").splitlines()
+        last = said[-1] if said else "nothing"
+        raise SystemExit(f"The host's state took 5 minutes. Last: {last}") from error
     if result.returncode or not result.stdout:
         raise SystemExit(f"The host's state can't be read: {result.stderr}")
     return set(result.stdout.splitlines())

@@ -1530,6 +1530,8 @@ def start_type(service: str, details: str) -> dict[str, str]:
         ("ProcessCreate", command("net1.exe", "user a b /add /dom"), "T1136.002"),
         ("ProcessCreate", command("net.exe", "user"), "T1087.001"),
         ("ProcessCreate", command("netstat.exe", "-ano"), "T1049"),
+        ("ProcessCreate", stored("CDB.Exe", "-cf a.wds -o a.exe"), "T1218"),
+        ("ProcessCreate", command("a.exe", "--id 7cbd1", EXPLORER), not_low("T1204")),
         ("ProcessCreate", command("pwsh.exe", "-File a.ps1"), "T1059.001"),
         ("ProcessCreate", command("at.exe", "\\\\a 12:00 a.exe"), "T1053.002"),
         ("ProcessCreate", command("cmd.exe", r"/c dir C:\a"), "T1083"),
