@@ -97,13 +97,15 @@ Neither GPO opens a WinRM listener or a firewall rule. A source-initiated subscr
 
 ## Login files on developers' machines
 
-`-LoginFileReads` is for developers' machines, so give them a `-Prefix` of their own. Hosts then write event 4663 each time a program reads a saved login in somebody's profile, such as `.aws\credentials`, `.npmrc` or `.kube\config`. `wef/Set-HyperiLoginFileAudit.ps1` has the list. It puts an audit entry on each file at startup and daily, and never changes who can open one. The collector asks for the events with `developer` in `-Profiles`, or `developer=<group>` in `-ProfileGroups`.
+`New-HyperiWefGpo.ps1 -LoginFileReads` has hosts write event 4663 each time a program reads a saved login in somebody's profile, such as `.aws\credentials`, `.npmrc` or `.kube\config`. It's off by default. Make developers' machines a set of policies with its own `-Prefix` and use the switch there. Ansible's setting is `hyperi_wef_gpo_login_file_reads`.
 
-- Most of these reads are a tool reading its own file: 2 events for each `npm` command, 1 or 2 for `aws`, `docker` or `kubectl`. One program reading several tools' files is the odd case, and backup tools and secret scanners do it too.
+The switch turns on Windows' File System auditing. At startup and daily, `Set-HyperiLoginFileAudit.ps1` puts an audit entry on each login file it lists and never changes who can open one. The collector asks for the events with `developer` in `-Profiles`, or `developer=<group>` in `-ProfileGroups`.
+
+- Most of these reads are a tool reading its own file, such as `npm` at every command. Look for one program that reads several tools' files. Backup tools and secret scanners do that too.
 - A file made since the last run isn't logged until the next one.
-- The collector's `developer` list asks for event 4663 on any file, so entries of your own on other files come too.
-- A later run of `New-HyperiWefGpo.ps1` without the switch turns it off, and so does unlinking the policy. Each host takes its entries off at the task's next run, and the task goes once every file is done.
-- Files a tool keeps elsewhere by a setting or an environment variable aren't covered. Neither are a profile's files on a server share, or profiles on a volume mounted as a folder.
+- The collector's `developer` list asks for event 4663 on any file. Where you have audit entries on other files, their events come too.
+- Some files are left out: one that is a link, sits behind a link or has a second name on the disk, one a setting or an environment variable keeps elsewhere, and those of a profile on a server share or on a volume mounted as a folder.
+- To turn it off, run the same `New-HyperiWefGpo.ps1` command without the switch. Add `-UpdateLinked` where the policy is linked. Unlinking the policy turns it off too. Once a host has the change, its next daily run takes the entries off. The task tries a file that fails again the next day and goes once all are done.
 
 ## Checking a host
 

@@ -25,7 +25,7 @@ DOMAIN_TASKS = {
     "Set up, update or remove the subscriptions",
     "Make, update or delete the group policies",
 }
-# What an install copies to the host first. A removal uses those copies.
+# What an install copies to the host first. A removal copies it too, and reports no change.
 COPIES = {
     "Copy the Sysmon installer and its rules",
     "Copy Sysmon",
@@ -203,7 +203,7 @@ def main() -> None:
     removal = {SYSMON_TASK, TLS_TASK} | (DOMAIN_TASKS if given.domain else set())
     install = removal | COPIES | (DOMAIN_COPIES if given.domain else set())
     own = {"Copy your own TLS profile", TLS_TASK}
-    # Each run, and every task that changes the host in it.
+    # Each run, and every task that has to report a change in it.
     runs = [
         ("preview of an install", install, ["--check"]),
         ("install", install, []),

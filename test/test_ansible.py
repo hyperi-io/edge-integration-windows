@@ -617,8 +617,8 @@ USELESS = {"ansible_python_interpreter": "/bin/false"}
 LENIENT = ("-e", "hyperi_max_fail_percentage=50")
 # A group has this host's name too.
 TWIN = {"twin": True}
-# The batches are a, b, then c and d, then e. w is a collector and p a policy host,
-# and u is in no group.
+# The batches are a, then b, then c and d, then e. w is a collector, p a policy host
+# and u a host in no group.
 # Each row: who goes wrong, the arguments, whether the run succeeds, who it reaches.
 ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]] = {
     "every host answers": ({}, (), True, "wpabcde"),
@@ -645,7 +645,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
 }
 
 
-# A colon in a name splits it in a pattern.
+# Ansible reads p:x as two hosts, unless a comma follows it.
 NAMED = {"p": "p:x"}
 SAYS = {
     "hyperi_hosts in the inventory": "The run has a, which isn't in hyperi_hosts.",

@@ -34,6 +34,7 @@
     {"name": "command_lines", "why": "Whether process events have the command line"},
     {"name": "login_file_reads", "why": "Whether reads of the login files in people's profiles are logged, which needs an audit entry on each"},
     {"name": "files_only", "why": "The daily run of the login file audit books nothing"},
+    {"name": "by_policy", "why": "The daily run takes the login file audit off once its group policy is gone"},
     {"name": "update_linked", "why": "Whether a linked group policy may change"},
     {"name": "skip_preflight", "why": "Makes the group policies before the collector is up"},
     {"name": "audit_replication", "why": "Audits directory replication on domain controllers"},

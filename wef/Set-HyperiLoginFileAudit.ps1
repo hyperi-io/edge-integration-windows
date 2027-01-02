@@ -9,7 +9,7 @@ Only the audit entry changes, never who can open the file.
 
 It books itself daily as the system, for new people and files, from C:\Program Files\HyperI\LoginFileAudit.
 The audit policy GPO made with -LoginFileReads runs it at startup. Once that policy is gone, the daily run takes
-everything off again. A second run changes only what differs.
+everything off again, and tries a file that fails again the next day. A second run changes only what differs.
 HKLM\SOFTWARE\HyperI\LoginFileAudit notes each file it changed. Needs administrator rights.
 
 People control these folders, so each file is opened once and everything is done by that handle. Windows is told to
@@ -20,8 +20,8 @@ second name are left out, and the output names them.
 Look at the files and book nothing, which is what the daily task does.
 
 .PARAMETER ByPolicy
-Take everything off where the audit policy GPO no longer asks for this, which is what the daily task of a host under
-that policy does.
+With -FilesOnly, take everything off once the audit policy GPO no longer asks for this. The daily task of a host
+under that policy does.
 
 .PARAMETER Uninstall
 Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays, and
@@ -321,7 +321,7 @@ function Open-LoginFile {
 }
 
 function Get-AuditList {
-    # As Windows holds it, as .NET's own classes would join our entry to one of the site's.
+    # As Windows holds it, because FileSecurity.AddAuditRule would join our entry to one of the site's.
     param([HyperI.AuditedFile]$File)
     $security = New-Object Security.AccessControl.RawSecurityDescriptor($File.Read(), 0)
     if ($null -eq $security.SystemAcl) {
@@ -458,7 +458,7 @@ function Remove-Everything {
         }
         finally { $notes.Dispose() }
     }
-    # Nothing else starts this again, so the task stays until every file is done.
+    # Nothing else starts this again, so the daily task stays while a file is left.
     if ($FromTask -and $left) { return }
     if ($task -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Delete task')) {
         $scheduler.GetFolder($TaskFolder).DeleteTask($TaskName, 0)

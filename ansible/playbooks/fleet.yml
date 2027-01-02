@@ -40,7 +40,7 @@
         name: hyperi.windows.hyperi_windows
         tasks_from: check
 
-    # A pattern with an exclusion in it can't be joined to another, and a group would change which variables its hosts get.
+    # By name, as an exclusion in hyperi_hosts would leave out collectors too, and a group would change which variables its hosts get.
     - name: List the hosts to set up
       ansible.builtin.set_fact:
         hyperi_windows_hosts: "{{ ansible_play_hosts_all }}"

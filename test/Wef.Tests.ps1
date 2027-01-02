@@ -980,7 +980,7 @@ Describe 'Set-HyperiLoginFileAudit' {
                 $definition.Principal.UserId = ''
                 $definition.Principal.GroupId = 'S-1-5-32-544'
                 $definition.Principal.LogonType = 4
-                # Changes the task that is there, as 4, for a group, which is 4 too.
+                # The first 4 is TASK_UPDATE and the second TASK_LOGON_GROUP.
                 $folder.RegisterTaskDefinition('LoginFileAudit', $definition, 4, $null, $null, 4)
             }
         }
