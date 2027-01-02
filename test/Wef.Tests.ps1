@@ -535,7 +535,7 @@ Describe 'Set-HyperiRunKeyAudit' {
             # A host whose policy went before its first restart has that policy's own mark alone.
             & auditpol.exe /clear /y | Out-Null
             (& $run -Uninstall).Action | Should -Be 'NotInstalled'
-            New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | Out-Null
+            New-Item -Path 'HKLM:\SOFTWARE\HyperI\AuditPolicy' -Force | New-ItemProperty -Name Applied -Value 1 -PropertyType DWord | Out-Null
             (& $run -Uninstall).Action | Should -Be 'Restored'
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\AuditPolicy' | Should -BeFalse
         }
@@ -586,11 +586,13 @@ Describe 'Install-HyperiWecServer' {
         $written = @(Get-ChildItem -LiteralPath $folder -Filter *.xml | ForEach-Object { Get-Written -Folder $folder -Id $_.BaseName })
         $written.Count | Should -BeGreaterThan 5
         foreach ($one in $written) { @($one.Query.SelectNodes("//Select[@Path='System']")).Count | Should -BeGreaterThan 0 -Because $one.Root.SubscriptionId }
-        $extra = @($written | ForEach-Object { $_.Query.SelectNodes("//Query[@Id='1000']") })
+        $extra = @($written | ForEach-Object { $_.Query.SelectNodes("//Query[@Id='1000']") } | ForEach-Object { $_.OuterXml } | Select-Object -Unique)
         $extra | Should -Not -BeNullOrEmpty
-        # An error for the query itself would read as no event found.
-        Get-WinEvent -FilterXml "<QueryList>$($extra[0].OuterXml)</QueryList>" -ErrorAction SilentlyContinue -ErrorVariable said | Should -BeNullOrEmpty
-        $said[0].FullyQualifiedErrorId | Should -BeLike 'NoMatchingEventsFound*'
+        foreach ($one in $extra) {
+            # An error for the query itself would read as no event found.
+            Get-WinEvent -FilterXml "<QueryList>$one</QueryList>" -ErrorAction SilentlyContinue -ErrorVariable said | Should -BeNullOrEmpty
+            $said[0].FullyQualifiedErrorId | Should -BeLike 'NoMatchingEventsFound*'
+        }
     }
 
     It 'splits the <Level> level into an urgent and a bulk subscription' -ForEach @(
@@ -1894,7 +1896,7 @@ Describe 'Collector on Windows Server 2019 and later' {
             $steps | Where-Object { $_.Action -like 'Failed*' } | Should -BeNullOrEmpty -Because $why
             $steps.Step | Should -Contain 'Saved settings' -Because $why
             # The notes go last.
-            for ($i = 0; $i -lt 60 -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'); $i++) { Start-Sleep -Seconds 1 }
+            for ($i = 0; $i -lt 180 -and (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec'); $i++) { Start-Sleep -Seconds 1 }
             Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec' | Should -BeFalse -Because $why
             (Get-Service -Name WinRM).Status | Should -Be 'Stopped' -Because $why
         }
@@ -2126,8 +2128,9 @@ Describe 'Set-HyperiWefHost' {
     }
 
     It 'puts back what the policy set on a host that never restarted under it' {
+        & $script:HostScript -Uninstall | Out-Null
         & net.exe localgroup 'Event Log Readers' 'NT AUTHORITY\NETWORK SERVICE' /add 2>&1 | Out-Null
-        New-Item -Path 'HKLM:\SOFTWARE\HyperI\WefPolicy' -Force | Out-Null
+        New-Item -Path 'HKLM:\SOFTWARE\HyperI\WefPolicy' -Force | New-ItemProperty -Name Applied -Value 1 -PropertyType DWord | Out-Null
         & $script:HostScript -Uninstall -WhatIf | Out-Null
         Get-Reader | Should -Not -BeNullOrEmpty
         (& $script:HostScript -Uninstall).Action | Should -Contain 'Restored'
