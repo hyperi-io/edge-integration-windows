@@ -410,6 +410,20 @@ ASKED_FOR = {("File System", "success")}
 NOT_ASKED_FOR = {("Removable Storage", "success")}
 
 
+def test_a_profile_is_asked_for_in_both_spellings() -> None:
+    # The Windows suite can make one of them in each folder.
+    text = (WEF / "hyperi-wef-developer.xml").read_text(encoding="utf-8")
+    folders = (
+        r"C:\Windows\System32\WindowsPowerShell\v1.0",
+        r"C:\Windows\SysWOW64\WindowsPowerShell\v1.0",
+        r"C:\Program Files\PowerShell\7",
+    )
+    paths = [
+        rf"'{x}\{name}'" for x in folders for name in ("profile.ps1", "Profile.ps1")
+    ]
+    assert [path for path in paths if path not in text] == []
+
+
 def test_every_security_event_selected_is_audited() -> None:
     # Group policy clears a host's own audit settings before it applies ours, so an
     # event whose subcategory has no row here is never written.

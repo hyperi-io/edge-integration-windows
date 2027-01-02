@@ -11,6 +11,7 @@ on:
       - "ansible/**.ps1"
       - "test/**.ps1"
       - "test/triggers.json"
+      - "shared/tests/triggers/windows.json"
       - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/windows.yml"

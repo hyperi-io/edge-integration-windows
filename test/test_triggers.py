@@ -42,9 +42,9 @@ UNMET = {
 }
 
 
-def queries() -> set[str]:
+def queries(name: str = "*") -> set[str]:
     """Return each query in the event lists, bar two with suites of their own."""
-    lists = (REPO / "wef").glob("hyperi-wef-*.xml")
+    lists = (REPO / "wef").glob(f"hyperi-wef-{name}.xml")
     text = "".join(path.read_text(encoding="utf-8") for path in lists)
     return set(re.findall(r"<!-- (win-[\w-]+):", text)) - {
         "win-sysmon",
@@ -83,6 +83,18 @@ def test_every_query_has_a_row_or_a_reason() -> None:
     named = {row["family"] for row in (*SHARED["rows"], *SHARED["untested"])}
     assert queries() <= named
     assert {name for row in SHARED["rows"] for name in row["expect"]} <= queries()
+
+
+@pytest.mark.parametrize("row", SHARED["rows"], ids=row_id)
+def test_a_query_is_at_its_rows_levels(row: dict[str, Any]) -> None:
+    """The Windows suite reads a query from one list alone."""
+    have = {
+        x
+        for x in LEVELS
+        # A host with no Sysmon has a second list.
+        if set(row["expect"]) & (queries(x) | queries(f"no-sysmon-{x}"))
+    }
+    assert have == set(row["levels"]) & set(LEVELS)
 
 
 def test_every_sysmon_row_fits_the_shared_form(tmp_path: Path) -> None:

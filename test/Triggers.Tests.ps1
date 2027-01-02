@@ -88,7 +88,8 @@ BeforeAll {
                 # GitHub's image queues each crash report and logs no 1001.
                 'crash-reports' { (Get-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting').GetValue('ForceQueue') -ne 1 }
                 'sshd' { [bool](Get-Service -Name sshd -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' }) }
-                'winrm' { [bool](Get-Service -Name WinRM -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Running' }) }
+                # WinRM runs with no listener on a host that only forwards.
+                'winrm' { (Get-Service -Name WinRM).Status -eq 'Running' -and (Test-Path -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WSMAN\Listener\*') }
                 default { throw "A row needs $role, which nothing here looks for" }
             }
             if (-not $there) { return $false }
@@ -98,6 +99,12 @@ BeforeAll {
 
     function Test-DeadLog {
         # After an update of its own, Defender can run with its log dead. Any scan it logs is later than its start.
+        param([object]$Row, [object]$Ran)
+        # An event the log does hold is the query's fault.
+        $held = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = $Ran.From } -ErrorAction SilentlyContinue | ForEach-Object {
+            [pscustomobject]@{ Time = $_.TimeCreated; Text = [Net.WebUtility]::HtmlDecode($_.ToXml()) }
+        }
+        if (Select-Shown $held $Row $Ran) { return $false }
         $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
         $last = Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 1 -ErrorAction SilentlyContinue
         $defender -and (-not $last -or $last.TimeCreated -lt $defender.CreationDate)
@@ -176,7 +183,7 @@ Describe 'each event query' {
         }
         finally { if ($Row.PSObject.Properties['undo']) { $said += "`nundo: " + (Invoke-Program $Row.undo $mark) } }
         Write-Information -InformationAction Continue "RAN $([int]((Get-Date) - $from).TotalMilliseconds) ms: $Name"
-        if ($missing -and $Row.PSObject.Properties['needs'] -and "$($Row.needs.roles)" -like '*defender*' -and (Test-DeadLog)) {
+        if ($missing -and $Row.PSObject.Properties['needs'] -and "$($Row.needs.roles)" -like '*defender*' -and (Test-DeadLog $Row $ran)) {
             Set-ItResult -Skipped -Because "Defender has logged nothing since it started"
             return
         }
@@ -187,9 +194,21 @@ Describe 'each event query' {
 Describe 'level <Level>' -ForEach $Levels {
     BeforeAll {
         $script:Level = $Level
+        $loading = Get-Date
         $installed = & (Join-Path $script:Repo 'sysmon\Install-HyperiSysmon.ps1') -Profiles $Level -AttackLabels true -AcceptEula
         Write-Information -InformationAction Continue "Sysmon: $($installed.Action)"
-        Start-Sleep -Seconds 5
+        # Sysmon logs event 16 once it has the rules, and can run without them for some seconds after. Every level names a whoami start.
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            if ($clock.Elapsed.TotalSeconds -gt 90) { throw "Sysmon ran without the rules of $Level for 90 s" }
+            $asked = Get-Date
+            $null = & "$env:SystemRoot\System32\whoami.exe"
+            Start-Sleep -Seconds 3
+            $log = @(Get-Selected 'win-sysmon' $loading $Level)
+            $loaded = $installed.Action -in 'Unchanged', 'Recorded' -or ($log | Where-Object { $_.Time -lt $asked -and $_.Text -match $installed.ConfigHash })
+            $named = $log | Where-Object { $_.Time -ge $asked -and $_.Text -match 'rule=' -and $_.Text -match 'whoami\.exe' }
+        } until ($loaded -and $named)
+        Write-Information -InformationAction Continue "Sysmon had its rules after $([int]$clock.Elapsed.TotalSeconds) s"
         $started = Get-Date
         $script:Ran = @{}
         for ($n = 0; $n -lt $script:Triggers.rows.Count; $n++) {
@@ -217,7 +236,7 @@ Describe 'level <Level>' -ForEach $Levels {
         # Above low a broader rule can be first to match, and some events are all logged with no rule's name.
         if ($script:Level -eq 'low') { $found = @($rules | Where-Object { $name = $_; $Row.expect | Where-Object { $name -eq $_ -or $name -like "*rule=$_" } }) }
         $near = @($script:Logged | Where-Object { $_ -and $_.Time -ge $ran.From.AddMilliseconds(-50) -and $_.Time -le $ran.To })
-        $because = "the command said: $($ran.Said)`n$($near.Count) events near it: $(($near | Select-Object -Last 3 | ForEach-Object { $_.Text }) -join "`n")"
+        $because = "the command said: $($ran.Said)`n$($near.Count) events near it: $(($near | Select-Object -First 3 | ForEach-Object { $_.Text }) -join "`n")"
         if ($script:Level -in $Row.levels) { $found | Should -Not -BeNullOrEmpty -Because $because } else { $found | Should -BeNullOrEmpty -Because $because }
     }
 }
