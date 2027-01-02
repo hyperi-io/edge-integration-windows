@@ -43,7 +43,11 @@
           <TargetObject condition="end with">\Terminal Server\fDenyTSConnections</TargetObject>
           <Details condition="is">DWORD (0x00000000)</Details>
         </Rule>
-        <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control">\open\command\DelegateExecute</TargetObject>
+        <!-- Windows sets it for each Store app, under a key that starts with AppX. -->
+        <Rule groupRelation="and" name="technique_id=T1548.002,technique_name=Bypass User Account Control">
+          <TargetObject condition="end with">\open\command\DelegateExecute</TargetObject>
+          <TargetObject condition="excludes">\AppX</TargetObject>
+        </Rule>
         <!-- What cmd.exe runs at each start -->
         <TargetObject condition="end with" name="technique_id=T1546,technique_name=Event Triggered Execution">\Command Processor\AutoRun</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1070.003,technique_name=Clear Command History">

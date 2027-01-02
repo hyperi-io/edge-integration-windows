@@ -8,6 +8,7 @@ each needs. Invoke-SysmonRule.ps1 causes them. read fails where a rule didn't lo
 or where one that sysmon_unfired.yaml says can't be set off did.
 """
 
+import html
 import itertools
 import json
 import platform
@@ -68,7 +69,7 @@ PARENTS = (
     (r"software\\", "HKLM\\"),
     (r"currentcontrolset\\", "HKLM\\System\\"),
     (r"(control|services)\\", "HKLM\\System\\CurrentControlSet\\"),
-    (r"classes\\", "HKLM\\SOFTWARE\\"),
+    (r"classes\\", f"HKU\\{SOMEBODY}_"),
     (r"(microsoft|policies|wow6432node)\\", "HKLM\\SOFTWARE\\"),
     (
         r"(windows nt|windows|office|internet explorer)\\",
@@ -96,9 +97,12 @@ KINDS = {
 # Names that lead to another, which is the one Sysmon writes.
 OPTIONS = "Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options"
 KEY_LINKS = (
+    ("HKCU\\", f"HKU\\{SOMEBODY}\\"),
+    ("HKEY_LOCAL_MACHINE\\", "HKLM\\"),
     ("HKLM\\SOFTWARE\\Classes\\", "HKCR\\"),
     ("HKLM\\SECURITY\\SAM\\", "HKLM\\SAM\\SAM\\"),
     (f"HKLM\\SOFTWARE\\Wow6432Node\\{OPTIONS}", f"HKLM\\SOFTWARE\\{OPTIONS}"),
+    (f"HKU\\{SOMEBODY}\\Software\\Classes\\", f"HKU\\{SOMEBODY}_Classes\\"),
 )
 # A program there only runs through a link, and keeps the link's path once started.
 SHADOW = "\\device\\harddiskvolumeshadowcopy"
@@ -311,20 +315,45 @@ def defaults(event: str, number: int) -> Fields:
     return {"User": "hyperi\\tester", "Image": STUB} | extra.get(event, {})
 
 
+def met(tests: Sequence[Sequence[str]], fields: Mapping[str, str]) -> bool:
+    """Return whether an event meets every condition."""
+    return all(
+        sysmon_levels.condition_matches(condition, text, fields.get(field, ""))
+        for field, condition, text in tests
+    )
+
+
+def either(rule: ET.Element) -> list[ET.Element]:
+    """Return each condition of an either-or rule, or else the rule.
+
+    Each one matches alone, and names the event itself.
+    """
+    if rule.tag == "Rule" and rule.get("groupRelation") != "and":
+        return sysmon_levels.items(rule)
+    return [rule]
+
+
 def takes(rule: ET.Element, fields: Mapping[str, str]) -> bool:
     """Return whether a rule takes an event."""
-    found = [
-        sysmon_levels.condition_matches(condition, text, fields.get(field, ""))
-        for field, condition, text in sysmon_levels.tests_of(rule)
-    ]
-    return any(found) if rule.get("groupRelation") == "or" else all(found)
+    return any(met(sysmon_levels.tests_of(part), fields) for part in either(rule))
+
+
+def each_text(rule: ET.Element) -> Iterator[ET.Element]:
+    """Yield a rule for each text of a rule's lists, which has that one alone."""
+    tests = sysmon_levels.tests_of(rule)
+    for at, (field, condition, text) in enumerate(tests):
+        parts = [part for part in text.split(";") if part]
+        if condition not in {"is any", "contains any"} or len(parts) == 1:
+            continue
+        for part in parts:
+            yield sysmon_levels.and_rule(
+                [*tests[:at], (field, condition, part), *tests[at + 1 :]]
+            )
 
 
 def choices(event: str, rule: ET.Element, number: int) -> dict[str, list[str]]:
     """Return the texts each field of a rule could have, its default first."""
     tests = sysmon_levels.tests_of(rule)
-    if rule.get("groupRelation") == "or":
-        tests = tests[:1]
     fields: dict[str, list[tuple[str, str]]] = {}
     for field, condition, text in tests:
         fields.setdefault(field, []).append((condition, text))
@@ -372,11 +401,15 @@ def solve(
 
 
 def events_for(root: ET.Element) -> Iterator[tuple[int, str, ET.Element, Fields, int]]:
-    """Yield each rule's number, type and element, its event, and what names that."""
+    """Yield each rule's number, type and element, its event, and what names that.
+
+    Each condition of an either-or rule is a rule here.
+    """
     count = itertools.count(1)
     for event in sorted({b.tag for b in root.iter() if b.get("onmatch") == "include"}):
         rules = sysmon_levels.rules(root, event, "include")
-        numbered = [(next(count), rule) for rule in rules]
+        parts = itertools.chain.from_iterable(map(either, rules))
+        numbered = [(next(count), rule) for rule in parts]
         excludes = list(sysmon_levels.rules(root, event, "exclude"))
         for number, rule in numbered:
             yield (
@@ -389,13 +422,13 @@ def events_for(root: ET.Element) -> Iterator[tuple[int, str, ET.Element, Fields,
 
 def number_rules(rules: Numbered, root: ET.Element) -> None:
     """Name every rule after its number, and add one that logs our marks."""
+    for rule in root.iter("Rule"):
+        rule.attrib.pop("name", None)
     for number, rule in rules:
-        either = rule.get("groupRelation") == "or"
         parts = sysmon_levels.items(rule) if rule.tag == "Rule" else [rule]
-        for part in (rule, *parts):
+        for part in parts:
             part.attrib.pop("name", None)
-        for part in parts if either else parts[-1:]:
-            part.set("name", str(number))
+        parts[-1].set("name", str(number))
     mark = ET.Element("CommandLine", condition="contains", name="mark")
     mark.text = MARK
     sysmon_levels.blocks(root, "ProcessCreate", "include")[0].insert(0, mark)
@@ -427,6 +460,7 @@ def write_plan(config: Path, folder: Path) -> None:
             "number": number,
             "event": event,
             "name": sysmon_levels.name_of(rule),
+            "tests": sysmon_levels.tests_of(rule),
             "fields": fields,
             "names": first,
             "unfired": reasons.get((event, sysmon_build.condition_text(rule)), ""),
@@ -440,14 +474,37 @@ def write_plan(config: Path, folder: Path) -> None:
     )
 
 
-def missed(plan: Sequence[Mapping[str, Any]], logged: set[int]) -> list[str]:
-    """Return a line for each rule that logged against what the plan says."""
+def taken(text: str) -> dict[int, list[Fields]]:
+    """Return the events each numbered rule took, from the log a host saved."""
+    found: dict[int, list[Fields]] = {}
+    for event in re.findall(r"<Event .*?</Event>", text, re.DOTALL):
+        data = re.findall(r"<Data Name='(\w+)'>([^<]*)</Data>", event)
+        fields = {name: html.unescape(value) for name, value in data}
+        if fields.get("RuleName", "").isdecimal():
+            found.setdefault(int(fields["RuleName"]), []).append(fields)
+    return found
+
+
+def missed(
+    plan: Sequence[Mapping[str, Any]], logged: Mapping[int, Sequence[Fields]]
+) -> list[str]:
+    """Return a line for each rule that logged against what the plan says.
+
+    A rule behind an earlier one is proven by an event that meets its conditions
+    under the earlier one's name. Only what our program did counts against the
+    unfired list, as Windows' own programs can set off any rule.
+    """
+    programs = ("Image", "SourceImage")
+    ours = {row["fields"].get(key, "").lower() for row in plan for key in programs}
     lines = []
     for row in plan:
         about = f"{row['number']} {row['event']} {row['name']}: {row['fields']}"
-        if row["unfired"] and row["number"] in logged:
-            lines.append(f"logged, so sysmon_unfired.yaml is wrong: {about}")
-        elif not row["unfired"] and row["names"] not in logged:
+        if row["unfired"]:
+            events = logged.get(row["number"], ())
+            by = {event.get(key, "").lower() for event in events for key in programs}
+            if (by & ours) - {""}:
+                lines.append(f"logged, so sysmon_unfired.yaml is wrong: {about}")
+        elif not any(met(row["tests"], x) for x in logged.get(row["names"], ())):
             lines.append(f"not logged: {about}")
     return lines
 
@@ -459,8 +516,8 @@ def main() -> None:
             write_plan(Path(config), Path(folder))
         case ["read", folder]:
             plan = json.loads((Path(folder) / "plan.json").read_text(encoding="utf-8"))
-            text = (Path(folder) / "logged.txt").read_text(encoding="utf-8-sig")
-            lines = missed(plan, {int(number) for number in text.split()})
+            text = (Path(folder) / "events.txt").read_text(encoding="utf-8")
+            lines = missed(plan, taken(text))
             skipped = sum(bool(row["unfired"]) for row in plan)
             print(len(plan), "rules,", skipped, "skipped,", len(lines), "wrong")
             if lines:

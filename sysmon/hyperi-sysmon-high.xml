@@ -1173,7 +1173,11 @@
           <TargetObject condition="end with">\Terminal Server\fDenyTSConnections</TargetObject>
           <Details condition="is" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol,rule=include_hyperi_exact_techniques">DWORD (0x00000000)</Details>
         </Rule>
-        <TargetObject condition="end with" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_hyperi_exact_techniques">\open\command\DelegateExecute</TargetObject>
+        <!-- Windows sets it for each Store app, under a key that starts with AppX. -->
+        <Rule groupRelation="and">
+          <TargetObject condition="end with">\open\command\DelegateExecute</TargetObject>
+          <TargetObject condition="excludes" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_hyperi_exact_techniques">\AppX</TargetObject>
+        </Rule>
         <!-- What cmd.exe runs at each start -->
         <TargetObject condition="end with" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_hyperi_exact_techniques">\Command Processor\AutoRun</TargetObject>
         <Rule groupRelation="and">
@@ -1303,9 +1307,9 @@
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1546.002,technique_name=Screensaver,rule=include_environment_mod">Software\policies\microsoft\windows\control panel\desktop\scrnsave.exe</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_environment_mod">HKCR\protocols\filter\;_Classes\protocols\filter\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_environment_mod">HKCR\protocols\filter\;Classes\protocols\filter\</TargetObject>
         <!--MDE-->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_environment_mod">HKCR\protocols\handler\;_Classes\protocols\handler\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_environment_mod">HKCR\protocols\handler\;Classes\protocols\handler\</TargetObject>
         <!--MDE-->
         <TargetObject condition="contains all" name="technique_id=T1685.001,technique_name=Disable or Modify Windows Event Log,rule=include_eventlog">\SYSTEM\;\Services\EventLog;Retention</TargetObject>
         <!--MDE-->
@@ -1637,15 +1641,15 @@
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_windows_security_center_tampering">HKLM\SOFTWARE\Microsoft\Security Center\AllAlertsDisabled</TargetObject>
         <TargetObject condition="begin with" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_windows_security_center_tampering">HKLM\SOFTWARE\Microsoft\Security Center\DisableMonitoring</TargetObject>
         <!--Windows shell hijack-->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\AllFilesystemObjects;_Classes\AllFilesystemObjects</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\AllFilesystemObjects;Classes\AllFilesystemObjects</TargetObject>
         <!--Microsoft:Windows:Explorer: [ http://www.silentrunners.org/launchpoints.html ] -->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Directory;_Classes\Directory</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Directory;Classes\Directory</TargetObject>
         <!--Microsoft:Windows:Explorer: [ https://stackoverflow.com/questions/1323663/windows-shell-context-menu-option ] -->
         <!--MDE-->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Drive;_Classes\Drive</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Drive;Classes\Drive</TargetObject>
         <!--Microsoft:Windows:Explorer: [ https://stackoverflow.com/questions/1323663/windows-shell-context-menu-option ] -->
         <!--MDE-->
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Folder;_Classes\Folder</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">HKCR\Folder;Classes\Folder</TargetObject>
         <!--Microsoft:Windows:Explorer: ContextMenuHandlers, DragDropHandlers, CopyHookHandlers, [ https://stackoverflow.com/questions/1323663/windows-shell-context-menu-option ] -->
         <!--MDE-->
         <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_windows_shell_hijack">\ShellEx\ContextMenuHandlers</TargetObject>
@@ -1721,12 +1725,12 @@
         <TargetObject condition="contains" name="technique_id=T1021.001,technique_name=Remote Desktop Protocol,rule=include_nextron_persistence_and_tampering">\microsoft\terminal server client\servers\</TargetObject>
         <TargetObject condition="contains">\software\microsoft\windows\currentversion\explorer\typedpaths\</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions,rule=include_nextron_persistence_and_tampering">browser helper objects\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\*\;_Classes\*\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\allfilesystemobjects\;_Classes\allfilesystemobjects\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\directory\;_Classes\directory\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\drive\;_Classes\drive\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\folder\;_Classes\folder\</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\protocols\;_Classes\protocols\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\*\;Classes\*\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\allfilesystemobjects\;Classes\allfilesystemobjects\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\directory\;Classes\directory\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\drive\;Classes\drive\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\folder\;Classes\folder\</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">HKCR\protocols\;Classes\protocols\</TargetObject>
         <TargetObject condition="contains">compatibility assistant\store\</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_nextron_persistence_and_tampering">contextmenuhandlers\</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1547,technique_name=Boot or Logon Autostart Execution,rule=include_nextron_persistence_and_tampering">control\print\environments\windows x64\drivers</TargetObject>
@@ -1872,9 +1876,9 @@
         <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_acsc_autoruns">services\winsock2\parameters\namespace_catalog5\catalog_entries64</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_acsc_autoruns">services\winsock2\parameters\protocol_catalog9\catalog_entries</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_acsc_autoruns">services\winsock2\parameters\protocol_catalog9\catalog_entries64</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_acsc_autoruns">HKCR\.cmd;_Classes\.cmd</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_acsc_autoruns">HKCR\.exe;_Classes\.exe</TargetObject>
-        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_acsc_autoruns">HKCR\filter;_Classes\filter</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_acsc_autoruns">HKCR\.cmd;Classes\.cmd</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.001,technique_name=Change Default File Association,rule=include_acsc_autoruns">HKCR\.exe;Classes\.exe</TargetObject>
+        <TargetObject condition="contains any" name="technique_id=T1546.015,technique_name=Component Object Model Hijacking,rule=include_acsc_autoruns">HKCR\filter;Classes\filter</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_acsc_autoruns">software\microsoft\ctf\langbaraddin</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1176.001,technique_name=Browser Extensions,rule=include_acsc_autoruns">software\microsoft\internet explorer\urlsearchhooks</TargetObject>
         <TargetObject condition="contains" name="technique_id=T1546.011,technique_name=Application Shimming,rule=include_acsc_autoruns">software\microsoft\windows nt\currentversion\appcompatflags\custom</TargetObject>
@@ -2004,6 +2008,7 @@
         <Rule groupRelation="and">
           <Image condition="not begin with">C:\Windows\System32\</Image>
           <Image condition="not begin with">C:\Windows\SysWOW64\</Image>
+          <Image condition="not begin with">C:\Windows\SysArm32\</Image>
           <Image condition="not begin with">C:\Windows\WinSxS\</Image>
           <Image condition="not begin with">\Device\</Image>
           <Image condition="contains any" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location,rule=include_hyperi_system_lookalikes">\conhost.exe;\csrss.exe;\dllhost.exe;\dwm.exe;\fontdrvhost.exe;\lsaiso.exe;\lsass.exe;\rundll32.exe;\runtimebroker.exe;\services.exe;\sihost.exe;\smss.exe;\spoolsv.exe;\svchost.exe;\taskhostw.exe;\wininit.exe;\winlogon.exe</Image>
@@ -2769,7 +2774,7 @@
           <GrantedAccess condition="contains any" name="technique_id=T1055,technique_name=Process Injection,rule=include_nextron_access_patterns">0x1028;0x1fffff</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
-          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
+          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f1fff;0x1f3fff;0x1fffff</GrantedAccess>
           <TargetImage condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory,rule=include_nextron_access_patterns">\lsass.exe</TargetImage>
         </Rule>
         <Rule groupRelation="and">
@@ -2863,7 +2868,7 @@
         <Rule groupRelation="and">
           <CallTrace condition="contains all">C:\Windows\SYSTEM32\ntdll.dll;C:\Windows\System32\kernelbase.dll;UNKNOWN</CallTrace>
           <!--@darkquassar-->
-          <GrantedAccess condition="contains any" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection,rule=include_possible_dll_injection">0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
+          <GrantedAccess condition="contains any" name="technique_id=T1055.001,technique_name=Dynamic-link Library Injection,rule=include_possible_dll_injection">0x1F1FFF;0x143A;0x1410;0x1010;0x1F3FFF;0x1FFFFF;0x147A;0x1028</GrantedAccess>
         </Rule>
         <!--<GrantedAccess name="technique_id=T1057,technique_name=Process Discovery">0x1410</GrantedAccess>  Disabled, quite noisy -->
         <!--Experimental: when a process accesses a lot of other processes this is process discovery through meterpreter for example-->
@@ -2909,17 +2914,17 @@
         </Rule>
         <Rule groupRelation="and">
           <CallTrace condition="contains">unknown</CallTrace>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <SourceImage condition="contains">\AppData\</SourceImage>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff</GrantedAccess>
         </Rule>
         <!-- 0x1fffff is every right, which Windows asks for too each time a program starts another. Only an administrator can write Chocolatey's folder. -->
         <Rule groupRelation="and">
           <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
           <SourceImage condition="not begin with">C:\ProgramData\chocolatey\</SourceImage>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
         </Rule>
       </ProcessAccess>
     </RuleGroup>

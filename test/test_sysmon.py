@@ -1229,17 +1229,32 @@ def start_type(service: str, details: str) -> dict[str, str]:
             registry(r"HKCR\Drive\shell\a\command\(Default)"),
             "T1546.015",
         ),
+        (
+            "RegistryEvent",
+            registry(r"HKU\.DEFAULT\Software\Classes\Drive\shell\a\command\a"),
+            "T1546.015",
+        ),
         ("RegistryEvent", registry(r"HKCR\PROTOCOLS\Handler\a\CLSID"), "T1546.015"),
         ("RegistryEvent", registry(r"HKCR\.exe\(Default)"), "T1546.001"),
         ("RegistryEvent", registry(rf"{LSA}\Notification Packages"), "T1556.002"),
         ("RegistryEvent", registry(rf"{LSA}\Security Packages"), "T1547.005"),
         ("RegistryEvent", registry(rf"{LSA}\OSConfig\Security Packages"), "T1547.005"),
+        (
+            "RegistryEvent",
+            registry(rf"{CONTROL}\Control\SecurityProviders\SecurityProviders"),
+            "T1547.005",
+        ),
         ("RegistryEvent", registry(rf"{DESKTOP}\fDenyTSConnections", OFF), "T1021.001"),
         ("RegistryEvent", registry(rf"{DESKTOP}\fDenyTSConnections", ON), LOGGED),
         (
             "RegistryEvent",
             registry(rf"{PERSON}\a\shell\open\command\DelegateExecute"),
             "T1548.002",
+        ),
+        (
+            "RegistryEvent",
+            registry(rf"{PERSON}\AppXa\shell\open\command\DelegateExecute"),
+            "T1546.001",
         ),
         (
             "RegistryEvent",
@@ -1376,6 +1391,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
                 (r"C:\a\svchost.exe", "T1036.005"),
                 (r"D:\Windows\System32\lsass.exe", "T1036.005"),
                 (r"C:\Windows\SysWOW64\dllhost.exe", not_low("")),
+                (r"C:\Windows\SysArm32\dllhost.exe", not_low("")),
                 (r"\Device\a\Windows\System32\svchost.exe", not_low("")),
                 (r"C:\a\mysvchost.exe", not_low("")),
             )

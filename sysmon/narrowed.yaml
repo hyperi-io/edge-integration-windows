@@ -32,6 +32,13 @@ left_out:
     rules:
       - 'targetobject[begin with]hklm\sam\'
 
+  # Windows keeps each antivirus program's state here. The values that turn its
+  # alerts off are in include_windows_security_center_tampering.xml.
+  - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
+    levels: ["low", "medium"]
+    rules:
+      - 'targetobject[begin with]hklm\software\microsoft\security center\'
+
   # A 32-bit program's change is logged under the plain key, which has a rule.
   - module: "12_13_14_registry_event/include_image_file_exec_options.xml"
     levels: ["low", "medium", "high"]

@@ -200,13 +200,6 @@ public static class Fire
         if (pipe != Bad) { CloseHandle(pipe); }
     }
 
-    static void Open(string who, uint access)
-    {
-        int id;
-        if (!int.TryParse(who, out id)) { id = System.Diagnostics.Process.GetProcessesByName(who)[0].Id; }
-        CloseHandle(Good(OpenProcess(access, false, id)));
-    }
-
     // Saves the memory of a child of ours, which loads the library that reads it.
     static void Dump(int id, string path)
     {
@@ -241,7 +234,7 @@ public static class Fire
             case "connect": Connect(a[1], int.Parse(a[2]), int.Parse(a[3]), a[4] == "udp"); break;
             case "pipe": Pipe(a[1], a[2].ToLowerInvariant() == "connectpipe"); break;
             case "load": Good(LoadLibraryW(a[1])); break;
-            case "open": Open(a[1], Convert.ToUInt32(a[2], 16)); break;
+            case "open": CloseHandle(Good(OpenProcess(Convert.ToUInt32(a[2], 16), false, int.Parse(a[1])))); break;
             case "dump": Dump(int.Parse(a[1]), a[2]); break;
             case "break": Break(int.Parse(a[1])); break;
             default: throw new ArgumentException(a[0]);

@@ -6,6 +6,7 @@
         <Rule groupRelation="and" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location">
           <Image condition="not begin with">C:\Windows\System32\</Image>
           <Image condition="not begin with">C:\Windows\SysWOW64\</Image>
+          <Image condition="not begin with">C:\Windows\SysArm32\</Image>
           <Image condition="not begin with">C:\Windows\WinSxS\</Image>
           <Image condition="not begin with">\Device\</Image>
           <Image condition="contains any">\conhost.exe;\csrss.exe;\dllhost.exe;\dwm.exe;\fontdrvhost.exe;\lsaiso.exe;\lsass.exe;\rundll32.exe;\runtimebroker.exe;\services.exe;\sihost.exe;\smss.exe;\spoolsv.exe;\svchost.exe;\taskhostw.exe;\wininit.exe;\winlogon.exe</Image>

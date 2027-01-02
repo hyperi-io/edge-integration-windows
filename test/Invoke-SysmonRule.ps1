@@ -1,11 +1,11 @@
 <#
 .SYNOPSIS
-Causes the event each rule of a Sysmon config needs, and saves which rules logged.
+Causes the event each rule of a Sysmon config needs, and saves what Sysmon logged.
 
 .DESCRIPTION
 Runs on a disposable Windows host as administrator: a CI runner or a lab VM. It
-reads config.xml and plan.json, which sysmon_fire.py writes, and writes logged.txt,
-a rule's number on each line, and failed.txt.
+reads config.xml and plan.json, which sysmon_fire.py writes, and writes events.txt and
+failed.txt. It leaves its programs, its Sysmon and the changes they made.
 
 A program of ours, Fire.cs, does one harmless thing at a time under the name a rule
 looks for. Nothing here runs the program a rule is about.
@@ -29,6 +29,9 @@ $plan = Get-Content -LiteralPath (Join-Path $Folder 'plan.json') -Raw -Encoding 
 $failed = New-Object Collections.Generic.List[string]
 $again = New-Object Collections.Generic.List[string]
 $made = @{}
+# Windows' own, before ours run under the same names.
+$real = @{}
+foreach ($name in 'lsass', 'winlogon', 'csrss', 'wininit', 'services') { $real[$name] = (Get-Process -Name $name | Sort-Object Id | Select-Object -First 1).Id }
 
 $null = New-Item -ItemType Directory -Path $Fire -Force
 $source = Join-Path $PSScriptRoot 'Fire.cs'
@@ -124,7 +127,7 @@ function Invoke-Event {
         }
         { $_ -in 'CreateRemoteThread', 'ProcessAccess' } {
             $ours = $f.TargetImage -notmatch $Protected
-            $target = if ($ours) { [Fire]::Start($f.TargetImage, 'stub.exe', "sleep`t3000", 0) } else { [IO.Path]::GetFileNameWithoutExtension($f.TargetImage) }
+            $target = if ($ours) { [Fire]::Start($f.TargetImage, 'stub.exe', "sleep`t10000", 0) } else { $real[[IO.Path]::GetFileNameWithoutExtension($f.TargetImage)] }
             $action = if ($Row.Event -eq 'CreateRemoteThread') { "break`t$target" } elseif ($f.CallTrace -match '^(dbghelp|dbgcore)') { "dump`t$target`t$Fire\child.dmp" } else { "open`t$target`t$($f.GrantedAccess)" }
             return [Fire]::Start($Row.Image, 'stub.exe', $action, $Patience)
         }
@@ -155,7 +158,14 @@ if ($LASTEXITCODE) { throw "Sysmon ended with $LASTEXITCODE" }
 wevtutil.exe set-log $Log /maxsize:1073741824
 # Its pipe is logged only where Windows makes it after Sysmon has started.
 Get-Service RemoteRegistry | Where-Object { $_.StartType -ne 'Disabled' } | Restart-Service -Force
-Start-Sleep -Seconds 5
+# Sysmon can run without its rules for some seconds after it loads them.
+$last = (Get-Date).AddMinutes(1)
+do {
+    if ((Get-Date) -gt $last) { throw 'Sysmon logged nothing by its rules in a minute' }
+    $null = [Fire]::Start($Stub, 'stub.exe hyperi-mark-0', $null, $Patience)
+    Start-Sleep -Seconds 1
+    $marked = @(Get-WinEvent -FilterHashtable @{ LogName = $Log; Id = 1 } -ErrorAction SilentlyContinue | Where-Object { $_.Properties[0].Value -eq 'mark' })
+} until ($marked)
 
 $clock = [Diagnostics.Stopwatch]::StartNew()
 foreach ($row in $ready) {
@@ -172,21 +182,23 @@ foreach ($row in $ready) {
 $action = New-ScheduledTaskAction -Execute $Stub -Argument "--all $Fire\again.txt"
 $null = Register-ScheduledTask -TaskName hyperi-fire -Action $action -User SYSTEM -RunLevel Highest -Force
 Start-ScheduledTask -TaskName hyperi-fire
-Start-Sleep -Seconds 20
+$last = (Get-Date).AddMinutes(5)
+do {
+    if ((Get-Date) -gt $last) { throw 'The part that runs as the system is still going after 5 minutes' }
+    Start-Sleep -Seconds 2
+    # 267011 is a task that has never run.
+} while ((Get-ScheduledTask -TaskName hyperi-fire).State -ne 'Ready' -or (Get-ScheduledTaskInfo -TaskName hyperi-fire).LastTaskResult -eq 267011)
+# The time a log takes to write an event.
+Start-Sleep -Seconds 10
 Unregister-ScheduledTask -TaskName hyperi-fire -Confirm:$false
 
 $reader = New-Object Diagnostics.Eventing.Reader.EventLogReader($Log, 'LogName')
-$rules = New-Object Collections.Generic.HashSet[string]
 $writer = New-Object IO.StreamWriter((Join-Path $Folder 'events.txt'), $false, (New-Object Text.UTF8Encoding($false)))
 while ($null -ne ($record = $reader.ReadEvent())) {
-    $text = $record.ToXml()
-    $writer.WriteLine($text)
-    $null = $rules.Add([regex]::Match($text, "Name='RuleName'>([^<]*)<").Groups[1].Value)
+    $writer.WriteLine($record.ToXml())
     $record.Dispose()
 }
 $writer.Close()
 $reader.Dispose()
 if (Test-Path -LiteralPath "$Fire\errors.txt") { $failed.AddRange([IO.File]::ReadAllLines("$Fire\errors.txt")) }
 [IO.File]::WriteAllLines((Join-Path $Folder 'failed.txt'), $failed)
-[IO.File]::WriteAllLines((Join-Path $Folder 'logged.txt'), [string[]]($rules -match '^\d+$'))
-"$(@($rules -match '^\d+$').Count) rules logged"

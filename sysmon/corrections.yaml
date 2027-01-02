@@ -191,12 +191,12 @@ corrections:
   - module: "12_13_14_registry_event/include_environment_mod.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="begin with">HKLM\Software\Classes\protocols\filter\<'
-    to: 'condition="contains any">HKCR\protocols\filter\;_Classes\protocols\filter\<'
+    to: 'condition="contains any">HKCR\protocols\filter\;Classes\protocols\filter\<'
 
   - module: "12_13_14_registry_event/include_environment_mod.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="begin with">HKLM\Software\Classes\protocols\handler\<'
-    to: 'condition="contains any">HKCR\protocols\handler\;_Classes\protocols\handler\<'
+    to: 'condition="contains any">HKCR\protocols\handler\;Classes\protocols\handler\<'
 
   - module: "12_13_14_registry_event/include_windows_com_objects.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
@@ -211,22 +211,22 @@ corrections:
   - module: "12_13_14_registry_event/include_windows_shell_hijack.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">\Classes\AllFilesystemObjects<'
-    to: 'condition="contains any">HKCR\AllFilesystemObjects;_Classes\AllFilesystemObjects<'
+    to: 'condition="contains any">HKCR\AllFilesystemObjects;Classes\AllFilesystemObjects<'
 
   - module: "12_13_14_registry_event/include_windows_shell_hijack.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">\Classes\Directory<'
-    to: 'condition="contains any">HKCR\Directory;_Classes\Directory<'
+    to: 'condition="contains any">HKCR\Directory;Classes\Directory<'
 
   - module: "12_13_14_registry_event/include_windows_shell_hijack.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">\Classes\Drive<'
-    to: 'condition="contains any">HKCR\Drive;_Classes\Drive<'
+    to: 'condition="contains any">HKCR\Drive;Classes\Drive<'
 
   - module: "12_13_14_registry_event/include_windows_shell_hijack.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">\Classes\Folder<'
-    to: 'condition="contains any">HKCR\Folder;_Classes\Folder<'
+    to: 'condition="contains any">HKCR\Folder;Classes\Folder<'
 
   - module: "12_13_14_registry_event/include_bypass_uac.xml"
     reason: "Sysmon writes the machine's classes as HKCR"
@@ -251,32 +251,32 @@ corrections:
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\*\<'
-    to: 'condition="contains any">HKCR\*\;_Classes\*\<'
+    to: 'condition="contains any">HKCR\*\;Classes\*\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\allfilesystemobjects\<'
-    to: 'condition="contains any">HKCR\allfilesystemobjects\;_Classes\allfilesystemobjects\<'
+    to: 'condition="contains any">HKCR\allfilesystemobjects\;Classes\allfilesystemobjects\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\directory\<'
-    to: 'condition="contains any">HKCR\directory\;_Classes\directory\<'
+    to: 'condition="contains any">HKCR\directory\;Classes\directory\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\drive\<'
-    to: 'condition="contains any">HKCR\drive\;_Classes\drive\<'
+    to: 'condition="contains any">HKCR\drive\;Classes\drive\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\folder\<'
-    to: 'condition="contains any">HKCR\folder\;_Classes\folder\<'
+    to: 'condition="contains any">HKCR\folder\;Classes\folder\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">classes\protocols\<'
-    to: 'condition="contains any">HKCR\protocols\;_Classes\protocols\<'
+    to: 'condition="contains any">HKCR\protocols\;Classes\protocols\<'
 
   - module: "12_13_14_registry_event/include_nextron_persistence_and_tampering.xml"
     reason: "Sysmon writes a key with no backslash at its end"
@@ -306,17 +306,17 @@ corrections:
   - module: "12_13_14_registry_event/include_acsc_autoruns.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">software\classes\.cmd<'
-    to: 'condition="contains any">HKCR\.cmd;_Classes\.cmd<'
+    to: 'condition="contains any">HKCR\.cmd;Classes\.cmd<'
 
   - module: "12_13_14_registry_event/include_acsc_autoruns.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">software\classes\.exe<'
-    to: 'condition="contains any">HKCR\.exe;_Classes\.exe<'
+    to: 'condition="contains any">HKCR\.exe;Classes\.exe<'
 
   - module: "12_13_14_registry_event/include_acsc_autoruns.xml"
     reason: "Sysmon writes the machine's classes as HKCR, and a person's as their id with _Classes"
     from: 'condition="contains">software\classes\filter<'
-    to: 'condition="contains any">HKCR\filter;_Classes\filter<'
+    to: 'condition="contains any">HKCR\filter;Classes\filter<'
 
   - module: "10_process_access/include_process_suspend_resume.xml"
     reason: "Sysmon writes an access mask with no zero in front, which the next rule has"
@@ -332,6 +332,11 @@ corrections:
     reason: "Sysmon writes an access mask with no zero in front, which the next rule has"
     from: '<GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x0820</GrantedAccess>'
     to: ''
+
+  - module: "10_process_access/include_possible_dll_injection.xml"
+    reason: "Windows adds 0x1000 to both masks, and the list has what that gives"
+    from: '>0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;'
+    to: '>0x1F1FFF;0x143A;0x1410;0x1010;'
 
   - module: "26_file_delete_detected/include_writable_folders.xml"
     reason: 'Sysmon writes C:\ProgramData for C:\Users\All Users'
