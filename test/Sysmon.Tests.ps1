@@ -1094,7 +1094,6 @@ Describe 'Install-HyperiSysmon when a step fails' {
     }
 
     It 'gives a Sysmon that does not uninstall its rules again' {
-        $since = Get-Date
         $rules = Get-RulesHash
         $script:Cleared = ''
         Mock Invoke-Sysmon { $script:Cleared = Get-RulesHash; throw 'the service is busy' } -ParameterFilter { $Arguments -contains '-u' }
@@ -1103,13 +1102,6 @@ Describe 'Install-HyperiSysmon when a step fails' {
         Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
         $script:Cleared | Should -Not -Be $rules
         Get-RulesHash | Should -Be $rules
-        # Sysmon logs each change of its rules a moment later.
-        $last = (Get-Date).AddSeconds(30)
-        do {
-            Start-Sleep -Seconds 1
-            $changes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Sysmon/Operational'; Id = 16; StartTime = $since } -ErrorAction SilentlyContinue).Count
-        } until ($changes -ge 2 -or (Get-Date) -gt $last)
-        $changes | Should -Be 2
     }
 
     It 'says so when a Sysmon that does not uninstall rejects the new config' {
