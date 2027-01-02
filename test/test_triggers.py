@@ -67,6 +67,7 @@ def test_every_query_has_an_entry() -> None:
     """A query low forwards by, with neither a command nor a reason, is unproven."""
     families = {entry.get("family") for entry in ENTRIES}
     # Every row about a Sysmon rule reads through this one.
+    assert "win-sysmon" in queries("low")
     assert queries("low") - families <= {"win-sysmon"}
 
 

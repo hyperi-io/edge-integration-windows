@@ -1074,6 +1074,7 @@ SYSTEM32 = r"C:\Windows\System32"
 CODE_POLICY = rf"{SYSTEM32}\CodeIntegrity\CIPolicies\Active\a.cip"
 LSA = rf"{CONTROL}\Control\Lsa"
 DESKTOP = rf"{CONTROL}\Control\Terminal Server"
+CENTER = r"HKLM\SOFTWARE\Microsoft\Security Center"
 OFF = "DWORD (0x00000000)"
 ON = "DWORD (0x00000001)"
 SETTINGS = "SystemSettingsAdminFlows.exe"
@@ -1229,11 +1230,26 @@ def start_type(service: str, details: str) -> dict[str, str]:
             registry(r"HKCR\Drive\shell\a\command\(Default)"),
             "T1546.015",
         ),
-        (
-            "RegistryEvent",
-            registry(r"HKU\.DEFAULT\Software\Classes\Drive\shell\a\command\a"),
-            "T1546.015",
+        *(
+            (
+                "RegistryEvent",
+                registry(rf"HKU\.DEFAULT\Software\Classes\{place}\a"),
+                technique,
+            )
+            for place, technique in (
+                ("Drive", "T1546.015"),
+                ("Directory", "T1546.015"),
+                ("Folder", "T1546.015"),
+                ("AllFilesystemObjects", "T1546.015"),
+                (r"protocols\filter", "T1546.015"),
+                (r"protocols\handler", "T1546.015"),
+                (".exe", "T1546.001"),
+                (".cmd", "T1546.001"),
+            )
         ),
+        ("RegistryEvent", registry(rf"{CENTER}\AntiVirusOverride"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\AllAlertsDisabled"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\Svc\a"), levels(None, None, "T1685")),
         ("RegistryEvent", registry(r"HKCR\PROTOCOLS\Handler\a\CLSID"), "T1546.015"),
         ("RegistryEvent", registry(r"HKCR\.exe\(Default)"), "T1546.001"),
         ("RegistryEvent", registry(rf"{LSA}\Notification Packages"), "T1556.002"),

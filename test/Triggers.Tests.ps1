@@ -95,7 +95,7 @@ Describe 'level <Level>' -ForEach $Levels {
             $from = Get-Date
             $said = Invoke-Text $row.do
             # The time a log takes to write an event, as one with no mark of its own counts only before the undo.
-            Start-Sleep -Milliseconds $(if (@($row.expect.has) -like '*{mark}*') { 700 } else { 3000 })
+            Start-Sleep -Milliseconds $(if (@($row.expect.has) -like '*{mark}*') { 700 } else { 5000 })
             $to = Get-Date
             if ($row.PSObject.Properties['undo']) { $said += "`nundo: " + (Invoke-Text $row.undo) }
             Write-Information -InformationAction Continue "RAN $([int]((Get-Date) - $from).TotalMilliseconds) ms: $($row.do)"

@@ -48,6 +48,8 @@
           <TargetObject condition="end with">\open\command\DelegateExecute</TargetObject>
           <TargetObject condition="excludes">\AppX</TargetObject>
         </Rule>
+        <!-- Windows no longer says that no antivirus runs. -->
+        <TargetObject condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools">\Security Center\AntiSpywareOverride;\Security Center\AntiVirusOverride</TargetObject>
         <!-- What cmd.exe runs at each start -->
         <TargetObject condition="end with" name="technique_id=T1546,technique_name=Event Triggered Execution">\Command Processor\AutoRun</TargetObject>
         <Rule groupRelation="and" name="technique_id=T1070.003,technique_name=Clear Command History">

@@ -1158,6 +1158,8 @@
           <TargetObject condition="end with">\open\command\DelegateExecute</TargetObject>
           <TargetObject condition="excludes" name="technique_id=T1548.002,technique_name=Bypass User Account Control,rule=include_hyperi_exact_techniques">\AppX</TargetObject>
         </Rule>
+        <!-- Windows no longer says that no antivirus runs. -->
+        <TargetObject condition="contains any" name="technique_id=T1685,technique_name=Disable or Modify Tools,rule=include_hyperi_exact_techniques">\Security Center\AntiSpywareOverride;\Security Center\AntiVirusOverride</TargetObject>
         <!-- What cmd.exe runs at each start -->
         <TargetObject condition="end with" name="technique_id=T1546,technique_name=Event Triggered Execution,rule=include_hyperi_exact_techniques">\Command Processor\AutoRun</TargetObject>
         <Rule groupRelation="and">

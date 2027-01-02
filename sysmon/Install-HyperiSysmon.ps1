@@ -501,7 +501,14 @@ function Switch-Sysmon {
         # From the copy, as Sysmon 15.31 removes its own running file with a script that tries for 30 seconds, and could delete the new one.
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
-        catch { if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) { throw } }
+        catch {
+            $failure = $_
+            if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) {
+                # It can still run, and without its rules.
+                try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-c', $Config } catch { Write-Verbose "No rules put back: $_" }
+                throw $failure
+            }
+        }
         # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.
         Move-Item -LiteralPath $Installed -Destination (Join-Path $folder 'replaced.exe') -Force -ErrorAction SilentlyContinue
         try { Invoke-Sysmon -Path $Source -Arguments '-accepteula', '-i', $Config; return }

@@ -20,7 +20,6 @@
 
 - reason: "Windows has the code that saves memory in dbgcore.dll."
   event: ProcessAccess
-  machine: amd64
   rules:
     - "calltrace[contains]dbghelp.dll"
 

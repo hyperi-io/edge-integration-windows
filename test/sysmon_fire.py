@@ -15,7 +15,7 @@ import platform
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Container, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -340,17 +340,19 @@ def takes(rule: ET.Element, fields: Mapping[str, str]) -> bool:
     return any(met(sysmon_levels.tests_of(part), fields) for part in either(rule))
 
 
-def each_text(rule: ET.Element) -> Iterator[ET.Element]:
-    """Yield a rule for each text of a rule's lists, which has that one alone."""
+def each_text(rule: ET.Element) -> Iterator[tuple[str, str, ET.Element]]:
+    """Yield the field and text of each entry of a rule's lists, with a rule for it.
+
+    That rule has the one text in place of the list.
+    """
     tests = sysmon_levels.tests_of(rule)
     for at, (field, condition, text) in enumerate(tests):
         parts = [part for part in text.split(";") if part]
         if condition not in {"is any", "contains any"} or len(parts) == 1:
             continue
         for part in parts:
-            yield sysmon_levels.and_rule(
-                [*tests[:at], (field, condition, part), *tests[at + 1 :]]
-            )
+            alone = [*tests[:at], (field, condition, part), *tests[at + 1 :]]
+            yield field, part, sysmon_levels.and_rule(alone)
 
 
 def choices(event: str, rule: ET.Element, number: int) -> dict[str, list[str]]:
@@ -487,26 +489,41 @@ def taken(text: str) -> dict[int, list[Fields]]:
     return found
 
 
+def made_by(event: Mapping[str, str], programs: Container[str]) -> bool:
+    """Return whether one of our programs caused an event.
+
+    Some of ours start from a link or a share, which shows in their path. An event
+    with no program is from a service that did what we asked.
+    """
+    program = (event.get("SourceImage") or event.get("Image", "")).lower()
+    ours = program.endswith("\\stub.exe") or "\\hyperi-fire\\" in program
+    return not program or ours or program in programs
+
+
 def missed(
     plan: Sequence[Mapping[str, Any]], logged: Mapping[int, Sequence[Fields]]
 ) -> list[str]:
     """Return a line for each rule that logged against what the plan says.
 
     A rule behind an earlier one is proven by an event that meets its conditions
-    under the earlier one's name. Only what our program did counts against the
-    unfired list, as Windows' own programs can set off any rule.
+    under the earlier one's name. Only what our programs did counts, as Windows'
+    own can set off any rule.
     """
-    programs = ("Image", "SourceImage")
-    ours = {row["fields"].get(key, "").lower() for row in plan for key in programs}
+    programs = {
+        row["fields"].get(key, "").lower()
+        for row in plan
+        for key in ("Image", "SourceImage")
+    }
     lines = []
     for row in plan:
         about = f"{row['number']} {row['event']} {row['name']}: {row['fields']}"
-        if row["unfired"]:
-            events = logged.get(row["number"], ())
-            by = {event.get(key, "").lower() for event in events for key in programs}
-            if (by & ours) - {""}:
-                lines.append(f"logged, so sysmon_unfired.yaml is wrong: {about}")
-        elif not any(met(row["tests"], x) for x in logged.get(row["names"], ())):
+        proven = any(
+            met(row["tests"], event) and made_by(event, programs)
+            for event in logged.get(row["names"], ())
+        )
+        if proven and row["unfired"]:
+            lines.append(f"logged, so sysmon_unfired.yaml is wrong: {about}")
+        elif not proven and not row["unfired"]:
             lines.append(f"not logged: {about}")
     return lines
 

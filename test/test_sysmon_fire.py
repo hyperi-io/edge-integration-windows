@@ -30,13 +30,14 @@ def test_every_rule_logs_an_event(config: Path) -> None:
     assert not dead, "\n".join(dead)
 
 
-def has_what_is_granted(rule: ET.Element, part: ET.Element) -> bool:
-    """Return whether a rule's list has the mask Windows makes of a part's."""
-    asked = {field: text for field, _, text in sysmon_levels.tests_of(part)}
-    granted = sysmon_fire.as_written(asked).get("GrantedAccess", "none")
+def has_what_is_granted(rule: ET.Element, field: str, text: str) -> bool:
+    """Return whether a list that has an access mask has what Windows makes of it."""
+    if field != "GrantedAccess":
+        return False
+    granted = sysmon_fire.as_written({field: text})[field]
     return any(
-        field == "GrantedAccess" and granted in text.lower().split(";")
-        for field, _, text in sysmon_levels.tests_of(rule)
+        name == field and granted in texts.lower().split(";")
+        for name, _, texts in sysmon_levels.tests_of(rule)
     )
 
 
@@ -49,13 +50,13 @@ def test_every_text_of_a_list_can_match(config: Path) -> None:
     """
     root = ET.parse(config).getroot()
     dead = [
-        f"{event} {sysmon_levels.tests_of(rule)}"
+        f"{event} {text} in {sysmon_levels.tests_of(part)}"
         for event in {block.tag for block in root.iter() if block.get("onmatch")}
         for listed in sysmon_levels.rules(root, event, "include")
         for part in sysmon_fire.either(listed)
-        for rule in sysmon_fire.each_text(part)
+        for field, text, rule in sysmon_fire.each_text(part)
         if not sysmon_fire.solve(event, rule, 1, [(1, rule)], [])[1]
-        and not has_what_is_granted(part, rule)
+        and not has_what_is_granted(part, field, text)
     ]
     assert not dead, "\n".join(dead)
 
@@ -175,8 +176,21 @@ def test_a_plan_numbers_every_rule(tmp_path: Path) -> None:
     assert sysmon_fire.missed(plan, logged) == []
 
 
+def test_each_text() -> None:
+    """Each entry of each list stands alone once, beside the rule's other conditions."""
+    listed = [("Image", "contains any", "a;b"), ("User", "is any", "c;d")]
+    found = sysmon_fire.each_text(sysmon_levels.and_rule(listed))
+    assert [(text, sysmon_levels.tests_of(rule)) for _, text, rule in found] == [
+        ("a", [("Image", "contains any", "a"), listed[1]]),
+        ("b", [("Image", "contains any", "b"), listed[1]]),
+        ("c", [listed[0], ("User", "is any", "c")]),
+        ("d", [listed[0], ("User", "is any", "d")]),
+    ]
+
+
 OURS = {"Image": r"C:\hyperi-fire\stub.exe", "ImageLoaded": r"C:\a\a.dll"}
 THEIRS = OURS | {"Image": r"C:\Windows\a.exe"}
+SOURCE = {"SourceImage": r"C:\Windows\a.exe", "ImageLoaded": r"C:\a\a.dll"}
 WRONG = "logged, so sysmon_unfired.yaml is wrong"
 
 
@@ -185,20 +199,26 @@ WRONG = "logged, so sysmon_unfired.yaml is wrong"
     [
         (1, "", {1: [OURS]}, []),
         (1, "", {2: [OURS]}, ["not logged"]),
+        (1, "", {1: [THEIRS]}, ["not logged"]),
         (2, "", {2: [OURS]}, []),
         (2, "", {2: [OURS | {"ImageLoaded": r"C:\b.dll"}]}, ["not logged"]),
         (1, "Windows guards it", {2: [OURS]}, []),
         (1, "Windows guards it", {1: [OURS]}, [WRONG]),
+        (2, "Windows guards it", {2: [OURS]}, [WRONG]),
         (1, "Windows guards it", {1: [THEIRS]}, []),
+        (1, "Windows guards it", {1: [SOURCE]}, []),
     ],
     ids=[
         "logged",
         "silent",
+        "logged by another program alone",
         "behind another",
         "behind another and silent",
         "guarded",
         "guarded and logged",
-        "logged by another program",
+        "guarded, behind another and logged",
+        "guarded, logged by another program",
+        "guarded, opened by another program",
     ],
 )
 def test_missed(

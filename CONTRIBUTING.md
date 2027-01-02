@@ -110,7 +110,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon names an event after the first rule that matches. A catch-all merged earlier hides the ATT&CK label of each narrower rule after it |
-| Write a registry rule on `HKLM\SOFTWARE\Classes` | Write `HKCR` and `_Classes` | Sysmon never writes the long name, so [the rule never logs](docs/sysmon-design-notes.md#names-as-sysmon-writes-them) |
+| Write a registry rule on `HKLM\SOFTWARE\Classes` | Write `HKCR` and `Classes` | Sysmon never writes the long name, so [the rule never logs](docs/sysmon-design-notes.md#names-as-sysmon-writes-them) |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
 | Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
 | Take a new query and stop there | Check `wef/hyperi-windows-audit-policy.csv` turns on the subcategory `shared/rules/windows-audit.json` gives each Security event it selects | Windows never writes an audited event our policy leaves off |

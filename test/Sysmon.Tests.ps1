@@ -1093,6 +1093,16 @@ Describe 'Install-HyperiSysmon when a step fails' {
         $calls[1] | Should -BeLike '-accepteula -u force*'
     }
 
+    It 'gives a Sysmon that does not uninstall its rules again' {
+        $since = Get-Date
+        Mock Invoke-Sysmon { throw 'the service is busy' } -ParameterFilter { $Arguments -contains '-u' }
+        { Switch-Sysmon -Installed $script:Before.Path -Source $script:Broken -Config $script:High -Staging $script:Work } | Should -Throw '*the service is busy*'
+        (Get-Service -Name $script:Before.Name).Status | Should -Be 'Running'
+        Get-LoadedConfigHash | Should -Be (Get-FileHash -LiteralPath $script:High -Algorithm SHA256).Hash
+        # Taken off before the uninstall, then put back.
+        @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Sysmon/Operational'; Id = 16; StartTime = $since }).Count | Should -BeGreaterOrEqual 2
+    }
+
     It 'puts it back with its default config when it can not read the new one' {
         $newer = Join-Path $script:Work 'newer.xml'
         New-NewerConfig -From $script:Low -To $newer
