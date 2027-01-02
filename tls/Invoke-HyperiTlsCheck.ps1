@@ -793,7 +793,7 @@ function Measure-AxisFact {
         }
         elseif ($readable -and ($off -or -not $inConfig)) {
             $verdict.Code = 'live_differs'
-            $parts += 'the config does not show it, the running service does'
+            $parts += if ($off) { 'TLS is off in the config and on in the running service' } else { 'the config does not show it, the running service does' }
         }
         else { $verdict.Code = if ($both.Refused.Count) { 'not_allowed' } elseif ($both.Expired.Count) { 'expired' } else { 'missing' } }
         if (-not $readable) { $parts += 'seen by the live test alone, as the config was not read' }

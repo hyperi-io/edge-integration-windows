@@ -63,5 +63,9 @@
     {"name": "no_show", "why": "Builds the setup window and doesn't open it"},
     {"name": "dest", "why": "Where Ansible puts the installers on a host"}
   ],
+  "not_taken": [
+    {"name": "receiver_address", "why": "Hosts send to a Windows collector, which collectors names"},
+    {"name": "containers", "why": "Windows forwards the event logs of the host alone"}
+  ],
   "history": ["CHANGELOG.md", "docs/history.md"]
 }
