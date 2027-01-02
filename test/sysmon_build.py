@@ -44,6 +44,7 @@ OURS = "hyperi"
 # Include modules so broad that their rules match before narrower ones with a
 # technique. They merge last, in this order.
 CATCH_ALL = (
+    "11_file_create/include_hyperi_system_programs.xml",
     "11_file_create/include_writable_folders.xml",
     "11_file_create/include_system_drive.xml",
     "11_file_create/include_desktop.xml",

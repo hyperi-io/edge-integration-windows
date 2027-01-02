@@ -1,0 +1,21 @@
+<Sysmon schemaversion="4.50">
+  <!-- A program or library made or replaced in Windows' own folders. A monthly update makes under 50, as it links most of its files into place. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with">.exe</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with">.dll</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with">.sys</TargetFilename>
+        </Rule>
+      </FileCreate>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

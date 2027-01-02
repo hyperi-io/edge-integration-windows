@@ -1364,7 +1364,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
         (
             "FileCreate",
             {"TargetFilename": rf"{SYSTEM32}\a.exe"},
-            levels("", "", "T1574.010"),
+            "T1036.005",
         ),
         ("FileCreate", {"TargetFilename": r"C:\Users\a\Downloads\a.js"}, "T1059.007"),
         ("FileCreate", {"TargetFilename": r"C:\Users\a\Downloads\a.py"}, "T1059.006"),
@@ -1377,6 +1377,19 @@ def start_type(service: str, details: str) -> dict[str, str]:
             "T1546.018",
         ),
         ("FileCreate", {"TargetFilename": SSH_KEYS}, "T1098.004"),
+        ("FileCreate", {"TargetFilename": r"C:\Windows\System32\a.dll"}, "T1036.005"),
+        ("FileCreate", {"TargetFilename": r"C:\Windows\SysWOW64\a\b.exe"}, "T1036.005"),
+        (
+            "FileCreate",
+            {"TargetFilename": r"C:\Windows\WinSxS\a\b.dll"},
+            high_alone(LOGGED),
+        ),
+        (
+            "FileCreateTime",
+            {"TargetFilename": r"C:\Windows\System32\a.dll"},
+            "T1070.006",
+        ),
+        ("FileCreateTime", {"TargetFilename": r"C:\Windows\a.dll"}, None),
         ("FileCreate", {"TargetFilename": r"C:\Python314\a.pth"}, "T1546.018"),
         ("FileCreate", {"TargetFilename": r"C:\src\a.pth"}, None),
         ("FileDeleteDetected", {"TargetFilename": r"C:\src\a.js"}, high_alone(LOGGED)),

@@ -1,0 +1,17 @@
+<Sysmon schemaversion="4.50">
+  <!-- include_executables.xml has every .exe. -->
+  <EventFiltering>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateTime onmatch="include">
+        <Rule groupRelation="and" name="technique_id=T1070.006,technique_name=Timestomp">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with">.dll</TargetFilename>
+        </Rule>
+        <Rule groupRelation="and" name="technique_id=T1070.006,technique_name=Timestomp">
+          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
+          <TargetFilename condition="end with">.sys</TargetFilename>
+        </Rule>
+      </FileCreateTime>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>

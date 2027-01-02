@@ -532,3 +532,5 @@ module,source,low,medium,high,reviewed,reason
 11_file_create/include_developer_files.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): editor extensions and tasks, agent settings and git hooks"
 1_process_creation/include_developer_starts.xml,hyperi,n,n,n,y,"Developer overlay only (sysmon/overlays.yaml): what installs, editors and agents start"
 3_network_connection_initiated/exclude_none.xml,hyperi,n,n,n,y,Connections overlay only (sysmon/overlays.yaml)
+11_file_create/include_hyperi_system_programs.xml,hyperi,y,y,y,y,"Programs and libraries made or replaced in System32 and SysWOW64. A monthly update of Windows Server 2025 made 44 to 49, most of them printer drivers"
+2_file_create_time/include_hyperi_system_libraries.xml,hyperi,y,y,y,y,"Libraries and drivers there whose time is set back. The same update made 26, all by the print spooler"
