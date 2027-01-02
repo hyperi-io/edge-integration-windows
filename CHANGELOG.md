@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded in this file. semantic-release writes each entry from the Conventional Commits merged since the release before it, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.10](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.9...v2.8.10) (2027-01-02)
+
+### Bug Fixes
+
+* **wef:** audit file changes and warn on silent Defender ([e95c412](https://github.com/hyperi-io/edge-integration-windows/commit/e95c41225c7f7bc2dfe17d7eb8891dec4d49a62c))
+
 ## [2.8.9](https://github.com/hyperi-io/edge-integration-windows/compare/v2.8.8...v2.8.9) (2027-01-02)
 
 ### Bug Fixes
