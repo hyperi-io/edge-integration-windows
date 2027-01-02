@@ -939,7 +939,8 @@ Describe 'Set-HyperiFileAudit' {
                 "$folder\profile.ps1"
                 "$folder\Microsoft.PowerShell_profile.ps1"
             })
-        $kept = [IO.File]::ReadAllBytes($hosts)
+        $kept = @{}
+        $files | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { $kept[$_] = [IO.File]::ReadAllBytes($_) }
         $made = @(foreach ($file in $files | Where-Object { -not (Test-Path -LiteralPath $_) }) {
                 $folder = Split-Path -Parent $file
                 if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null; $folder }
@@ -968,19 +969,24 @@ Describe 'Set-HyperiFileAudit' {
                 Get-AuditEntry $file | Should -Contain "S-1-1-0 $(0x10006) Success" -Because $file
             }
             $since = Get-Date
-            & cmd.exe /c "echo # hyperi>>`"$hosts`""
+            foreach ($file in $files) { & cmd.exe /c "echo # hyperi>>`"$file`"" }
+            $select = ([xml](Get-Content -LiteralPath (Join-Path $script:Wef 'hyperi-wef-developer.xml') -Raw)).SelectSingleNode("//Query[@Id='121']/Select").InnerText
             $deadline = (Get-Date).AddSeconds(60)
             do {
                 Start-Sleep -Milliseconds 500
-                # Windows puts a line between two rights in one event.
-                $seen = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = $since } -ErrorAction SilentlyContinue | Where-Object { $_.ToXml() -match '(?s)etc\\hosts<.*cmd\.exe<' })
-            } until ($seen -or (Get-Date) -gt $deadline)
-            $seen | Should -Not -BeNullOrEmpty
+                $seen = @(Get-WinEvent -LogName Security -FilterXPath $select -ErrorAction SilentlyContinue | Where-Object { $_.TimeCreated -ge $since } | ForEach-Object {
+                        $fields = @{}
+                        ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $fields[$_.Name] = $_.'#text' }
+                        if ($fields.ProcessName -like '*\cmd.exe') { $fields.ObjectName }
+                    })
+                $missing = @($files | Where-Object { $seen -notcontains $_ })
+            } while ($missing.Count -and (Get-Date) -lt $deadline)
+            $missing | Should -BeNullOrEmpty -Because 'the collector asks for a write to each'
             & $script:AuditScript -Uninstall | Out-Null
             & $state | Should -Be $before
         }
         finally {
-            [IO.File]::WriteAllBytes($hosts, $kept)
+            foreach ($file in $kept.Keys) { [IO.File]::WriteAllBytes($file, $kept[$file]) }
             $seconds | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ }
             [array]::Reverse($made)
             $made | ForEach-Object { Remove-Item -LiteralPath $_ }

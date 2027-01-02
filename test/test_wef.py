@@ -406,6 +406,8 @@ def selected_filters() -> list[tuple[str, str]]:
 UNAUDITED = {("File Share", "failure"), ("Directory Service Access", "failure")}
 # On where a site asks for the file audit.
 ASKED_FOR = {("File System", "success")}
+# Files on a USB drive, which share their event with the file audit.
+NOT_ASKED_FOR = {("Removable Storage", "success")}
 
 
 def test_every_security_event_selected_is_audited() -> None:
@@ -432,7 +434,7 @@ def test_every_security_event_selected_is_audited() -> None:
         for outcome in ("success", "failure")
         if selected & set(row[outcome]) and outcome not in audited.get(row["id"], "")
     }
-    assert lost == UNAUDITED | ASKED_FOR
+    assert lost == UNAUDITED | ASKED_FOR | NOT_ASKED_FOR
     ids = {row["name"]: row["id"] for row in table}
     assert all(outcome in complied[ids[name]] for name, outcome in UNAUDITED)
     assert all(outcome in watched[ids[name]] for name, outcome in ASKED_FOR)

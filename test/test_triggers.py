@@ -29,10 +29,12 @@ IN_FULL = {
     20: "WmiEvent",
     22: "DnsQuery",
 }
-# Goals that low meets by an event nobody can set off on a test host.
+# Goals at low with no command here, as nobody can set one off or no rule has it.
 UNMET = {
     "certificate-template-changed": "Needs a certificate authority.",
     "domain-trust-changed": "Needs two domains.",
+    "system-program-backdated": "No rule at low looks for one.",
+    "system-program-changed": "No rule at low looks for one.",
     "remote-desktop-session": "Needs a remote desktop client that signs in.",
     "usb-device-connected": "Needs a device plugged in.",
 }

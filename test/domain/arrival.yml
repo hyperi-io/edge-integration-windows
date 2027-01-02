@@ -251,6 +251,7 @@
           & cmd.exe /c type $file | Out-Null
           # WriteData, AppendData and Delete.
           if (-not @((Get-Acl -LiteralPath C:\Windows\System32\drivers\etc\hosts -Audit).Audit | Where-Object { [int]$_.FileSystemRights -eq 0x10006 -and $_.AuditFlags -eq 'Success' -and $_.IdentityReference -eq 'Everyone' }).Count) { throw 'The hosts file has no audit entry for writes' }
+          & cmd.exe /c 'echo # hyperi>>C:\Windows\System32\drivers\etc\hosts'
 
 - name: Copy the collector's part of the test
   hosts: windows_collectors
@@ -280,23 +281,23 @@
               Start-Sleep -Seconds 5
           }
 
-    - name: Wait for the read of the login file, and show both ends where it doesn't come
+    - name: Wait for the read and the write, and show both ends where one doesn't come
       block:
-        - name: Wait for the read of the login file, with the program's name
+        - name: Wait for the read of the login file and the write to the hosts file, with the program's name
           ansible.windows.win_powershell:
             error_action: stop
             script: |
               $deadline = (Get-Date).AddMinutes(10)
-              $read = {
+              $come = {
                   # Filtered here, as Get-Arrived.ps1 does.
-                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | Where-Object {
+                  Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.Id -eq 4663 } | ForEach-Object {
                       $data = @{}
                       ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $data[$_.Name] = $_.'#text' }
-                      $data.ObjectName -like '*\.npmrc' -and $data.ProcessName -like '*\cmd.exe'
+                      if ($data.ProcessName -like '*\cmd.exe') { Split-Path -Path $data.ObjectName -Leaf }
                   }
               }
-              while (-not (& $read)) {
-                  if ((Get-Date) -gt $deadline) { throw 'The collector got no event 4663 for the login file' }
+              while ($missing = @('.npmrc', 'hosts' | Where-Object { @(& $come) -notcontains $_ })) {
+                  if ((Get-Date) -gt $deadline) { throw "The collector got no event 4663 for $($missing -join ' or ')" }
                   Start-Sleep -Seconds 5
               }
       rescue:
