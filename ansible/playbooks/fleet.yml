@@ -152,7 +152,8 @@
        + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}
   gather_facts: false
   strategy: linear
-  serial: [1, "10%", "50%", "100%"]
+  # A preview takes all hosts at once, so a fault on the first doesn't hide the others'.
+  serial: "{{ ['100%'] if ansible_check_mode else [1, '10%', '50%', '100%'] }}"
   # Ansible reads this before it picks a host, so only -e sets it.
   max_fail_percentage: "{{ hyperi_max_fail_percentage | default(0) }}"
   pre_tasks:

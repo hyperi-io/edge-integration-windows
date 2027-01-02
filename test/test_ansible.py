@@ -599,6 +599,7 @@ STAND_IN = """
     path: "{{ playbook_dir }}/did-{{ inventory_hostname }}"
     state: touch
     mode: "0644"
+  check_mode: false
 - ansible.builtin.fail: {msg: It broke}
   when: breaks | default(false)
 - ansible.builtin.raw: exit
@@ -607,7 +608,7 @@ STAND_IN = """
 """
 PING = """from ansible.module_utils.basic import AnsibleModule
 
-AnsibleModule({}).exit_json(ping="pong")
+AnsibleModule({}, supports_check_mode=True).exit_json(ping="pong")
 """
 BREAKS = {"breaks": True}
 DROPS_OFF = {"drops_off": True}
@@ -629,6 +630,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
     "a host that fails": ({"c": BREAKS}, (), False, "wpabcd"),
     "a host that drops off": ({"c": DROPS_OFF}, (), False, "wpabcd"),
     "the first host drops off": ({"a": DROPS_OFF}, (), False, "wpa"),
+    "a preview of a host that fails": ({"a": BREAKS}, ("--check",), False, "wpabcde"),
     "half of a batch may fail": ({"c": BREAKS}, LENIENT, False, "wpabcde"),
     "half of a batch may drop off": ({"c": DROPS_OFF}, LENIENT, False, "wpabcde"),
     "the first host may not drop off": ({"a": DROPS_OFF}, LENIENT, False, "wpa"),

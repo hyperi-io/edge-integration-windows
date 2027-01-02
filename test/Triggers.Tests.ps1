@@ -19,7 +19,8 @@ param()
 
 BeforeDiscovery {
     $shared = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\shared\tests\triggers\windows.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $Queries = foreach ($row in $shared.rows) { @{ Name = "$($row.family): $(if ($row.PSObject.Properties['goal']) { $row.goal } else { 'no goal' })"; Row = $row } }
+    # By name, as Windows keeps using the sign-in win-shares-opened makes, which can't open win-admin-shares-opened's share.
+    $Queries = foreach ($row in $shared.rows | Sort-Object -Property family) { @{ Name = "$($row.family): $(if ($row.PSObject.Properties['goal']) { $row.goal } else { 'no goal' })"; Row = $row } }
     $number = 0
     $rows = foreach ($row in (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'triggers.json') -Raw -Encoding UTF8 | ConvertFrom-Json).rows) {
         @{ Number = $number; Name = "$($row.family): $(if ($row.PSObject.Properties['goal']) { $row.goal } else { 'no goal' })"; Row = $row }
