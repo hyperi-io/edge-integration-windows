@@ -107,6 +107,7 @@ Describe 'level <Level>' -ForEach $Levels {
         $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
         $last = Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -MaxEvents 1 -ErrorAction SilentlyContinue
         $script:Dead = $defender -and (-not $last -or $last.TimeCreated -lt $defender.CreationDate)
+        $script:Defender = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; StartTime = $started } -ErrorAction SilentlyContinue | Select-Object -Property Id, TimeCreated)
         $script:Logged = @{}
         foreach ($family in $script:Triggers.rows.family | ForEach-Object { if ($_ -like 'win-*') { $_ } else { 'sysmon' } } | Sort-Object -Unique) {
             $script:Logged[$family] = @(Get-Selected $Level $family $started)
@@ -122,7 +123,9 @@ Describe 'level <Level>' -ForEach $Levels {
         $source = if ($Row.family -like 'win-*') { $Row.family } else { 'sysmon' }
         $near = @($script:Logged[$source] | Where-Object { $_.Id -in $Row.expect.id -and $_.Time -ge $ran.From.AddMilliseconds(-50) -and ($marked -or $_.Time -le $ran.To) })
         $found = @($near | Where-Object { $text = [Net.WebUtility]::HtmlDecode($_.Text); -not ($has | Where-Object { $text.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -lt 0 }) })
-        if (-not $found -and $script:Dead -and $Row.PSObject.Properties['needs'] -and $Row.needs -eq 'defender') {
+        # An event the log does hold is the query's fault.
+        $held = @($script:Defender | Where-Object { $_.Id -in $Row.expect.id -and $_.TimeCreated -ge $ran.From.AddMilliseconds(-50) })
+        if (-not $found -and -not $held -and $script:Dead -and $Row.PSObject.Properties['needs'] -and $Row.needs -eq 'defender') {
             Set-ItResult -Skipped -Because "Defender has logged nothing since it started"
             return
         }

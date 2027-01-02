@@ -246,8 +246,11 @@ function Test-Endpoint {
     $defender = Get-CimInstance -ClassName Win32_Process -Filter "Name='MsMpEng.exe'" | Select-Object -First 1
     if ($defender) {
         $started = $defender.CreationDate
-        $last = Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational' } -MaxEvents 1 -ErrorAction SilentlyContinue
-        if ($last -and $last.TimeCreated -ge $started) { New-Check 'Defender log' Pass "Last event at $($last.TimeCreated)" }
+        $unread = $null
+        $last = try { Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Windows Defender/Operational' } -MaxEvents 1 -ErrorAction Stop }
+        catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $unread = $_.Exception.Message } }
+        if ($unread) { New-Check 'Defender log' Warn "Can't read it: $unread" }
+        elseif ($last -and $last.TimeCreated -ge $started) { New-Check 'Defender log' Pass "Last event at $($last.TimeCreated)" }
         # It logs its daily scan and its updates.
         elseif ($started -gt (Get-Date).AddDays(-1)) { New-Check 'Defender log' Pass "Nothing yet since Defender started at $started, under a day ago" }
         else { New-Check 'Defender log' Warn "Nothing since Defender started at $started. After an update of its own Defender can find malware and log none of it. Restart this host." }

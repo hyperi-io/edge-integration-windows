@@ -420,18 +420,22 @@ Describe 'Test-HyperiWefSetup' {
     It 'gives a <Expected> where Defender started <Hours> hours ago and last logged <Logged> hours ago' -ForEach @(
         @{ Hours = 48; Logged = 1; Expected = 'Pass'; Said = 'Last event at *' }
         @{ Hours = 48; Logged = 49; Expected = 'Warn'; Said = '*Restart this host.' }
-        @{ Hours = 2; Logged = 3; Expected = 'Pass'; Said = 'Nothing yet since *' }
+        @{ Hours = 23; Logged = 24; Expected = 'Pass'; Said = 'Nothing yet since *' }
+        @{ Hours = 25; Logged = 26; Expected = 'Warn'; Said = '*Restart this host.' }
         @{ Hours = 48; Logged = $null; Expected = 'Warn'; Said = '*Restart this host.' }
+        @{ Hours = 48; Logged = 'unreadable'; Expected = 'Warn'; Said = "Can't read it: unreadable" }
         @{ Hours = $null; Logged = 1; Expected = $null; Said = $null }
     ) {
-        $started, $last = foreach ($ago in $Hours, $Logged) { if ($null -eq $ago) { , $null } else { (Get-Date).AddHours(-$ago) } }
+        $started, $last = foreach ($ago in $Hours, $Logged) { if ($ago -is [int]) { (Get-Date).AddHours(-$ago) } else { , $ago } }
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
-            if ($last -and $asked.LogName -eq 'Microsoft-Windows-Windows Defender/Operational') { [pscustomobject]@{ TimeCreated = $last } }
+            if (-not $last -or $asked.LogName -ne 'Microsoft-Windows-Windows Defender/Operational') { return }
+            if ($last -is [string]) { throw $last }
+            [pscustomobject]@{ TimeCreated = $last }
         }.GetNewClosure()
         Set-Item -Path 'function:Get-CimInstance' -Value {
             if ($args -notcontains 'Win32_Process') { return CimCmdlets\Get-CimInstance @args }
-            if ($started) { [pscustomobject]@{ CreationDate = $started } }
+            if ($started -and $args -contains "Name='MsMpEng.exe'") { [pscustomobject]@{ CreationDate = $started } }
         }.GetNewClosure()
         $check = & $script:Checker -Stage Host | Where-Object { $_.Check -eq 'Defender log' }
         if (-not $Expected) { $check | Should -BeNullOrEmpty; return }
@@ -898,15 +902,35 @@ Describe 'Set-HyperiFileAudit' {
 
     It 'audits writes to the files of the computer, and a removal leaves them as they were' {
         $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
-        $profile7 = "$env:ProgramFiles\PowerShell\7\profile.ps1"
+        $keys = "$env:ProgramData\ssh\administrators_authorized_keys"
+        $files = @($hosts, $keys) + @(foreach ($folder in "$env:SystemRoot\System32\WindowsPowerShell\v1.0", "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0", "$env:ProgramFiles\PowerShell\7") {
+                "$folder\profile.ps1"
+                "$folder\Microsoft.PowerShell_profile.ps1"
+            })
         $kept = [IO.File]::ReadAllBytes($hosts)
-        $before = Get-AuditEntry $hosts
-        $mine = -not (Test-Path -LiteralPath $profile7)
-        if ($mine) { New-Item -ItemType File -Path $profile7 -Value '# a' -Force | Out-Null }
+        $made = @(foreach ($file in $files | Where-Object { -not (Test-Path -LiteralPath $_) }) {
+                $folder = Split-Path -Parent $file
+                if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder | Out-Null; $folder }
+                New-Item -ItemType File -Path $file -Value '# a' | Out-Null
+                $file
+            })
+        $seconds = "$hosts.hyperi", "$keys.hyperi"
         try {
-            $did = & $script:AuditScript
-            foreach ($file in $hosts, $profile7) {
-                ($did | Where-Object { $_.Step -eq $file }).Action | Should -Be 'Added' -Because $file
+            # A site's entry with one of the three rights, on a file that one is enough for to look audited.
+            $part = $files[-1]
+            Add-SiteEntry $part 'WriteData'
+            $state = { $files | ForEach-Object { "$_ $((Get-AuditEntry $_) -join ', ')" } }
+            $before = & $state
+            $did = @{}
+            New-Item -ItemType HardLink -Path $seconds[0] -Target $hosts | Out-Null
+            New-Item -ItemType HardLink -Path $seconds[1] -Target $keys | Out-Null
+            & $script:AuditScript | ForEach-Object { $did[$_.Step] = $_.Action }
+            # Windows gives its own file a second name, and anybody can make the other's folder first.
+            $did[$keys] | Should -Be 'LeftOut'
+            Remove-Item -LiteralPath $seconds[1]
+            & $script:AuditScript | Where-Object { $_.Step -eq $keys } | ForEach-Object { $did[$keys] = $_.Action }
+            foreach ($file in $files) {
+                $did[$file] | Should -Be 'Added' -Because $file
                 # WriteData, AppendData and Delete.
                 Get-AuditEntry $file | Should -Contain "S-1-1-0 $(0x10006) Success" -Because $file
             }
@@ -920,12 +944,13 @@ Describe 'Set-HyperiFileAudit' {
             } until ($seen -or (Get-Date) -gt $deadline)
             $seen | Should -Not -BeNullOrEmpty
             & $script:AuditScript -Uninstall | Out-Null
-            Get-AuditEntry $hosts | Should -Be $before
-            Get-AuditEntry $profile7 | Should -Not -Contain "S-1-1-0 $(0x10006) Success"
+            & $state | Should -Be $before
         }
         finally {
             [IO.File]::WriteAllBytes($hosts, $kept)
-            if ($mine) { Remove-Item -LiteralPath $profile7 }
+            $seconds | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ }
+            [array]::Reverse($made)
+            $made | ForEach-Object { Remove-Item -LiteralPath $_ }
         }
     }
 

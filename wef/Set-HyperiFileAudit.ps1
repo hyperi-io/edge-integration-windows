@@ -27,7 +27,7 @@ at startup, and the daily task with -FilesOnly.
 
 .PARAMETER Uninstall
 Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays, and
-so does one that somebody has changed since.
+so does one that somebody has changed since or whose file has been renamed or replaced.
 
 .EXAMPLE
 .\Set-HyperiFileAudit.ps1
@@ -81,7 +81,7 @@ $LoginFiles = @(
     'AppData\Roaming\postgresql\pgpass.conf'
     'AppData\Roaming\terraform.d\credentials.tfrc.json'
 )
-# Files of the whole computer, which only administrators can change.
+# Files of the whole computer, the hosts file first.
 $ComputerFiles = @(
     "$([Environment]::SystemDirectory)\drivers\etc\hosts"
     "$([Environment]::GetFolderPath('CommonApplicationData'))\ssh\administrators_authorized_keys"
@@ -388,8 +388,8 @@ function Add-AuditEntry {
     if ($file -isnot [HyperI.AuditedFile]) { return $file }
     try {
         if (-not $file.IsPlain) { return New-Result $Path 'LeftOut' 'It is a link or a folder' }
-        # Windows gives files of its own a second name.
-        if ($file.Links -ne 1 -and -not $ofComputer) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
+        # Windows gives files of its own a second name. OpenSSH's folder isn't Windows' own, and anyone can make it first.
+        if ($file.Links -ne 1 -and $Path -ne $ComputerFiles[0]) { return New-Result $Path 'LeftOut' 'It has a second name on this disk' }
         $security = Get-AuditList $file
         if (@($security.SystemAcl | Where-Object { Test-Audit $_ $entry }).Count) { return New-Result $Path 'Unchanged' }
         if (-not $PSCmdlet.ShouldProcess($Path, "Audit each $(if ($ofComputer) { 'write' } else { 'read' })")) { return }
