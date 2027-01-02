@@ -162,7 +162,7 @@
         src: ../arrival/Write-Case.ps1
         dest: C:\arrival\
 
-    - name: Wait until it sends, and show both ends where it doesn't
+    - name: Wait until it sends, check it, and show both ends where it doesn't
       block:
         - name: Wait until it sends to both
           ansible.windows.win_powershell:
@@ -182,11 +182,26 @@
                   if ((Get-Date) -gt $deadline) { throw "Still waiting for $($left -join ' and '):`n$(($events | Select-Object -First 20 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }) -join "`n")" }
                   Start-Sleep -Seconds 5
               }
-      rescue:
-        - name: List what the host logged, from before the restart too
+
+        - name: Copy the host check
+          ansible.windows.win_copy:
+            src: ../../wef/Test-HyperiWefSetup.ps1
+            dest: C:\arrival\
+
+        - name: Check the host as the docs do
           ansible.windows.win_powershell:
             error_action: stop
             script: |
+              $rows = @(C:\arrival\Test-HyperiWefSetup.ps1 -Stage Host)
+              $said = $rows | Format-Table Result, Check, Detail -AutoSize | Out-String -Width 300
+              if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
+              $said
+      rescue:
+        - name: List what the host logged, from before the restart and for 3 more minutes
+          ansible.windows.win_powershell:
+            error_action: stop
+            script: |
+              Start-Sleep -Seconds 180
               Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message)" }
               netstat.exe -ano -p TCP | Select-String ':5985|:5986' | ForEach-Object { $_.Line }
           register: arrival_host
@@ -204,20 +219,6 @@
         - name: Fail with both
           ansible.builtin.fail:
             msg: "{{ ['The host:'] + arrival_host.output + ['The collector:'] + arrival_collector.output }}"
-
-    - name: Copy the host check
-      ansible.windows.win_copy:
-        src: ../../wef/Test-HyperiWefSetup.ps1
-        dest: C:\arrival\
-
-    - name: Check the host as the docs do
-      ansible.windows.win_powershell:
-        error_action: stop
-        script: |
-          $rows = @(C:\arrival\Test-HyperiWefSetup.ps1 -Stage Host)
-          $said = $rows | Format-Table Result, Check, Detail -AutoSize | Out-String -Width 300
-          if (-not $rows -or $rows.Result -contains 'Fail') { throw $said }
-          $said
 
 - name: Check the host as the role does
   hosts: windows

@@ -337,6 +337,9 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'an error before the restart and a subscription since'; Log = @(105, 'http://a', 'old'), @(101, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'a contact before the restart and a subscription since'; Log = @(104, 'http://a', 'old'), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
+        @{ What = 'an error, then a subscription'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Pass'; Said = '*after an error at*' }
+        @{ What = 'an error, then a subscription that another collector can have made'; Log = @(104, 'http://b', 7), @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Fail' }
+        @{ What = 'an error, then a subscription of its other address'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Second = 'Server=http://a:5985/wsman/SubscriptionManager/WEC,Refresh=60'; Expected = 'Warn'; Said = "*doesn't say whose*" }
         @{ What = 'an error over one it could not make'; Log = @(102, 'site-dns', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss site-dns /e:false'*" }
         @{ What = 'an error over two it could not make'; Log = @(102, 'site-dns', 6), @(102, 'site-web', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
         @{ What = 'an error, and one it could not make before the restart'; Log = @(102, 'site-dns', 'old'), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }
@@ -359,6 +362,7 @@ Describe 'Test-HyperiWefSetup' {
         New-Item -Path $policy -Force | Out-Null
         try {
             New-ItemProperty -LiteralPath $policy -Name 1 -Value "Server=https://a:5986/wsman/SubscriptionManager/WEC,Refresh=60,IssuerCA=$('0' * 40)" | Out-Null
+            if ($Second) { New-ItemProperty -LiteralPath $policy -Name 2 -Value $Second | Out-Null }
             $result = @(& $script:Checker -Stage Host)
         }
         finally { Remove-Item -LiteralPath $policy -Force }
