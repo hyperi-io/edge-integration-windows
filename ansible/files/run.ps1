@@ -18,7 +18,7 @@ $deadline = (Get-Date).AddMinutes(5)
 # Another has it open, or Windows is still deleting it.
 $busy = 0x80070020, 0x80070005
 while (-not $hold -and -not $Ansible.CheckMode) {
-    try { $hold = New-Object IO.FileStream($file, 'OpenOrCreate', 'ReadWrite', 'None', 1, 'DeleteOnClose') }
+    try { $hold = New-Object IO.FileStream($file, 'OpenOrCreate', 'ReadWrite', 'None', 1, [IO.FileOptions]::DeleteOnClose) }
     catch {
         $why = $_.Exception.GetBaseException()
         if ($why.HResult -notin $busy) { throw }
