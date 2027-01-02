@@ -1,0 +1,91 @@
+---
+- name: Send a batch every 2 seconds in this format
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$Format)
+      foreach ($name in 'hyperi-wef', 'hyperi-wef-developer') {
+          wecutil.exe ss $name /cm:Custom /dmlt:2000 /dmi:20 "/cf:$Format"
+          if ($LASTEXITCODE) { throw "wecutil ended with $LASTEXITCODE for $name" }
+      }
+      wecutil.exe gs hyperi-wef | Select-String 'ConfigurationMode|DeliveryMax|ContentFormat' | ForEach-Object { $_.Line }
+    parameters:
+      Format: "{{ count_format }}"
+  delegate_to: "{{ groups['windows_collectors'] | first }}"
+
+- name: Have the host subscribe again
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $from = Get-Date
+      Restart-Service -Name WinRM -Force
+      $deadline = $from.AddMinutes(20)
+      while ($true) {
+          $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; StartTime = $from } -ErrorAction SilentlyContinue)
+          $left = @('hyperi-wef', 'hyperi-wef-developer' | Where-Object { $name = $_; -not ($events | Where-Object { $_.Id -in 100, 101 -and $_.Properties[0].Value -eq $name }) })
+          if (-not $left) { break }
+          if ((Get-Date) -gt $deadline) { throw "No subscription to $($left -join ' and ') in 20 minutes" }
+          Start-Sleep -Seconds 5
+      }
+      "subscribed after $([int]((Get-Date) - $from).TotalSeconds) s"
+
+- name: Make accounts, services, tasks and events
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$Format, [int]$Part)
+      if (-not [Diagnostics.EventLog]::SourceExists('HyperI-WEF-Test')) { New-EventLog -LogName Application -Source HyperI-WEF-Test }
+      foreach ($n in 1..150) {
+          $mark = "hpc$Part$n"
+          $null = & cmd.exe /c "net user $mark Aa1-$(Get-Random -Maximum 99999999) /add 2>&1 & net user $mark /delete 2>&1"
+          $null = & cmd.exe /c "sc create $mark binPath= C:\Windows\System32\label.exe 2>&1 & sc delete $mark 2>&1"
+          $null = & cmd.exe /c "schtasks /create /tn $mark /tr notepad.exe /sc once /st 00:00 /f 2>&1 & schtasks /delete /tn $mark /f 2>&1"
+          Write-EventLog -LogName Application -Source HyperI-WEF-Test -EventId 1 -EntryType Error -Message "count $Format $Part-$n"
+          Start-Sleep -Milliseconds 1500
+      }
+    parameters:
+      Format: "{{ count_format }}"
+      Part: "{{ count_part }}"
+  loop: [1, 2, 3, 4]
+  loop_control:
+    loop_var: count_part
+
+- name: Wait for the last retry
+  ansible.builtin.pause:
+    minutes: 7
+
+- name: List what forwarding said
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $first = (Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'HyperI-WEF-Test' } -MaxEvents 600 | Select-Object -Last 1).TimeCreated
+      $said = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Forwarding/Operational'; StartTime = $first } -ErrorAction SilentlyContinue)
+      "from $first, $($said.Count) events"
+      $said | Group-Object { "$($_.Id) $([regex]::Match($_.Message, '\b(21508\d{5}|\d{4,5})\b').Value)" } | ForEach-Object { "$($_.Count) x $($_.Name)" }
+      $said | Where-Object { $_.Id -notin 100, 101, 104 } | Select-Object -Last 12 | ForEach-Object { "$($_.TimeCreated) $($_.Id) $($_.Message -replace '\s+', ' ')" }
+  register: count_host
+
+- name: Count what arrived
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      param([string]$Format)
+      $came = @{}
+      $rendered = 0
+      # Filtered here, as Get-Arrived.ps1 does.
+      Get-WinEvent -LogName ForwardedEvents -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -eq 'HyperI-WEF-Test' } | ForEach-Object {
+          $text = $_.ToXml()
+          $mark = [regex]::Match($text, "count $Format \d+-\d+").Value
+          if ($mark) { $came[$mark]++; $rendered += $text.Contains('<RenderingInfo') }
+      }
+      "$Format arrived $($came.Count) of 600, $(@($came.Values | Where-Object { $_ -gt 1 }).Count) more than once, $rendered with their text"
+      wecutil.exe gr hyperi-wef
+      Get-WinEvent -LogName Microsoft-Windows-EventCollector/Operational -MaxEvents 200 -ErrorAction SilentlyContinue | Group-Object Id | ForEach-Object { "collector $($_.Name) x $($_.Count)" }
+    parameters:
+      Format: "{{ count_format }}"
+  delegate_to: "{{ groups['windows_collectors'] | first }}"
+  register: count_collector
+
+- name: Show both
+  ansible.builtin.debug:
+    msg: "{{ ['COUNT ' ~ count_format] + count_host.output + count_collector.output }}"

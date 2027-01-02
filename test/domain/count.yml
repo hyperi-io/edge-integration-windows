@@ -1,0 +1,11 @@
+---
+# Counts how often Windows stops forwarding with each content format, over HTTP inside a domain.
+- name: Count with each format
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Count the faults of a format
+      ansible.builtin.include_tasks: count_format.yml
+      loop: [RenderedText, Events]
+      loop_control:
+        loop_var: count_format

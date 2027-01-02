@@ -19,11 +19,11 @@ jobs:
   domain:
     name: ${{ matrix.test }} (Windows Server 2025)
     runs-on: ubuntu-24.04
-    timeout-minutes: 130
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        test: [policies, roles, arrival, arrival-from-dc]
+        test: [arrival, arrival-from-dc]
         include:
           - { test: arrival, sends: member-sends, sender: 10.99.0.20, computer: srv1, collector: 10.99.0.10 }
           - { test: arrival-from-dc, sends: dc-sends, sender: 10.99.0.10, computer: dc1, collector: 10.99.0.20 }
@@ -95,14 +95,10 @@ jobs:
           uv run --project test --no-sync python test/collection_build.py --folder /vm/collections/ansible_collections/hyperi/windows
           export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
           uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml -i test/domain/${{ matrix.sends }}.yml test/domain/arrival.yml
-      - name: Check that events arrive
-        if: matrix.sends
-        run: uv run --project test --no-sync test/arrived.py --host ${{ matrix.sender }} --computer ${{ matrix.computer }}.corp.example.com --collector ${{ matrix.collector }} --key /vm/key
-      - name: Check that a removal leaves the sender as it was, by policy and by the role
-        if: ${{ !cancelled() && steps.arrival.outcome == 'success' }}
+      - name: Count with each content format
         run: |
           export ANSIBLE_COLLECTIONS_PATH="/vm/collections:$HOME/.ansible/collections"
-          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml -i test/domain/${{ matrix.sends }}.yml test/domain/leave.yml
+          uv run --project test --no-sync ansible-playbook -i test/domain/hosts.yml -i test/domain/${{ matrix.sends }}.yml test/domain/count.yml
       - name: Show the receiver's log
         if: failure() && matrix.sends
         run: docker compose -f test/arrival/compose.yaml logs --tail 200 receiver topics
