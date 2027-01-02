@@ -59,7 +59,7 @@ Sysmon writes the name of what Windows opened, and a rule on any other spelling 
 | `C:\Users\All Users\...` | `C:\ProgramData\...` |
 | A key with a backslash at its end | The key without it |
 | The pipe `\svcctl` or `\samr` | `\ntsvcs` or `\lsass`, the pipe it is another name of |
-| `0x0820` as an access mask | `0x820`, and a mask with `0x400` has `0x1000` as well |
+| `0x0820` as an access mask | `0x820`. A mask with `0x400` has `0x1000` as well, and one with `0x200` has `0x2000` |
 
 `as_written` in `test/sysmon_fire.py` has the whole list. `test_every_rule_logs_an_event` works out an event for each rule and fails on a rule that none can match.
 

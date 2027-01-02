@@ -2740,7 +2740,7 @@
           <SourceImage condition="contains" name="technique_id=T1055,technique_name=Process Injection,rule=include_nextron_access_patterns">winword.exe</SourceImage>
         </Rule>
         <Rule groupRelation="and">
-          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f1fff;0x1f3fff;0x1fffff</GrantedAccess>
+          <GrantedAccess condition="contains any">0x40;0x1000;0x1010;0x1038;0x1410;0x1418;0x1438;0x143a;0x100000;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3fff;0x1fffff</GrantedAccess>
           <TargetImage condition="end with" name="technique_id=T1003.001,technique_name=LSASS Memory,rule=include_nextron_access_patterns">\lsass.exe</TargetImage>
         </Rule>
         <Rule groupRelation="and">
@@ -2757,7 +2757,7 @@
           <!--Mitre T1550.002-->
           <!--Mitre T1003-->
           <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF;0x1F3FFF</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <TargetImage condition="is">C:\Windows\system32\wininit.exe</TargetImage>
@@ -2765,7 +2765,7 @@
           <!--Mitre T1550.002-->
           <!--Mitre T1003-->
           <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF;0x1F3FFF</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <TargetImage condition="is">C:\Windows\system32\winlogon.exe</TargetImage>
@@ -2773,7 +2773,7 @@
           <!--Mitre T1550.002-->
           <!--Mitre T1003-->
           <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF;0x1F3FFF</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <TargetImage condition="is">C:\Windows\system32\services.exe</TargetImage>
@@ -2781,7 +2781,7 @@
           <!--Mitre T1550.002-->
           <!--Mitre T1003-->
           <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_dumphashes">0x1F1FFF;0x1F3FFF</GrantedAccess>
         </Rule>
         <GrantedAccess name="technique_id=T1055.012,technique_name=Process Hollowing,rule=include_hook_check">0x21410</GrantedAccess>
         <!-- misc::detours in Mimikatz, thanks @Carlos_Perez -->
@@ -2801,7 +2801,7 @@
           <!--Mitre T1550.002-->
           <!--Mitre T1003-->
           <!-- depending on what you're running on your host, this might be noisy-->
-          <GrantedAccess name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_lsass_access">0x1F1FFF</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1003,technique_name=OS Credential Dumping,rule=include_lsass_access">0x1F1FFF;0x1F3FFF</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <TargetImage condition="is">C:\Windows\system32\lsass.exe</TargetImage>
@@ -2852,17 +2852,17 @@
         </Rule>
         <Rule groupRelation="and">
           <CallTrace condition="contains">unknown</CallTrace>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
         </Rule>
         <Rule groupRelation="and">
           <SourceImage condition="contains">\AppData\</SourceImage>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff</GrantedAccess>
         </Rule>
         <!-- 0x1fffff is every right, which Windows asks for too each time a program starts another. Only an administrator can write Chocolatey's folder. -->
         <Rule groupRelation="and">
           <SourceImage condition="contains any">\Temp\;\Users\Public\;C:\ProgramData\;\Downloads\;\Documents\;\Music\;\Videos\;\Desktop\;C:\PerfLogs\;C:\Windows\Tasks\;C:\Windows\Tracing\;C:\Windows\Fonts\;C:\Windows\Debug\;C:\Windows\Media\;C:\Windows\Help\;C:\Windows\addins\;\wwwroot\;\htdocs\;$Recycle.bin</SourceImage>
           <SourceImage condition="not begin with">C:\ProgramData\chocolatey\</SourceImage>
-          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f1fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
+          <GrantedAccess condition="is any" name="technique_id=T1055,technique_name=Process Injection,rule=include_hyperi_write_access">0x20;0x28;0x2a;0x38;0x3a;0x1028;0x1038;0x103a;0x1428;0x142a;0x1438;0x143a;0x143b;0x143f;0x1478;0x147a;0x147f;0x1f0fff;0x1f1fff;0x1f2fff;0x1f3ffb;0x1f3fff;0x1fffff</GrantedAccess>
         </Rule>
       </ProcessAccess>
     </RuleGroup>

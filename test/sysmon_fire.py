@@ -127,7 +127,7 @@ def as_written(fields: Mapping[str, str]) -> Fields:
 
     It writes what Windows opened, so a link shows as what it leads to, and a key
     has no backslash at its end. An access mask is the number Windows granted,
-    which has 0x1000 where it has 0x400.
+    which has 0x1000 where it has 0x400, and 0x2000 where it has 0x200.
     """
     written = dict(fields)
     for field, links in (("TargetObject", KEY_LINKS), ("TargetFilename", FILE_LINKS)):
@@ -143,7 +143,9 @@ def as_written(fields: Mapping[str, str]) -> Fields:
         written["TargetObject"] = key.rstrip("\\")
     if access := written.get("GrantedAccess"):
         number = int(access, 16)
-        written["GrantedAccess"] = hex(number | 0x1000 if number & 0x400 else number)
+        for right, added in ((0x400, 0x1000), (0x200, 0x2000)):
+            number |= added if number & right else 0
+        written["GrantedAccess"] = hex(number)
     if written.get("CallTrace", "").lower() == "dbgcore.dll":
         written["CallTrace"] = f"{DUMP}|UNKNOWN(1)"
     if kind := written.get("EventType"):

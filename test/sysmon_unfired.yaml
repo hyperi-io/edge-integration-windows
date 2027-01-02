@@ -4,9 +4,19 @@
 - reason: "Windows gives no program this much access to a process it protects."
   event: ProcessAccess
   rules:
-    - 'targetimage[is]c:\windows\system32\csrss.exe && grantedaccess[is]0x1f1fff'
-    - 'targetimage[is]c:\windows\system32\services.exe && grantedaccess[is]0x1f1fff'
-    - 'targetimage[is]c:\windows\system32\wininit.exe && grantedaccess[is]0x1f1fff'
+    - 'targetimage[is]c:\windows\system32\csrss.exe && grantedaccess[is any]0x1f1fff;0x1f3fff'
+    - 'targetimage[is]c:\windows\system32\services.exe && grantedaccess[is any]0x1f1fff;0x1f3fff'
+    - 'targetimage[is]c:\windows\system32\wininit.exe && grantedaccess[is any]0x1f1fff;0x1f3fff'
+
+- reason: "Windows 11 protects this process, and Windows Server doesn't."
+  event: ProcessAccess
+  machine: arm64
+  rules:
+    - 'targetimage[end with]:\windows\system32\lsass.exe'
+    - 'targetimage[is]c:\windows\system32\lsass.exe && grantedaccess[is]0x1010'
+    - 'targetimage[is]c:\windows\system32\lsass.exe && grantedaccess[is]0x143a'
+    - 'targetimage[is]c:\windows\system32\lsass.exe && grantedaccess[is]0x1fffff'
+    - 'targetimage[is]c:\windows\system32\lsass.exe && grantedaccess[is any]0x1f1fff;0x1f3fff'
 
 - reason: "Windows has the code that saves memory in dbgcore.dll."
   event: ProcessAccess
@@ -49,4 +59,6 @@
     - 'targetobject[contains]\control\wmi\autologger\defenderauditlogger\'
     - 'targetobject[contains]hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells'
     - 'targetobject[contains]hklm\system\currentcontrolset\control\session manager\knowndlls'
+    - 'targetobject[contains]hklm\system\currentcontrolset\control\lsa\osconfig\security packages'
+    - 'targetobject[end with]\system\currentcontrolset\control\lsa\osconfig\security packages'
     - 'targetobject[end with]\services\wdfilter\start && details[is]dword (0x00000004)'

@@ -333,10 +333,15 @@ corrections:
     from: '<GrantedAccess name="technique_id=T1055,technique_name=Process Injection">0x0820</GrantedAccess>'
     to: ''
 
-  - module: "10_process_access/include_possible_dll_injection.xml"
-    reason: "Windows adds 0x1000 to both masks, and the list has what that gives"
-    from: '>0x1F0FFF;0x1F1FFF;0x143A;0x1410;0x1010;0x1F2FFF;'
-    to: '>0x1F1FFF;0x143A;0x1410;0x1010;'
+  - module: "10_process_access/include_dumphashes.xml"
+    reason: "Windows grants 0x1F3FFF where a program asks for 0x1F1FFF"
+    from: '<GrantedAccess>0x1F1FFF</GrantedAccess>'
+    to: '<GrantedAccess condition="is any">0x1F1FFF;0x1F3FFF</GrantedAccess>'
+
+  - module: "10_process_access/include_lsass_access.xml"
+    reason: "Windows grants 0x1F3FFF where a program asks for 0x1F1FFF"
+    from: '<GrantedAccess>0x1F1FFF</GrantedAccess>'
+    to: '<GrantedAccess condition="is any">0x1F1FFF;0x1F3FFF</GrantedAccess>'
 
   - module: "26_file_delete_detected/include_writable_folders.xml"
     reason: 'Sysmon writes C:\ProgramData for C:\Users\All Users'

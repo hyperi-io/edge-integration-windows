@@ -10,6 +10,7 @@ on:
       - "tls/**"
       - "ansible/**.ps1"
       - "test/**.ps1"
+      - "test/triggers.json"
       - "!test/Tls.Tests.ps1"
       - "PSScriptAnalyzerSettings.psd1"
       - ".github/workflows/windows.yml"

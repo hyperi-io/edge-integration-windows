@@ -30,9 +30,23 @@ def test_every_rule_logs_an_event(config: Path) -> None:
     assert not dead, "\n".join(dead)
 
 
+def has_what_is_granted(rule: ET.Element, part: ET.Element) -> bool:
+    """Return whether a rule's list has the mask Windows makes of a part's."""
+    asked = {field: text for field, _, text in sysmon_levels.tests_of(part)}
+    granted = sysmon_fire.as_written(asked).get("GrantedAccess", "none")
+    return any(
+        field == "GrantedAccess" and granted in text.lower().split(";")
+        for field, _, text in sysmon_levels.tests_of(rule)
+    )
+
+
 @pytest.mark.parametrize("config", CONFIGS, ids=lambda path: path.stem)
 def test_every_text_of_a_list_can_match(config: Path) -> None:
-    """One text of a list that works hides another that Sysmon never writes."""
+    """One text of a list that works hides another that Sysmon never writes.
+
+    An access mask can be there beside the one Windows makes of it, as an older
+    Windows adds less.
+    """
     root = ET.parse(config).getroot()
     dead = [
         f"{event} {sysmon_levels.tests_of(rule)}"
@@ -41,6 +55,7 @@ def test_every_text_of_a_list_can_match(config: Path) -> None:
         for part in sysmon_fire.either(listed)
         for rule in sysmon_fire.each_text(part)
         if not sysmon_fire.solve(event, rule, 1, [(1, rule)], [])[1]
+        and not has_what_is_granted(part, rule)
     ]
     assert not dead, "\n".join(dead)
 
@@ -87,7 +102,9 @@ def test_an_overlay_rule_logs_on_a_level(level: str) -> None:
         ),
         ("TargetObject", "HKLM\\SOFTWARE\\a\\", r"HKLM\SOFTWARE\a"),
         ("GrantedAccess", "0x0820", "0x820"),
-        ("GrantedAccess", "0x1F0FFF", "0x1f1fff"),
+        ("GrantedAccess", "0x1F0FFF", "0x1f3fff"),
+        ("GrantedAccess", "0x1410", "0x1410"),
+        ("GrantedAccess", "0x200", "0x2200"),
         ("GrantedAccess", "0x1010", "0x1010"),
         ("EventType", "connectpipe", "ConnectPipe"),
         ("PipeName", r"\svcctl", r"\ntsvcs"),

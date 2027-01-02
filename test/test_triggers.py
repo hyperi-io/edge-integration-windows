@@ -52,8 +52,10 @@ def sysmon_families(level: str) -> set[str]:
 def logs_all(level: str, entry: dict[str, Any]) -> bool:
     """Return whether a level logs every event of the kind an entry expects."""
     root = sysmon_build.parse(sysmon_build.reference(level))
-    event = IN_FULL.get(entry.get("expect", {}).get("id"), "")
-    return bool(event) and not sysmon_levels.blocks(root, event, "include")
+    wanted = entry.get("expect", {}).get("id")
+    ids = wanted if isinstance(wanted, list) else [wanted]
+    events = [IN_FULL[i] for i in ids if i in IN_FULL]
+    return any(not sysmon_levels.blocks(root, event, "include") for event in events)
 
 
 def entry_id(entry: dict[str, Any]) -> str:
@@ -65,13 +67,14 @@ def test_every_query_has_an_entry() -> None:
     """A query low forwards by, with neither a command nor a reason, is unproven."""
     families = {entry.get("family") for entry in ENTRIES}
     # Every row about a Sysmon rule reads through this one.
-    assert queries("low") - families == {"win-sysmon"}
+    assert queries("low") - families <= {"win-sysmon"}
 
 
 def test_every_goal_has_an_entry() -> None:
-    """So is a goal that low meets on Windows."""
+    """So is a goal that low meets on Windows, unless a command meets it at low."""
     low = {g["id"] for g in GOALS if "low" in g["on"].get("windows", {}).get("by", ())}
-    assert low - {entry.get("goal") for entry in ENTRIES} == set()
+    run = {row.get("goal") for row in TRIGGERS["rows"] if "low" in row["levels"]}
+    assert low - run - {entry.get("goal") for entry in TRIGGERS["untested"]} == set()
 
 
 @pytest.mark.parametrize("entry", ENTRIES, ids=entry_id)

@@ -69,7 +69,7 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.yaml`, `sysmon/attack.csv`, `sysmon/overlays.yaml`, `sysmon/narrowed.yaml`, `sysmon/sources.yaml` | What the configs are built from, which module each level and overlay takes, what a level leaves out, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
 | `test/sysmon_fire.py`, `test/Invoke-SysmonRule.ps1`, `test/Fire.cs` | Cause the event each Sysmon rule is for, on a Windows runner |
-| `test/triggers.json`, `test/Triggers.Tests.ps1` | A real command for each goal and event query, and the rule or query it should reach |
+| `test/triggers.json`, `test/Triggers.Tests.ps1` | A real command, or why there is none, for each goal and event query of `low`, and the rule or query it should reach |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
 | `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from the hyperi-agent release or commit that `shared/pin.json` names. Never edit them here |

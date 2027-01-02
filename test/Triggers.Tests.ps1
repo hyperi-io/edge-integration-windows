@@ -94,8 +94,8 @@ Describe 'level <Level>' -ForEach $Levels {
             if (-not (Get-Met $need)) { continue }
             $from = Get-Date
             $said = Invoke-Text $row.do
-            # The time a log takes to write an event, so the next row's window doesn't take it.
-            Start-Sleep -Milliseconds 700
+            # The time a log takes to write an event, as one with no mark of its own counts only before the undo.
+            Start-Sleep -Milliseconds $(if (@($row.expect.has) -like '*{mark}*') { 700 } else { 3000 })
             $to = Get-Date
             if ($row.PSObject.Properties['undo']) { $said += "`nundo: " + (Invoke-Text $row.undo) }
             Write-Information -InformationAction Continue "RAN $([int]((Get-Date) - $from).TotalMilliseconds) ms: $($row.do)"
@@ -116,7 +116,7 @@ Describe 'level <Level>' -ForEach $Levels {
         # An event with the row's own mark is its, however late Sysmon wrote it.
         $marked = @($Row.expect.has) -like '*{mark}*'
         $source = if ($Row.family -like 'win-*') { $Row.family } else { 'sysmon' }
-        $near = @($script:Logged[$source] | Where-Object { $_.Id -in $Row.expect.id -and $_.Time -ge $ran.From.AddMilliseconds(-50) -and ($marked -or $_.Time -le $ran.To.AddSeconds(3)) })
+        $near = @($script:Logged[$source] | Where-Object { $_.Id -in $Row.expect.id -and $_.Time -ge $ran.From.AddMilliseconds(-50) -and ($marked -or $_.Time -le $ran.To) })
         $found = @($near | Where-Object { $text = [Net.WebUtility]::HtmlDecode($_.Text); -not ($has | Where-Object { $text.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -lt 0 }) })
         if ($source -eq 'sysmon') {
             $rules = @($found | ForEach-Object { [regex]::Match($_.Text, "Name='RuleName'>([^<]*)<").Groups[1].Value } | Sort-Object -Unique)
