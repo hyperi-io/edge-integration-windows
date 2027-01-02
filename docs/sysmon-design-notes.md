@@ -49,6 +49,22 @@ With labels on, a rule's name has its ATT&CK technique, as sysmon-modular's do: 
 
 Each of those names ends in `rule=` and the module's file, bar the AI agent hook rules that sysmon-modular names itself. With labels off, the installer takes the technique out and leaves that. `test/sysmon_rule_names.txt` lists them, and a test fails when one goes or a new one isn't there.
 
+## Names as Sysmon writes them
+
+Sysmon writes the name of what Windows opened, and a rule on any other spelling never logs:
+
+| Written in a rule | What Sysmon writes |
+|---|---|
+| `HKLM\SOFTWARE\Classes\...` | `HKCR\...`, or `HKU\<SID>_Classes\...` for one person's |
+| `C:\Users\All Users\...` | `C:\ProgramData\...` |
+| A key with a backslash at its end | The key without it |
+| The pipe `\svcctl` or `\samr` | `\ntsvcs` or `\lsass`, the pipe it is another name of |
+| `0x0820` as an access mask | `0x820`, and a mask with `0x400` has `0x1000` as well |
+
+`as_written` in `test/sysmon_fire.py` has the whole list. `test_every_rule_logs_an_event` works out an event for each rule and fails on a rule that none can match.
+
+The `sysmon-rules` workflow then causes those events on Windows Server 2022 and 2025 and Windows 11 on ARM64, and fails where a rule stays silent. A small program of ours does one harmless thing at a time under the name each rule looks for. `test/sysmon_unfired.yaml` lists the rules nobody can set off there, each with its reason, such as a write to a key only Defender may change.
+
 ## Image loads are matched by path
 
 Image load rules (event 7) test a file's path, never the name stored inside it (`OriginalFileName`). One `OriginalFileName` test makes Sysmon check the signature of the files Windows loads, whatever their name. On fresh GitHub runners that was 48 files on Windows Server 2022 and 24 on 2025. With path tests alone it was none.

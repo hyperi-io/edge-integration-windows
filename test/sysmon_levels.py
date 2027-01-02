@@ -6,6 +6,7 @@ module can hold them.
 
 import copy
 import itertools
+import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping, Sequence
 
@@ -24,6 +25,42 @@ def tests_of(item: ET.Element) -> list[Test]:
     """Return the conditions of a rule."""
     parts = items(item) if item.tag == "Rule" else [item]
     return [(p.tag, p.get("condition", "is"), p.text or "") for p in parts]
+
+
+def condition_matches(condition: str, value: str, path: str) -> bool:
+    """Return whether a Sysmon filter condition matches a path, case-insensitively."""
+    value, path = value.lower(), path.lower()
+    parts = [part for part in value.split(";") if part]
+    if "<" in path and "\\" in path:
+        # LOLBAS writes a variable folder as <version>, <username> and the like.
+        pattern = r"[^\\]*".join(
+            re.escape(piece) for piece in re.split(r"<[^>]*>", path)
+        )
+        if condition == "is" or (condition == "image" and "\\" in value):
+            return re.fullmatch(pattern, value) is not None
+        if condition == "begin with":
+            fixed = path.split("<", 1)[0]
+            return fixed.startswith(value) or value.startswith(fixed)
+        if condition == "is any":
+            return any(re.fullmatch(pattern, part) for part in parts)
+    checks = {
+        "is": lambda: path == value,
+        "is not": lambda: path != value,
+        "is any": lambda: path in parts,
+        "image": lambda: path == value or path.rsplit("\\", 1)[-1] == value,
+        "begin with": lambda: path.startswith(value),
+        "not begin with": lambda: not path.startswith(value),
+        "end with": lambda: path.endswith(value),
+        "not end with": lambda: not path.endswith(value),
+        "contains": lambda: value in path,
+        "contains any": lambda: any(part in path for part in parts),
+        "contains all": lambda: all(part in path for part in parts),
+        "excludes": lambda: value not in path,
+        # Sysmon does the reverse of what Microsoft's page says for these two.
+        "excludes any": lambda: not any(part in path for part in parts),
+        "excludes all": lambda: not all(part in path for part in parts),
+    }
+    return checks[condition]()
 
 
 def name_of(item: ET.Element) -> str:

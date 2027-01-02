@@ -32,6 +32,42 @@ left_out:
     rules:
       - 'targetobject[begin with]hklm\sam\'
 
+  # A 32-bit program's change is logged under the plain key, which has a rule.
+  - module: "12_13_14_registry_event/include_image_file_exec_options.xml"
+    levels: ["low", "medium", "high"]
+    rules:
+      - 'targetobject[begin with]hklm\software\wow6432node\microsoft\windows nt\currentversion\image file execution options'
+
+  # Sysmon writes the path of a library, never a URL.
+  - module: "7_image_load/include_suspicious_location.xml"
+    levels: ["high"]
+    rules:
+      - "imageloaded[begin with]file:"
+
+  # Sysmon writes the account database's own key, never this link to it.
+  - module: "12_13_14_registry_event/include_sensitive_hive_registry_changes.xml"
+    levels: ["low", "medium", "high"]
+    rules:
+      - 'targetobject[begin with]hklm\security\sam\'
+
+  # Sysmon writes C:\ProgramData for C:\Users\All Users, and has each of these
+  # folders there.
+  - module: "26_file_delete_detected/include_writable_folders.xml"
+    levels: ["low", "medium", "high"]
+    rules:
+      - 'targetfilename[begin with]c:\users\all users\intel && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\mozilla && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\chocolatey\logs && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\devicesync && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\playready && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\user account pictures && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\crypto\dss\machinekeys && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\crypto\rsa\machinekeys && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\netframework\breadcrumbstore && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\office\heartbeat && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\windows\wer\reportqueue && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+      - 'targetfilename[begin with]c:\users\all users\microsoft\windows\wer\temp && targetfilename[contains any].com;.bat;.exe;.reg;.ps1;.vbs;.vba;.lnk;.doc;.xls;.hta;.bin;.7z;.dll;.xla;.cmd;.sh;.lnk;.pptm;.scr;.msi;.sct'
+
   # Each matches a plain file, which Sysmon hashes as if it were a stream. Event 11
   # logs the scripts among them, .jse in drop folders alone.
   - module: "15_file_create_stream_hash/include_nextron_streams.xml"

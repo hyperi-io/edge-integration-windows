@@ -68,6 +68,8 @@ The Windows half of HyperI's endpoint audit for EdgeStream Hub: Sysmon configs a
 | `sysmon/hyperi-sysmon-*.xml`, `sysmon/overlays/`, `*/hyperi-profiles.json` | Generated. Never edit them by hand |
 | `sysmon/modules/`, `sysmon/selection.csv`, `sysmon/ledger.csv`, `sysmon/corrections.yaml`, `sysmon/attack.csv`, `sysmon/overlays.yaml`, `sysmon/narrowed.yaml`, `sysmon/sources.yaml` | What the configs are built from, which module each level and overlay takes, what a level leaves out, the decision on each Nextron and ACSC rule, the changes to sysmon-modular rules, the ATT&CK technique of each rule whose module gives none, and the pins |
 | `test/sysmon_build.py` | Renders the configs with the pinned sysmon-modular merge tool |
+| `test/sysmon_fire.py`, `test/Invoke-SysmonRule.ps1`, `test/Fire.cs` | Cause the event each Sysmon rule is for, on a Windows runner |
+| `test/triggers.json`, `test/Triggers.Tests.ps1` | A real command for each goal and event query, and the rule or query it should reach |
 | `wef/` | Event selections, the audit policy CSV, and the collector, GPO, Linux collector identity, check and window scripts |
 | `tls/` | The TLS check, one script that reads, compares and reports, and its installer |
 | `shared/` | Event rules, MITRE ATT&CK's techniques and the TLS profiles, copied from the hyperi-agent release or commit that `shared/pin.json` names. Never edit them here |
@@ -96,7 +98,7 @@ An event query and its technique label are in hyperi-agent's `rules/`. Take its 
 
 The PowerShell side runs in CI: PSScriptAnalyzer and Pester, which install Sysmon, fire detections and read the events back. A public repo runs them on GitHub's windows-2025, windows-2022 and windows-11-arm. The WEF tests don't run on ARM64. A private one uses the `windows-x64` runner in the `HYPERCI_RUNNERS` variable. The Pester tests tagged `Desktop` need a 1080-high desktop session, so an ssh run on a lab VM excludes that tag.
 
-The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `shared/compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
+A change to `sysmon/` also starts `sysmon-rules.yml`, which causes an event for every rule of every level. The PowerShell tests run when `sysmon/`, `wef/`, `tls/` or one of their scripts in `test/` changes. `test/Tls.Tests.ps1` runs from its own workflow when it, `tls/` or `shared/compliance/` changes: every shared case but those for a site's own checks, the installer, and the booked task on a real host. A dispatched run (`gh workflow run windows.yml --ref <branch>`) also runs the bench and photographs the setup window.
 
 A change to `ansible/` or a script it runs starts `ansible.yml`, which installs, installs again and removes with the hosts' role on Windows Server 2022 and 2025. `domain.yml` makes a domain of Windows VMs, does the same with every role, checks that events reach a Windows collector and dfe-receiver, and takes everything off again. It runs each night and when dispatched, never on a pull request, as a VM under nested KVM sometimes freezes. Dispatch it on your branch after a change to the collector's or the group policies' role.
 
@@ -108,6 +110,7 @@ The screens in `docs/images/manual/` come from `test/Save-WefManualScreens.ps1`,
 |---|---|---|
 | Add a Sysmon exclusion on an image name, `contains`, a parent or a command line | Anchor the image with `is` or `begin with` under an administrator-only folder | Malware picks its own names and folders, and the LOLBAS test fails anything else |
 | Put a catch-all include anywhere but `CATCH_ALL` | Let it merge last | Sysmon names an event after the first rule that matches. A catch-all merged earlier hides the ATT&CK label of each narrower rule after it |
+| Write a registry rule on `HKLM\SOFTWARE\Classes` | Write `HKCR` and `_Classes` | Sysmon never writes the long name, so [the rule never logs](docs/sysmon-design-notes.md#names-as-sysmon-writes-them) |
 | Rename a Sysmon module file | Keep the name | It is in the rule's name and sites search on it |
 | Edit a file in `wef/` that `test/wef_build.py` writes | Change its rule in hyperi-agent, then take that commit | The next build would undo it |
 | Take a new query and stop there | Check `wef/hyperi-windows-audit-policy.csv` turns on the subcategory `shared/rules/windows-audit.json` gives each Security event it selects | Windows never writes an audited event our policy leaves off |

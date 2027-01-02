@@ -59,7 +59,7 @@ module,match,technique_id
 11_file_create/include_visual_basic_scripts.xml,,T1059.005
 11_file_create/include_writable_folders.xml,,
 12_13_14_registry_event/include_acsc_autoruns.xml,windows x64\drivers,T1547
-12_13_14_registry_event/include_acsc_autoruns.xml,classes\clsid\,T1546.015
+12_13_14_registry_event/include_acsc_autoruns.xml,\clsid\,T1546.015
 12_13_14_registry_event/include_acsc_autoruns.xml,scrnsave.exe,T1546.002
 12_13_14_registry_event/include_acsc_autoruns.xml,winlogon\gpextensions,T1547
 12_13_14_registry_event/include_acsc_autoruns.xml,currentversion\winlogon\,T1547.004
@@ -131,7 +131,7 @@ module,match,technique_id
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,]\command\,T1546.001
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\ddeexec\,T1546.001
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,exefile,T1546.001
-12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,]classes\,T1546.015
+12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,]hkcr\,T1546.015
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,contextmenuhandlers\,T1546.015
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,server32\(default),T1546.015
 12_13_14_registry_event/include_nextron_persistence_and_tampering.xml,\scriptleturl\,T1546.015

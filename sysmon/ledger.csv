@@ -819,7 +819,7 @@ nextron,FileCreate,exclude,Image,is,c:\windows\system32\mobsync.exe,drop,"No exc
 nextron,FileCreate,exclude,Image,is,c:\windows\system32\wudfhost.exe,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreate,exclude,TargetFilename,begin with,c:\$windows.~bt\sources\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
 nextron,FileCreate,exclude,TargetFilename,begin with,c:\windows\installer\,drop,"No exclusion is merged without a measured noise figure from the bench and a pass through the attacker-control check (not by name, user-writable path, command line, parent, pipe name or LOLBAS binary)"
-nextron,FileCreate,include,Image,begin with,\device\harddiskvolumeshadowcopy,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
+nextron,FileCreate,include,Image,begin with,\device\harddiskvolumeshadowcopy,drop,"Can never match: a program in a shadow copy only runs through a link, whose path Sysmon writes here"
 nextron,FileCreate,include,TargetFilename,begin with,c:\program files\powershell\7\,keep,Kept in 11_file_create/include_nextron_dumps_scripts_tools.xml
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\apppatch\custom,drop,Covered: a broader include already in the base config matches it
 nextron,FileCreate,include,TargetFilename,begin with,c:\windows\system32\spool\drivers\x64,drop,Covered: a broader include already in the base config matches it

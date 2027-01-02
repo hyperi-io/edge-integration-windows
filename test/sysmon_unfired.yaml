@@ -1,0 +1,52 @@
+# The Sysmon rules sysmon_fire.py can't set off on a test host, written as
+# sysmon/attack.csv matches them. A row with a machine is for that one alone.
+
+- reason: "Windows gives no program this much access to a process it protects."
+  event: ProcessAccess
+  rules:
+    - 'targetimage[is]c:\windows\system32\csrss.exe && grantedaccess[is]0x1f1fff'
+    - 'targetimage[is]c:\windows\system32\services.exe && grantedaccess[is]0x1f1fff'
+    - 'targetimage[is]c:\windows\system32\wininit.exe && grantedaccess[is]0x1f1fff'
+
+- reason: "Windows has the code that saves memory in dbgcore.dll."
+  event: ProcessAccess
+  machine: amd64
+  rules:
+    - "calltrace[contains]dbghelp.dll"
+
+- reason: "Needs the code of Office, .NET 2 or another PowerShell host in the call."
+  event: ProcessAccess
+  rules:
+    - 'calltrace[contains]:\windows\microsoft.net\framework64\v2. && calltrace[contains]unknown && sourceimage[contains]winword.exe'
+    - 'sourceimage[contains all]c:\program files;\microsoft office\root\office && calltrace[contains]\microsoft shared\vba'
+    - 'calltrace[contains]system.management.automation.ni.dll && sourceimage[is not]c:\windows\system32\windowspowershell\v1.0\powershell.exe'
+
+- reason: "Needs a system call that goes round ntdll.dll."
+  event: ProcessAccess
+  rules:
+    - 'calltrace[not begin with]c:\windows\system32\ntdll.dll && calltrace[not begin with]c:\windows\system32\win32u.dll && calltrace[not begin with]c:\windows\system32\wow64win.dll'
+
+- reason: "Windows made this pipe before Sysmon started, which logs it from the next restart."
+  event: PipeEvent
+  rules:
+    - 'pipename[begin with]\atsvc'
+
+- reason: "Needs a program of Windows' own, by its full path, to start ours."
+  event: ProcessCreate
+  rules:
+    - 'parentcommandline[contains]-embedding && parentimage[is]c:\windows\system32\mmc.exe'
+    - 'parentimage[is]c:\windows\explorer.exe'
+
+- reason: "Windows lets neither an administrator nor its own account write here."
+  event: RegistryEvent
+  rules:
+    - 'targetobject[begin with]hklm\software\microsoft\windows defender\exclusions'
+    - 'targetobject[begin with]hklm\system\currentcontrolset\services\wdboot && details[contains]dword (0x00000004)'
+    - 'targetobject[begin with]hklm\system\currentcontrolset\services\wdnisdrv && details[contains]dword (0x00000004)'
+    - 'targetobject[begin with]hklm\system\currentcontrolset\services\wdnissvc && details[contains]dword (0x00000004)'
+    - 'targetobject[begin with]hklm\system\currentcontrolset\services\windefend && details[contains]dword (0x00000004)'
+    - 'targetobject[contains]\control\wmi\autologger\defenderapilogger\'
+    - 'targetobject[contains]\control\wmi\autologger\defenderauditlogger\'
+    - 'targetobject[contains]hklm\software\microsoft\windows nt\currentversion\winlogon\alternateshells\availableshells'
+    - 'targetobject[contains]hklm\system\currentcontrolset\control\session manager\knowndlls'
+    - 'targetobject[end with]\services\wdfilter\start && details[is]dword (0x00000004)'

@@ -66,6 +66,7 @@ FIRST = frozenset(
         "10_process_access/include_nextron_access_patterns.xml",
         "11_file_create/include_hyperi_start_files.xml",
         "11_file_create/include_hyperi_tls_check.xml",
+        "11_file_create/include_security_configuration_changes.xml",
         "11_file_create/include_startup_items.xml",
         "12_13_14_registry_event/include_bypass_uac.xml",
         "12_13_14_registry_event/include_eventlog_service_registry_changes.xml",
@@ -78,6 +79,7 @@ FIRST = frozenset(
         "12_13_14_registry_event/include_windows_store_tampering.xml",
         "1_process_creation/include_hyperi_exact_techniques.xml",
         "1_process_creation/include_hyperi_remote_tools.xml",
+        "1_process_creation/include_hyperi_system_lookalikes.xml",
         "1_process_creation/include_registry_hive_dump.xml",
         "26_file_delete_detected/include_hyperi_tls_check.xml",
     }

@@ -41,10 +41,10 @@ jobs:
           ty check .
       - name: Sysmon configs current, each level holding the one below
         working-directory: test
-        run: uv run --locked --group lint pytest test_sysmon.py test_sysmon_levels.py --tb=short
+        run: uv run --locked --group lint pytest test_sysmon.py test_sysmon_levels.py test_sysmon_fire.py --tb=short
       - name: Event selections and audit policy well-formed, no binary tracked
         working-directory: test
-        run: uv run --locked --group lint pytest test_wef.py test_repo.py test_arrived.py test_windows_vm.py --tb=short
+        run: uv run --locked --group lint pytest test_wef.py test_triggers.py test_repo.py test_arrived.py test_windows_vm.py --tb=short
       - name: Ansible settings and each host's profiles, on the oldest and newest ansible-core
         working-directory: test
         run: uv run --locked --group lint pytest test_ansible.py --tb=short
