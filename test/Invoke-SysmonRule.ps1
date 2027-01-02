@@ -81,13 +81,13 @@ function Get-Place {
 
 function Get-Action {
     # What our program does for an event, and the folder it needs.
-    param([string]$Event, $Fields)
+    param([string]$Kind, $Fields)
     if ($Fields.PSObject.Properties['TargetFilename']) {
         $file, $stream = $Fields.TargetFilename.Substring(2) -split ':', 2
         $file = $Fields.TargetFilename.Substring(0, 2) + $file
         $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
     }
-    switch ($Event) {
+    switch ($Kind) {
         'FileCreate' { "file`t$file" }
         'FileDeleteDetected' { "file`t$file" }
         'FileExecutableDetected' { "program`t$file`t$Stub" }
@@ -122,7 +122,7 @@ function Invoke-Event {
         }
         'WmiEvent' {
             $filter = @{ Name = 'hyperi'; EventNamespace = 'root\cimv2'; QueryLanguage = 'WQL'; Query = "SELECT * FROM __InstanceCreationEvent WITHIN 9999 WHERE TargetInstance ISA 'Win32_NTDomain'" }
-            Set-WmiInstance -Namespace root\subscription -Class __EventFilter -Arguments $filter | Remove-WmiObject
+            New-CimInstance -Namespace root/subscription -ClassName __EventFilter -Property $filter | Remove-CimInstance
             return 0
         }
         { $_ -in 'CreateRemoteThread', 'ProcessAccess' } {
