@@ -121,6 +121,7 @@ Get-WinEvent -LogName Microsoft-Windows-Forwarding/Operational -MaxEvents 10 | F
 - Event 102: it couldn't create the subscription and tries again by itself. With error 15001 Windows can't read the query: run `Install-HyperiWecServer.ps1` from the newest release with the same settings as before. With error 5004 it can read none of the subscription's logs. Ours each read one that every host has on a Windows collector.
 - Event 103: it left the subscription.
 - Event 105: it couldn't reach the subscription manager. The message gives the address and an error code. Code 5 (access denied) usually means the subscription doesn't allow the host's group. With 2150859263 a Server 2025 collector takes nothing from the host, because the host couldn't make one of its subscriptions. Event 102 names that one. Turn it off on the collector with `wecutil ss <subscription> /e:false`, and the others start again by themselves. That stops it for every host, so put it right and turn it on again with `/e:true`.
+  - A domain controller can log a 105 with code 1311 at each start, before it can sign itself in. An event 100 or 104 after it means it has reached a collector since.
 - Event 107: it has no certificate from the CA that `IssuerCA` names and doesn't use that address.
 - No events at all: the GPO probably hasn't applied to the host. `gpresult /r /scope computer` shows whether both GPOs applied.
 
