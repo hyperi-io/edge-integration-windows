@@ -232,6 +232,24 @@ def test_missed(
     assert [line.partition(":")[0] for line in lines] == said
 
 
+@pytest.mark.parametrize(
+    ("event", "ours"),
+    [
+        ({"Image": r"\\localhost\C$\Hyperi-Fire\stub.exe"}, True),
+        ({"Image": r"C:\Windows\A.exe"}, True),
+        ({"Image": r"C:\Windows\b.exe"}, False),
+        ({"Image": r"C:\b\stub.exe"}, False),
+        ({"SourceImage": r"C:\b.exe", "Image": r"C:\windows\a.exe"}, False),
+        ({"Name": "hyperi"}, True),
+        ({"Name": "b"}, False),
+        ({}, False),
+    ],
+)
+def test_made_by(event: dict[str, str], *, ours: bool) -> None:
+    """An event is ours by its program, or by the name of the WMI object it made."""
+    assert sysmon_fire.made_by(event, {r"c:\windows\a.exe"}) is ours
+
+
 def test_taken() -> None:
     """An event is under its rule's number, and one with no number is left out."""
     event = (

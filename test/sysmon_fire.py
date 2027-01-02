@@ -30,6 +30,8 @@ type Numbered = Sequence[tuple[int, ET.Element]]
 FOLDER = "C:\\hyperi-fire"
 STUB = f"{FOLDER}\\stub.exe"
 MARK = "hyperi-mark-"
+# As Invoke-SysmonRule.ps1 names its WMI filter.
+WMI_NAME = "hyperi"
 # Stands for the account the test runs as, whose own id a config can't have.
 SOMEBODY = "S-1-5-21-0"
 MAX_TRIES = 3000
@@ -312,7 +314,7 @@ def defaults(event: str, number: int) -> Fields:
             "EventType": "SetValue",
             "Details": "hyperi",
         },
-        "WmiEvent": {"Operation": "Created"},
+        "WmiEvent": {"Operation": "Created", "Name": WMI_NAME},
     }
     return {"User": "hyperi\\tester", "Image": STUB} | extra.get(event, {})
 
@@ -492,12 +494,13 @@ def taken(text: str) -> dict[int, list[Fields]]:
 def made_by(event: Mapping[str, str], programs: Container[str]) -> bool:
     """Return whether one of our programs caused an event.
 
-    Some of ours start from a link or a share, which shows in their path. An event
-    with no program is from a service that did what we asked.
+    Some of ours start from a link or a share, which shows in their path. A WMI
+    event names no program, so the name of what it made tells.
     """
     program = (event.get("SourceImage") or event.get("Image", "")).lower()
-    ours = program.endswith("\\stub.exe") or "\\hyperi-fire\\" in program
-    return not program or ours or program in programs
+    if not program:
+        return event.get("Name") == WMI_NAME
+    return "\\hyperi-fire\\" in program or program in programs
 
 
 def missed(

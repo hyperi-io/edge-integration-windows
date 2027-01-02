@@ -502,11 +502,12 @@ function Switch-Sysmon {
         try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-u' }
         # A failure that still removed the service goes on to the install, as the host has no Sysmon by then.
         catch {
-            $failure = $_
+            $problem = $_.Exception.Message
             if (Get-Service -Name ([IO.Path]::GetFileNameWithoutExtension($Installed)) -ErrorAction SilentlyContinue) {
-                # It can still run, and without its rules.
-                try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-c', $Config } catch { Write-Verbose "No rules put back: $_" }
-                throw $failure
+                # It can still run, and without its rules. An older one rejects a config written for a newer schema.
+                try { Invoke-Sysmon -Path $previous -Arguments '-accepteula', '-c', $Config }
+                catch { $problem += "`nThe old Sysmon has no rules until an install works, as it didn't take this config.`n$($_.Exception.Message)" }
+                throw $problem
             }
         }
         # A PowerShell session that has read Sysmon's events keeps the file from being written, but not from being moved.

@@ -1248,6 +1248,7 @@ def start_type(service: str, details: str) -> dict[str, str]:
             )
         ),
         ("RegistryEvent", registry(rf"{CENTER}\AntiVirusOverride"), "T1685"),
+        ("RegistryEvent", registry(rf"{CENTER}\AntiSpywareOverride"), "T1685"),
         ("RegistryEvent", registry(rf"{CENTER}\AllAlertsDisabled"), "T1685"),
         ("RegistryEvent", registry(rf"{CENTER}\Svc\a"), levels(None, None, "T1685")),
         ("RegistryEvent", registry(r"HKCR\PROTOCOLS\Handler\a\CLSID"), "T1546.015"),
