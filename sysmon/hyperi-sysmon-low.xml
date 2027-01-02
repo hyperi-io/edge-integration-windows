@@ -1011,10 +1011,6 @@
           <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
           <TargetFilename condition="end with" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location,rule=include_hyperi_system_programs">.dll</TargetFilename>
         </Rule>
-        <Rule groupRelation="and">
-          <TargetFilename condition="contains any">C:\Windows\System32\;C:\Windows\SysWOW64\</TargetFilename>
-          <TargetFilename condition="end with" name="technique_id=T1036.005,technique_name=Match Legitimate Resource Name or Location,rule=include_hyperi_system_programs">.sys</TargetFilename>
-        </Rule>
         <TargetFilename condition="begin with">C:\Windows\Temp\</TargetFilename>
         <TargetFilename condition="begin with">C:\Program\</TargetFilename>
         <TargetFilename condition="begin with">C:\Temp\</TargetFilename>

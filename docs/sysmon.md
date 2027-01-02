@@ -134,7 +134,7 @@ Every level logs remote threads bar its exclusions, and medium does the same for
 | File deleted (26) | off | include rules | more include rules |
 | Executable written (29) | off | include rules | more include rules |
 
-Every level logs a program or library copied into System32 or SysWOW64. Sysmon logs nothing where one is moved there from the same drive, renamed, hard-linked or changed in place.
+Every level logs a program or library copied into System32 or SysWOW64, bar what it excludes. Sysmon logs nothing where one is moved there from the same drive, renamed, hard-linked or changed in place.
 
 Low has events 26 and 29 off because they cost the most CPU: Sysmon hashes each file. What the `web` and `database` overlays log as an executable written is a file create (11) there, and only of a name that ends in `.exe`.
 
