@@ -915,7 +915,8 @@ Describe 'Set-HyperiFileAudit' {
             $deadline = (Get-Date).AddSeconds(60)
             do {
                 Start-Sleep -Milliseconds 500
-                $seen = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = $since } -ErrorAction SilentlyContinue | Where-Object { $_.ToXml() -match 'etc\\hosts<.*cmd\.exe<' })
+                # Windows puts a line between two rights in one event.
+                $seen = @(Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4663; StartTime = $since } -ErrorAction SilentlyContinue | Where-Object { $_.ToXml() -match '(?s)etc\\hosts<.*cmd\.exe<' })
             } until ($seen -or (Get-Date) -gt $deadline)
             $seen | Should -Not -BeNullOrEmpty
             & $script:AuditScript -Uninstall | Out-Null
