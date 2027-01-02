@@ -250,7 +250,7 @@
           }
           & cmd.exe /c type $file | Out-Null
           # WriteData, AppendData and Delete.
-          if (-not @((Get-Acl -LiteralPath C:\Windows\System32\drivers\etc\hosts -Audit).Audit | Where-Object { [int]$_.FileSystemRights -eq 0x10006 }).Count) { throw 'The hosts file has no audit entry for writes' }
+          if (-not @((Get-Acl -LiteralPath C:\Windows\System32\drivers\etc\hosts -Audit).Audit | Where-Object { [int]$_.FileSystemRights -eq 0x10006 -and $_.AuditFlags -eq 'Success' -and $_.IdentityReference -eq 'Everyone' }).Count) { throw 'The hosts file has no audit entry for writes' }
 
 - name: Copy the collector's part of the test
   hosts: windows_collectors

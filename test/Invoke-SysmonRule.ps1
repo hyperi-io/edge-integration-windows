@@ -127,7 +127,7 @@ function Invoke-Event {
         }
         { $_ -in 'CreateRemoteThread', 'ProcessAccess' } {
             $ours = $f.TargetImage -notmatch $Protected
-            $target = if ($ours) { [Fire]::Start($f.TargetImage, 'stub.exe', "sleep`t10000", 0) } else { $real[[IO.Path]::GetFileNameWithoutExtension($f.TargetImage)] }
+            $target = if ($ours) { [Fire]::Start($f.TargetImage, 'stub.exe', "sleep`t$Patience", 0) } else { $real[[IO.Path]::GetFileNameWithoutExtension($f.TargetImage)] }
             $action = if ($Row.Event -eq 'CreateRemoteThread') { "break`t$target" } elseif ($f.CallTrace -match '^(dbghelp|dbgcore)') { "dump`t$target`t$Fire\child.dmp" } else { "open`t$target`t$($f.GrantedAccess)" }
             return [Fire]::Start($Row.Image, 'stub.exe', $action, $Patience)
         }

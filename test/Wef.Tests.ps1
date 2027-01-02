@@ -429,7 +429,9 @@ Describe 'Test-HyperiWefSetup' {
         $started, $last = foreach ($ago in $Hours, $Logged) { if ($ago -is [int]) { (Get-Date).AddHours(-$ago) } else { , $ago } }
         Set-Item -Path 'function:Get-WinEvent' -Value {
             $asked = $args[[array]::IndexOf($args, '-FilterHashtable') + 1]
-            if (-not $last -or $asked.LogName -ne 'Microsoft-Windows-Windows Defender/Operational') { return }
+            if ($asked.LogName -ne 'Microsoft-Windows-Windows Defender/Operational') { return }
+            # What Windows says of an empty log.
+            if (-not $last) { throw (New-Object Management.Automation.ErrorRecord((New-Object Exception 'None'), 'NoMatchingEventsFound', 'ObjectNotFound', $null)) }
             if ($last -is [string]) { throw $last }
             [pscustomobject]@{ TimeCreated = $last }
         }.GetNewClosure()
@@ -457,22 +459,25 @@ Describe 'What the Ansible roles run each script with' {
         @{ How = 'is killed'; Seconds = 300; Wrote = 'begin 300', 'begin 0', 'end 0' }
     ) {
         $role = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        $null = New-Item -ItemType Directory -Path "$role\wef"
+        $null = New-Item -ItemType Directory -Path "$role\wef", "$role\tls"
         $log = "$role.txt"
         $script = "$role\wef\Slow.ps1"
         Set-Content -LiteralPath $script -Value 'param([int]$Seconds, [string]$Log) Add-Content $Log "begin $Seconds"; Start-Sleep -Seconds $Seconds; Add-Content $Log "end $Seconds"'
+        Copy-Item -LiteralPath $script -Destination "$role\tls"
         $run = Join-Path (Split-Path -Parent $PSScriptRoot) 'ansible\files\run.ps1'
         $text = "`$Ansible = [pscustomobject]@{ CheckMode = `$false; Changed = `$false; Result = `$null }; & '$run' -Path '$script' -Settings @{ Seconds = $Seconds; Log = '$log' }"
         $first = Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text)))" -PassThru -WindowStyle Hidden
         try {
             $deadline = (Get-Date).AddMinutes(1)
-            while (-not (Test-Path -LiteralPath $log) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+            while (-not (Get-Content -LiteralPath $log -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+            Get-Content -LiteralPath $log | Should -Be $Wrote[0] -Because 'the first one is running'
             $Ansible = [pscustomobject]@{ CheckMode = $false; Changed = $false; Result = $null }
             if ($How -eq 'is killed') { $first | Stop-Process -Force }
-            & $run -Path $script -Settings @{ Seconds = 0; Log = $log }
+            # Another of the role's scripts, as they share one lock.
+            & $run -Path "$role\tls\Slow.ps1" -Settings @{ Seconds = 0; Log = $log }
             $Ansible.Changed | Should -BeFalse
             Get-Content -LiteralPath $log | Should -Be $Wrote
-            (Get-ChildItem -LiteralPath $role).Name | Should -Be 'wef' -Because 'its lock goes with it'
+            (Get-ChildItem -LiteralPath $role).Name | Should -Be 'tls', 'wef' -Because 'its lock goes with it'
         }
         finally { $first | Where-Object { -not $_.HasExited } | Stop-Process -Force }
     }
@@ -941,7 +946,7 @@ Describe 'Set-HyperiFileAudit' {
                 New-Item -ItemType File -Path $file -Value '# a' | Out-Null
                 $file
             })
-        $seconds = "$hosts.hyperi", "$keys.hyperi"
+        $seconds = "$hosts.hyperi", "$keys.hyperi", "$($files[2]).hyperi"
         try {
             # A site's entry with one of the three rights, on a file that one is enough for to look audited.
             $part = $files[-1]
@@ -951,11 +956,12 @@ Describe 'Set-HyperiFileAudit' {
             $did = @{}
             New-Item -ItemType HardLink -Path $seconds[0] -Target $hosts | Out-Null
             New-Item -ItemType HardLink -Path $seconds[1] -Target $keys | Out-Null
+            New-Item -ItemType HardLink -Path $seconds[2] -Target $files[2] | Out-Null
             & $script:AuditScript | ForEach-Object { $did[$_.Step] = $_.Action }
-            # Windows gives its own file a second name, and anybody can make the other's folder first.
-            $did[$keys] | Should -Be 'LeftOut'
-            Remove-Item -LiteralPath $seconds[1]
-            & $script:AuditScript | Where-Object { $_.Step -eq $keys } | ForEach-Object { $did[$keys] = $_.Action }
+            # Windows gives the hosts file a second name, and nothing else gets one.
+            $did[$keys], $did[$files[2]] | Should -Be 'LeftOut', 'LeftOut'
+            Remove-Item -LiteralPath $seconds[1], $seconds[2]
+            & $script:AuditScript | Where-Object { $_.Step -in $keys, $files[2] } | ForEach-Object { $did[$_.Step] = $_.Action }
             foreach ($file in $files) {
                 $did[$file] | Should -Be 'Added' -Because $file
                 # WriteData, AppendData and Delete.

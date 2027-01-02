@@ -17,8 +17,6 @@ import collection_build
 ROOT = Path(__file__).parent.parent
 STATES = ("hyperi_windows_state", "hyperi_wec_server_state", "hyperi_wef_gpo_state")
 ABSENT = [f"{name}=absent" for name in STATES]
-# In quotes, as the host's cmd.exe would end the command at the first ampersand.
-STDIN = '"& ([scriptblock]::Create([Console]::In.ReadToEnd()))"'
 SYSMON_TASK = "Install, update or uninstall Sysmon"
 TLS_TASK = "Install, update or uninstall the TLS check"
 DOMAIN_TASKS = {
@@ -138,19 +136,33 @@ def play(hosts: Path, *arguments: str) -> set[str]:
 
 def state(given: argparse.Namespace, work: Path) -> set[str]:
     """Return what the installers can change on the host, one line each."""
-    script = (ROOT / "test" / "Get-HostState.ps1").read_text(encoding="utf-8")
-    command = [
-        *("ssh", "-i", given.key, "-p", str(given.port), "-o", "BatchMode=yes"),
+    script = ROOT / "test" / "Get-HostState.ps1"
+    host = f"{given.user}@{given.host}"
+    options = [
+        *("-i", given.key, "-o", f"Port={given.port}", "-o", "BatchMode=yes"),
         *("-o", "StrictHostKeyChecking=accept-new"),
         *("-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=8"),
         *("-o", f"UserKnownHostsFile={work}/known_hosts"),
-        f"{given.user}@{given.host}",
-        *("powershell.exe", "-NoProfile", "-Command", STDIN),
     ]
+    # PowerShell 5.1 can wait for ever on a script over 4096 bytes from ssh's stdin.
+    run_on_host(["scp", "-q", *options, str(script), f"{host}:{script.name}"])
+    shell = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass"]
+    said = run_on_host(["ssh", *options, host, *shell, "-File", script.name])
+    if not said:
+        raise SystemExit("The host's state is empty")
+    return set(said.splitlines())
+
+
+def run_on_host(command: list[str]) -> str:
+    """Return what an ssh or scp command prints.
+
+    Raises:
+        SystemExit: If it failed or took over 5 minutes.
+    """
     try:
         result = subprocess.run(
             command,
-            input=script,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             encoding="utf-8",
             errors="replace",
@@ -161,10 +173,10 @@ def state(given: argparse.Namespace, work: Path) -> set[str]:
         # Bytes here, whatever the encoding asked for.
         said = (error.stdout or b"").decode("utf-8", "replace").splitlines()
         last = said[-1] if said else "nothing"
-        raise SystemExit(f"The host's state took 5 minutes. Last: {last}") from error
-    if result.returncode or not result.stdout:
-        raise SystemExit(f"The host's state can't be read: {result.stderr}")
-    return set(result.stdout.splitlines())
+        raise SystemExit(f"{command[0]} took 5 minutes. Last: {last}") from error
+    if result.returncode:
+        raise SystemExit(f"{command[0]} exited {result.returncode}: {result.stderr}")
+    return result.stdout
 
 
 def records_kept(after: set[str]) -> bool:

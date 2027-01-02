@@ -14,7 +14,7 @@ if ($Ansible.CheckMode -and ($Stale -or -not (Test-Path -LiteralPath $Path))) {
 # A run whose connection was cut goes on by itself on the host, and this one waits for its script to end.
 $hold = $null
 $file = Join-Path (Split-Path -Path (Split-Path -Path $Path)) 'run.lock'
-$deadline = (Get-Date).AddMinutes(5)
+$waited = [Diagnostics.Stopwatch]::StartNew()
 # Another has it open, or Windows is still deleting it.
 $busy = 0x80070020, 0x80070005
 while (-not $hold -and -not $Ansible.CheckMode) {
@@ -22,7 +22,7 @@ while (-not $hold -and -not $Ansible.CheckMode) {
     catch {
         $why = $_.Exception.GetBaseException()
         if ($why.HResult -notin $busy) { throw }
-        if ((Get-Date) -gt $deadline) { throw "Another run has been changing this host for 5 minutes. Windows says of its lock: $($why.Message)" }
+        if ($waited.Elapsed.TotalMinutes -ge 5) { throw "Another run has been changing this host for 5 minutes. Windows says of its lock: $($why.Message)" }
         Start-Sleep -Seconds 1
     }
 }
