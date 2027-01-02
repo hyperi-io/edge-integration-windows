@@ -462,7 +462,7 @@ function Remove-Everything {
     # A run of it could put entries back.
     if ($task -and -not $FromTask -and $PSCmdlet.ShouldProcess("$TaskFolder\$TaskName", 'Stop task')) {
         $task.Enabled = $false
-        $running = @(foreach ($one in $task.GetInstances(0)) { Get-Process -Id $one.EnginePID -ErrorAction SilentlyContinue })
+        $running = @(foreach ($id in @($task.GetInstances(0) | ForEach-Object { $_.EnginePID }) -ne 0) { Get-Process -Id $id -ErrorAction SilentlyContinue })
         $task.Stop(0)
         $deadline = (Get-Date).AddMinutes(1)
         # Windows drops the instance a few milliseconds before its process ends.

@@ -322,7 +322,7 @@ Describe 'Test-HyperiWefSetup' {
         $forwarding.Count | Should -Be 3 -Because 'each collector has a line'
         ($forwarding | Where-Object { $_.Detail -like 'Reached a at *' }).Result | Should -Be 'Pass'
         ($forwarding | Where-Object { $_.Detail -like 'The policy names new, *' }).Result | Should -Be 'Warn'
-        ($forwarding | Where-Object { $_.Detail -eq 'event 105 for http://b' }).Result | Should -Be 'Fail'
+        ($forwarding | Where-Object { $_.Detail -like "Couldn't reach b at *event 105 for http://b" }).Result | Should -Be 'Warn' -Because 'the subscription since can be its own'
         ($two | Where-Object { $_.Check -eq 'Client certificate' }).Result | Should -Be 'Warn' -Because 'the host reached b after it'
         $certificate = $result | Where-Object { $_.Check -eq 'Client certificate' }
         $certificate.Result | Should -Be 'Warn' -Because 'the host reached b after it, and it may be about new'
@@ -338,7 +338,7 @@ Describe 'Test-HyperiWefSetup' {
         @{ What = 'a contact before the restart and a subscription since'; Log = @(104, 'http://a', 'old'), @(100, 'hyperi-wef', 5); Expected = 'Pass' }
         @{ What = 'an error since its subscription'; Log = @(100, 'hyperi-wef', 5), @(105, 'http://a', 4); Expected = 'Fail' }
         @{ What = 'an error, then a subscription'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Pass'; Said = '*after an error at*' }
-        @{ What = 'an error, then a subscription that another collector can have made'; Log = @(104, 'http://b', 7), @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Fail' }
+        @{ What = 'an error, then a subscription that another collector can have made'; Log = @(104, 'http://b', 7), @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Expected = 'Warn'; Said = "*doesn't say whose*" }
         @{ What = 'an error, then a subscription of its other address'; Log = @(105, 'http://a', 6), @(100, 'hyperi-wef', 5); Second = 'Server=http://a:5985/wsman/SubscriptionManager/WEC,Refresh=60'; Expected = 'Warn'; Said = "*doesn't say whose*" }
         @{ What = 'an error over one it could not make'; Log = @(102, 'site-dns', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss site-dns /e:false'*" }
         @{ What = 'an error over two it could not make'; Log = @(102, 'site-dns', 6), @(102, 'site-web', 5), @(105, 'http://a', 4, 'Error code is 2150859263 and'); Expected = 'Fail'; Said = "*'wecutil ss <subscription> /e:false'*" }

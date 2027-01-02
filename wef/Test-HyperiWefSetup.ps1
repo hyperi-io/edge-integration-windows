@@ -298,10 +298,10 @@ function Test-Endpoint {
             else {
                 # A host that starts before anything can sign it in, as a domain controller does, has an error first. Windows can leave out the 104 after it.
                 $mine = @(& $eventsOf $collector)
-                $elsewhere = @($contact | Where-Object { $_.Id -eq 104 -and $_.TimeCreated -gt $boot -and $mine -notcontains $_ })
-                $later = if (-not $elsewhere) { $joined | Where-Object { $_.TimeCreated -gt $failed.TimeCreated } | Select-Object -First 1 }
+                $elsewhere = @($contact | Where-Object { $_.TimeCreated -gt $boot -and $mine -notcontains $_ })
+                $later = $joined | Where-Object { $_.TimeCreated -gt $failed.TimeCreated } | Select-Object -First 1
                 if (-not $later) { New-Check 'Forwarding' Fail $failed.Message }
-                elseif ($collectors.Count -eq 1 -and $values[$collector] -eq 1) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($later.TimeCreated), after an error at $($failed.TimeCreated)" }
+                elseif ($collectors.Count -eq 1 -and $values[$collector] -eq 1 -and -not $elsewhere) { New-Check 'Forwarding' Pass "Created a subscription of $collector at $($later.TimeCreated), after an error at $($failed.TimeCreated)" }
                 else { New-Check 'Forwarding' Warn "Couldn't reach $collector at $($failed.TimeCreated). This host created a subscription at $($later.TimeCreated), and the log doesn't say whose. $($failed.Message)" }
             }
         }
