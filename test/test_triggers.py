@@ -2,6 +2,8 @@
 
 import json
 import re
+import subprocess
+import sys
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -13,6 +15,7 @@ import sysmon_levels
 
 HERE = Path(__file__).parent
 REPO = HERE.parent
+CHECKER = REPO / "shared/scripts/triggers.py"
 LEVELS = ("low", "medium", "high")
 TRIGGERS = json.loads((HERE / "triggers.json").read_text(encoding="utf-8"))
 GOALS = json.loads(
@@ -26,7 +29,13 @@ IN_FULL = {
     20: "WmiEvent",
     22: "DnsQuery",
 }
-ENTRIES = [*TRIGGERS["rows"], *TRIGGERS["untested"]]
+# Goals that low meets by an event nobody can set off on a test host.
+UNMET = {
+    "certificate-template-changed": "Needs a certificate authority.",
+    "domain-trust-changed": "Needs two domains.",
+    "remote-desktop-session": "Needs a remote desktop client that signs in.",
+    "usb-device-connected": "Needs a device plugged in.",
+}
 
 
 @cache
@@ -49,49 +58,56 @@ def sysmon_families(level: str) -> set[str]:
     return {name.rpartition("rule=")[2] for name in names if name}
 
 
-def logs_all(level: str, entry: dict[str, Any]) -> bool:
-    """Return whether a level logs every event of the kind an entry expects."""
+def logs_all(level: str, row: dict[str, Any]) -> bool:
+    """Return whether a level logs every event of the kind a row shows."""
     root = sysmon_build.parse(sysmon_build.reference(level))
-    wanted = entry.get("expect", {}).get("id")
-    ids = wanted if isinstance(wanted, list) else [wanted]
-    events = [IN_FULL[i] for i in ids if i in IN_FULL]
+    ids = re.findall(r">(\d+)</EventID>", " ".join(row["shows"]))
+    events = [IN_FULL[int(i)] for i in ids if int(i) in IN_FULL]
     return any(not sysmon_levels.blocks(root, event, "include") for event in events)
 
 
-def entry_id(entry: dict[str, Any]) -> str:
-    """Return what to call an entry in a test's name."""
-    return f"{entry.get('family')}:{entry.get('goal')}"
+def row_id(row: dict[str, Any]) -> str:
+    """Return what to call a row in a test's name."""
+    return f"{row['family']}:{row.get('goal')}"
 
 
-def test_every_query_has_an_entry() -> None:
+def test_every_query_has_a_row_or_a_reason(tmp_path: Path) -> None:
     """A query low forwards by, with neither a command nor a reason, is unproven."""
-    families = {entry.get("family") for entry in ENTRIES}
     # Every row about a Sysmon rule reads through this one.
     assert "win-sysmon" in queries("low")
-    assert queries("low") - families <= {"win-sysmon"}
+    files = {
+        "families": queries("low") - {"win-sysmon"} | sysmon_families("low"),
+        # sysmon_fire.py sets off each of them.
+        "proven": sysmon_families("low"),
+    }
+    for name, families in files.items():
+        (tmp_path / name).write_text("\n".join(sorted(families)), encoding="utf-8")
+    lists = [f"--{name}={tmp_path / name}" for name in files]
+    checked = subprocess.run(
+        [sys.executable, CHECKER, HERE / "triggers.json", *lists],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
-def test_every_goal_has_an_entry() -> None:
+def test_every_goal_has_a_row_or_a_reason() -> None:
     """So is a goal that low meets on Windows, unless a command meets it at low."""
     low = {g["id"] for g in GOALS if "low" in g["on"].get("windows", {}).get("by", ())}
     run = {row.get("goal") for row in TRIGGERS["rows"] if "low" in row["levels"]}
-    assert low - run - {entry.get("goal") for entry in TRIGGERS["untested"]} == set()
+    assert low - run == set(UNMET)
 
 
-@pytest.mark.parametrize("entry", ENTRIES, ids=entry_id)
-def test_an_entry_names_what_exists(entry: dict[str, Any]) -> None:
-    """A family is a query's name or a Sysmon rule's, at just the levels given."""
+@pytest.mark.parametrize("row", TRIGGERS["rows"], ids=row_id)
+def test_a_row_logs_at_just_its_levels(row: dict[str, Any]) -> None:
+    """A level it leaves out has to lack the rule, and its goal has to be Windows'."""
     windows = {goal["id"] for goal in GOALS if "windows" in goal["on"]}
-    assert entry.get("goal") is None or entry["goal"] in windows
-    if family := entry.get("family"):
-        known = queries if family.startswith("win-") else sysmon_families
-        have = [level for level in LEVELS if family in known(level)]
-        assert have, f"no level has {family}"
-        logged = [x for x in LEVELS if x in have or logs_all(x, entry)]
-        assert logged == entry.get("levels", logged)
-
-
-def test_nothing_is_both_run_and_explained() -> None:
-    """A reason for what a command already proves is out of date."""
-    run = {row["family"] for row in TRIGGERS["rows"]}
-    assert not run & {entry.get("family") for entry in TRIGGERS["untested"]}
+    assert row.get("goal") is None or row["goal"] in windows
+    family = row["family"]
+    assert row["expect"] == [family]
+    known = queries if family.startswith("win-") else sysmon_families
+    have = [level for level in LEVELS if family in known(level)]
+    assert have, f"no level has {family}"
+    assert [x for x in LEVELS if x in have or logs_all(x, row)] == row["levels"]
