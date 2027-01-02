@@ -95,5 +95,6 @@ def test_a_monitor_that_closes_is_an_error(tmp_path: Path) -> None:
         server.bind(str(path))
         server.listen()
         threading.Thread(target=lambda: server.accept()[0].close(), daemon=True).start()
-        with pytest.raises(ConnectionError, match="closed"):
+        # A broken pipe where it closes before the first write.
+        with pytest.raises(ConnectionError):
             ask(path, "info status")
