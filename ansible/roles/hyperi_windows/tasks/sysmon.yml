@@ -14,7 +14,8 @@
          and hyperi_windows_sysmon_source is match('https://', ignorecase=true) else '' }}
 
 - name: Download each Sysmon once, for every host
-  delegate_to: localhost
+  # An inventory can name this machine 127.0.0.1.
+  delegate_to: "{{ hostvars.localhost.inventory_hostname }}"
   run_once: true
   # A preview compares with it, and it is no change to a host.
   check_mode: false

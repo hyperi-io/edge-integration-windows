@@ -20,8 +20,8 @@ second name are left out, and the output names them.
 Look at the files and book nothing, which is what the daily task does.
 
 .PARAMETER ByPolicy
-With -FilesOnly, take everything off once the audit policy GPO no longer asks for this. The daily task of a host
-under that policy does.
+Have the daily run take everything off once the audit policy GPO no longer asks for this. That policy gives it
+at startup, and the daily task with -FilesOnly.
 
 .PARAMETER Uninstall
 Take the audit entries off again, with the task, the copy and the notes. An entry that was there before stays, and
@@ -38,6 +38,7 @@ param(
     [switch]$FilesOnly,
 
     [Parameter(ParameterSetName = 'Files')]
+    [Parameter(ParameterSetName = 'Install')]
     [switch]$ByPolicy,
 
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
@@ -259,6 +260,24 @@ namespace HyperI
             finally { CloseHandle(token); }
         }
     }
+
+    // Windows deletes its policies and writes them again when one of them changes, and not while somebody holds this.
+    public static class Policies
+    {
+        [DllImport("userenv.dll", SetLastError = true)]
+        static extern IntPtr EnterCriticalPolicySection(bool machine);
+        [DllImport("userenv.dll")]
+        static extern bool LeaveCriticalPolicySection(IntPtr section);
+
+        public static IntPtr Hold()
+        {
+            IntPtr section = EnterCriticalPolicySection(true);
+            if (section == IntPtr.Zero) throw new Win32Exception();
+            return section;
+        }
+
+        public static void Release(IntPtr section) { LeaveCriticalPolicySection(section); }
+    }
 }
 '@
 
@@ -363,7 +382,8 @@ function Add-AuditEntry {
         $Notes.SetValue($Path, $file.Id)
         try { Write-AuditList $file $security }
         catch {
-            $Notes.DeleteValue($Path)
+            # Another run of this can have put it on.
+            if (@((Get-AuditList $file).SystemAcl) -notcontains $entry) { $Notes.DeleteValue($Path) }
             throw
         }
         return New-Result $Path 'Added'
@@ -485,19 +505,19 @@ function Remove-Everything {
 
 function Test-Policy {
     # Windows takes this value away with the policy that set it.
-    $policy = $machine.OpenSubKey($PolicyKey)
-    if (-not $policy) { return $false }
-    try { return $policy.GetValue('Enabled') -eq 1 } finally { $policy.Dispose() }
+    $held = [HyperI.Policies]::Hold()
+    try {
+        $policy = $machine.OpenSubKey($PolicyKey)
+        if (-not $policy) { return $false }
+        try { return $policy.GetValue('Enabled') -eq 1 } finally { $policy.Dispose() }
+    }
+    finally { [HyperI.Policies]::Release($held) }
 }
 
 if ($Uninstall) { return Remove-Everything }
 
 if ($FilesOnly) {
-    if ($ByPolicy -and -not (Test-Policy)) {
-        # Windows deletes its policies and writes them again when one of them changes.
-        Start-Sleep -Seconds 10
-        if (-not (Test-Policy)) { return Remove-Everything -FromTask }
-    }
+    if ($ByPolicy -and -not (Test-Policy)) { return Remove-Everything -FromTask }
 }
 else {
     $target = Join-Path $ProgramFolder $ScriptName
@@ -512,7 +532,7 @@ else {
         }
     }
     $command = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
-    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$target`" -FilesOnly$(if (Test-Policy) { ' -ByPolicy' })"
+    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$target`" -FilesOnly$(if ($ByPolicy) { ' -ByPolicy' })"
     $scheduler = New-Object -ComObject Schedule.Service
     $scheduler.Connect()
     $task = Get-JobTask $scheduler

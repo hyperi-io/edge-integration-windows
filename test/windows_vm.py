@@ -100,7 +100,7 @@ OVMF = Path("/usr/share/OVMF")
 BRIDGE = "winbr0"
 GATEWAY = "10.99.0.1"
 PROCESSOR = re.compile(
-    r"CPU#(\d+)\s.*?RIP=(\w+) RFL=(\w+) .*?CPL=(\d) .*?HLT=(\d)", re.DOTALL
+    r"CPU#(\d+)\s(?:(?!CPU#).)*?RIP=(\w+) RFL=(\w+) .*?CPL=(\d) .*?HLT=(\d)", re.DOTALL
 )
 INTERRUPTS_ON = 0x200
 PROMPT = b"(qemu) "
@@ -326,10 +326,12 @@ def frozen(readings: Sequence[str]) -> list[str]:
     A stuck one never halts, and has interrupts off or stays at one address.
     """
     stuck = []
-    found = [PROCESSOR.findall(reading) for reading in readings]
-    # A VM that restarts between readings can show fewer processors in one.
-    for states in zip(*found, strict=False):
-        number, address, *_ = states[0]
+    found = [{one[0]: one for one in PROCESSOR.findall(text)} for text in readings]
+    for number, (_, address, *_) in found[0].items():
+        # A VM that restarts between readings can show fewer processors in one.
+        states = [processors[number] for processors in found if number in processors]
+        if len(states) < len(found):
+            continue
         working = all((level, halted) == ("0", "0") for *_, level, halted in states)
         deaf = not any(int(flags, 16) & INTERRUPTS_ON for _, _, flags, *_ in states)
         still = len({state[1] for state in states}) == 1

@@ -1,7 +1,8 @@
 ---
 # A run that stops leaves the folder to the clean-up of the control node's temporary files.
 - name: Delete the downloads once every host has had its turn
-  delegate_to: localhost
+  # An inventory can name this machine 127.0.0.1.
+  delegate_to: "{{ hostvars.localhost.inventory_hostname }}"
   run_once: true
   check_mode: false
   vars:

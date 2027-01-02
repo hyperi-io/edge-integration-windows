@@ -144,6 +144,12 @@ def test_the_shared_workflow_is_unchanged() -> None:
     assert ours.read_bytes() == copy.read_bytes(), f"copy {copy} over {ours}"
 
 
+def test_ci_runs_every_test_file() -> None:
+    steps = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    names = {path.name for path in (ROOT / "test").glob("test_*.py")}
+    assert not {name for name in names if name not in steps}
+
+
 def test_release_notes_hide_each_commit_type_with_no_heading() -> None:
     config = json.loads((ROOT / ".releaserc.json").read_text(encoding="utf-8"))
     options = dict(plugin for plugin in config["plugins"])

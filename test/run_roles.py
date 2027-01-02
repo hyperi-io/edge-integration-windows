@@ -25,7 +25,7 @@ DOMAIN_TASKS = {
     "Set up, update or remove the subscriptions",
     "Make, update or delete the group policies",
 }
-# What an install copies to the host first. A removal copies it too, and reports no change.
+# What an install copies to the host first. A removal reports no change for them.
 COPIES = {
     "Copy the Sysmon installer and its rules",
     "Copy Sysmon",

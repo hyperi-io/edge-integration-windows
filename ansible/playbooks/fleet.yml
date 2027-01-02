@@ -29,11 +29,11 @@
         quiet: true
         fail_msg: The run has {{ inventory_hostname }}, which isn't in hyperi_hosts. Ansible only takes hyperi_hosts from -e.
 
-    - name: Check that the host isn't named like a group
+    - name: Check that Ansible reads the host's name as that host
       ansible.builtin.assert:
-        that: inventory_hostname not in groups
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
         quiet: true
-        fail_msg: "{{ inventory_hostname }} is a group's name too, and Ansible reads it as the group."
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
 
     - name: Check the host's settings
       ansible.builtin.include_role:
@@ -55,11 +55,11 @@
   strategy: linear
   any_errors_fatal: true
   tasks:
-    - name: Check that the host isn't named like a group
+    - name: Check that Ansible reads the host's name as that host
       ansible.builtin.assert:
-        that: inventory_hostname not in groups
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
         quiet: true
-        fail_msg: "{{ inventory_hostname }} is a group's name too, and Ansible reads it as the group."
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
 
     - name: Check the collector's settings
       ansible.builtin.include_role:
@@ -72,11 +72,11 @@
   strategy: linear
   any_errors_fatal: true
   tasks:
-    - name: Check that the host isn't named like a group
+    - name: Check that Ansible reads the host's name as that host
       ansible.builtin.assert:
-        that: inventory_hostname not in groups
+        that: inventory_hostname not in groups and ',' not in inventory_hostname
         quiet: true
-        fail_msg: "{{ inventory_hostname }} is a group's name too, and Ansible reads it as the group."
+        fail_msg: "{{ inventory_hostname }} is a group's name too or has a comma in it, so Ansible reads it as other hosts."
 
     - name: Check the group policies' settings
       ansible.builtin.include_role:
@@ -148,7 +148,7 @@
 
 - name: Set up the hosts
   hosts: >-
-    {{ [hyperi_hosts | default('windows')] | flatten
+    {{ [hyperi_hosts | default('windows')] | flatten(skip_nulls=false)
        + (hostvars | default({'localhost': {}})).localhost.hyperi_windows_left_out | default([]) }}
   gather_facts: false
   strategy: linear

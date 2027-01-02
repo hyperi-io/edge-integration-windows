@@ -458,7 +458,7 @@ if ($wef) {
     $template = Format-SecurityTemplate -Sections '[Registry Values]', 'MACHINE\System\CurrentControlSet\Control\Lsa\SCENoApplyLegacyAuditPolicy=4,1', 'MACHINE\Software\HyperI\AuditPolicy\Applied=4,1'
     $audits = @(if ($asked -contains 'compliance') { 'compliance' }) + @(if ($LoginFileReads) { 'login-files' })
     $auditScripts = @('Set-HyperiRunKeyAudit.ps1') + @(if ($LoginFileReads) { 'Set-HyperiLoginFileAudit.ps1' })
-    $auditLines = for ($i = 0; $i -lt $auditScripts.Count; $i++) { "${i}CmdLine=$($auditScripts[$i])"; "${i}Parameters=" }
+    $auditLines = for ($i = 0; $i -lt $auditScripts.Count; $i++) { "${i}CmdLine=$($auditScripts[$i])"; "${i}Parameters=$(if ($auditScripts[$i] -like '*LoginFile*') { '-ByPolicy' })" }
     $plans[$auditName] = @{
         Comment = 'Advanced audit policy for Windows Event Forwarding.'
         Plan    = @(

@@ -640,6 +640,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
     "a host in no group": ({}, ("-e", "hyperi_hosts=ungrouped"), True, "wpu"),
     "hyperi_hosts in the inventory": ({"a": {"hyperi_hosts": "b"}}, (), False, ""),
     "a host and a group of one name": ({"e": TWIN}, (), False, ""),
+    "a comma in a name": ({"a,b": {}}, (), False, ""),
     "a group nobody made": ({}, ("-e", "hyperi_hosts=canray"), False, ""),
     "one host and no server": ({}, ("--limit", "b"), True, "b"),
 }
@@ -649,7 +650,7 @@ ROLLOUTS: dict[str, tuple[dict[str, dict[str, Any]], tuple[str, ...], bool, str]
 NAMED = {"p": "p:x"}
 SAYS = {
     "hyperi_hosts in the inventory": "The run has a, which isn't in hyperi_hosts.",
-    "a host and a group of one name": "e is a group's name too",
+    "a host and a group of one name": "e is a group's name too or has a comma",
 }
 
 
@@ -684,6 +685,7 @@ def roll_out(name: str, core: str, work: Path) -> tuple[int, set[str], str]:
     inventory["ungrouped"] = {"hosts": {"u": alone}, "vars": {"kept": True}}
     inventory["control"] = {"hosts": {"127.0.0.1": local}}
     inventory |= {host: {} for host, given in wrong.items() if given is TWIN}
+    inventory["windows"]["hosts"] |= {host: local for host in wrong if "," in host}
     (folder / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
     code, output = ansible(core, folder, folder, "fleet.yml", *arguments)
     return code, {path.name[len("did-")] for path in folder.glob("did-*")}, output
@@ -761,7 +763,7 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
         {"ansible.builtin.debug": {"msg": f"FOLDER {folder} END"}},
         {"ansible.builtin.debug": {"msg": f"GOT {got} END"}, "when": sysmon["when"]},
     ]
-    play = {"hosts": "all", "gather_facts": False, "serial": 1, "tasks": tasks}
+    play = {"hosts": "windows", "gather_facts": False, "serial": 1, "tasks": tasks}
     # Not the order Ansible lists the play's hosts in.
     play["order"] = "reverse_inventory"
     plays = [{"name": name, **play} for name in ("one", "two")]
@@ -778,7 +780,9 @@ def test_every_batch_gets_the_sysmon_the_first_one_got(
         "hyperi_joined": {"profiles": ["medium"], "leave_out": []},
         "hyperi_attack_labels": True,
     }
-    inventory = {"all": {"hosts": hosts, "vars": given}}
+    # The control node by another name than localhost.
+    control = {"hosts": {"127.0.0.1": {"ansible_connection": "local"}}}
+    inventory = {"windows": {"hosts": hosts, "vars": given}, "control": control}
     (tmp_path / "hosts.yml").write_text(json.dumps(inventory), encoding="utf-8")
     url = f"hyperi_windows_sysmon_url={source.as_uri()}"
     code, output = ansible(core, tmp_path, tmp_path, "play.yml", "-e", url)

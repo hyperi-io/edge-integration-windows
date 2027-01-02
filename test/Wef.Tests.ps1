@@ -844,6 +844,10 @@ Describe 'Set-HyperiLoginFileAudit' {
             $done.Count | Should -Be 6
             Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
             Get-AuditEntry "$script:Person\.netrc" | Should -Be $script:Ours, 'S-1-5-11 2 Success'
+            # As Windows holds it, because Get-Acl shows the two as one.
+            $file = New-Object HyperI.AuditedFile("\\?\$script:Person\.pypirc", $false)
+            try { (New-Object Security.AccessControl.RawSecurityDescriptor($file.Read(), 0)).GetSddlForm('Audit') | Should -Match '\(AU;SA;CC;;;WD\)\(AU;SA;DC;;;WD\)' }
+            finally { $file.Dispose() }
             & $open | Should -Be $could
             $held = { $key = Get-Item -LiteralPath $script:Notes; $key.GetValueNames() -like "$script:Person\*" | Sort-Object | ForEach-Object { "$_ $($key.GetValue($_))" } }
             $first = & $held
@@ -961,6 +965,7 @@ Describe 'Set-HyperiLoginFileAudit' {
         $deadline = (Get-Date).AddMinutes(1)
         while ((& $count) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
         New-Item -ItemType File -Path "$script:Person\.pypirc" -Value 'a login' | Out-Null
+        $deadline = (Get-Date).AddMinutes(1)
         [void]$task.Run($null)
         while (-not (& $count) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 20 }
         & $count | Should -Be 1
@@ -1023,9 +1028,9 @@ Describe 'Set-HyperiLoginFileAudit' {
         $policy = 'HKLM:\SOFTWARE\Policies\HyperI'
         $daily = { & "$script:Copy\Set-HyperiLoginFileAudit.ps1" -FilesOnly -ByPolicy }
         try {
-            New-Item -Path "$policy\LoginFileAudit" -Force | Out-Null
-            New-ItemProperty -LiteralPath "$policy\LoginFileAudit" -Name Enabled -Value 1 -PropertyType DWord | Out-Null
-            & $script:LoginScript | Out-Null
+            # Windows can run the start-up script before its policy's settings are there.
+            & $script:LoginScript -ByPolicy | Out-Null
+            New-Item -Path "$policy\LoginFileAudit" -Force | New-ItemProperty -Name Enabled -Value 1 -PropertyType DWord | Out-Null
             (Get-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit).Actions.Arguments | Should -BeLike '* -FilesOnly -ByPolicy'
             & $daily | Out-Null
             Get-AuditEntry "$script:Person\.npmrc" | Should -Be $script:Ours
@@ -1033,7 +1038,7 @@ Describe 'Set-HyperiLoginFileAudit' {
             # Windows can't open a file by this name.
             $held = "$script:Person\<held>"
             New-ItemProperty -LiteralPath $script:Notes -Name $held -Value 'another' | Out-Null
-            (& $daily | Where-Object { $_.Step -eq $held }).Action | Should -Be 'Failed'
+            foreach ($run in 1, 2) { (& $daily | Where-Object { $_.Step -eq $held }).Action | Should -Be 'Failed' -Because "run $run tries it" }
             Get-AuditEntry "$script:Person\.npmrc" | Should -BeNullOrEmpty
             foreach ($path in $script:Notes, $script:Copy) { Test-Path -LiteralPath $path | Should -BeTrue -Because $path }
             Remove-ItemProperty -LiteralPath $script:Notes -Name $held
@@ -1197,7 +1202,7 @@ Describe 'New-HyperiWefGpo' -Skip:([bool](Get-SmbShare -Name 'SYSVOL' -ErrorActi
         $GpoStandIn.Values = @()
         & $read (& $script:GpoScript @given -Prefix 'Servers')[0] | Should -Be $without
         & $asked | Should -BeNullOrEmpty
-        & $read (& $script:GpoScript @given -Prefix 'Developers' -LoginFileReads)[0] | Should -Be 'Success', 'Set-HyperiLoginFileAudit.ps1', 'Set-HyperiRunKeyAudit.ps1', '0CmdLine=Set-HyperiRunKeyAudit.ps1', '0Parameters=', '1CmdLine=Set-HyperiLoginFileAudit.ps1', '1Parameters='
+        & $read (& $script:GpoScript @given -Prefix 'Developers' -LoginFileReads)[0] | Should -Be 'Success', 'Set-HyperiLoginFileAudit.ps1', 'Set-HyperiRunKeyAudit.ps1', '0CmdLine=Set-HyperiRunKeyAudit.ps1', '0Parameters=', '1CmdLine=Set-HyperiLoginFileAudit.ps1', '1Parameters=-ByPolicy'
         & $asked | Should -Be 'HKLM\Software\Policies\HyperI\LoginFileAudit Enabled DWord 1'
         # Turned off again in the same policy.
         & $read (& $script:GpoScript @given -Prefix 'Developers')[0] | Should -Be $without
@@ -1853,6 +1858,10 @@ Describe 'Collector on Windows Server 2019 and later' {
         $filter = { (Get-Item -Path $script:Policy).GetValue('LocalAccountTokenFilterPolicy') }
         $key = 'HKLM\SOFTWARE\HyperI\Wec'
         $noted = Join-Path $TestDrive 'noted.reg'
+        $site = Join-Path $TestDrive 'site.xml'
+        $folder = Join-Path $TestDrive 'written-for-site'
+        & $installer -SubscriptionPath $folder | Out-Null
+        [IO.File]::WriteAllText($site, [IO.File]::ReadAllText((Join-Path $folder 'hyperi-wef.xml')).Replace('<SubscriptionId>hyperi-wef<', '<SubscriptionId>hyperi-wef-own<'))
         try {
             if ($Second) {
                 & $installer -Confirm:$false | Out-Null
@@ -1877,9 +1886,17 @@ Describe 'Collector on Windows Server 2019 and later' {
                 Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\Quick config' | Should -BeFalse
                 (Get-Item -LiteralPath 'HKLM:\SOFTWARE\HyperI\Wec\After').GetValue('WinRM listener') | Should -BeLike '*+HTTP *'
             }
+            else {
+                # A site's subscription keeps the collector's settings, and not this one.
+                & cmd.exe /c "wecutil.exe cs `"$site`" 2>nul"
+                try { & $installer -Uninstall -Confirm:$false | Out-Null } finally { & wecutil.exe ds hyperi-wef-own }
+                & $filter | Should -Be $(if ($Second) { 1 })
+                New-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -Value 1 -Force | Out-Null
+            }
             $steps = & $installer -Uninstall -Confirm:$false
             Get-CollectorState | Should -Be $was -Because ($steps | Format-Table Step, Action -AutoSize | Out-String -Width 250)
-            & $filter | Should -Be $(if ($Second) { 1 })
+            # Somebody's change since the first removal stays.
+            & $filter | Should -Be $(if ($Second -or -not $Again) { 1 })
         }
         finally {
             Remove-ItemProperty -LiteralPath $script:Policy -Name LocalAccountTokenFilterPolicy -ErrorAction SilentlyContinue

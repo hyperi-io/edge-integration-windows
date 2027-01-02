@@ -112,6 +112,26 @@
         parameters:
           Target: "{{ domain_ou }}"
 
+- name: Have the daily task take the login file audit off, as its policy is gone
+  hosts: windows
+  gather_facts: false
+  tasks:
+    - name: Refresh the policies
+      ansible.windows.win_command:
+        cmd: gpupdate.exe /target:computer /force
+      changed_when: true
+
+    - name: Run it
+      ansible.windows.win_powershell:
+        error_action: stop
+        script: |
+          Start-ScheduledTask -TaskPath '\HyperI\' -TaskName LoginFileAudit
+          $deadline = (Get-Date).AddMinutes(5)
+          while (Test-Path -LiteralPath 'HKLM:\SOFTWARE\HyperI\LoginFileAudit') {
+              if ((Get-Date) -gt $deadline) { throw 'The daily task took nothing off' }
+              Start-Sleep -Seconds 2
+          }
+
 - name: Remove everything from the host by the role
   hosts: windows
   gather_facts: false
