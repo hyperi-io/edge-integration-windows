@@ -729,7 +729,7 @@
       "goal": "sensor-stopped",
       "levels": ["low", "medium", "high"],
       "do": [
-        ["powershell.exe", "-NoProfile", "-Command", "& (Get-Process Sysmon*).Path -u {marker} /?"]
+        ["powershell.exe", "-NoProfile", "-Command", "& (Get-Item $env:SystemRoot\\Sysmon64*.exe | Select-Object -First 1).FullName -u {marker} /?"]
       ],
       "expect": ["include_sysmon_configuration_changes"],
       "shows": [">1</EventID>", "Name='Image'>C:\\Windows\\Sysmon64", "{marker}"]
@@ -749,7 +749,7 @@
       "goal": "tunnel-or-paste-site-looked-up",
       "levels": ["low", "medium", "high"],
       "do": [
-        ["powershell.exe", "-NoProfile", "-Command", "Resolve-DnsName {marker}.ngrok.io"]
+        ["powershell.exe", "-NoProfile", "-Command", "Resolve-DnsName {marker}.ngrok.io; Start-Sleep -Seconds 3"]
       ],
       "expect": ["include_suspicious_processes"],
       "shows": [">22</EventID>", "{marker}"]

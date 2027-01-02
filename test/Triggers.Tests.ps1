@@ -28,7 +28,7 @@ BeforeAll {
     $script:Repo = Split-Path -Parent $PSScriptRoot
     $script:Triggers = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'triggers.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
-    function New-Mark {
+    function Get-Mark {
         # Short enough for an account's name.
         'hp' + [guid]::NewGuid().ToString('N').Substring(0, 12)
     }
@@ -106,7 +106,7 @@ BeforeAll {
         Read-Event $query $Since
     }
 
-    $script:Mark = New-Mark
+    $script:Mark = Get-Mark
     Write-Information -InformationAction Continue (Invoke-Program $script:Triggers.setup $script:Mark)
 }
 
@@ -125,7 +125,7 @@ Describe 'level <Level>' -ForEach $Levels {
         for ($n = 0; $n -lt $script:Triggers.rows.Count; $n++) {
             $row = $script:Triggers.rows[$n]
             if (-not (Test-Need $row)) { continue }
-            $mark = New-Mark
+            $mark = Get-Mark
             $from = Get-Date
             $said = Invoke-Program $row.do $mark
             # The time a log takes to write an event, as one with no mark of its own counts only before the undo.
